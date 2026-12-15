@@ -12,7 +12,6 @@ export const seating: typeof de = {
   summary: 'Đã xếp: {occupied}/{seats} chỗ · Chưa có bàn: {unassigned}',
   legend: 'Chú thích',
   tables: 'Các bàn',
-  tableLabel: '{name}: đã xếp {occupied}/{seats} chỗ',
   overBy: 'Quá {n} chỗ',
   unassigned: 'Chưa có bàn ({n})',
   allSeated: 'Khách nào cũng đã có bàn.',

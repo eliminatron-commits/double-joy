@@ -96,7 +96,7 @@ test.describe('Tischplan', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Tisch antippen, um Gast Eins zu setzen' })).toBeVisible();
     await tableButton(page, 'Tisch Eins').tap();
     await expect(area(page, 't1').getByText('Gast Eins')).toBeVisible();
-    await expect(tableButton(page, 'Tisch Eins')).toHaveAttribute('aria-label', 'Tisch Eins: 3 von 3 Plätzen belegt');
+    await expect(tableButton(page, 'Tisch Eins')).toHaveAccessibleName('Tisch Eins: 3 von 3 Plätzen belegt');
     expect(await tableOf(page, 'g1')).toEqual({ count: 1, tableId: 't1' });
 
     // Nochmals tippen hebt die Auswahl auf.
@@ -108,11 +108,8 @@ test.describe('Tischplan', () => {
     // Überbelegen ist erlaubt und wird mit Text angezeigt, nicht nur mit Farbe.
     await guestButton(page, 'Gast Zwei').tap();
     await tableButton(page, 'Tisch Eins').tap();
-    await expect(tableButton(page, 'Tisch Eins')).toHaveAttribute(
-      'aria-label',
-      'Tisch Eins: 4 von 3 Plätzen belegt · +1 zu viel',
-    );
-    await expect(tableButton(page, 'Tisch Eins').getByText('+1 zu viel')).toBeVisible();
+    await expect(tableButton(page, 'Tisch Eins')).toHaveAccessibleName('Tisch Eins: 4 von 3 Plätzen belegt · +1 zu viel');
+    await expect(tableButton(page, 'Tisch Eins').getByText('+1 zu viel', { exact: true })).toBeVisible();
 
     // Tisch-Sheet: Namen, Umsetzen, Entfernen.
     await tableButton(page, 'Tisch Eins').tap();
@@ -404,8 +401,8 @@ test.describe('Tischplan', () => {
       for (const phone of [a, b]) {
         await openSeating(phone.page);
         const circle = tableButton(phone.page, 'Tisch Zwei');
-        await expect(circle).toHaveAttribute('aria-label', 'Tisch Zwei: 2 von 1 Plätzen belegt · +1 zu viel');
-        await expect(circle.getByText('+1 zu viel')).toBeVisible();
+        await expect(circle).toHaveAccessibleName('Tisch Zwei: 2 von 1 Plätzen belegt · +1 zu viel');
+        await expect(circle.getByText('+1 zu viel', { exact: true })).toBeVisible();
         await expect(area(phone.page, 't2').getByText('Gast Zwei')).toBeVisible();
         await expect(area(phone.page, 't2').getByText('Gast Drei')).toBeVisible();
       }

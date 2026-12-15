@@ -13,15 +13,9 @@
   let { seating, selecting, onclick }: Props = $props();
 
   const overText = $derived(t('seating.overBy', { n: overBy(seating) }));
-  const label = $derived(
-    [
-      t('seating.tableLabel', {
-        name: seating.table.name,
-        occupied: seating.occupied,
-        seats: seating.table.seats,
-      }),
-      seating.over ? overText : '',
-    ]
+  // Vorgelesen wird die Belegung in Worten; die Kurzform „3/10“ ist nur fürs Auge.
+  const spoken = $derived(
+    [t('seating.occupancy', { occupied: seating.occupied, seats: seating.table.seats }), seating.over ? overText : '']
       .filter((part) => part !== '')
       .join(' · '),
   );
@@ -33,14 +27,17 @@
   class:over={seating.over}
   class:selecting
   data-drop-id={seating.table.id}
-  aria-label={label}
   {onclick}
 >
-  <span class="name">{seating.table.name}</span>
-  <span class="occupancy">{seating.occupied}/{seating.table.seats}</span>
+  <!-- Vorgelesen wird ein einziges Textstück, das mit dem sichtbaren Tischnamen beginnt; so lautet
+       der Name des Knopfs in jedem Browser gleich. Die sichtbaren Teile sind nur fürs Auge. -->
+  <span class="visually-hidden">{seating.table.name}: {spoken}</span>
+  <span class="name" aria-hidden="true">{seating.table.name}</span>
+  <!-- Belegung und Überbelegung nennt die Beschriftung des Knopfs in Worten; die Kurzform ist nur fürs Auge. -->
+  <span class="occupancy" aria-hidden="true">{seating.occupied}/{seating.table.seats}</span>
   {#if seating.over}
     <!-- Überbelegung nie nur über die Farbe: Zeichen und Text dazu. -->
-    <span class="over-mark"><Icon name="warn" size={14} /><span>{overText}</span></span>
+    <span class="over-mark" aria-hidden="true"><Icon name="warn" size={14} /><span>{overText}</span></span>
   {/if}
 </button>
 

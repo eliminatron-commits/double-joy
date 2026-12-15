@@ -11,9 +11,12 @@ Stand: 15.12.2026 · Arbeitsweise laut PLAN.md Abschnitt 8.1 (alle Phasen in ein
 
 - **Phase 3 – Sync:** Worker mit D1 (zwei Endpunkte, Herkunftsprüfung, Grenzen, Mengenbegrenzung), Paar-Code mit Prüfzeichen, Ableitung und Verschlüsselung auf dem Gerät, Abgleich mit Warteschlange und Regeln „letzte Änderung gewinnt“, Auslöser, Status, Kopplung per QR oder Eingabe mit Profilwahl, Umzug auf neuen Code, Kopplung lösen. Geprüft mit Zufallsabläufen (drei Geräte, Ausfälle, falsche Uhren) und mit zwei Browser-Kontexten gegen den lokalen Server. Offen bleibt die Auslieferung des Workers (P3-A10, braucht das Cloudflare-Konto) und die Geräteprüfung (P3-A11).
 
+- **Phase 4 – Listenmodule:** Aufgaben, Budget mit Zahlungen und Kursregel, Dienstleister mit Angebotsvergleich und verknüpftem Budgetposten, Gäste mit Schnellformular, Suche und Filtern, Geldgeschenke, Übersicht, Vorlage (30 Aufgaben, 10 Kategorien, Entwurf), Einstellungen (Profile, Hochzeitsdatum, Kurs, Kategorien), CSV-Export. Messung 300 Gäste: Aufbau 53–59 ms, Bildabstand p95 16,8 ms bei 4-facher CPU-Drosselung. Offen: Gegenlesen der Vorlage (P4-A9) und die Geräteprüfung (P4-A12).
+- **Phase 5 – Tischplan und PDF:** Tische als Kreise mit Belegung, Zuweisen per Tippen und per Ziehen am Griff (eigene Umsetzung, WebKit und echte Touch-Eingabe in Chromium), Überbelegung mit Zeichen und Text, gleichzeitiges Setzen auf zwei Geräten; PDF-Übersicht mit eingebetteter Schrift, offline erzeugbar, Teilen mit Download als Rückfall. Offen: Geräteprüfung (P5-A8).
+
 ## Nächste Phase
 
-Phase 4 – Listenmodule: Module, Übersicht, Vorlage, Einstellungen und CSV sind gebaut und je einzeln geprüft; es fehlen die Playwright-Abläufe je Modul, die Mengenmessung und das Review.
+Phase 6 – Abnahme; danach Gauntlet-Läufe und weitere Fehlersuche.
 
 ## Wartet auf den Auftraggeber
 

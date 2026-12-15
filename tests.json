@@ -246,89 +246,89 @@
       "id": "P4-A1",
       "phase": 4,
       "text": "Je Modul (Aufgaben, Budget, Dienstleister, Gäste, Geschenke, Übersicht, Vorlage) Vitest und ein Playwright-Ablauf grün.",
-      "check": "npm test und npm run e2e (je Modul eine Spec)",
-      "status": "offen",
-      "evidence": ""
+      "check": "npm test und npm run e2e (e2e/tasks|budget|vendors|guests|overview|settings.spec.ts)",
+      "status": "erfuellt",
+      "evidence": "Je Modul Komponententests (tests/component/tasks, budget, vendors, guests, gifts, overview, settings) und je ein Playwright-Ablauf in WebKit (e2e/tasks, budget, vendors, guests mit Geschenken, overview mit Vorlage, settings); Gesamtlauf 16.12.2026: 545 Vitest-Tests und 131 Abläufe grün"
     },
     {
       "id": "P4-A2",
       "phase": 4,
       "text": "Summen und Umrechnungen mit festen Kursen rechnerisch geprüft, einschließlich fixierter Kurse.",
-      "check": "tests/unit/selectors.test.ts und tests/unit/money.test.ts",
-      "status": "offen",
-      "evidence": ""
+      "check": "tests/unit/selectors.test.ts, tests/unit/money.test.ts, e2e/budget.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/selectors.test.ts und money.test.ts (Summen je Währung vor der Umrechnung, fixierter Kurs je Zahlung, Rundung); e2e/budget.spec.ts: Soll/Ist in EUR und VND gleich der im Test gerechneten Werte für fünf Kurslagen"
     },
     {
       "id": "P4-A3",
       "phase": 4,
       "text": "Offline wird der letzte Kurs mit Datum genutzt; ohne jeden Kurs erscheinen Summen je Währung.",
       "check": "tests/unit/rates.test.ts und e2e/budget.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/rates.test.ts (offline bleibt der gemerkte Kurs, Sprung braucht Bestätigung der zweiten Quelle); e2e/budget.spec.ts: älterer Tageskurs mit Datum, manueller Kurs, ohne Kurs Summen je Währung mit „Kurs fehlt“"
     },
     {
       "id": "P4-A4",
       "phase": 4,
       "text": "Die Buchung eines Dienstleisters erzeugt genau einen verknüpften Budgetposten, auch bei zweimaligem Tippen und von zwei Geräten; dessen Zahlungen erscheinen beim Dienstleister.",
-      "check": "tests/unit/selectors.test.ts und e2e/vendors.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "check": "tests/component/vendors.test.ts und e2e/vendors.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/component/vendors.test.ts: genau ein Posten mit Kennung budget:<Dienstleister> bei zwei gleichzeitigen Tippern und wenn der Posten vom anderen Gerät schon kam; e2e/vendors.spec.ts: doppeltes Tippen, Zahlung erscheint beim Dienstleister"
     },
     {
       "id": "P4-A5",
       "phase": 4,
       "text": "Die Zahlen der Übersicht stimmen mit den Modulen überein.",
       "check": "e2e/overview.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/overview.spec.ts: Zahlen der Übersicht gleich den Zahlen auf Aufgaben-, Budget- und Gäste-Bildschirm (aus der Oberfläche gelesen)"
     },
     {
       "id": "P4-A6",
       "phase": 4,
       "text": "300 Gäste: Messwerte unter der Schwelle.",
       "check": "e2e/perf.spec.ts (@perf, Messwerte in PROGRESS.md)",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/perf.spec.ts (Chromium, 300 Gäste, zwei Läufe am 16.12.2026): Aufbau 52,8 und 59,3 ms (Schwelle 300), Bildabstand p95 16,8 ms bei 4-facher CPU-Drosselung (Schwelle 34), 233 Bilder, gescrollt mit echter Touch-Eingabe; fester Ersatz in e2e/guests.spec.ts (300 Gäste, letzte Zeile erreichbar)"
     },
     {
       "id": "P4-A7",
       "phase": 4,
       "text": "Aufgaben sortieren nach Frist, überfällige oben; Filter nach Zuständigkeit wirkt.",
       "check": "tests/unit/selectors.test.ts und e2e/tasks.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/selectors.test.ts, tests/component/tasks.test.ts und e2e/tasks.spec.ts: Reihenfolge nach Frist, überfällige oben mit Marke, Filter nach Zuständigkeit"
     },
     {
       "id": "P4-A8",
       "phase": 4,
       "text": "Gästesuche, Filter und Zähler der Zusagen samt Begleitung stimmen.",
       "check": "tests/unit/selectors.test.ts und e2e/guests.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/selectors.test.ts, tests/component/guests.test.ts und e2e/guests.spec.ts: Suche ohne Tonzeichen, drei Filter und Kombination, Zähler samt Begleitung"
     },
     {
       "id": "P4-A9",
       "phase": 4,
       "text": "Vorlage vom Auftraggeber gegengelesen und eingebaut; doppeltes Anwenden erzeugt keine Doppelten.",
       "check": "tests/unit/template.test.ts; Gegenlesen durch den Auftraggeber",
-      "status": "offen",
-      "evidence": ""
+      "status": "vom-auftraggeber-zu-pruefen",
+      "evidence": "Eingebaut und geprüft (tests/unit/template.test.ts: 30 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen der Texte in src/lib/i18n/de|vi/template.ts durch den Auftraggeber"
     },
     {
       "id": "P4-A10",
       "phase": 4,
       "text": "CSV entspricht V22 auf Byte-Ebene.",
       "check": "tests/unit/csv.test.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/csv.test.ts: BOM EF BB BF, Semikolon, CRLF, Anführungszeichen, Formelschutz, Dezimalkomma, vietnamesische Zeichen bytegenau; e2e/settings.spec.ts: drei Dateien über Teilen und als Download"
     },
     {
       "id": "P4-A11",
       "phase": 4,
       "text": "Review durch pruefer ohne offene Mängel.",
-      "check": "Review-Bericht in PROGRESS.md",
-      "status": "offen",
-      "evidence": ""
+      "check": "Review-Berichte der Module und Fehlersuche Runde 1 (PROGRESS.md)",
+      "status": "erfuellt",
+      "evidence": "Je Modul ein unabhängiges Review (Opus) mit Korrekturlauf; Fehlersuche Runde 1 mit Gegenprüfung: 35 Funde, 27 bestätigt, 5 weitere waren bei der Gegenprüfung schon behoben, 2 widerlegt, 1 nur am Gerät klärbar – alle bestätigten behoben und mit Tests gesichert (u. a. Formulare überschrieben fremde Änderungen, Doppel-Speichern, Abstürze durch beschädigte Sicherungen). Bewusst nicht geändert: Sterne stehen rechts statt im Untertitel"
     },
     {
       "id": "P4-A12",
@@ -343,56 +343,56 @@
       "phase": 5,
       "text": "Zuweisen per Tippen in Playwright (WebKit, echte Touch-Eingabe) grün.",
       "check": "e2e/seating.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/seating.spec.ts in WebKit mit echten Tippern: Gast wählen, Tisch tippen, im Tisch-Sheet umsetzen und entfernen (16.12.2026)"
     },
     {
       "id": "P5-A2",
       "phase": 5,
       "text": "Zuweisen per Ziehen grün: WebKit mit nachgebildeten Touch-Ereignissen, Chromium mit echter Touch-Eingabe.",
       "check": "e2e/seating.spec.ts (WebKit) und e2e/seating-touch.spec.ts (@realtouch)",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/seating.spec.ts: WebKit mit nachgebildeten Touch-Ereignissen (Liste→Tisch, Tisch→Tisch, Tisch→ohne Tisch, Abbruch); Chromium mit echter Touch-Eingabe über CDP (Ziehen weist zu und scrollt nicht, Wischen scrollt)"
     },
     {
       "id": "P5-A3",
       "phase": 5,
       "text": "Überbelegung und nicht Zugeordnete sind sichtbar.",
       "check": "e2e/seating.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/component/seating.test.ts und e2e/seating.spec.ts: Überbelegung mit Zeichen und Text („+1 zu viel“), Liste „Ohne Tisch“"
     },
     {
       "id": "P5-A4",
       "phase": 5,
       "text": "Gleichzeitiges Umsetzen auf zwei Geräten endet in einem widerspruchsfreien Stand.",
       "check": "e2e/seating-sync.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/seating.spec.ts gegen wrangler dev: beide Geräte setzen offline denselben Gast an verschiedene Tische, danach zeigen beide denselben Tisch; gleichzeitiges Setzen auf den letzten Platz zeigt auf beiden die Überbelegung"
     },
     {
       "id": "P5-A5",
       "phase": 5,
       "text": "30 Tische bleiben bedienbar.",
       "check": "e2e/seating.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/seating.spec.ts: 30 Tische und 300 Gäste bei 440×956, alle Kreise ≥ 44 px, keine Überlappung, letzter Gast erreichbar, expectScreenOk"
     },
     {
       "id": "P5-A6",
       "phase": 5,
       "text": "Das PDF enthält Budget, Gästeliste und Tischplan; vietnamesische Zeichen sind auslesbar und sichtbar.",
       "check": "tests/unit/pdf.test.ts und e2e/pdf.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/pdf.test.ts: Text mit pdfjs-dist ausgelesen, vietnamesische Zeichen vollständig, Budget/Gästeliste/Tischplan in de und vi, TrueType eingebettet; e2e/pdf.spec.ts (Chromium): Seite 1 gerendert, Bild unter test-results/screens/pdf-seite-1.png gesichtet"
     },
     {
       "id": "P5-A7",
       "phase": 5,
       "text": "PDF-Erzeugung funktioniert offline; Teilen mit Download als Rückfall.",
-      "check": "e2e/pdf.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "check": "e2e/pdf.spec.ts und e2e/update.spec.ts (offline)",
+      "status": "erfuellt",
+      "evidence": "e2e/update.spec.ts: Server abgeschaltet, PDF entsteht aus dem Precache (Datei beginnt mit %PDF); e2e/pdf.spec.ts: Teilen erhält die Datei, ohne Teilen wird heruntergeladen, keine Anfrage an fremde Adressen"
     },
     {
       "id": "P5-A8",

@@ -1,6 +1,7 @@
 // Update-Ablauf und Offline-Start gegen einen Pages-ähnlichen Server mit zwei vorab gebauten Ständen.
 // Nur diese Spec erlaubt den Service Worker (siehe CLAUDE.md, WebKit-Rezept).
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 const PORT = 4174;
@@ -111,6 +112,13 @@ test('Netz aus und neu laden: die App läuft samt Schrift aus dem Precache', asy
   await openSettings(page);
   await page.getByRole('button', { name: 'Nach Updates suchen' }).tap();
   await expect(page.getByTestId('update-result')).toHaveText('Prüfung nicht möglich. Besteht eine Verbindung?');
+
+  // Auch die nachgeladenen Teile liegen im Precache: Das PDF entsteht ohne Netz.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Übersicht als PDF' }).tap();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^double-joy-uebersicht-\d{4}-\d{2}-\d{2}\.pdf$/);
+  expect(readFileSync((await file.path())!).subarray(0, 4).toString('latin1')).toBe('%PDF');
 });
 
 test('zwei offene Fenster übernehmen die neue Version gemeinsam', async ({ page, context }) => {

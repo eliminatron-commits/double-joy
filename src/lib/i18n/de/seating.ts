@@ -10,7 +10,6 @@ export const seating = {
   summary: 'Belegt: {occupied} von {seats} Plätzen · Ohne Tisch: {unassigned}',
   legend: 'Zeichen der Seiten',
   tables: 'Tische',
-  tableLabel: '{name}: {occupied} von {seats} Plätzen belegt',
   overBy: '+{n} zu viel',
   unassigned: 'Ohne Tisch ({n})',
   allSeated: 'Alle Gäste haben einen Tisch.',

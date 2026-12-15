@@ -92,7 +92,7 @@ describe('Tischplan: Tische', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     expect(store.list('table')).toMatchObject([{ name: 'Tisch Eins', seats: 12, order: 1 }]);
-    expect(table('Tisch Eins').getAttribute('aria-label')).toBe('Tisch Eins: 0 von 12 Plätzen belegt');
+    expect(screen.getByRole('button', { name: 'Tisch Eins: 0 von 12 Plätzen belegt' })).toBeTruthy();
     expect(table('Tisch Eins').textContent).toContain('0/12');
 
     // Der zweite Tisch kommt hinter den ersten und bekommt den nächsten Vorschlag.
@@ -114,7 +114,7 @@ describe('Tischplan: Tische', () => {
     await fireEvent.input(form.getByLabelText('Name des Tisches'), { target: { value: 'Tisch Mẫu Ắng' } });
     await fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(table('Tisch Mẫu Ắng').getAttribute('aria-label')).toBe('Tisch Mẫu Ắng: 0 von 11 Plätzen belegt');
+    expect(screen.getByRole('button', { name: 'Tisch Mẫu Ắng: 0 von 11 Plätzen belegt' })).toBeTruthy();
 
     // Löschen mit Rückfrage.
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
@@ -155,7 +155,7 @@ describe('Tischplan: Belegung', () => {
     await seat(b.id, 't1');
     render(SeatingView);
 
-    expect(table('Tisch Eins').getAttribute('aria-label')).toBe('Tisch Eins: 5 von 4 Plätzen belegt · +1 zu viel');
+    expect(screen.getByRole('button', { name: 'Tisch Eins: 5 von 4 Plätzen belegt · +1 zu viel' })).toBeTruthy();
     expect(table('Tisch Eins').textContent).toContain('5/4');
     // Nicht nur Farbe: ein sichtbarer Text im Kreis.
     expect(within(table('Tisch Eins')).getByText('+1 zu viel')).toBeTruthy();
@@ -203,7 +203,7 @@ describe('Tischplan: Belegung', () => {
     applyLocale('vi');
     render(SeatingView);
     expect(screen.getByText('Chưa có bàn (1)')).toBeTruthy();
-    expect(table('Bàn Một').getAttribute('aria-label')).toBe('Bàn Một: đã xếp 3/2 chỗ · Quá 1 chỗ');
+    expect(screen.getByRole('button', { name: 'Bàn Một: Đã xếp 3/2 chỗ · Quá 1 chỗ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thêm bàn' })).toBeTruthy();
   });
 });
