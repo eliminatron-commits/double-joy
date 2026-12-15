@@ -2,6 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
 const BASE_URL = `http://localhost:${PORT}/double-joy/`;
+const APP_BUILD = 'e2e/.builds/app';
+const SYNC_PORT = 8787;
+const SYNC_URL = `http://localhost:${SYNC_PORT}`;
 
 /** iPhone-Maße der 440×956-Klasse; als installierte App ohne Safari-Leisten. */
 const iphone = {
@@ -28,6 +31,8 @@ export default defineConfig({
     baseURL: BASE_URL,
     serviceWorkers: 'block',
     trace: 'off',
+    // Ein hängender Schritt soll mit seinem Namen scheitern, nicht erst mit dem ganzen Test.
+    actionTimeout: 10_000,
   },
   projects: [
     {
@@ -44,13 +49,23 @@ export default defineConfig({
   ],
   // Zeitmessungen laufen nicht im Lauf, der die Auslieferung freigibt (geteilte Runner schwanken).
   grepInvert: process.env.CI ? /@perf/ : undefined,
-  webServer: {
-    // Im Workflow ist dist/ schon gebaut und geprüft; dort wird genau dieser Stand getestet.
-    command: process.env.CI
-      ? `npx vite preview --port ${PORT} --strictPort`
-      : `npm run build && npx vite preview --port ${PORT} --strictPort`,
-    url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      // Eigener Build für die Tests: Er kennt den lokalen Sync-Server. dist/ bleibt unberührt.
+      command: `npx vite build --outDir ${APP_BUILD} --logLevel error && npx vite preview --outDir ${APP_BUILD} --port ${PORT} --strictPort`,
+      env: { VITE_SYNC_URL: SYNC_URL },
+      url: BASE_URL,
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+    },
+    {
+      // Der Sync-Server läuft lokal in workerd mit einer D1 im Arbeitsverzeichnis.
+      command: `npx wrangler d1 migrations apply double-joy-sync --local && npx wrangler dev --port ${SYNC_PORT} --local`,
+      cwd: 'worker',
+      // Ohne Herkunft antwortet der Worker mit 403: Das genügt als Lebenszeichen.
+      url: `${SYNC_URL}/v1/rooms/${'0'.repeat(64)}/changes`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

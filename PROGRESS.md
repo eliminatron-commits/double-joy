@@ -9,9 +9,11 @@ Stand: 15.12.2026 · Arbeitsweise laut PLAN.md Abschnitt 8.1 (alle Phasen in ein
 
 - **Phase 2 – Update, Deploy, iOS-Hülle:** Update-Ablauf von Hand (Suche bei Rückkehr, Hinweis, Übernahme erst auf Tippen), Versionszeile, „Nach Updates suchen“, Icons und 22 Startbilder, Installationshinweis im Safari-Tab, Start-Rückfall, JSON-Sicherung mit Teilen-Menü, Workflow (`.github/workflows/deploy.yml`), Prüfungen für Build und Zugangsdaten. Offen bleibt nur, was den Push auf `main` braucht (P2-A1) oder ein Gerät (P2-A9).
 
+- **Phase 3 – Sync:** Worker mit D1 (zwei Endpunkte, Herkunftsprüfung, Grenzen, Mengenbegrenzung), Paar-Code mit Prüfzeichen, Ableitung und Verschlüsselung auf dem Gerät, Abgleich mit Warteschlange und Regeln „letzte Änderung gewinnt“, Auslöser, Status, Kopplung per QR oder Eingabe mit Profilwahl, Umzug auf neuen Code, Kopplung lösen. Geprüft mit Zufallsabläufen (drei Geräte, Ausfälle, falsche Uhren) und mit zwei Browser-Kontexten gegen den lokalen Server. Offen bleibt die Auslieferung des Workers (P3-A10, braucht das Cloudflare-Konto) und die Geräteprüfung (P3-A11).
+
 ## Nächste Phase
 
-Phase 3 – Sync (Phase 4 läuft parallel: die vier Listenmodule sind gebaut und geprüft, Einbindung folgt).
+Phase 4 – Listenmodule: Module, Übersicht, Vorlage, Einstellungen und CSV sind gebaut und je einzeln geprüft; es fehlen die Playwright-Abläufe je Modul, die Mengenmessung und das Review.
 
 ## Wartet auf den Auftraggeber
 

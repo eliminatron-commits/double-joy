@@ -202,7 +202,7 @@ describe('Dienstleister', () => {
   ];
 
   it('stellt die Angebote einer Kategorie nebeneinander und rechnet in beide Währungen um', () => {
-    const comparison = compareVendors(vendors, offers, 'location', RATE);
+    const comparison = compareVendors(vendors, offers, 'location', RATE, 'de-DE');
     expect(comparison.columns.map((c) => c.vendor.id)).toEqual(['Saal Nord', 'Saal Süd']);
     expect(comparison.withoutOffer.map((v) => v.id)).toEqual(['Saal West']);
     expect(comparison.labels).toEqual(['kapazitat', 'Parkplätze', 'Preis pro Tisch']);
@@ -214,7 +214,7 @@ describe('Dienstleister', () => {
   });
 
   it('zeigt ohne Kurs keine umgerechneten Preise', () => {
-    expect(compareVendors(vendors, offers, 'location', undefined).columns[0]!.price).toBeNull();
+    expect(compareVendors(vendors, offers, 'location', undefined, 'de-DE').columns[0]!.price).toBeNull();
   });
 
   it('schlägt vorhandene Vergleichswerte vor', () => {

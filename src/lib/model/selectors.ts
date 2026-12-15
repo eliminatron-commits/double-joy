@@ -342,10 +342,12 @@ export function compareVendors(
   offers: readonly OfferRecord[],
   categoryId: string | undefined,
   rate: number | undefined,
+  locale: string,
 ): Comparison {
-  const inCategory = vendors
-    .filter((vendor) => (vendor.categoryId ?? undefined) === categoryId && vendor.status !== 'cancelled')
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const inCategory = sortVendors(
+    vendors.filter((vendor) => (vendor.categoryId ?? undefined) === categoryId && vendor.status !== 'cancelled'),
+    locale,
+  );
   const labels: string[] = [];
   const keys: string[] = [];
   const perVendor = inCategory.map((vendor) => ({ vendor, offers: offersOf(vendor.id, offers) }));
@@ -464,6 +466,12 @@ export function filterGuests(guests: readonly GuestRecord[], filter: GuestFilter
 }
 
 /** Nach Namen in der Sortierung der Sprache. */
+/** Dienstleister nach Namen – eine Ordnung für Liste und Vergleich. */
+export function sortVendors(vendors: readonly VendorRecord[], locale: string): VendorRecord[] {
+  const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
+  return [...vendors].sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id));
+}
+
 export function sortGuests(guests: readonly GuestRecord[], locale: string): GuestRecord[] {
   const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
   return [...guests].sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id));

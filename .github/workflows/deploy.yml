@@ -45,7 +45,8 @@ jobs:
           VITE_SYNC_URL: ${{ vars.SYNC_URL }}
       - name: Build prüfen
         run: node scripts/check-build.mjs
-      # Das Paket für Pages entsteht vor Playwright: Die Tests bauen eigene Stände und ändern dist/ nicht.
+      # Das Paket für Pages entsteht vor Playwright: Die Tests bauen eigene Stände (mit lokalem
+      # Sync-Server) und ändern dist/ nicht.
       - name: Paket für Pages
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5

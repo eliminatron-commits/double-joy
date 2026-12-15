@@ -41,11 +41,6 @@
   const labels = $derived(knownOfferLabels(store.list('offer')));
   const canSave = $derived(title.trim() !== '' && price !== null);
 
-  // Das Textfeld kennt kein maxlength; die Grenze gilt hier.
-  $effect(() => {
-    if (note.length > MAX_LENGTH.note) note = note.slice(0, MAX_LENGTH.note);
-  });
-
   function addRow(): void {
     if (rows.length >= MAX_LENGTH.offerValues) return;
     rows.push({ key: nextKey++, label: '', value: '' });

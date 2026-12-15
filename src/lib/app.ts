@@ -5,6 +5,7 @@ import { store } from './db/store.svelte';
 import { applyLocale, detectLocale, type Locale } from './i18n/index.svelte';
 import { initUpdates } from './pwa/update.svelte';
 import { startRates } from './rates/rates.svelte';
+import { sync } from './sync/engine.svelte';
 
 export async function start(): Promise<void> {
   // Die Sprache des Geräts gilt, bis der Speicher die gewählte Sprache liefert.
@@ -16,6 +17,8 @@ export async function start(): Promise<void> {
   watchKeyboard();
   startClock();
   startRates();
+  // Ein Fehler beim Start des Abgleichs darf die App nicht aufhalten; sie arbeitet lokal weiter.
+  if (store.ready) void sync.start().catch(() => undefined);
   // In der installierten App gewährt iOS dauerhaften Speicher ohne Rückfrage.
   void navigator.storage?.persist?.().catch(() => false);
 }

@@ -35,11 +35,6 @@
   ]);
   const canSave = $derived(guestId !== '' && amount !== null && amount > 0);
 
-  // Das Textfeld kennt kein maxlength; die Grenze gilt hier.
-  $effect(() => {
-    if (note.length > MAX_LENGTH.note) note = note.slice(0, MAX_LENGTH.note);
-  });
-
   async function save(): Promise<void> {
     if (!canSave || amount === null) return;
     const data = { guestId, amount, currency, note };

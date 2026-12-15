@@ -40,7 +40,7 @@ describe('Sicherung', () => {
   it('enthält jeden Datensatztyp, Löschmarken, Schema-Version und Datum – aber keine Gerätewerte', async () => {
     const store = await openStore();
     await fill(store);
-    await store.setMeta('pairing', { code: 'GEHEIMER-CODE-0000', roomId: 'a'.repeat(64) });
+    await store.setMeta('pairing', { code: 'GEHEIMER-CODE-0000' });
     await store.setMeta('cursor', 99);
     const backup = createBackup(store.everything());
 

@@ -1,0 +1,602 @@
+// Der Abgleich gegen einen Server im Arbeitsspeicher: mehrere Geräte, Ausfälle, falsche Uhren.
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Store } from '../../src/lib/db/store.svelte';
+import { templateTaskId } from '../../src/lib/model/ids';
+import { MAX_LENGTH, type AnyRecord, type GuestRecord } from '../../src/lib/model/types';
+import { MAX_RECORD_CHARS } from '../../src/lib/sync/client';
+import { generateCode } from '../../src/lib/sync/code';
+import { blindId, derivePairing, open, seal, type Pairing } from '../../src/lib/sync/crypto';
+import { MOVED_ID, pushMovedMarker, runPass, type PassContext } from '../../src/lib/sync/pass';
+import { FakeServer } from './helpers/fake-server';
+
+const T0 = Date.UTC(2027, 0, 1);
+const HOUR = 3600 * 1000;
+let run = 0;
+
+interface Device {
+  name: string;
+  store: Store;
+  ctx: PassContext;
+  /** Abweichung der Geräteuhr von der wahren Zeit. */
+  skew: number;
+}
+
+let server: FakeServer;
+let pairing: Pairing;
+let trueTime = T0;
+
+/** Stellt die Uhr so, wie dieses Gerät sie sieht. */
+function at(device: Device): void {
+  vi.setSystemTime(trueTime + device.skew);
+}
+
+function tick(ms = 1000): void {
+  trueTime += ms;
+}
+
+async function device(name: string, options: { skew?: number; schemaVersion?: number } = {}): Promise<Device> {
+  const store = new Store();
+  const schemaVersion = options.schemaVersion ?? 1;
+  await store.init({ dbName: `sync-${run}-${name}`, schemaVersion });
+  return {
+    name,
+    store,
+    skew: options.skew ?? 0,
+    ctx: { store, server, pairing, schemaVersion, sids: new Map() },
+  };
+}
+
+/** Startet das Gerät neu: Alles kommt aus der Datenbank, nichts aus dem Arbeitsspeicher. */
+async function restart(dev: Device): Promise<void> {
+  dev.store.close();
+  const store = new Store();
+  await store.init({ dbName: `sync-${run}-${dev.name}`, schemaVersion: dev.ctx.schemaVersion });
+  dev.store = store;
+  dev.ctx = { ...dev.ctx, store, sids: new Map() };
+}
+
+async function pass(dev: Device) {
+  at(dev);
+  return runPass(dev.ctx);
+}
+
+/** Gleicht reihum ab, bis sich nichts mehr bewegt. */
+async function settle(devices: Device[]): Promise<void> {
+  for (let round = 0; round < 12; round += 1) {
+    let moved = 0;
+    for (const dev of devices) {
+      tick();
+      const outcome = await pass(dev);
+      moved += outcome.pushed + outcome.pulled;
+    }
+    if (round > 0 && devices.every((dev) => dev.store.pendingCount === 0)) {
+      // Eine Runde ohne neue Sendungen: Jedes Gerät hat alles gesehen.
+      if (moved === 0 || devices.every((dev) => dev.store.meta.cursor === serverHead())) return;
+    }
+  }
+}
+
+function serverHead(): number {
+  let head = 0;
+  for (const row of server.rooms.get(pairing.roomId)?.values() ?? []) head = Math.max(head, row.seq);
+  return head;
+}
+
+function snapshot(dev: Device): AnyRecord[] {
+  return dev.store.everything().sort((a, b) => a.id.localeCompare(b.id));
+}
+
+const guest = (name: string) =>
+  ({ name, side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false }) as const;
+
+async function decryptServer(): Promise<AnyRecord[]> {
+  const out: AnyRecord[] = [];
+  for (const [sid, row] of server.rooms.get(pairing.roomId) ?? []) {
+    out.push((await open(pairing, sid, row.updatedAt, row.data)).r);
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+beforeEach(async () => {
+  run += 1;
+  trueTime = T0;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(T0);
+  server = new FakeServer();
+  server.now = () => trueTime;
+  pairing = await derivePairing(generateCode());
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Zwei Geräte', () => {
+  it('gleichen in beide Richtungen ab', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    const one = await a.store.create('guest', guest('Gast Eins'));
+    await pass(a);
+    await pass(b);
+    expect(b.store.get('guest', one.id)).toEqual(one);
+
+    tick();
+    at(b);
+    await b.store.update('guest', one.id, { status: 'yes', companions: 2 });
+    const two = await b.store.create('guest', guest('Mẫu Ắng'));
+    await pass(b);
+    await pass(a);
+    expect(a.store.get('guest', one.id)).toMatchObject({ status: 'yes', companions: 2 });
+    expect(a.store.get('guest', two.id)).toEqual(two);
+    expect(snapshot(a)).toEqual(snapshot(b));
+    expect(a.store.pendingCount + b.store.pendingCount).toBe(0);
+  });
+
+  it('gleichen Löschungen ab und holen Gelöschtes nicht zurück', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    const one = await a.store.create('guest', guest('Gast Eins'));
+    await settle([a, b]);
+    tick();
+    at(b);
+    await b.store.remove(one.id);
+    await settle([a, b]);
+    expect(a.store.list('guest')).toEqual([]);
+    expect(a.store.peek(one.id)).toEqual({ id: one.id, type: 'guest', updatedAt: b.store.peek(one.id)!.updatedAt, deleted: true });
+  });
+
+  it('holen nach einer Offline-Phase nach', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('guest', guest('Gast Eins'));
+    await settle([a, b]);
+
+    server.fault = () => 'before';
+    tick();
+    at(a);
+    await a.store.create('guest', guest('Gast Zwei'));
+    await a.store.create('task', { title: 'Saal Süd anfragen', assignee: 'both', done: false, note: '' });
+    await expect(pass(a)).rejects.toThrow();
+    expect(a.store.pendingCount).toBe(2);
+    expect(b.store.list('guest')).toHaveLength(1);
+
+    server.fault = () => 'none';
+    await settle([a, b]);
+    expect(b.store.list('guest')).toHaveLength(2);
+    expect(b.store.list('task')).toHaveLength(1);
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+
+  it('enden bei gleichzeitiger Änderung desselben Datensatzes im selben Stand: die letzte Änderung gewinnt', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    const one = await a.store.create('guest', guest('Gast Eins'));
+    await settle([a, b]);
+
+    tick();
+    at(a);
+    await a.store.update('guest', one.id, { note: 'von A, früher' });
+    tick();
+    at(b);
+    await b.store.update('guest', one.id, { note: 'von B, später' });
+    // B sendet zuerst, A danach: Trotzdem gewinnt die spätere Änderung.
+    await pass(b);
+    await pass(a);
+    await settle([a, b]);
+    expect(a.store.get('guest', one.id)?.note).toBe('von B, später');
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+
+  it('laufen auch bei exakt gleichem Zeitstempel zusammen', async () => {
+    for (const first of ['a', 'b'] as const) {
+      const a = await device(`a-${first}`);
+      const b = await device(`b-${first}`);
+      at(a);
+      const one = await a.store.create('guest', guest('Gast Eins'));
+      await settle([a, b]);
+      tick();
+      at(a);
+      await a.store.update('guest', one.id, { note: 'A' });
+      at(b);
+      await b.store.update('guest', one.id, { note: 'B' });
+      expect(a.store.peek(one.id)!.updatedAt).toBe(b.store.peek(one.id)!.updatedAt);
+      const order = first === 'a' ? [a, b] : [b, a];
+      await settle(order);
+      expect(snapshot(a)).toEqual(snapshot(b));
+      expect(a.store.pendingCount + b.store.pendingCount).toBe(0);
+    }
+  });
+
+  it('kommen zur Ruhe: ein weiterer Durchgang sendet und ändert nichts', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    for (let i = 0; i < 5; i += 1) await a.store.create('guest', guest(`Gast ${i}`));
+    await settle([a, b]);
+    const head = serverHead();
+    const before = snapshot(a);
+    for (let i = 0; i < 3; i += 1) {
+      tick();
+      expect(await pass(a)).toMatchObject({ pushed: 0, pulled: 0, state: 'ok' });
+      expect(await pass(b)).toMatchObject({ pushed: 0, pulled: 0, state: 'ok' });
+    }
+    expect(serverHead()).toBe(head);
+    expect(snapshot(a)).toEqual(before);
+  });
+});
+
+describe('Uhren', () => {
+  it('eine Uhr, die Tage vorgeht, wird abgelehnt, auf Serverzeit gestempelt und gemeldet', async () => {
+    const a = await device('a', { skew: 3 * 24 * HOUR });
+    const b = await device('b');
+    at(a);
+    const one = await a.store.create('guest', guest('Gast Eins'));
+    expect(one.updatedAt).toBeGreaterThan(trueTime + 24 * HOUR);
+    const outcome = await pass(a);
+    expect(outcome.clockRejected).toBe(true);
+    expect(a.store.pendingCount).toBe(0);
+    expect(a.store.peek(one.id)!.updatedAt).toBe(trueTime);
+    await settle([a, b]);
+    expect(b.store.get('guest', one.id)?.name).toBe('Gast Eins');
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+
+  it('eine Uhr, die Stunden nachgeht, verliert keine Änderung, die nach dem Abruf geschieht', async () => {
+    const a = await device('a');
+    const b = await device('b', { skew: -5 * HOUR });
+    at(a);
+    const one = await a.store.create('guest', guest('Gast Eins'));
+    await settle([a, b]);
+    tick();
+    at(b);
+    // B ändert später, aber mit einer Uhr, die fünf Stunden nachgeht.
+    await b.store.update('guest', one.id, { note: 'spätere Änderung von B' });
+    await settle([a, b]);
+    expect(a.store.get('guest', one.id)?.note).toBe('spätere Änderung von B');
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+});
+
+describe('Seiten, Abbrüche, Neustart', () => {
+  it('holt viele Datensätze seitenweise und merkt sich die Marke', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    server.pageSize = 7;
+    at(a);
+    for (let i = 0; i < 40; i += 1) await a.store.create('guest', guest(`Gast ${i}`));
+    await pass(a);
+    const pullsBefore = server.pulls;
+    await pass(b);
+    expect(server.pulls - pullsBefore).toBeGreaterThanOrEqual(6);
+    expect(b.store.list('guest')).toHaveLength(40);
+    expect(b.store.meta.cursor).toBe(40);
+  });
+
+  it('sendet mehr als 100 wartende Datensätze in mehreren Anfragen', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    for (let i = 0; i < 230; i += 1) await a.store.create('guest', guest(`Gast ${i}`));
+    await pass(a);
+    expect(server.pushes).toBe(3);
+    expect(a.store.pendingCount).toBe(0);
+    await pass(b);
+    expect(b.store.list('guest')).toHaveLength(230);
+  });
+
+  it('übersteht eine verlorene Antwort nach dem Senden ohne Verlust und ohne Doppelte', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('guest', guest('Gast Eins'));
+    server.fault = (kind) => (kind === 'push' ? 'after' : 'none');
+    await expect(pass(a)).rejects.toThrow();
+    expect(a.store.pendingCount).toBe(1);
+    server.fault = () => 'none';
+    await restart(a);
+    await settle([a, b]);
+    expect(server.rooms.get(pairing.roomId)!.size).toBe(1);
+    expect(b.store.list('guest')).toHaveLength(1);
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+
+  it('setzt nach einem Abbruch mitten im Abruf an der gespeicherten Marke fort', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    server.pageSize = 5;
+    at(a);
+    for (let i = 0; i < 20; i += 1) await a.store.create('guest', guest(`Gast ${i}`));
+    await pass(a);
+    let pulls = 0;
+    server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 3 ? 'before' : 'none');
+    await expect(pass(b)).rejects.toThrow();
+    expect(b.store.meta.cursor).toBe(10);
+    expect(b.store.list('guest')).toHaveLength(10);
+    server.fault = () => 'none';
+    await restart(b);
+    expect(b.store.meta.cursor).toBe(10);
+    await pass(b);
+    expect(b.store.list('guest')).toHaveLength(20);
+  });
+
+  it('lädt alles neu hoch, wenn der Server hinter die eigene Marke zurückgefallen ist', async () => {
+    const a = await device('a');
+    at(a);
+    for (let i = 0; i < 6; i += 1) await a.store.create('guest', guest(`Gast ${i}`));
+    await pass(a);
+    expect(a.store.meta.cursor).toBe(6);
+    server.rooms.clear();
+    tick();
+    await pass(a);
+    expect(server.rooms.get(pairing.roomId)!.size).toBe(6);
+    expect(a.store.pendingCount).toBe(0);
+    expect(await decryptServer()).toEqual(snapshot(a));
+  });
+});
+
+describe('Schema und Umschlag', () => {
+  it('hält an, wenn ein Datensatz aus einer neueren Schema-Version kommt, und übernimmt nichts von der Seite', async () => {
+    const a = await device('a');
+    const newer = await device('neu', { schemaVersion: 2 });
+    at(a);
+    await a.store.create('guest', guest('Gast Eins'));
+    await pass(a);
+    at(newer);
+    await pass(newer);
+    await newer.store.create('guest', guest('Gast aus der neuen App'));
+    await pass(newer);
+
+    const cursor = a.store.meta.cursor;
+    tick();
+    at(a);
+    await a.store.create('guest', guest('Gast Drei'));
+    const outcome = await pass(a);
+    expect(outcome.state).toBe('needsUpdate');
+    expect(a.store.meta.cursor).toBe(cursor);
+    expect(a.store.list('guest').map((entry) => entry.name).sort()).toEqual(['Gast Drei', 'Gast Eins']);
+  });
+
+  it('behandelt eine unbekannte Umschlag-Fassung wie eine neuere Schema-Version', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    const one = await a.store.create('guest', guest('Gast Eins'));
+    await pass(a);
+    const room = server.rooms.get(pairing.roomId)!;
+    const sid = await blindId(pairing.keys, one.id);
+    const raw = Buffer.from(room.get(sid)!.data, 'base64');
+    raw[0] = 2;
+    room.get(sid)!.data = raw.toString('base64');
+    expect((await pass(b)).state).toBe('needsUpdate');
+    expect(b.store.list('guest')).toEqual([]);
+    expect(b.store.meta.cursor ?? 0).toBe(0);
+  });
+
+  it('ersetzt eine unbrauchbare Zeile auf dem Server durch die eigene Kopie', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    const one = await a.store.create('guest', guest('Gast Eins'));
+    await settle([a, b]);
+    // Jemand, der nur die Raum-Kennung kennt, überschreibt die Zeile mit Müll.
+    const sid = await blindId(pairing.keys, one.id);
+    const room = server.rooms.get(pairing.roomId)!;
+    const junk = Buffer.concat([Buffer.from([1]), Buffer.from('Müll'.repeat(20))]).toString('base64');
+    room.set(sid, { seq: serverHead() + 1, updatedAt: trueTime + HOUR, data: junk });
+    await settle([a, b]);
+    expect(a.store.get('guest', one.id)?.name).toBe('Gast Eins');
+    expect(b.store.get('guest', one.id)?.name).toBe('Gast Eins');
+    expect(await decryptServer()).toEqual(snapshot(a));
+  });
+
+  it('stellt den neueren Stand wieder her, wenn der Server eine alte Fassung erneut ausliefert', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    const one = await a.store.create('guest', guest('Gast Eins'));
+    await settle([a, b]);
+    const sid = await blindId(pairing.keys, one.id);
+    const room = server.rooms.get(pairing.roomId)!;
+    const old = { ...room.get(sid)! };
+    tick();
+    at(a);
+    await a.store.update('guest', one.id, { note: 'neuerer Stand' });
+    await settle([a, b]);
+    // Die alte, gültig verschlüsselte Zeile wird unter neuer Marke wieder eingespielt.
+    room.set(sid, { ...old, seq: serverHead() + 1 });
+    await settle([a, b]);
+    expect(a.store.get('guest', one.id)?.note).toBe('neuerer Stand');
+    expect(b.store.get('guest', one.id)?.note).toBe('neuerer Stand');
+    expect(await decryptServer()).toEqual(snapshot(a));
+  });
+
+  it('übernimmt keinen Datensatz, der die Prüfung nicht besteht', async () => {
+    const a = await device('a');
+    const broken = { id: 'x-1', type: 'guest', updatedAt: trueTime, deleted: false, name: 42 } as unknown as AnyRecord;
+    const sid = await blindId(pairing.keys, broken.id);
+    await server.push(pairing.roomId, [{ id: sid, updatedAt: broken.updatedAt, data: await seal(pairing, sid, { v: 1, r: broken }) }]);
+    const outcome = await pass(a);
+    expect(outcome.state).toBe('ok');
+    expect(a.store.everything()).toEqual([]);
+    expect(a.store.meta.cursor).toBe(1);
+  });
+
+  it('meldet den Umzug des anderen Geräts', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('guest', guest('Gast Eins'));
+    await settle([a, b]);
+    tick();
+    await pushMovedMarker({ server, pairing, schemaVersion: 1, sids: new Map() }, trueTime);
+    const outcome = await pass(b);
+    expect(outcome.state).toBe('moved');
+    expect(b.store.peek(MOVED_ID)).toBeUndefined();
+    expect(b.store.list('guest')).toHaveLength(1);
+  });
+});
+
+describe('Größe', () => {
+  it('lässt einen zu großen Datensatz stehen, meldet ihn und sendet den Rest', async () => {
+    const a = await device('a');
+    at(a);
+    const big = await a.store.create('guest', { ...guest('Gast Groß'), note: 'x'.repeat(MAX_RECORD_CHARS) });
+    const small = await a.store.create('guest', guest('Gast Klein'));
+    const outcome = await pass(a);
+    expect([...outcome.tooLarge]).toEqual([big.id]);
+    expect(a.store.isPending(big.id)).toBe(true);
+    expect(a.store.isPending(small.id)).toBe(false);
+    expect(server.rooms.get(pairing.roomId)!.size).toBe(1);
+  });
+
+  it('bleibt mit jedem Datensatz in den Längengrenzen der Eingabefelder unter der Servergrenze', async () => {
+    // Schlimmster Fall: jedes Zeichen belegt in UTF-8 drei Bytes (z. B. „ễ“ als ein Zeichen).
+    const fill = (length: number): string => 'ễ'.repeat(length);
+    const base = { updatedAt: trueTime, deleted: false };
+    const worst: AnyRecord[] = [
+      { ...base, id: crypto.randomUUID(), type: 'guest', name: fill(MAX_LENGTH.name), side: 'groom', household: fill(MAX_LENGTH.name), status: 'open', companions: 20, note: fill(MAX_LENGTH.note), fromGermany: true, arrival: '2028-01-01', departure: '2028-01-31', lodging: fill(MAX_LENGTH.short) },
+      { ...base, id: crypto.randomUUID(), type: 'task', title: fill(MAX_LENGTH.title), assignee: 'both', done: false, note: fill(MAX_LENGTH.note), categoryId: crypto.randomUUID(), due: { date: '2028-01-01' } },
+      { ...base, id: crypto.randomUUID(), type: 'budgetItem', title: fill(MAX_LENGTH.title), plan: Number.MAX_SAFE_INTEGER, currency: 'VND', note: fill(MAX_LENGTH.note), categoryId: crypto.randomUUID(), vendorId: crypto.randomUUID() },
+      { ...base, id: crypto.randomUUID(), type: 'vendor', name: fill(MAX_LENGTH.name), status: 'requested', categoryId: crypto.randomUUID(), rating: 5, phone: fill(MAX_LENGTH.short), zalo: fill(MAX_LENGTH.short), email: fill(MAX_LENGTH.short), address: fill(MAX_LENGTH.short), mapUrl: fill(MAX_LENGTH.note), notes: fill(MAX_LENGTH.note) },
+      { ...base, id: crypto.randomUUID(), type: 'offer', vendorId: crypto.randomUUID(), title: fill(MAX_LENGTH.title), price: Number.MAX_SAFE_INTEGER, currency: 'VND', note: fill(MAX_LENGTH.note), values: Array.from({ length: MAX_LENGTH.offerValues }, () => ({ label: fill(MAX_LENGTH.name), value: fill(MAX_LENGTH.short) })) },
+      { ...base, id: crypto.randomUUID(), type: 'gift', guestId: crypto.randomUUID(), amount: Number.MAX_SAFE_INTEGER, currency: 'VND', note: fill(MAX_LENGTH.note) },
+    ] as unknown as AnyRecord[];
+    for (const record of worst) {
+      const data = await seal(pairing, await blindId(pairing.keys, record.id), { v: 1, r: record });
+      expect(data.length, record.type).toBeLessThanOrEqual(MAX_RECORD_CHARS);
+    }
+  });
+});
+
+describe('Vorlage und Kopplung mit vorhandenen Daten', () => {
+  it('Vorlagen-Einträge verlieren gegen jede echte Änderung, auch wenn sie später geladen werden', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    const entry = { id: templateTaskId('venue'), type: 'task' as const, data: { title: '', tpl: 'venue', assignee: 'both', done: false, note: '', due: { offsetDays: -300 } } };
+    at(a);
+    await a.store.createIfAbsent([entry]);
+    await pass(a);
+    await pass(b);
+    tick();
+    at(b);
+    await b.store.update('task', entry.id, { done: true, note: 'erledigt von B' });
+    await pass(b);
+    // Ein drittes Gerät lädt die Vorlage erst jetzt und koppelt dann.
+    const c = await device('c');
+    tick(HOUR);
+    at(c);
+    await c.store.createIfAbsent([entry]);
+    await c.store.enqueueAll();
+    await settle([a, b, c]);
+    for (const dev of [a, b, c]) {
+      expect(dev.store.get('task', entry.id)).toMatchObject({ done: true, note: 'erledigt von B' });
+    }
+  });
+
+  it('führt beim Koppeln die Bestände beider Geräte zusammen', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('guest', guest('Gast von A'));
+    tick();
+    at(b);
+    await b.store.create('guest', guest('Gast von B'));
+    await a.store.enqueueAll();
+    await b.store.enqueueAll();
+    await settle([a, b]);
+    expect(a.store.list('guest').map((entry) => entry.name).sort()).toEqual(['Gast von A', 'Gast von B']);
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+});
+
+describe('Kein Klartext auf dem Server', () => {
+  it('speichert weder Inhalte noch Typnamen noch feste Kennungen lesbar', async () => {
+    const a = await device('a');
+    at(a);
+    await a.store.create('guest', { ...guest('Mẫu Nguyễn Ắng'), household: 'Haushalt Süd', note: 'Geheime Notiz' });
+    await a.store.create('wedding', { date: '2028-03-04' }, 'setting:wedding');
+    await a.store.create('profile', { name: 'Profil Eins' }, 'profile:a');
+    await a.store.createIfAbsent([{ id: templateTaskId('venue'), type: 'task', data: { title: '', tpl: 'venue', assignee: 'both', done: false, note: '' } }]);
+    await pass(a);
+    const rows = [...server.rooms.get(pairing.roomId)!.entries()];
+    expect(rows).toHaveLength(4);
+    const haystack = rows
+      .map(([sid, row]) => `${sid} ${row.data} ${Buffer.from(row.data, 'base64').toString('latin1')} ${Buffer.from(row.data, 'base64').toString('utf8')}`)
+      .join('\n');
+    for (const secret of ['guest', 'wedding', 'profile', 'task', 'setting:', 'tpl:', 'venue', 'Nguy', 'Haushalt', 'Geheime', '2028-03-04', 'Profil Eins', 'updatedAt', 'deleted']) {
+      expect(haystack, secret).not.toContain(secret);
+    }
+    // Gegenprobe: Dieselbe Suche findet die Texte im entschlüsselten Bestand.
+    expect(JSON.stringify(await decryptServer())).toContain('Geheime Notiz');
+  });
+});
+
+describe('Zufällige Abläufe laufen immer zusammen', () => {
+  /** Fester Startwert, damit ein Fehlschlag wiederholbar ist. */
+  function random(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    it(`Startwert ${seed}`, async () => {
+      const next = random(seed);
+      const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
+      const devices = [
+        await device('a'),
+        await device('b', { skew: Math.round((next() - 0.5) * 6 * HOUR) }),
+        await device('c', { skew: Math.round((next() - 0.5) * 20 * 60 * 1000) }),
+      ];
+      server.pageSize = 2 + Math.floor(next() * 9);
+      const ids: string[] = [];
+
+      for (let step = 0; step < 160; step += 1) {
+        // Meist vergeht Zeit; manchmal geschehen zwei Dinge in derselben Millisekunde.
+        if (next() < 0.8) tick(1 + Math.floor(next() * 5000));
+        const dev = pick(devices);
+        at(dev);
+        const roll = next();
+        if (roll < 0.22 || ids.length === 0) {
+          ids.push((await dev.store.create('guest', guest(`Gast ${step}`))).id);
+        } else if (roll < 0.5) {
+          await dev.store.update('guest', pick(ids), { note: `Schritt ${step} von ${dev.name}`, companions: step % 5 });
+        } else if (roll < 0.58) {
+          await dev.store.remove(pick(ids));
+        } else if (roll < 0.62) {
+          // Feste Kennung von mehreren Geräten: Einzelstück.
+          await dev.store.create('wedding', { date: `2028-0${1 + (step % 9)}-15` }, 'setting:wedding');
+        } else if (roll < 0.66) {
+          await restart(dev);
+        } else if (roll < 0.7) {
+          dev.skew += Math.round((next() - 0.5) * 2 * HOUR);
+        } else {
+          // Abgleich, manchmal mit Ausfall vor oder nach der Verarbeitung.
+          const failAt = next() < 0.3 ? 1 + Math.floor(next() * 4) : 0;
+          const mode = next() < 0.5 ? 'before' : 'after';
+          let calls = 0;
+          server.fault = () => ((calls += 1) === failAt ? mode : 'none');
+          await pass(dev).catch(() => undefined);
+          server.fault = () => 'none';
+        }
+      }
+
+      server.fault = () => 'none';
+      await settle(devices);
+      const [first, ...others] = devices.map(snapshot);
+      for (const other of others) expect(other).toEqual(first);
+      for (const dev of devices) expect(dev.store.pendingCount, dev.name).toBe(0);
+      expect(await decryptServer()).toEqual(first);
+    });
+  }
+});

@@ -40,8 +40,10 @@ export interface MetaValues {
   schemaVersion: number;
   locale: Locale;
   myProfile: ProfileKey;
-  pairing: { code: string; roomId: string };
-  keys: { enc: CryptoKey; id: CryptoKey };
+  /** Der Paar-Code (zum erneuten Anzeigen); Raum und Schlüssel werden beim Start daraus abgeleitet. */
+  pairing: { code: string };
+  /** Das andere Gerät ist in einen neuen Raum umgezogen; der Abgleich ruht bis zum neuen Code. */
+  moved: boolean;
   /** Marke, bis zu der Änderungen vom Server geholt sind. */
   cursor: number;
   rate: CachedRate;

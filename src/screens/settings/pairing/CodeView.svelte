@@ -1,0 +1,71 @@
+<script lang="ts">
+  // Zeigt den Paar-Code als QR-Code und als Text. Der QR-Baustein wird erst hier nachgeladen.
+  import { t } from '../../../lib/i18n/index.svelte';
+  import { formatCode } from '../../../lib/sync/code';
+  import Button from '../../../lib/ui/Button.svelte';
+
+  interface Props {
+    code: string;
+  }
+
+  let { code }: Props = $props();
+  let copied = $state(false);
+
+  const qr = $derived(import('../../../lib/sync/qr').then((module) => module.qrSvg(code)));
+
+  async function copy(): Promise<void> {
+    await navigator.clipboard.writeText(formatCode(code));
+    copied = true;
+  }
+</script>
+
+<div class="code-view">
+  {#await qr then svg}
+    <!-- Das SVG stammt aus dem eigenen QR-Baustein und enthält nur Rechtecke. -->
+    <div class="qr" role="img" aria-label={t('sync.code.qrLabel')}>{@html svg}</div>
+  {/await}
+  <p class="code" data-testid="pair-code">{formatCode(code)}</p>
+  <Button onclick={() => void copy()}>{copied ? t('sync.code.copied') : t('sync.code.copy')}</Button>
+  <p class="hint">{t('sync.code.scanHint')}</p>
+  <p class="hint">{t('sync.code.secretHint')}</p>
+</div>
+
+<style>
+  .code-view {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+  }
+
+  .qr {
+    width: min(260px, 70vw);
+    aspect-ratio: 1;
+    padding: 8px;
+    background: #fff;
+    border: 1px solid var(--c-line);
+    border-radius: var(--radius-small);
+  }
+
+  .qr :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .code {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    user-select: all;
+    -webkit-user-select: all;
+  }
+
+  .hint {
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
+  }
+</style>

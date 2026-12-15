@@ -7,7 +7,7 @@
   import CategoryField from '../../lib/ui/CategoryField.svelte';
   import { confirmDelete } from '../../lib/ui/confirm';
   import Sheet from '../../lib/ui/Sheet.svelte';
-  import Field from '../../lib/ui/Field.svelte';
+  import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
 
   interface Props {
@@ -29,7 +29,6 @@
   // svelte-ignore state_referenced_locally
   let note = $state(item?.note ?? '');
   let saving = false;
-  const noteId = $props.id();
 
   const valid = $derived(title.trim() !== '' && plan !== null);
 
@@ -71,17 +70,8 @@
   <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} />
   <AmountField label={t('budget.item.plan')} bind:amount={plan} bind:currency />
   <CategoryField bind:value={categoryId} />
-  <!-- Eigenes Feld statt TextArea, damit der Browser die Länge begrenzt, statt Text beim Speichern zu kappen. -->
-  <Field label={t('common.note')} for={noteId}>
-    <textarea class="control" id={noteId} rows="3" maxlength={MAX_LENGTH.note} bind:value={note}></textarea>
-  </Field>
+  <TextArea label={t('common.note')} bind:value={note} />
   {#if item}
     <Button variant="danger" block onclick={() => void remove()}>{t('common.delete')}</Button>
   {/if}
 </Sheet>
-
-<style>
-  textarea {
-    resize: vertical;
-  }
-</style>

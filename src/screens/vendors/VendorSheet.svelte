@@ -41,12 +41,6 @@
     })),
   );
 
-  // Das Textfeld kennt kein maxlength; die Grenze gilt hier.
-  $effect(() => {
-    if (address.length > MAX_LENGTH.short) address = address.slice(0, MAX_LENGTH.short);
-    if (notes.length > MAX_LENGTH.note) notes = notes.slice(0, MAX_LENGTH.note);
-  });
-
   async function save(): Promise<void> {
     if (!canSave) return;
     // type=url prüft unter iOS nichts: Ohne Schema würde mapLink den Link verwerfen, also ergänzen wir es.
@@ -116,7 +110,7 @@
     maxlength={MAX_LENGTH.short}
   />
   <TextField label={t('vendors.email')} type="email" bind:value={email} maxlength={MAX_LENGTH.short} />
-  <TextArea label={t('vendors.address')} rows={2} bind:value={address} />
+  <TextArea label={t('vendors.address')} rows={2} maxlength={MAX_LENGTH.short} bind:value={address} />
   <TextField
     label={t('vendors.mapUrl')}
     type="url"

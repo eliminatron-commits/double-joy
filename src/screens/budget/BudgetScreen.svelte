@@ -14,6 +14,7 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
+  import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
   import ItemSheet from './ItemSheet.svelte';
 
   const summary = $derived(
@@ -54,6 +55,7 @@
     <EmptyState title={t('budget.emptyTitle')} text={t('budget.emptyText')}>
       <Button variant="primary" onclick={() => (creating = true)}>{t('common.add')}</Button>
     </EmptyState>
+    <TemplateOffer />
   {:else}
     <div class="card" role="group" aria-label={t('budget.summary')}>
       <div class="total">

@@ -53,6 +53,8 @@ async function openSettings(page: Page): Promise<void> {
 }
 
 const hint = (page: Page) => page.getByRole('button', { name: 'Aktualisieren' });
+/** Bis der Hinweis erscheint, lädt der neue Service Worker den ganzen Precache – unter Last dauert das. */
+const INSTALL_TIMEOUT = 20_000;
 
 test('zweiter Deploy: Hinweis erscheint, Tippen aktualisiert genau einmal, Versionszeile zeigt den neuen Stand', async ({ page }) => {
   await openControlled(page);
@@ -67,7 +69,7 @@ test('zweiter Deploy: Hinweis erscheint, Tippen aktualisiert genau einmal, Versi
   await control('/__root?to=b'); // neuer Deploy
   await page.getByRole('button', { name: 'Nach Updates suchen' }).tap();
   await expect(page.getByTestId('update-result')).toHaveText('Neue Version gefunden.');
-  await expect(hint(page)).toBeVisible();
+  await expect(hint(page)).toBeVisible({ timeout: INSTALL_TIMEOUT });
   // Kein automatisches Neuladen: Es läuft weiter der alte Stand.
   await expect(page.getByTestId('version-line')).toContainText('aaaaaaa');
 
@@ -89,7 +91,7 @@ test('Rückkehr in die App findet die neue Version', async ({ page }) => {
   await control('/__root?to=b');
   // iOS holt die App aus dem Hintergrund zurück, ohne neu zu laden: Die Suche hängt an visibilitychange.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(hint(page)).toBeVisible();
+  await expect(hint(page)).toBeVisible({ timeout: INSTALL_TIMEOUT });
   await expect(page.getByText('Neue Version')).toBeVisible();
 });
 
@@ -118,8 +120,8 @@ test('zwei offene Fenster übernehmen die neue Version gemeinsam', async ({ page
   await control('/__root?to=b');
   await openSettings(page);
   await page.getByRole('button', { name: 'Nach Updates suchen' }).tap();
-  await expect(hint(page)).toBeVisible();
-  await expect(hint(second)).toBeVisible();
+  await expect(hint(page)).toBeVisible({ timeout: INSTALL_TIMEOUT });
+  await expect(hint(second)).toBeVisible({ timeout: INSTALL_TIMEOUT });
 
   await hint(page).tap();
   for (const window of [page, second]) {

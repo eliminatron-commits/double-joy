@@ -158,73 +158,73 @@
       "id": "P3-A1",
       "phase": 3,
       "text": "Worker-Tests gegen die lokale D1 grün.",
-      "check": "npm test (worker/test)",
-      "status": "offen",
-      "evidence": ""
+      "check": "npm test (worker/test/sync.test.ts)",
+      "status": "erfuellt",
+      "evidence": "npm test: worker/test 31/31 in workerd gegen lokale D1 (Marke je Raum, stale, Seiten, Herkunft, 400/404/413/429, Zeilenzählung); sechs absichtliche Fehler wurden je von einem Test gefangen (15.12.2026)"
     },
     {
       "id": "P3-A2",
       "phase": 3,
       "text": "Zwei Browser-Kontexte gleichen in beide Richtungen ab.",
       "check": "e2e/sync.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/sync.spec.ts in WebKit gegen wrangler dev: Änderungen A→B und B→A, auch ohne Zutun nach Rückkehr in die App (13/13, 15.12.2026)"
     },
     {
       "id": "P3-A3",
       "phase": 3,
       "text": "Abgleich holt nach einer Offline-Phase nach.",
       "check": "e2e/sync.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/sync.spec.ts: Offline-Phase mit Nachholen; tests/unit/sync-pass.test.ts: Ausfall vor und nach der Verarbeitung, Neustart, Seitenabbruch"
     },
     {
       "id": "P3-A4",
       "phase": 3,
       "text": "Gleichzeitige Änderung desselben Datensatzes endet auf beiden Geräten im selben Stand (letzte Änderung gewinnt).",
-      "check": "e2e/sync.spec.ts und tests/unit/sync-engine.test.ts",
-      "status": "offen",
-      "evidence": ""
+      "check": "e2e/sync.spec.ts und tests/unit/sync-pass.test.ts",
+      "status": "erfuellt",
+      "evidence": "e2e/sync.spec.ts: gleichzeitige Änderung endet auf beiden Geräten gleich, die spätere gewinnt; tests/unit/sync-pass.test.ts: gleicher Zeitstempel, falsche Uhren, 12 Zufallsabläufe mit drei Geräten laufen zusammen"
     },
     {
       "id": "P3-A5",
       "phase": 3,
       "text": "Die D1 enthält keinen Klartext (Inhalte, Typnamen, feste Kennungen).",
-      "check": "worker/test/no-plaintext.test.ts",
-      "status": "offen",
-      "evidence": ""
+      "check": "e2e/sync.spec.ts (D1-Abfrage) und tests/unit/sync-pass.test.ts",
+      "status": "erfuellt",
+      "evidence": "e2e/sync.spec.ts liest alle Spalten der lokalen D1 (wrangler d1 execute) und findet weder Inhalte noch Typnamen noch feste Kennungen, auch nicht nach Base64-Dekodierung; Gegenprobe im Gerätespeicher findet sie"
     },
     {
       "id": "P3-A6",
       "phase": 3,
       "text": "Ein falscher Code liefert nichts; ein Tippfehler wird lokal erkannt.",
-      "check": "e2e/sync.spec.ts und tests/unit/code.test.ts",
-      "status": "offen",
-      "evidence": ""
+      "check": "e2e/sync.spec.ts und tests/unit/sync-code.test.ts",
+      "status": "erfuellt",
+      "evidence": "e2e/sync.spec.ts: Tippfehler wird ohne Anfrage gemeldet, unbekannter Code: „Unter diesem Code liegt nichts“; tests/unit/sync-code.test.ts: jede Einzelverwechslung und jeder Nachbartausch erkannt"
     },
     {
       "id": "P3-A7",
       "phase": 3,
       "text": "Kein Secret im Repo.",
       "check": "node scripts/check-secrets.mjs",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "node scripts/check-secrets.mjs: kein Fund in Arbeitsstand und Historie (15.12.2026); wrangler.jsonc enthält nur einen Platzhalter für die D1-Kennung"
     },
     {
       "id": "P3-A8",
       "phase": 3,
       "text": "Profile mit Anzeigenamen werden beim Koppeln gesetzt und abgeglichen.",
       "check": "e2e/sync.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/sync.spec.ts: beide Namen erscheinen auf beiden Geräten, jedes Gerät kennt sein Profil"
     },
     {
       "id": "P3-A9",
       "phase": 3,
       "text": "Sync-Status zeigt aktuell, ausstehend, offline.",
       "check": "e2e/sync.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/sync.spec.ts: aktuell → ausstehend/offline → aktuell; tests/component/sync-engine.test.ts: alle Zustände, Wartezeiten, Update nötig, Umzug"
     },
     {
       "id": "P3-A10",
@@ -232,7 +232,7 @@
       "text": "Worker und Migrationen werden über den Workflow ausgeliefert.",
       "check": "Workflow-Lauf mit gesetzten Secrets",
       "status": "offen",
-      "evidence": ""
+      "evidence": "Workflow-Teil geschrieben (Migrationen, dann Worker, vor der App); wartet auf Cloudflare-Konto, Token, D1-Kennung und die Variable SYNC_URL (PLAN 8.6)"
     },
     {
       "id": "P3-A11",

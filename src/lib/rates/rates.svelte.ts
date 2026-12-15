@@ -64,6 +64,7 @@ async function fetchQuote(source: RateSource): Promise<CachedRate> {
 }
 
 let running: Promise<void> | undefined;
+let runningForced = false;
 
 async function refresh(force: boolean): Promise<void> {
   const now = Date.now();
@@ -87,11 +88,16 @@ async function refresh(force: boolean): Promise<void> {
  * eine Stunde her ist. Fehler jeder Art bleiben folgenlos: Es gilt weiter der gemerkte Kurs.
  */
 export function refreshRate(force = false): Promise<void> {
-  // Das Zurücksetzen hängt an `finally` der Zusage, nicht im Rumpf: Endet der Rumpf ohne `await`,
-  // liefe ein Zurücksetzen dort vor der Zuweisung und die Sperre bliebe für immer gesetzt.
-  running ??= refresh(force).finally(() => {
-    running = undefined;
-  });
+  // Ein laufender, nicht erzwungener Abruf kann ohne Anfrage enden; der erzwungene folgt ihm dann.
+  if (running && force && !runningForced) return running.then(() => refreshRate(true));
+  if (!running) {
+    runningForced = force;
+    // Das Zurücksetzen hängt an `finally` der Zusage, nicht im Rumpf: Endet der Rumpf ohne `await`,
+    // liefe ein Zurücksetzen dort vor der Zuweisung und die Sperre bliebe für immer gesetzt.
+    running = refresh(force).finally(() => {
+      running = undefined;
+    });
+  }
   return running;
 }
 

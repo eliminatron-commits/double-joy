@@ -9,7 +9,8 @@ const PATTERNS = [
   ['Token-Zuweisung', /(api[_-]?token|secret|password|passwort)\s*[:=]\s*['"][^'"\s${}]{12,}['"]/i],
   ['GitHub-Token', /\bgh[pousr]_[A-Za-z0-9]{30,}\b/],
   ['Privater Schlüssel', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ['E-Mail-Adresse', /\b[A-Za-z0-9._%+-]+@(?!example\.(org|com)|anthropic\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/],
+  // Reservierte Beispiel-Domains (RFC 2606) sind erkennbar erfunden und erlaubt.
+  ['E-Mail-Adresse', /\b[A-Za-z0-9._%+-]+@(?!example\.(org|com|net|invalid)\b|[A-Za-z0-9.-]+\.(invalid|example|test)\b|anthropic\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/],
   ['workers.dev-Adresse', /\b[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\b/i],
 ];
 /** Dateien, die naturgemäß Treffer enthalten und geprüft unbedenklich sind. */

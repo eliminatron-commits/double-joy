@@ -173,11 +173,9 @@ describe('Aufgaben: Bearbeiten', () => {
   it('begrenzt die Notiz auf die Höchstlänge', async () => {
     render(TasksScreen);
     await openNew();
-    const form = within(sheet());
-    await fireEvent.input(form.getByLabelText('Titel'), { target: { value: 'Lang' } });
-    await fireEvent.input(form.getByLabelText('Notiz'), { target: { value: 'x'.repeat(MAX_LENGTH.note + 20) } });
-    await save();
-    expect(store.list('task')[0]?.note).toHaveLength(MAX_LENGTH.note);
+    // Der Browser begrenzt die Eingabe selbst; nichts wird beim Speichern stillschweigend gekappt.
+    const note = within(sheet()).getByLabelText('Notiz') as HTMLTextAreaElement;
+    expect(note.maxLength).toBe(MAX_LENGTH.note);
   });
 
   it('behält eine relative Frist, solange das Datumsfeld leer bleibt', async () => {

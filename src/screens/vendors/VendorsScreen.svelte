@@ -1,8 +1,8 @@
 <script lang="ts">
   import { categories, categoryName } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
-  import { categoryOf } from '../../lib/model/selectors';
+  import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
+  import { categoryOf, sortVendors } from '../../lib/model/selectors';
   import type { CategoryRecord, VendorRecord } from '../../lib/model/types';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -27,15 +27,14 @@
 
   // Ein Dienstleister mit gelöschter Kategorie gilt als „ohne Kategorie“.
   const groups = $derived.by(() => {
-    // Dieselbe Ordnung wie compareVendors, damit Liste und Vergleich nie unterschiedlich sortieren.
-    const byName = (a: VendorRecord, b: VendorRecord) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+    const sorted = sortVendors(vendors, INTL_LOCALE[i18n.locale]);
     const result: Group[] = [];
     for (const category of categories()) {
-      const inCategory = vendors.filter((vendor) => categoryOf(vendor.categoryId, allCategories)?.id === category.id);
-      if (inCategory.length > 0) result.push({ category, vendors: inCategory.sort(byName) });
+      const inCategory = sorted.filter((vendor) => categoryOf(vendor.categoryId, allCategories)?.id === category.id);
+      if (inCategory.length > 0) result.push({ category, vendors: inCategory });
     }
-    const without = vendors.filter((vendor) => !categoryOf(vendor.categoryId, allCategories));
-    if (without.length > 0) result.push({ category: undefined, vendors: without.sort(byName) });
+    const without = sorted.filter((vendor) => !categoryOf(vendor.categoryId, allCategories));
+    if (without.length > 0) result.push({ category: undefined, vendors: without });
     return result;
   });
 </script>

@@ -2,7 +2,7 @@
   import { categoryName } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatMoney } from '../../lib/i18n/format';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
   import { categoryOf, compareVendors } from '../../lib/model/selectors';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -27,7 +27,7 @@
     })),
   );
   const comparison = $derived(
-    compareVendors(vendors, store.list('offer'), category?.id, currentRate()),
+    compareVendors(vendors, store.list('offer'), category?.id, currentRate(), INTL_LOCALE[i18n.locale]),
   );
   const hasRate = $derived(comparison.columns.every((column) => column.price !== null));
   const NO_VALUE = '–';

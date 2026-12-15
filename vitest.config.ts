@@ -26,6 +26,8 @@ export default defineConfig({
           setupFiles: ['@testing-library/svelte/vitest', 'tests/component/setup.ts'],
         },
       },
+      // Eigene Konfiguration: läuft in workerd gegen eine lokale D1, ohne die Svelte-Plugins.
+      'worker/vitest.config.ts',
     ],
   },
 });

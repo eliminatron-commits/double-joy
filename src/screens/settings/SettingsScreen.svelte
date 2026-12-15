@@ -6,6 +6,13 @@
   import Segmented from '../../lib/ui/Segmented.svelte';
   import AppSection from './AppSection.svelte';
   import BackupSection from './BackupSection.svelte';
+  import CategoriesSection from './CategoriesSection.svelte';
+  import ExportSection from './ExportSection.svelte';
+  import PairingSection from './pairing/PairingSection.svelte';
+  import ProfilesSection from './ProfilesSection.svelte';
+  import RateSection from './RateSection.svelte';
+  import TemplateSection from './TemplateSection.svelte';
+  import WeddingSection from './WeddingSection.svelte';
 
   const languageOptions = $derived(
     LOCALES.map((value) => ({ value, label: t(`settings.languageNames.${value}`) })),
@@ -20,6 +27,13 @@
     value={i18n.locale}
     onchange={(locale: Locale) => void setLocale(locale)}
   />
+  <ProfilesSection />
+  <WeddingSection />
+  <RateSection />
+  <CategoriesSection />
+  <TemplateSection />
+  <PairingSection />
   <BackupSection />
+  <ExportSection />
   <AppSection />
 </Screen>

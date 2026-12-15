@@ -46,11 +46,6 @@
   const sides = $derived(sideOptions());
   const statuses = $derived(statusOptions());
 
-  // Das Textfeld kennt kein maxlength; die Grenze gilt hier.
-  $effect(() => {
-    if (note.length > MAX_LENGTH.note) note = note.slice(0, MAX_LENGTH.note);
-  });
-
   function data() {
     // Reisedaten gelten nur, solange „Anreise aus Deutschland“ an ist.
     return {

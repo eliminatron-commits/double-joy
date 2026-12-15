@@ -14,6 +14,7 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
+  import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
   import TaskSheet from './TaskSheet.svelte';
 
   let filter = $state<AssigneeFilter>('all');
@@ -80,6 +81,7 @@
     <EmptyState title={t('tasks.emptyTitle')} text={t('tasks.emptyText')}>
       <Button variant="primary" onclick={() => (sheet = { id: undefined })}>{t('common.add')}</Button>
     </EmptyState>
+    <TemplateOffer />
   {:else}
     <Segmented label={t('tasks.filter')} options={filterOptions} bind:value={filter} />
 
