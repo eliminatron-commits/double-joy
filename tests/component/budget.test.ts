@@ -1,0 +1,515 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clock } from '../../src/lib/clock.svelte';
+import { setManualRate } from '../../src/lib/data.svelte';
+import { store } from '../../src/lib/db/store.svelte';
+import * as format from '../../src/lib/i18n/format';
+import { summarizeBudget } from '../../src/lib/model/selectors';
+import { MAX_LENGTH } from '../../src/lib/model/types';
+import { nav, push } from '../../src/lib/ui/nav.svelte';
+import BudgetItemPage from '../../src/screens/budget/BudgetItemPage.svelte';
+import BudgetScreen from '../../src/screens/budget/BudgetScreen.svelte';
+
+let n = 0;
+const utcToday = () => new Date().toISOString().slice(0, 10);
+const RATE = 27_000;
+const RATE_ERROR = 'Bitte einen gültigen Kurs zwischen 15.000 und 60.000 eingeben';
+
+// Die Abfragen von Testing Library fassen Leerraum zusammen, auch geschützte Leerzeichen.
+const flat = (text: string) => text.replace(/\s+/g, ' ');
+const formatMoney = (...args: Parameters<typeof format.formatMoney>) => flat(format.formatMoney(...args));
+const formatRate = (rate: number) => flat(format.formatRate(rate));
+const formatDay = (day: string) => flat(format.formatDay(day));
+
+beforeEach(async () => {
+  n += 1;
+  await store.init({ dbName: `budget-${n}` });
+});
+
+function seedRate(source = 'frankfurter', sourceDate = utcToday()) {
+  return store.setMeta('rate', { rate: RATE, sourceDate, fetchedAt: Date.now(), source });
+}
+
+/** Zwei Posten in zwei Gruppen, Zahlungen mit und ohne fixierten Kurs. */
+async function seedBudget() {
+  const hall = await store.create('category', { name: 'Saal Süd', order: 1 });
+  const rooms = await store.create('budgetItem', {
+    categoryId: hall.id,
+    title: 'Saalmiete',
+    plan: 200_000,
+    currency: 'EUR',
+    note: '',
+  });
+  const flowers = await store.create('budgetItem', {
+    title: 'Blumen',
+    plan: 15_000_000,
+    currency: 'VND',
+    note: '',
+  });
+  await store.create('payment', {
+    budgetItemId: rooms.id,
+    amount: 50_000,
+    currency: 'EUR',
+    date: '2026-03-01',
+    kind: 'deposit',
+    paidBy: 'a',
+    fixedRate: 25_000,
+  });
+  await store.create('payment', {
+    budgetItemId: flowers.id,
+    amount: 3_000_000,
+    currency: 'VND',
+    date: '2026-03-02',
+    kind: 'deposit',
+    paidBy: 'b',
+  });
+  return { hall, rooms, flowers };
+}
+
+const paymentRow = (minor: number) =>
+  within(screen.getByRole('heading', { name: 'Zahlungen' }).closest('section')!)
+    .getByText(formatMoney(minor, 'EUR'))
+    .closest('button')!;
+const summaryOf = () => screen.getByRole('group', { name: 'Zusammenfassung' });
+
+function expected() {
+  return summarizeBudget(store.list('budgetItem'), store.list('payment'), [...store.list('category')], RATE);
+}
+
+describe('Budget-Übersicht', () => {
+  it('legt einen Posten in einer gewählten Kategorie über das „+“ an', async () => {
+    const hall = await store.create('category', { name: 'Saal Süd', order: 1 });
+    render(BudgetScreen);
+    await fireEvent.click(screen.getByRole('button', { name: 'Posten hinzufügen' }));
+    await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Dekoration' } });
+    await fireEvent.input(screen.getByLabelText('Geplanter Betrag (Soll)'), { target: { value: '120' } });
+    const note = screen.getByLabelText('Notiz') as HTMLTextAreaElement;
+    expect(note.maxLength).toBe(MAX_LENGTH.note);
+    await fireEvent.change(screen.getByLabelText('Kategorie'), { target: { value: hall.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(store.list('budgetItem')).toHaveLength(1));
+    expect(store.list('budgetItem')[0]).toMatchObject({
+      title: 'Dekoration',
+      plan: 12_000,
+      currency: 'EUR',
+      categoryId: hall.id,
+    });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Saal Süd' })).toBeTruthy());
+  });
+
+  it('legt einen Posten über das Blatt an', async () => {
+    render(BudgetScreen);
+    expect(screen.getByText('Noch keine Budgetposten')).toBeTruthy();
+    // Der Knopf im Leerzustand öffnet dasselbe Blatt wie das „+“ in der Kopfzeile.
+    await fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+
+    const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+
+    await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Fotograf Mẫu Ắng' } });
+    expect(save.disabled).toBe(true);
+    await fireEvent.click(screen.getByRole('radio', { name: 'VND' }));
+    await fireEvent.input(screen.getByLabelText('Geplanter Betrag (Soll)'), { target: { value: '0' } });
+    expect(save.disabled).toBe(false);
+    await fireEvent.input(screen.getByLabelText('Geplanter Betrag (Soll)'), { target: { value: '30.000.000' } });
+    await fireEvent.input(screen.getByLabelText('Notiz'), { target: { value: 'Ganztags' } });
+    await fireEvent.click(save);
+
+    await waitFor(() => expect(store.list('budgetItem')).toHaveLength(1));
+    const item = store.list('budgetItem')[0]!;
+    expect(item).toMatchObject({
+      title: 'Fotograf Mẫu Ắng',
+      plan: 30_000_000,
+      currency: 'VND',
+      note: 'Ganztags',
+    });
+    expect(item.categoryId).toBeUndefined();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull());
+    expect(screen.getByText('Fotograf Mẫu Ắng')).toBeTruthy();
+  });
+
+  it('zeigt Soll und Ist genau wie die Auswertung, mit fixiertem Kurs je Zahlung', async () => {
+    await seedRate();
+    await seedBudget();
+    render(BudgetScreen);
+
+    const sums = expected();
+    expect(sums.plan.total).not.toBeNull();
+    expect(sums.actual.total).not.toBeNull();
+    const card = within(summaryOf());
+    expect(card.getByText(formatMoney(sums.plan.total!.EUR, 'EUR'))).toBeTruthy();
+    expect(card.getByText(formatMoney(sums.plan.total!.VND, 'VND'))).toBeTruthy();
+    expect(card.getByText(formatMoney(sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
+    expect(card.getByText(formatMoney(sums.actual.total!.VND, 'VND'))).toBeTruthy();
+
+    // Die 500 € der ersten Zahlung zählen zu ihrem fixierten Kurs 25.000, nicht zum geltenden.
+    const fixed = 12_500_000;
+    const dong = 3_000_000;
+    expect(sums.actual.total!.VND).toBe(fixed + dong);
+  });
+
+  it('gruppiert nach Kategorie, „Ohne Kategorie“ zuletzt, und öffnet den Posten', async () => {
+    await seedRate();
+    const { rooms, flowers } = await seedBudget();
+    render(BudgetScreen);
+
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(['Saal Süd', 'Ohne Kategorie']);
+
+    const sums = expected();
+    const hallGroup = sums.groups[0]!;
+    const section = screen.getByRole('heading', { name: 'Saal Süd' }).closest('section')!;
+    expect(within(section).getByText('Saalmiete')).toBeTruthy();
+    expect(within(section).queryByText('Blumen')).toBeNull();
+    // Je Gruppe stehen deren Soll und Ist.
+    expect(within(section).getAllByText(formatMoney(hallGroup.plan.total!.EUR, 'EUR')).length).toBeGreaterThan(0);
+    expect(within(section).getAllByText(formatMoney(hallGroup.actual.total!.EUR, 'EUR')).length).toBeGreaterThan(0);
+    // Untertitel: Ist und Soll in der eigenen Währung des Postens.
+    const line = hallGroup.lines[0]!;
+    expect(
+      within(section).getByText(
+        `Ist ${formatMoney(line.actual.total!.EUR, 'EUR')} von ${formatMoney(rooms.plan, 'EUR')}`,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(`Ist ${formatMoney(3_000_000, 'VND')} von ${formatMoney(flowers.plan, 'VND')}`)).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: /Blumen/ }));
+    expect(nav.stacks[nav.tab].at(-1)).toEqual({ name: 'budgetItem', params: { id: flowers.id } });
+  });
+
+  it('zeigt in der Kopfzeile jeder Gruppe deren Soll und Ist', async () => {
+    await seedRate();
+    const { hall } = await seedBudget();
+    // Zweite und dritte Position, damit die Gruppensummen von jeder Einzelzeile abweichen.
+    const deco = await store.create('budgetItem', {
+      categoryId: hall.id,
+      title: 'Dekoration',
+      plan: 70_000,
+      currency: 'EUR',
+      note: '',
+    });
+    await store.create('payment', {
+      budgetItemId: deco.id,
+      amount: 20_000,
+      currency: 'EUR',
+      date: '2026-03-03',
+      kind: 'rest',
+      paidBy: 'a',
+    });
+    await store.create('budgetItem', { title: 'Musik', plan: 4_000_000, currency: 'VND', note: '' });
+    render(BudgetScreen);
+
+    const sums = expected();
+    expect(sums.groups).toHaveLength(2);
+    for (const group of sums.groups) {
+      const heading = screen.getByRole('heading', { name: group.category?.name ?? 'Ohne Kategorie' });
+      const head = within(heading.parentElement!);
+      for (const totals of [group.plan, group.actual]) {
+        expect(totals.total).not.toBeNull();
+        expect(head.getByText(formatMoney(totals.total!.EUR, 'EUR'))).toBeTruthy();
+        expect(head.getByText(formatMoney(totals.total!.VND, 'VND'))).toBeTruthy();
+      }
+    }
+    // Die Gruppensumme ist mehr als jede Einzelzeile.
+    const hallGroup = sums.groups[0]!;
+    expect(hallGroup.plan.total!.EUR).toBeGreaterThan(hallGroup.lines[0]!.plan.total!.EUR);
+  });
+
+  it('zeigt ohne Kurs im Untertitel eines Postens nur echte Beträge, auch bei gemischten Währungen', async () => {
+    const item = await store.create('budgetItem', { title: 'Torte Mẫu', plan: 80_000, currency: 'EUR', note: '' });
+    const pure = await store.create('budgetItem', { title: 'Tisch', plan: 30_000, currency: 'EUR', note: '' });
+    await store.create('payment', {
+      budgetItemId: item.id,
+      amount: 5_000_000,
+      currency: 'VND',
+      date: '2026-03-01',
+      kind: 'deposit',
+      paidBy: 'a',
+    });
+    // Mit fixiertem Kurs lässt sich die Zahlung auch ohne geltenden Kurs umrechnen.
+    const fixed = await store.create('budgetItem', { title: 'Kuchen', plan: 20_000, currency: 'EUR', note: '' });
+    await store.create('payment', {
+      budgetItemId: fixed.id,
+      amount: 5_000_000,
+      currency: 'VND',
+      date: '2026-03-01',
+      kind: 'deposit',
+      paidBy: 'a',
+      fixedRate: 25_000,
+    });
+    await store.create('payment', {
+      budgetItemId: pure.id,
+      amount: 10_000,
+      currency: 'EUR',
+      date: '2026-03-01',
+      kind: 'deposit',
+      paidBy: 'a',
+    });
+    render(BudgetScreen);
+
+    // Nicht „Ist 0,00 €“: die Zahlung in der anderen Währung darf nicht verschwinden.
+    expect(
+      screen.getByText(`Ist ${formatMoney(0, 'EUR')} + ${formatMoney(5_000_000, 'VND')} von ${formatMoney(80_000, 'EUR')}`),
+    ).toBeTruthy();
+    expect(screen.getByText(`Ist ${formatMoney(10_000, 'EUR')} von ${formatMoney(30_000, 'EUR')}`)).toBeTruthy();
+    expect(screen.getByText(`Ist ${formatMoney(20_000, 'EUR')} von ${formatMoney(20_000, 'EUR')}`)).toBeTruthy();
+  });
+
+  it('zeigt ohne Kurs die Summen je Währung und „Kurs fehlt“', async () => {
+    await seedBudget();
+    render(BudgetScreen);
+    const sums = summarizeBudget(store.list('budgetItem'), store.list('payment'), store.list('category'), undefined);
+    expect(sums.plan.total).toBeNull();
+
+    const card = within(summaryOf());
+    expect(
+      card.getByText(`${formatMoney(sums.plan.native.EUR, 'EUR')} + ${formatMoney(sums.plan.native.VND, 'VND')}`),
+    ).toBeTruthy();
+    expect(
+      card.getByText(`${formatMoney(sums.actual.native.EUR, 'EUR')} + ${formatMoney(sums.actual.native.VND, 'VND')}`),
+    ).toBeTruthy();
+    expect(card.getByText('Kurs fehlt – in den Einstellungen eintragen')).toBeTruthy();
+  });
+
+  it('beschreibt Tageskurs, manuellen Kurs und älteren Tageskurs', async () => {
+    await seedBudget();
+    render(BudgetScreen);
+    expect(screen.getByText('Kurs fehlt – in den Einstellungen eintragen')).toBeTruthy();
+
+    await seedRate();
+    expect(await screen.findByText(`${formatRate(RATE)} · Tageskurs vom ${formatDay(utcToday())}`)).toBeTruthy();
+
+    const old = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+    await seedRate('frankfurter', old);
+    await setManualRate(28_000);
+    expect(await screen.findByText(`${formatRate(28_000)} · manueller Kurs`)).toBeTruthy();
+
+    await setManualRate(undefined);
+    expect(await screen.findByText(`${formatRate(RATE)} · älterer Tageskurs vom ${formatDay(old)}`)).toBeTruthy();
+  });
+
+  it('zeigt den Quellenhinweis als externen Link, wenn die Quelle „er-api“ ist', async () => {
+    await seedBudget();
+    await seedRate('er-api');
+    render(BudgetScreen);
+    const link = screen.getByRole('link', { name: 'Rates By Exchange Rate API' }) as HTMLAnchorElement;
+    expect(link.href).toBe('https://www.exchangerate-api.com/');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
+  });
+
+  it('zeigt keinen Quellenhinweis bei der Hauptquelle', async () => {
+    await seedBudget();
+    await seedRate('frankfurter');
+    render(BudgetScreen);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('zählt Zahlungen gelöschter Posten nicht im Gesamt-Ist', async () => {
+    await seedRate();
+    const { rooms, flowers } = await seedBudget();
+    await store.remove(rooms.id);
+    render(BudgetScreen);
+
+    const sums = expected();
+    // Nur die Zahlung für „Blumen“ bleibt.
+    expect(sums.actual.native).toEqual({ EUR: 0, VND: 3_000_000 });
+    const card = within(summaryOf());
+    expect(card.getByText(formatMoney(sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
+    expect(card.getByText(formatMoney(sums.actual.total!.VND, 'VND'))).toBeTruthy();
+    expect(store.list('payment')).toHaveLength(2);
+    expect(store.get('budgetItem', flowers.id)).toBeTruthy();
+  });
+});
+
+describe('Budgetposten', () => {
+  async function seedItem() {
+    return store.create('budgetItem', {
+      title: 'Torte Mẫu',
+      plan: 80_000,
+      currency: 'EUR',
+      note: 'Drei Etagen',
+    });
+  }
+
+  it('geht zurück, wenn der Posten nicht mehr besteht', async () => {
+    push('budgetItem', { id: 'weg' });
+    expect(nav.stacks[nav.tab]).toHaveLength(1);
+    render(BudgetItemPage, { params: { id: 'weg' } });
+    await waitFor(() => expect(nav.stacks[nav.tab]).toHaveLength(0));
+  });
+
+  it('zeigt Plan, Ist, Notiz und den verknüpften Dienstleister', async () => {
+    await seedRate();
+    const vendor = await store.create('vendor', {
+      name: 'Saal Eins',
+      phone: '',
+      zalo: '',
+      email: '',
+      address: '',
+      status: 'booked',
+      notes: '',
+    });
+    const item = await store.create('budgetItem', {
+      title: 'Saal',
+      plan: 100_000,
+      currency: 'EUR',
+      note: 'Mit Technik',
+      vendorId: vendor.id,
+    });
+    render(BudgetItemPage, { params: { id: item.id } });
+    expect(screen.getByText('Dienstleister: Saal Eins')).toBeTruthy();
+    expect(screen.getByText('Mit Technik')).toBeTruthy();
+    expect(screen.getByText('Noch keine Zahlungen')).toBeTruthy();
+    expect(within(summaryOf()).getByText(formatMoney(100_000 * (RATE / 100), 'VND'))).toBeTruthy();
+  });
+
+  it('legt eine Anzahlung in VND mit fixiertem Kurs an und rechnet das Ist damit', async () => {
+    await seedRate();
+    const item = await seedItem();
+    render(BudgetItemPage, { params: { id: item.id } });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+    const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+
+    await fireEvent.click(screen.getByRole('radio', { name: 'VND' }));
+    await fireEvent.input(screen.getByLabelText('Betrag'), { target: { value: '5.400.000' } });
+    await fireEvent.input(screen.getByLabelText('Fixierter Kurs (optional)'), { target: { value: '25.000' } });
+    expect(save.disabled).toBe(false);
+    await fireEvent.click(save);
+
+    await waitFor(() => expect(store.list('payment')).toHaveLength(1));
+    const payment = store.list('payment')[0]!;
+    expect(payment).toMatchObject({
+      budgetItemId: item.id,
+      amount: 5_400_000,
+      currency: 'VND',
+      kind: 'deposit',
+      paidBy: 'a',
+      fixedRate: 25_000,
+      date: clock.today,
+    });
+
+    const sums = summarizeBudget([item], store.list('payment'), [], RATE);
+    // 5.400.000 ₫ zu 25.000 ergeben 216 €; zum geltenden Kurs wären es weniger.
+    expect(sums.actual.total!.EUR).toBe(21_600);
+    const card = within(summaryOf());
+    expect(card.getByText(formatMoney(sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull());
+    expect(screen.getAllByText(formatMoney(5_400_000, 'VND')).length).toBeGreaterThan(1);
+    expect(
+      screen.getByText(
+        `${formatDay(clock.today)} · Anzahlung · bezahlt von Profil A · Kurs fixiert: ${formatRate(25_000)}`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('sperrt das Speichern bei ungültigem fixierten Kurs', async () => {
+    const item = await seedItem();
+    render(BudgetItemPage, { params: { id: item.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+    await fireEvent.input(screen.getByLabelText('Betrag'), { target: { value: '100' } });
+    const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+
+    await fireEvent.input(screen.getByLabelText('Fixierter Kurs (optional)'), { target: { value: 'abc' } });
+    expect(screen.getByText(RATE_ERROR)).toBeTruthy();
+    expect(save.disabled).toBe(true);
+    await fireEvent.click(save);
+    expect(store.list('payment')).toHaveLength(0);
+
+    // „27“ statt „27.000“ ist gültig als Zahl, aber außerhalb des plausiblen Bereichs.
+    await fireEvent.input(screen.getByLabelText('Fixierter Kurs (optional)'), { target: { value: '27' } });
+    expect(screen.getByText(RATE_ERROR)).toBeTruthy();
+    expect(save.disabled).toBe(true);
+    await fireEvent.input(screen.getByLabelText('Fixierter Kurs (optional)'), { target: { value: '27.000' } });
+    expect(screen.queryByText(RATE_ERROR)).toBeNull();
+    expect(save.disabled).toBe(false);
+
+    await fireEvent.input(screen.getByLabelText('Fixierter Kurs (optional)'), { target: { value: '' } });
+    expect(save.disabled).toBe(false);
+    await fireEvent.click(save);
+    await waitFor(() => expect(store.list('payment')).toHaveLength(1));
+    expect(store.list('payment')[0]!.fixedRate).toBeUndefined();
+  });
+
+  it('verlangt einen Betrag über null und ändert eine Zahlung', async () => {
+    const item = await seedItem();
+    const payment = await store.create('payment', {
+      budgetItemId: item.id,
+      amount: 10_000,
+      currency: 'EUR',
+      date: '2026-04-01',
+      kind: 'deposit',
+      paidBy: 'both',
+      fixedRate: 26_000,
+    });
+    render(BudgetItemPage, { params: { id: item.id } });
+    await fireEvent.click(paymentRow(10_000));
+
+    const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
+    expect((screen.getByLabelText('Fixierter Kurs (optional)') as HTMLInputElement).value).toBe('26.000');
+    await fireEvent.input(screen.getByLabelText('Betrag'), { target: { value: '0' } });
+    expect(save.disabled).toBe(true);
+    await fireEvent.input(screen.getByLabelText('Betrag'), { target: { value: '250' } });
+    await fireEvent.click(screen.getByRole('radio', { name: 'Rest' }));
+    await fireEvent.input(screen.getByLabelText('Fixierter Kurs (optional)'), { target: { value: '' } });
+    await fireEvent.click(save);
+
+    await waitFor(() => expect(store.get('payment', payment.id)?.amount).toBe(25_000));
+    expect(store.get('payment', payment.id)).toMatchObject({ kind: 'rest', paidBy: 'both' });
+    expect(store.get('payment', payment.id)?.fixedRate).toBeUndefined();
+    expect(store.list('payment')).toHaveLength(1);
+  });
+
+  it('löscht eine Zahlung erst nach der Rückfrage', async () => {
+    const item = await seedItem();
+    await store.create('payment', {
+      budgetItemId: item.id,
+      amount: 10_000,
+      currency: 'EUR',
+      date: '2026-04-01',
+      kind: 'rest',
+      paidBy: 'a',
+    });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(BudgetItemPage, { params: { id: item.id } });
+    await fireEvent.click(paymentRow(10_000));
+    await fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    expect(store.list('payment')).toHaveLength(1);
+    await fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    await waitFor(() => expect(store.list('payment')).toHaveLength(0));
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('bearbeitet und löscht den Posten, ohne seine Zahlungen zu löschen', async () => {
+    const item = await seedItem();
+    await store.create('payment', {
+      budgetItemId: item.id,
+      amount: 10_000,
+      currency: 'EUR',
+      date: '2026-04-01',
+      kind: 'deposit',
+      paidBy: 'a',
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    push('budgetItem', { id: item.id });
+    render(BudgetItemPage, { params: { id: item.id } });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Torte Neu' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.get('budgetItem', item.id)?.title).toBe('Torte Neu'));
+    expect(store.get('budgetItem', item.id)).toMatchObject({ plan: 80_000, note: 'Drei Etagen' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull());
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Torte Neu');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    await waitFor(() => expect(store.get('budgetItem', item.id)).toBeUndefined());
+    expect(store.list('payment')).toHaveLength(1);
+    await waitFor(() => expect(nav.stacks[nav.tab]).toHaveLength(0));
+  });
+});

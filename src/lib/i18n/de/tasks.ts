@@ -1,4 +1,17 @@
 export const tasks = {
   emptyTitle: 'Noch keine Aufgaben',
   emptyText: 'Legt die erste Aufgabe an.',
+  add: 'Aufgabe hinzufügen',
+  newTitle: 'Neue Aufgabe',
+  editTitle: 'Aufgabe bearbeiten',
+  filter: 'Nach Zuständigkeit filtern',
+  markDone: 'als erledigt markieren',
+  markOpen: 'als offen markieren',
+  overdue: 'überfällig',
+  doneHeading: 'Erledigt ({n})',
+  due: 'Frist',
+  assignee: 'Zuständig',
+  done: 'Erledigt',
+  fromTemplate: 'Aus der Vorlage: {offset}',
+  removeDue: 'Frist entfernen',
 };
