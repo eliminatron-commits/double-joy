@@ -1,0 +1,40 @@
+{
+  "name": "double-joy",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "check": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "check:webkit": "node scripts/check-webkit.mjs",
+    "check:tests-json": "node scripts/check-tests-json.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@testing-library/svelte": "5.4.2",
+    "@tsconfig/svelte": "5.0.9",
+    "@types/node": "^22.0.0",
+    "fake-indexeddb": "6.2.9",
+    "idb": "8.0.4",
+    "jsdom": "31.3.0",
+    "svelte": "5.61.1",
+    "svelte-check": "4.8.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.4",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2",
+    "workbox-precaching": "7.4.1",
+    "workbox-routing": "7.4.1"
+  },
+  "overrides": {
+    "glob": "15.0.5"
+  }
+}

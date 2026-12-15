@@ -1,0 +1,55 @@
+import { readFileSync } from 'node:fs';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+
+/** GitHub-Pages-Projektseite: alles liegt unter /double-joy/. */
+const BASE = '/double-joy/';
+
+const buildTime = process.env.BUILD_TIME ?? new Date().toISOString();
+const commit = (process.env.GITHUB_SHA ?? 'dev').slice(0, 7);
+
+export default defineConfig({
+  base: BASE,
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_TIME__: JSON.stringify(buildTime),
+    __COMMIT__: JSON.stringify(commit),
+  },
+  plugins: [
+    svelte(),
+    VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      // Registrierung von Hand (src/lib/pwa/update.svelte.ts), kein virtual:pwa-register.
+      injectRegister: false,
+      registerType: 'prompt',
+      scope: BASE,
+      includeManifestIcons: false,
+      manifest: {
+        id: BASE,
+        name: 'Double Joy',
+        short_name: 'Double Joy',
+        lang: 'de',
+        display: 'standalone',
+        orientation: 'portrait',
+        scope: BASE,
+        start_url: BASE,
+        background_color: '#fbf4ea',
+        theme_color: '#9c1c1f',
+        icons: [],
+      },
+      injectManifest: {
+        // Schriften (ttf) und Medien gehören in den Precache; Startbilder lädt iOS selbst.
+        globPatterns: ['**/*.{js,css,html,ttf,png,svg,webp,jpg,ico}'],
+        globIgnores: ['splash/**'],
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
+});

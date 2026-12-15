@@ -1,0 +1,534 @@
+{
+  "hinweis": "Status: offen | erfuellt | vom-auftraggeber-zu-pruefen. check nennt den Befehl oder die Spec, evidence den Beleg des letzten Laufs.",
+  "aktualisiert": "2026-12-15",
+  "kriterien": [
+    {
+      "id": "P0-A1",
+      "phase": 0,
+      "text": "Jede Phase hat Teilschritte mit Check.",
+      "check": "Durchsicht PLAN.md: jede Phase hat Teilschritte mit Check",
+      "status": "erfuellt",
+      "evidence": "Jede Phase hat Teilschritte mit Dateien und Check; Review-Befund C1 zu fehlenden Modul-Checks in Abschnitt 8.5 aufgenommen"
+    },
+    {
+      "id": "P0-A2",
+      "phase": 0,
+      "text": "Keine offene Frage.",
+      "check": "Entscheidungsregister ohne „Vorschlag“; offene Auskünfte stehen in Abschnitt 8.6",
+      "status": "erfuellt",
+      "evidence": "17 Entscheidungen beantwortet (15.12.2026); offen sind nur Auskünfte in 8.6"
+    },
+    {
+      "id": "P0-A3",
+      "phase": 0,
+      "text": "Freigabe des Auftraggebers.",
+      "check": "Anweisung des Auftraggebers im Gespräch",
+      "status": "erfuellt",
+      "evidence": "„erstmal deine empfehlungen für alles“ und „arbeite durch …“ am 15.12.2026"
+    },
+    {
+      "id": "P1-A1",
+      "phase": 1,
+      "text": "`npm run check` (svelte-check und alle TypeScript-Projekte) ohne Fehler.",
+      "check": "npm run check",
+      "status": "erfuellt",
+      "evidence": "svelte-check 0 Fehler, drei TypeScript-Projekte sauber (15.12.2026)"
+    },
+    {
+      "id": "P1-A2",
+      "phase": 1,
+      "text": "Vitest grün, darunter Anlegen, Ändern, Löschen und Migration in der Speicherschicht.",
+      "check": "npm test (tests/unit/store.test.ts)",
+      "status": "erfuellt",
+      "evidence": "125 Tests grün, darunter Anlegen, Ändern, Löschen, Migration 1→2 mit vorhandenen Daten"
+    },
+    {
+      "id": "P1-A3",
+      "phase": 1,
+      "text": "Ein Playwright-Lauf in WebKit grün (Tabs, Persistenz nach Neuladen).",
+      "check": "npm run e2e (e2e/shell.spec.ts)",
+      "status": "erfuellt",
+      "evidence": "7 Abläufe in WebKit 26.6 grün (Tabs, Sprache, Persistenz nach Neuladen)"
+    },
+    {
+      "id": "P1-A4",
+      "phase": 1,
+      "text": "Sprachumschaltung wirkt ohne Neuladen (Komponenten- und Playwright-Test).",
+      "check": "npm test (tests/component/app.test.ts) und e2e/shell.spec.ts",
+      "status": "erfuellt",
+      "evidence": "Komponententest und Playwright: Umschalten ohne load-Ereignis, bleibt nach Neuladen"
+    },
+    {
+      "id": "P1-A5",
+      "phase": 1,
+      "text": "tests.json enthält die Akzeptanzkriterien aller Phasen (Prüfskript grün).",
+      "check": "npm run check:tests-json",
+      "status": "erfuellt",
+      "evidence": "check-tests-json: 66 Kriterien gelistet"
+    },
+    {
+      "id": "P1-A6",
+      "phase": 1,
+      "text": "Fünf Subagenten-Definitionen mit geprüften Feldnamen liegen vor.",
+      "check": "node scripts/check-agents.mjs",
+      "status": "erfuellt",
+      "evidence": "check-agents: fünf Definitionen mit model/effort laut Zuordnung, ohne Agent-Werkzeug"
+    },
+    {
+      "id": "P1-A7",
+      "phase": 1,
+      "text": "Screenshots der fünf Tabs in beiden Sprachen und im Querformat ohne verdeckte Inhalte.",
+      "check": "e2e/shell.spec.ts (Screenshots unter test-results/screens)",
+      "status": "erfuellt",
+      "evidence": "Screenshots der fünf Tabs und der Einstellungen in DE und VI sowie im Querformat; expectScreenOk ohne Befund; Gegenprobe schlägt an"
+    },
+    {
+      "id": "P2-A1",
+      "phase": 2,
+      "text": "Push auf `main` deployt automatisch; die Live-Adresse lädt.",
+      "check": "Workflow-Lauf nach Push auf main; Live-Adresse",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P2-A2",
+      "phase": 2,
+      "text": "Schlägt Typecheck, Test oder Build fehl, wird nicht deployt.",
+      "check": "tests/unit/workflow.test.ts (Abhängigkeiten in deploy.yml)",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P2-A3",
+      "phase": 2,
+      "text": "Ein zweiter Deploy löst nach Rückkehr in die App den Hinweis aus; Tippen aktualisiert; die Versionszeile zeigt den neuen Stand (Playwright lokal mit zwei Builds; live nach 2.9).",
+      "check": "e2e/update.spec.ts (zwei Builds); live nach erstem Deploy",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P2-A4",
+      "phase": 2,
+      "text": "„Nach Updates suchen“ meldet aktuell, neue Version oder Prüfung nicht möglich.",
+      "check": "e2e/update.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P2-A5",
+      "phase": 2,
+      "text": "Netz aus und neu laden: Die App läuft samt Schriften (Playwright mit abgeschaltetem Server).",
+      "check": "e2e/update.spec.ts (Server abgeschaltet)",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P2-A6",
+      "phase": 2,
+      "text": "Export → Daten leeren → Import ergibt identischen Stand.",
+      "check": "tests/unit/backup.test.ts und e2e/backup.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P2-A7",
+      "phase": 2,
+      "text": "Screenshots in Hoch- und Querformat ohne verdeckte Inhalte.",
+      "check": "e2e/screens.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P2-A8",
+      "phase": 2,
+      "text": "Für jede iPhone-Klasse und Ausrichtung trifft genau ein Startbild-Link, die Bildmaße stimmen.",
+      "check": "tests/unit/assets.test.ts und e2e/startup-images.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P2-A9",
+      "phase": 2,
+      "text": "Installation auf dem iPhone, Startbild, Statusleiste und Sicherheitsabstände, Start im Flugmodus, Update-Hinweis auf dem Gerät, Teilen und Wiedereinlesen der Sicherung, Tastatur mit Tab-Leiste.",
+      "check": "Auftraggeber: Geräteliste Phase 2",
+      "status": "vom-auftraggeber-zu-pruefen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A1",
+      "phase": 3,
+      "text": "Worker-Tests gegen die lokale D1 grün.",
+      "check": "npm test (worker/test)",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A2",
+      "phase": 3,
+      "text": "Zwei Browser-Kontexte gleichen in beide Richtungen ab.",
+      "check": "e2e/sync.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A3",
+      "phase": 3,
+      "text": "Abgleich holt nach einer Offline-Phase nach.",
+      "check": "e2e/sync.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A4",
+      "phase": 3,
+      "text": "Gleichzeitige Änderung desselben Datensatzes endet auf beiden Geräten im selben Stand (letzte Änderung gewinnt).",
+      "check": "e2e/sync.spec.ts und tests/unit/sync-engine.test.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A5",
+      "phase": 3,
+      "text": "Die D1 enthält keinen Klartext (Inhalte, Typnamen, feste Kennungen).",
+      "check": "worker/test/no-plaintext.test.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A6",
+      "phase": 3,
+      "text": "Ein falscher Code liefert nichts; ein Tippfehler wird lokal erkannt.",
+      "check": "e2e/sync.spec.ts und tests/unit/code.test.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A7",
+      "phase": 3,
+      "text": "Kein Secret im Repo.",
+      "check": "node scripts/check-secrets.mjs",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A8",
+      "phase": 3,
+      "text": "Profile mit Anzeigenamen werden beim Koppeln gesetzt und abgeglichen.",
+      "check": "e2e/sync.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A9",
+      "phase": 3,
+      "text": "Sync-Status zeigt aktuell, ausstehend, offline.",
+      "check": "e2e/sync.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A10",
+      "phase": 3,
+      "text": "Worker und Migrationen werden über den Workflow ausgeliefert.",
+      "check": "Workflow-Lauf mit gesetzten Secrets",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P3-A11",
+      "phase": 3,
+      "text": "Kopplung beider iPhones per QR-Code, Einfügen als Rückfall, Abgleich in beide Richtungen.",
+      "check": "Auftraggeber: Geräteliste Phase 3",
+      "status": "vom-auftraggeber-zu-pruefen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A1",
+      "phase": 4,
+      "text": "Je Modul (Aufgaben, Budget, Dienstleister, Gäste, Geschenke, Übersicht, Vorlage) Vitest und ein Playwright-Ablauf grün.",
+      "check": "npm test und npm run e2e (je Modul eine Spec)",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A2",
+      "phase": 4,
+      "text": "Summen und Umrechnungen mit festen Kursen rechnerisch geprüft, einschließlich fixierter Kurse.",
+      "check": "tests/unit/selectors.test.ts und tests/unit/money.test.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A3",
+      "phase": 4,
+      "text": "Offline wird der letzte Kurs mit Datum genutzt; ohne jeden Kurs erscheinen Summen je Währung.",
+      "check": "tests/unit/rates.test.ts und e2e/budget.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A4",
+      "phase": 4,
+      "text": "Die Buchung eines Dienstleisters erzeugt genau einen verknüpften Budgetposten, auch bei zweimaligem Tippen und von zwei Geräten; dessen Zahlungen erscheinen beim Dienstleister.",
+      "check": "tests/unit/selectors.test.ts und e2e/vendors.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A5",
+      "phase": 4,
+      "text": "Die Zahlen der Übersicht stimmen mit den Modulen überein.",
+      "check": "e2e/overview.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A6",
+      "phase": 4,
+      "text": "300 Gäste: Messwerte unter der Schwelle.",
+      "check": "e2e/perf.spec.ts (@perf, Messwerte in PROGRESS.md)",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A7",
+      "phase": 4,
+      "text": "Aufgaben sortieren nach Frist, überfällige oben; Filter nach Zuständigkeit wirkt.",
+      "check": "tests/unit/selectors.test.ts und e2e/tasks.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A8",
+      "phase": 4,
+      "text": "Gästesuche, Filter und Zähler der Zusagen samt Begleitung stimmen.",
+      "check": "tests/unit/selectors.test.ts und e2e/guests.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A9",
+      "phase": 4,
+      "text": "Vorlage vom Auftraggeber gegengelesen und eingebaut; doppeltes Anwenden erzeugt keine Doppelten.",
+      "check": "tests/unit/template.test.ts; Gegenlesen durch den Auftraggeber",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A10",
+      "phase": 4,
+      "text": "CSV entspricht V22 auf Byte-Ebene.",
+      "check": "tests/unit/csv.test.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A11",
+      "phase": 4,
+      "text": "Review durch pruefer ohne offene Mängel.",
+      "check": "Review-Bericht in PROGRESS.md",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P4-A12",
+      "phase": 4,
+      "text": "CSV öffnet in Excel mit korrekten Zeichen; flüssiges Scrollen am Gerät.",
+      "check": "Auftraggeber: Geräteliste Phase 4",
+      "status": "vom-auftraggeber-zu-pruefen",
+      "evidence": ""
+    },
+    {
+      "id": "P5-A1",
+      "phase": 5,
+      "text": "Zuweisen per Tippen in Playwright (WebKit, echte Touch-Eingabe) grün.",
+      "check": "e2e/seating.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P5-A2",
+      "phase": 5,
+      "text": "Zuweisen per Ziehen grün: WebKit mit nachgebildeten Touch-Ereignissen, Chromium mit echter Touch-Eingabe.",
+      "check": "e2e/seating.spec.ts (WebKit) und e2e/seating-touch.spec.ts (@realtouch)",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P5-A3",
+      "phase": 5,
+      "text": "Überbelegung und nicht Zugeordnete sind sichtbar.",
+      "check": "e2e/seating.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P5-A4",
+      "phase": 5,
+      "text": "Gleichzeitiges Umsetzen auf zwei Geräten endet in einem widerspruchsfreien Stand.",
+      "check": "e2e/seating-sync.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P5-A5",
+      "phase": 5,
+      "text": "30 Tische bleiben bedienbar.",
+      "check": "e2e/seating.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P5-A6",
+      "phase": 5,
+      "text": "Das PDF enthält Budget, Gästeliste und Tischplan; vietnamesische Zeichen sind auslesbar und sichtbar.",
+      "check": "tests/unit/pdf.test.ts und e2e/pdf.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P5-A7",
+      "phase": 5,
+      "text": "PDF-Erzeugung funktioniert offline; Teilen mit Download als Rückfall.",
+      "check": "e2e/pdf.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P5-A8",
+      "phase": 5,
+      "text": "Ziehen auf dem iPhone, PDF teilen und in der Vorschau ansehen.",
+      "check": "Auftraggeber: Geräteliste Phase 5",
+      "status": "vom-auftraggeber-zu-pruefen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A1",
+      "phase": 6,
+      "text": "Kein Text außerhalb der Sprachdateien; DE und VI vollständig.",
+      "check": "npm test (tests/unit/no-plain-text.test.ts, tests/unit/i18n.test.ts)",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A2",
+      "phase": 6,
+      "text": "Tap-Ziele ≥ 44 px auf allen Bildschirmen.",
+      "check": "e2e/screens.spec.ts (expectScreenOk)",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A3",
+      "phase": 6,
+      "text": "Kontrast AA auf allen Bildschirmen.",
+      "check": "tests/unit/contrast.test.ts und e2e/a11y.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A4",
+      "phase": 6,
+      "text": "Reduzierte Bewegung wird berücksichtigt.",
+      "check": "e2e/a11y.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A5",
+      "phase": 6,
+      "text": "Screenshots aller Bildschirme in beiden Sprachen ohne Abschneiden und ohne verdeckte Inhalte.",
+      "check": "e2e/screens.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A6",
+      "phase": 6,
+      "text": "Alle Tests lokal und im Workflow grün.",
+      "check": "npm run check && npm test && npm run e2e; Workflow-Lauf",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A7",
+      "phase": 6,
+      "text": "Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet.",
+      "check": "Durchsicht PLAN.md und Änderungslog",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A8",
+      "phase": 6,
+      "text": "Abschlussbericht weist jeden Punkt einzeln aus.",
+      "check": "PROGRESS.md (Abschlussbericht) und npm run check:tests-json",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A9",
+      "phase": 6,
+      "text": "Installationsanleitung übergeben.",
+      "check": "INSTALL.md",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A10",
+      "phase": 6,
+      "text": "Review durch pruefer ohne offene Mängel.",
+      "check": "Review-Bericht in PROGRESS.md",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "P6-A11",
+      "phase": 6,
+      "text": "Definition of Done vom Auftraggeber bestätigt.",
+      "check": "Auftraggeber",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "Q1",
+      "phase": 6,
+      "text": "Typecheck, Vitest und Playwright (WebKit) lokal und im Workflow grün.",
+      "check": "npm run check && npm test && npm run e2e; Workflow-Lauf",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "Q2",
+      "phase": 6,
+      "text": "Jeder Bildschirm per Screenshot bei 440×956 geprüft; nichts unter Uhr, Dynamic Island oder Home-Indikator; in beiden Sprachen kein abgeschnittener Text.",
+      "check": "e2e/screens.spec.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "Q3",
+      "phase": 6,
+      "text": "Der Server enthält zu keinem Zeitpunkt lesbare Nutzdaten.",
+      "check": "worker/test/no-plaintext.test.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "Q4",
+      "phase": 6,
+      "text": "Summen und Umrechnungen durch Tests mit festen Kursen belegt.",
+      "check": "tests/unit/money.test.ts und tests/unit/selectors.test.ts",
+      "status": "offen",
+      "evidence": ""
+    },
+    {
+      "id": "Q5",
+      "phase": 6,
+      "text": "Was nur am echten iPhone prüfbar ist, ist als „vom Auftraggeber zu prüfen“ ausgewiesen.",
+      "check": "tests.json (Status vom-auftraggeber-zu-pruefen) und PLAN.md Abschnitt 8.6",
+      "status": "offen",
+      "evidence": ""
+    }
+  ]
+}

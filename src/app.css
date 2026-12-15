@@ -1,0 +1,143 @@
+/* Gestaltungs-Tokens und Grundlayout. Festlich vietnamesisch in zurückhaltender Form:
+   tiefes Rot als Akzent, warmer heller Grund, Text in dunklem Rotbraun, Gold nur für Flächen und Linien. */
+
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('./assets/fonts/BeVietnamPro-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('./assets/fonts/BeVietnamPro-SemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Einzige Stelle mit env(): Tests überschreiben diese vier Variablen. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  --c-bg: #fbf4ea;
+  --c-surface: #fffdf9;
+  --c-surface-2: #f4e9d8;
+  --c-line: #e6d5bc;
+  --c-text: #3a1a14;
+  --c-text-muted: #6e4b42;
+  --c-accent: #9c1c1f;
+  --c-accent-strong: #7a1215;
+  --c-on-accent: #ffffff;
+  --c-gold: #c8a04a;
+  --c-gold-soft: #f1e2bc;
+  --c-danger: #a3211b;
+  --c-ok: #2c6238;
+  --c-warn: #7d5200;
+
+  --font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-title: 1.25rem;
+  --fs-body: 1.0625rem;
+  --fs-small: 0.9375rem;
+  --fs-caption: 0.8125rem;
+  --fs-tab: 0.6875rem;
+
+  --tap: 44px;
+  --radius: 14px;
+  --radius-small: 10px;
+  --gap: 16px;
+  --gap-small: 8px;
+  --shadow: 0 1px 2px rgb(58 26 20 / 8%), 0 4px 14px rgb(58 26 20 / 6%);
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Hinter allem liegt das Rot des Kopfbands: So steht die weiße Systemuhr nie auf hellem Grund. */
+html {
+  background: var(--c-accent);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  color: var(--c-text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  height: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-bg);
+  font-size: var(--fs-body);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* iOS zoomt bei Eingaben unter 16 px. */
+input,
+select,
+textarea {
+  font-size: max(1rem, 16px);
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--c-gold);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

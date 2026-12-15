@@ -1,0 +1,114 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { t } from '../i18n/index.svelte';
+  import Icon from './Icon.svelte';
+
+  interface Props {
+    title: string;
+    /** Zeigt links „Zurück“ und ruft diese Funktion auf. */
+    onback?: () => void;
+    /** Bedienelemente rechts im Kopfband. */
+    actions?: Snippet;
+    children: Snippet;
+  }
+
+  let { title, onback, actions, children }: Props = $props();
+</script>
+
+<section class="screen">
+  <header class="band">
+    <div class="bar">
+      <div class="side">
+        {#if onback}
+          <button class="icon-button" type="button" onclick={onback} aria-label={t('common.back')}>
+            <Icon name="back" />
+          </button>
+        {/if}
+      </div>
+      <h1>{title}</h1>
+      <div class="side end">
+        {#if actions}{@render actions()}{/if}
+      </div>
+    </div>
+  </header>
+  <div class="scroll" data-scroll>
+    <div class="content">
+      {@render children()}
+    </div>
+  </div>
+</section>
+
+<style>
+  .screen {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Tiefrotes Kopfband hinter Uhr und Dynamic Island. */
+  .band {
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+    padding-top: var(--safe-top);
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+    border-bottom: 2px solid var(--c-gold);
+  }
+
+  .bar {
+    display: grid;
+    grid-template-columns: minmax(var(--tap), auto) 1fr minmax(var(--tap), auto);
+    align-items: center;
+    min-height: 52px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+
+  h1 {
+    font-size: var(--fs-title);
+    font-weight: 600;
+    text-align: center;
+    overflow-wrap: anywhere;
+    padding: 6px 0;
+  }
+
+  .side {
+    display: flex;
+    align-items: center;
+  }
+
+  .side.end {
+    justify-content: flex-end;
+  }
+
+  .band :global(.icon-button) {
+    min-width: var(--tap);
+    min-height: var(--tap);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    color: inherit;
+  }
+
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .content {
+    padding: var(--gap);
+    padding-left: calc(var(--gap) + var(--safe-left));
+    padding-right: calc(var(--gap) + var(--safe-right));
+    padding-bottom: calc(var(--gap) * 2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+  }
+</style>

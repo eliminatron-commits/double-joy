@@ -1,0 +1,475 @@
+// Der Speicher der App: alle Datensätze im Arbeitsspeicher (reaktiv), jede Nutzeraktion sofort
+// in IndexedDB – Datensatz und Warteschlangen-Eintrag in derselben Transaktion.
+//
+// Reihenfolge-Regel: Jede Entscheidung (alter Stand lesen, neuen Stand bilden) und die Änderung
+// im Arbeitsspeicher geschehen ohne `await` dazwischen; die IndexedDB-Transaktionen laufen in
+// derselben Reihenfolge. Schlägt ein Schreiben fehl, zeigt die App „Neu laden“.
+
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { newId } from '../model/ids';
+import {
+  MIGRATIONS,
+  migrateRecord,
+  type MigrationSteps,
+  type StoredRecord,
+} from '../model/migrations';
+import {
+  RECORD_TYPES,
+  SCHEMA_VERSION,
+  type AnyRecord,
+  type DataOf,
+  type ProfileKey,
+  type RecordOf,
+  type RecordType,
+} from '../model/types';
+import { Database, DB_NAME } from './idb';
+
+export type Locale = 'de' | 'vi';
+
+export interface CachedRate {
+  /** VND je 1 EUR. */
+  rate: number;
+  /** Tag, für den die Quelle den Kurs nennt. */
+  sourceDate: string;
+  fetchedAt: number;
+  source: string;
+}
+
+/** Werte, die nur auf diesem Gerät gelten und nicht abgeglichen werden. */
+export interface MetaValues {
+  schemaVersion: number;
+  locale: Locale;
+  myProfile: ProfileKey;
+  pairing: { code: string; roomId: string };
+  keys: { enc: CryptoKey; id: CryptoKey };
+  /** Marke, bis zu der Änderungen vom Server geholt sind. */
+  cursor: number;
+  rate: CachedRate;
+  rateAttemptAt: number;
+  lastBackupAt: number;
+  /** Der erste Start (Vorlage ja/nein) ist entschieden. */
+  onboarded: boolean;
+}
+
+export interface StoreOptions {
+  dbName?: string;
+  schemaVersion?: number;
+  migrations?: MigrationSteps;
+}
+
+export type ChangeSource = 'local' | 'remote';
+type ChangeListener = (source: ChangeSource) => void;
+
+/** Was beim Übernehmen empfangener Datensätze geschah. */
+export interface ApplyResult {
+  /** Übernommen (lokal fehlte er, war älter oder gleich alt und nicht in der Warteschlange). */
+  applied: number;
+  /** Lokaler Stand war gleich alt und wartet auf den Versand: neu gestempelt, damit er gewinnt. */
+  restamped: number;
+  /** Lokaler Stand ist neuer und war nicht eingereiht: erneut eingereiht. */
+  requeued: number;
+  /** Lokaler Stand ist neuer und wartet bereits auf den Versand. */
+  kept: number;
+}
+
+/** Datensatzarten, die eine Wiederherstellung nicht löscht, wenn die Sicherung sie nicht enthält. */
+const KEPT_ON_RESTORE: ReadonlySet<RecordType> = new Set(['profile', 'wedding', 'rate']);
+
+function normalizeStrings<T>(value: T): T {
+  if (typeof value === 'string') return value.normalize('NFC') as T;
+  if (Array.isArray(value)) return value.map(normalizeStrings) as T;
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, inner] of Object.entries(value)) out[key] = normalizeStrings(inner);
+    return out as T;
+  }
+  return value;
+}
+
+/** Löschmarken tragen nur die Verwaltungsfelder, keine Inhalte. */
+function tombstone(record: AnyRecord, updatedAt: number): AnyRecord {
+  return { id: record.id, type: record.type, updatedAt, deleted: true } as AnyRecord;
+}
+
+interface Batch {
+  puts: AnyRecord[];
+  enqueue: string[];
+  dequeue: string[];
+  cursor?: number;
+}
+
+export class Store {
+  /** Daten sind geladen. */
+  ready = $state(false);
+  /** Speichern ist fehlgeschlagen; die Oberfläche bittet um ein Neuladen. */
+  failed = $state(false);
+  /** Die Datenbank stammt aus einer neueren App-Version. */
+  needsUpdate = $state(false);
+  meta = $state.raw<Partial<MetaValues>>({});
+
+  #db: Database = new Database(DB_NAME);
+  #schemaVersion = SCHEMA_VERSION;
+  #byType = Object.fromEntries(
+    RECORD_TYPES.map((type) => [type, new SvelteMap<string, AnyRecord>()]),
+  ) as Record<RecordType, SvelteMap<string, AnyRecord>>;
+  #typeOf = new Map<string, RecordType>();
+  #outbox = new SvelteSet<string>();
+  #listeners = new Set<ChangeListener>();
+
+  /** Öffnet die Datenbank, migriert bei Bedarf und lädt alles in den Arbeitsspeicher. */
+  async init(options: StoreOptions = {}): Promise<void> {
+    this.#db.close();
+    this.#db = new Database(options.dbName ?? DB_NAME);
+    this.#schemaVersion = options.schemaVersion ?? SCHEMA_VERSION;
+    const steps = options.migrations ?? MIGRATIONS;
+    const target = this.#schemaVersion;
+
+    for (const map of Object.values(this.#byType)) map.clear();
+    this.#typeOf.clear();
+    this.#outbox.clear();
+    this.ready = false;
+    this.failed = false;
+    this.needsUpdate = false;
+
+    const loaded = await this.#db.run(async (db) => {
+      const tx = db.transaction(['records', 'outbox', 'meta'], 'readwrite');
+      const metaStore = tx.objectStore('meta');
+      const meta: Record<string, unknown> = {};
+      let cursor = await metaStore.openCursor();
+      while (cursor) {
+        meta[String(cursor.key)] = cursor.value;
+        cursor = await cursor.continue();
+      }
+
+      const stored = typeof meta.schemaVersion === 'number' ? meta.schemaVersion : target;
+      if (stored > target) {
+        await tx.done;
+        return { meta, records: [] as StoredRecord[], outbox: [] as string[], newer: true };
+      }
+
+      const recordStore = tx.objectStore('records');
+      let records = await recordStore.getAll();
+      if (stored < target) {
+        // Die Migration ändert weder Zeitstempel noch Warteschlange.
+        records = records.map(
+          (record) => migrateRecord(record, stored, target, steps) as unknown as StoredRecord,
+        );
+        for (const record of records) await recordStore.put(record);
+      }
+      if (meta.schemaVersion !== target) {
+        await metaStore.put(target, 'schemaVersion');
+        meta.schemaVersion = target;
+      }
+      const outbox = await tx.objectStore('outbox').getAllKeys();
+      await tx.done;
+      return { meta, records, outbox, newer: false };
+    });
+
+    this.meta = loaded.meta as Partial<MetaValues>;
+    if (loaded.newer) {
+      this.needsUpdate = true;
+      return;
+    }
+    for (const record of loaded.records) this.#remember(record as unknown as AnyRecord);
+    for (const id of loaded.outbox) this.#outbox.add(id);
+    this.ready = true;
+  }
+
+  close(): void {
+    this.#db.close();
+  }
+
+  get schemaVersion(): number {
+    return this.#schemaVersion;
+  }
+
+  #remember(record: AnyRecord): void {
+    const map = this.#byType[record.type];
+    if (!map) return; // unbekannter Typ: bleibt in der Datenbank, wird nicht angezeigt
+    map.set(record.id, record);
+    this.#typeOf.set(record.id, record.type);
+  }
+
+  #emit(source: ChangeSource): void {
+    for (const listener of this.#listeners) listener(source);
+  }
+
+  /** Meldet jede Änderung am Datenbestand (z. B. für den verzögerten Abgleich). */
+  onChange(listener: ChangeListener): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  /** Alle nicht gelöschten Datensätze eines Typs (reaktiv). */
+  list<T extends RecordType>(type: T): RecordOf<T>[] {
+    const out: RecordOf<T>[] = [];
+    for (const record of this.#byType[type].values()) {
+      if (!record.deleted) out.push(record as RecordOf<T>);
+    }
+    return out;
+  }
+
+  /** Ein nicht gelöschter Datensatz (reaktiv). */
+  get<T extends RecordType>(type: T, id: string | undefined): RecordOf<T> | undefined {
+    if (id === undefined) return undefined;
+    const record = this.#byType[type].get(id);
+    return record && !record.deleted ? (record as RecordOf<T>) : undefined;
+  }
+
+  /** Ein Datensatz in jedem Zustand, auch gelöscht. */
+  peek(id: string): AnyRecord | undefined {
+    const type = this.#typeOf.get(id);
+    return type ? this.#byType[type].get(id) : undefined;
+  }
+
+  /** Alle Datensätze samt Löschmarken (für Sicherung und Abgleich). */
+  everything(): AnyRecord[] {
+    const out: AnyRecord[] = [];
+    for (const map of Object.values(this.#byType)) out.push(...map.values());
+    return out;
+  }
+
+  /** Zahl der Datensätze, die noch auf den Abgleich warten (reaktiv). */
+  get pendingCount(): number {
+    return this.#outbox.size;
+  }
+
+  isPending(id: string): boolean {
+    return this.#outbox.has(id);
+  }
+
+  pendingRecords(): AnyRecord[] {
+    const out: AnyRecord[] = [];
+    for (const id of this.#outbox) {
+      const record = this.peek(id);
+      if (record) out.push(record);
+    }
+    return out;
+  }
+
+  #stamp(previous: AnyRecord | undefined): number {
+    return Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1);
+  }
+
+  /** Ändert den Arbeitsspeicher sofort und schreibt alles in einer Transaktion. */
+  async #commit(batch: Batch, source: ChangeSource): Promise<void> {
+    const { puts, enqueue, dequeue, cursor } = batch;
+    if (puts.length === 0 && enqueue.length === 0 && dequeue.length === 0 && cursor === undefined) return;
+    const queuedAt = Date.now();
+    for (const record of puts) this.#remember(record);
+    for (const id of enqueue) this.#outbox.add(id);
+    for (const id of dequeue) this.#outbox.delete(id);
+    if (cursor !== undefined) this.meta = { ...this.meta, cursor };
+    try {
+      await this.#db.run(async (db) => {
+        const tx = db.transaction(['records', 'outbox', 'meta'], 'readwrite');
+        for (const record of puts) void tx.objectStore('records').put(record as unknown as StoredRecord);
+        for (const id of enqueue) void tx.objectStore('outbox').put({ id, queuedAt });
+        for (const id of dequeue) void tx.objectStore('outbox').delete(id);
+        if (cursor !== undefined) void tx.objectStore('meta').put(cursor, 'cursor');
+        await tx.done;
+      });
+    } catch (error) {
+      this.failed = true;
+      throw error;
+    }
+    if (puts.length > 0 || enqueue.length > 0) this.#emit(source);
+  }
+
+  #local(records: AnyRecord[]): Promise<void> {
+    return this.#commit({ puts: records, enqueue: records.map((record) => record.id), dequeue: [] }, 'local');
+  }
+
+  /**
+   * Legt einen Datensatz an. Mit fester Kennung ersetzt er einen vorhandenen (auch gelöschten)
+   * Datensatz derselben Kennung vollständig – so entstehen Einzelstücke nie doppelt.
+   */
+  async create<T extends RecordType>(type: T, data: DataOf<T>, id: string = newId()): Promise<RecordOf<T>> {
+    const record = {
+      ...normalizeStrings(data),
+      id,
+      type,
+      updatedAt: this.#stamp(this.peek(id)),
+      deleted: false,
+    } as unknown as RecordOf<T>;
+    await this.#local([record]);
+    return record;
+  }
+
+  /**
+   * Legt Datensätze mit fester Kennung und festem, niedrigem Zeitstempel an – aber nur, wo es die
+   * Kennung noch nicht gibt (eine Löschmarke zählt als vorhanden). Für Vorlagen-Einträge: Sie
+   * verlieren beim Abgleich gegen jede echte Änderung und holen Gelöschtes nicht zurück.
+   */
+  async createIfAbsent(
+    entries: readonly { id: string; type: RecordType; data: Record<string, unknown> }[],
+    updatedAt = 1,
+  ): Promise<number> {
+    const records: AnyRecord[] = [];
+    for (const entry of entries) {
+      if (this.peek(entry.id)) continue;
+      records.push({
+        ...normalizeStrings(entry.data),
+        id: entry.id,
+        type: entry.type,
+        updatedAt,
+        deleted: false,
+      } as unknown as AnyRecord);
+    }
+    await this.#local(records);
+    return records.length;
+  }
+
+  /** Ändert Felder eines Datensatzes; unbekannte Felder bleiben erhalten. */
+  async update<T extends RecordType>(
+    type: T,
+    id: string,
+    patch: Partial<DataOf<T>>,
+  ): Promise<RecordOf<T> | undefined> {
+    const previous = this.#byType[type].get(id);
+    if (!previous || previous.deleted) return undefined;
+    const record = {
+      ...previous,
+      ...normalizeStrings(patch),
+      updatedAt: this.#stamp(previous),
+    } as RecordOf<T>;
+    await this.#local([record]);
+    return record;
+  }
+
+  /** Setzt die Löschmarke. */
+  async remove(id: string): Promise<void> {
+    await this.removeMany([id]);
+  }
+
+  /** Setzt die Löschmarke bei mehreren Datensätzen in einer Transaktion. */
+  async removeMany(ids: Iterable<string>): Promise<void> {
+    const records: AnyRecord[] = [];
+    for (const id of ids) {
+      const previous = this.peek(id);
+      if (previous && !previous.deleted) records.push(tombstone(previous, this.#stamp(previous)));
+    }
+    await this.#local(records);
+  }
+
+  /**
+   * Übernimmt Datensätze vom anderen Gerät und schreibt sie zusammen mit der neuen Marke in einer
+   * Transaktion. Je Datensatz gewinnt die letzte Änderung:
+   * – lokal fehlend oder älter: übernehmen (ein wartender lokaler Stand hat verloren);
+   * – gleich alt: übernehmen, außer der lokale Stand wartet auf den Versand – dann wird er
+   *   um eins höher gestempelt und gewinnt beim nächsten Senden;
+   * – lokal neuer: behalten; wartet er nicht auf den Versand, wird er erneut eingereiht.
+   */
+  async applyRemote(remote: readonly AnyRecord[], cursor?: number): Promise<ApplyResult> {
+    const result: ApplyResult = { applied: 0, restamped: 0, requeued: 0, kept: 0 };
+    const batch: Batch = { puts: [], enqueue: [], dequeue: [], cursor };
+    for (const incoming of remote) {
+      const local = this.peek(incoming.id);
+      const pending = this.#outbox.has(incoming.id);
+      if (!local || incoming.updatedAt > local.updatedAt) {
+        batch.puts.push(incoming);
+        if (pending) batch.dequeue.push(incoming.id);
+        result.applied += 1;
+      } else if (incoming.updatedAt === local.updatedAt) {
+        if (pending) {
+          batch.puts.push({ ...local, updatedAt: incoming.updatedAt + 1 });
+          batch.enqueue.push(local.id);
+          result.restamped += 1;
+        } else {
+          batch.puts.push(incoming);
+          result.applied += 1;
+        }
+      } else if (pending) {
+        result.kept += 1;
+      } else {
+        batch.enqueue.push(local.id);
+        result.requeued += 1;
+      }
+    }
+    await this.#commit(batch, 'remote');
+    return result;
+  }
+
+  /** Schreibt nur die Marke fort (leere Seite). */
+  async setCursor(cursor: number): Promise<void> {
+    await this.#commit({ puts: [], enqueue: [], dequeue: [], cursor }, 'remote');
+  }
+
+  /** Gibt wartenden Datensätzen einen bestimmten Zeitstempel; sie bleiben eingereiht. */
+  async restamp(stamps: Iterable<{ id: string; updatedAt: number }>): Promise<void> {
+    const batch: Batch = { puts: [], enqueue: [], dequeue: [] };
+    for (const { id, updatedAt } of stamps) {
+      const current = this.peek(id);
+      if (!current) continue;
+      batch.puts.push({ ...current, updatedAt });
+      batch.enqueue.push(id);
+    }
+    await this.#commit(batch, 'local');
+  }
+
+  /** Reiht vorhandene Datensätze erneut ein, ohne sie zu ändern. */
+  async enqueue(ids: Iterable<string>): Promise<void> {
+    const list = [...ids].filter((id) => this.peek(id) !== undefined);
+    await this.#commit({ puts: [], enqueue: list, dequeue: [] }, 'local');
+  }
+
+  /** Reiht den gesamten Bestand ein und setzt die Marke zurück (Koppeln, Umzug in einen neuen Raum). */
+  async enqueueAll(): Promise<void> {
+    const ids = this.everything().map((record) => record.id);
+    await this.#commit({ puts: [], enqueue: ids, dequeue: [], cursor: 0 }, 'local');
+  }
+
+  /**
+   * Nimmt gesendete Datensätze aus der Warteschlange – aber nur, wenn der Datensatz seit dem
+   * Senden nicht erneut geändert wurde.
+   */
+  async acknowledge(sent: Iterable<{ id: string; updatedAt: number }>): Promise<void> {
+    const done: string[] = [];
+    for (const { id, updatedAt } of sent) {
+      const current = this.peek(id);
+      if (!current || current.updatedAt === updatedAt) done.push(id);
+    }
+    await this.#commit({ puts: [], enqueue: [], dequeue: done }, 'local');
+  }
+
+  /**
+   * Stellt eine Sicherung wieder her: Danach gilt der Stand der Sicherung. Was lokal zusätzlich
+   * besteht, erhält die Löschmarke – ausgenommen Profile und Einstellungen.
+   *
+   * `keepStamps` (nicht gekoppeltes Gerät): Die Datensätze behalten ihre Zeitstempel; nach einem
+   * späteren Koppeln gewinnt je Datensatz weiterhin die letzte echte Änderung.
+   * `restamp` (gekoppeltes Gerät): Alles wird neu gestempelt und gewinnt auch auf dem anderen Gerät.
+   */
+  async restore(records: readonly AnyRecord[], mode: 'keepStamps' | 'restamp'): Promise<void> {
+    const incoming = new Set(records.map((record) => record.id));
+    const next: AnyRecord[] = [];
+    for (const record of records) {
+      const clean = normalizeStrings(record);
+      next.push(mode === 'restamp' ? { ...clean, updatedAt: this.#stamp(this.peek(record.id)) } : clean);
+    }
+    for (const existing of this.everything()) {
+      if (incoming.has(existing.id) || existing.deleted || KEPT_ON_RESTORE.has(existing.type)) continue;
+      next.push(tombstone(existing, this.#stamp(existing)));
+    }
+    await this.#local(next);
+  }
+
+  async setMeta<K extends keyof MetaValues>(key: K, value: MetaValues[K] | undefined): Promise<void> {
+    const next = { ...this.meta };
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+    this.meta = next;
+    try {
+      await this.#db.run(async (db) => {
+        if (value === undefined) await db.delete('meta', key);
+        else await db.put('meta', value, key);
+      });
+    } catch (error) {
+      this.failed = true;
+      throw error;
+    }
+  }
+}
+
+/** Der eine Speicher der App. */
+export const store = new Store();

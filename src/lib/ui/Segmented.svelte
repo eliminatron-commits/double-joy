@@ -1,0 +1,83 @@
+<script lang="ts" generics="T extends string">
+  interface Option {
+    value: T;
+    label: string;
+  }
+
+  interface Props {
+    /** Name der Gruppe für Hilfstechnik. */
+    label: string;
+    options: readonly Option[];
+    value: T;
+    /** Zeigt die Beschriftung über der Auswahl. */
+    showLabel?: boolean;
+    onchange?: (value: T) => void;
+  }
+
+  let { label, options, value = $bindable(), showLabel = false, onchange }: Props = $props();
+
+  function choose(next: T): void {
+    if (next === value) return;
+    value = next;
+    onchange?.(next);
+  }
+</script>
+
+<div class="wrap">
+  {#if showLabel}<span class="caption">{label}</span>{/if}
+  <div class="segmented" role="radiogroup" aria-label={label}>
+    {#each options as option (option.value)}
+      <button
+        type="button"
+        role="radio"
+        aria-checked={option.value === value}
+        class:selected={option.value === value}
+        onclick={() => choose(option.value)}
+      >
+        {option.label}
+      </button>
+    {/each}
+  </div>
+</div>
+
+<style>
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .caption {
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--c-text-muted);
+  }
+
+  .segmented {
+    display: flex;
+    background: var(--c-surface-2);
+    border: 1px solid var(--c-line);
+    border-radius: var(--radius-small);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  button {
+    flex: 1;
+    min-height: var(--tap);
+    min-width: 0;
+    padding: 6px 8px;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    font-size: var(--fs-small);
+    color: var(--c-text);
+    overflow-wrap: anywhere;
+  }
+
+  button.selected {
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+    font-weight: 600;
+  }
+</style>

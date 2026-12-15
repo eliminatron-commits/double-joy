@@ -1,0 +1,86 @@
+<script lang="ts">
+  import { formatAmountInput, formatMoney } from '../i18n/format';
+  import { t } from '../i18n/index.svelte';
+  import { parseAmount } from '../model/money';
+  import { CURRENCIES, type Currency } from '../model/types';
+  import Field from './Field.svelte';
+  import Segmented from './Segmented.svelte';
+
+  interface Props {
+    label: string;
+    /** Betrag in kleinster Einheit; null, solange nichts Gültiges eingegeben ist. */
+    amount: number | null;
+    currency: Currency;
+    hint?: string;
+    /** Leere Eingabe ist erlaubt (Betrag bleibt null). */
+    optional?: boolean;
+  }
+
+  let { label, amount = $bindable(), currency = $bindable(), hint, optional = false }: Props = $props();
+  const id = $props.id();
+
+  let text = $state(amount === null ? '' : formatAmountInput(amount, currency));
+  let touched = $state(false);
+
+  const invalid = $derived(touched && text.trim() !== '' && parseAmount(text, currency) === null);
+  const missing = $derived(touched && !optional && text.trim() === '');
+  const error = $derived(invalid || missing ? t('common.invalidAmount') : undefined);
+  // Zeigt, wie die Eingabe gelesen wird – Tastaturen setzen je nach Region Punkt oder Komma.
+  const understood = $derived(amount === null ? hint : `= ${formatMoney(amount, currency)}`);
+
+  function oninput(): void {
+    amount = text.trim() === '' ? null : parseAmount(text, currency);
+  }
+
+  function onblur(): void {
+    touched = true;
+    if (amount !== null) text = formatAmountInput(amount, currency);
+  }
+
+  function oncurrency(next: Currency): void {
+    // Die eingegebene Zahl bleibt, sie wird in der neuen Währung gelesen.
+    amount = text.trim() === '' ? null : parseAmount(text, next);
+    if (amount !== null) text = formatAmountInput(amount, next);
+  }
+
+  const currencyOptions = CURRENCIES.map((value) => ({ value, label: value }));
+</script>
+
+<Field {label} for={id} hint={understood} {error}>
+  <div class="row">
+    <input
+      class="control"
+      {id}
+      type="text"
+      inputmode="decimal"
+      autocomplete="off"
+      bind:value={text}
+      {oninput}
+      {onblur}
+      aria-invalid={error ? 'true' : undefined}
+    />
+    <div class="currency">
+      <Segmented label={t('common.currency')} options={currencyOptions} bind:value={currency} onchange={oncurrency} />
+    </div>
+  </div>
+</Field>
+
+<style>
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .currency {
+    width: 132px;
+    flex-shrink: 0;
+  }
+</style>
