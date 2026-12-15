@@ -1,0 +1,569 @@
+# PLAN.md – Double Joy
+
+Verbindlicher Detailplan. Nach der Freigabe geht dieses Dokument dem Projekt-Prompt in Details vor; alle übrigen Regeln des Prompts gelten weiter. Abweichungen laufen über die Abweichungsregel (anhalten, Optionen, Entscheidung, Änderungslog).
+
+Status: **ENTWURF – noch nicht freigegeben.** Alle Richtungsentscheidungen sind beantwortet („entscheide du“ für alle drei Runden am 15.12.2026).
+
+---
+
+## 1. Ziel
+
+„Double Joy“ ist eine iPhone-App ohne App Store (PWA auf dem Home-Bildschirm), mit der ein Paar seine Hochzeit 2028 in Vietnam gemeinsam plant: Aufgaben mit Fristen, Budget in EUR und VND, Dienstleister mit Angebotsvergleich, Gäste mit Anreise, Geldgeschenke, Tischplan. Beide iPhones zeigen denselben Stand (Ende-zu-Ende-verschlüsselter Abgleich innerhalb von Sekunden), die App funktioniert vollständig ohne Netz, die Oberfläche ist Deutsch und Vietnamesisch.
+
+**Definition of Done:** Die App ist auf beiden iPhones installiert und gekoppelt, eine Änderung auf einem Gerät erscheint auf dem anderen, alle Anforderungen funktionieren, und die Abnahmeliste in Phase 6 ist Punkt für Punkt erfüllt oder als „vom Auftraggeber zu prüfen“ ausgewiesen.
+
+**Nicht-Ziele** (unverändert aus dem Prompt): Push-Erinnerungen · Reise und Papiere als eigenes Modul · Fotos und Dateianhänge · Sammelimport von Gästen · Einladungen oder Rückmeldungen durch Gäste · Zugang für weitere Personen, mehr als ein Paar oder eine Hochzeit · Android-Optimierung und Desktop-Ansicht · Raumplan mit frei verschiebbaren Tischen, feste Sitzplätze je Stuhl · Ton.
+
+## 2. Rahmenbedingungen der Bauumgebung
+
+Der Prompt wurde für einen lokalen Rechner geplant; gebaut wird in Claude-Code-Cloud-Sitzungen. Das ändert Folgendes:
+
+- **Wegwerf-Container.** Jede Sitzung klont das Repo frisch (Standard: `main`) und arbeitet auf einem eigenen `claude/…`-Branch. Was die nächste Sitzung sehen soll (PLAN.md, PROGRESS.md, tests.json, `.claude/agents/`), muss am Phasenende auf `main` liegen (Entscheidung E1).
+- **Kein Heimnetz-Test.** Layout und Bedienung prüft der Auftraggeber auf der Live-Adresse; `crypto.subtle`, Kamera und Zwischenablage gibt es ohnehin nur über HTTPS.
+- **Netz nur über Freigabeliste.** Erlaubt sind Paketregister und GitHub sowie zusätzlich `cdn.playwright.dev`, `playwright.download.prss.microsoft.com`, `open.er-api.com`, `cdn.jsdelivr.net`, `api.frankfurter.dev`. Die Live-Adresse (`<github-user>.github.io`) und die Worker-Adresse müssen für Live-Prüfungen ergänzt werden (Phase 2 und 3), sonst gelten diese Prüfungen als „vom Auftraggeber zu prüfen“.
+- **WebKit ist nicht vorinstalliert.** Es braucht Systembibliotheken (apt) und den Download des zur Playwright-Version passenden Builds; beides ist erprobt (ca. 35 s). Der Auftraggeber hat apt im Container erlaubt. Ab Phase 1 erledigt das ein Setup-Skript der Cloud-Umgebung (Teilschritt 1.13).
+- **GitHub Pages** lässt sich aus der Sitzung nicht einschalten (API-Pfad gesperrt): einmaliger Handgriff des Auftraggebers in Phase 2.
+- **Subagenten-Definitionen** werden laut aktueller Doku beim Ändern innerhalb von Sekunden neu geladen; der Sitzungswechsel nach Phase 1 bleibt trotzdem bestehen, weil ohnehin jede Phase in einer neuen Sitzung läuft.
+- **Bedienung vom iPhone.** Der Auftraggeber hat keinen eigenen Rechner im Spiel: Alles, was er selbst tun muss (GitHub-Einstellungen, Cloudflare-Token, Geräteprüfungen), ist als Schritt mit genauer Anleitung eingeplant.
+
+## 3. Architekturüberblick
+
+```
+iPhone A ──┐                                   ┌── iPhone B
+ Svelte-5-Oberfläche                            │  (gleiche App)
+ Zustand im Speicher ($state)                   │
+ IndexedDB: records · outbox · meta             │
+ Sync-Engine: verschlüsseln → push / pull ──────┼──► Cloudflare Worker ──► D1
+ Service Worker: Precache, Update von Hand      │    (2 Endpunkte, sieht nur
+                                                │     Raum-Hash, blinde IDs,
+ GitHub Pages: statische Auslieferung /double-joy/   Zeitstempel, Chiffrat)
+```
+
+### 3.1 Ordnerstruktur
+
+```
+index.html · vite.config.ts · vitest.config.ts · playwright.config.ts · svelte.config.js
+tsconfig.json (App) · tsconfig.sw.json · tsconfig.node.json · tsconfig.e2e.json
+public/icons/ · public/splash/            erzeugte Icons und Startbilder (committet)
+assets-src/                               SVG-Quellen für Icon und Startbild
+scripts/                                  devices.mjs · gen-assets.mjs · check-webkit.mjs · check-tests-json.mjs
+src/main.ts · src/App.svelte · src/app.css · src/sw.ts
+src/assets/fonts/                         BeVietnamPro-Regular.ttf · -SemiBold.ttf · OFL.txt
+src/lib/model/                            types.ts · ids.ts · money.ts · dates.ts · migrations.ts · selectors.ts
+src/lib/db/                               idb.ts · store.svelte.ts
+src/lib/i18n/                             index.svelte.ts · format.ts · de/*.ts · vi/*.ts (ein Namensraum je Modul)
+src/lib/ui/                               AppShell · TabBar · List · ListRow · Sheet · Felder · Button · …
+src/lib/pwa/update.svelte.ts              Update-Ablauf
+src/lib/sync/                             code.ts · crypto.ts · client.ts · engine.svelte.ts
+src/lib/rates/                            sources.ts · rates.svelte.ts
+src/lib/export/                           json.ts · csv.ts · share.ts
+src/lib/pdf/pdf.ts                        nachgeladener Block (jsPDF)
+src/lib/seating/drag.ts                   Ziehen per Touch
+src/lib/template/                         Vorlage (Kategorien, Aufgaben)
+src/screens/                              overview · tasks · budget · vendors · guests · settings
+worker/                                   src/index.ts · migrations/ · wrangler.jsonc · tsconfig.json · vitest.config.ts · test/
+tests/unit/ · tests/component/            Vitest
+e2e/                                      Playwright-Specs · helpers/ · pages-server.mjs
+.claude/agents/                           explorer · fliessband · zusammenfasser · pruefer · builder
+.github/workflows/deploy.yml
+CLAUDE.md · PLAN.md · PROGRESS.md · tests.json
+```
+
+Ein npm-Projekt mit einer Lockfile; `worker/` hat eigene Wrangler-, TypeScript- und Vitest-Konfiguration, aber keine eigene `package.json`.
+
+### 3.2 Werkzeuge und feste Versionen (am 15.12.2026 gemeinsam installiert und ausgeführt)
+
+| Paket | Version | Hinweis |
+|---|---|---|
+| Node | ≥ 22.22.2 | Untergrenze von jsdom |
+| svelte | 5.61.1 | |
+| vite | 8.4.4 | |
+| @sveltejs/vite-plugin-svelte | 7.3.3 | |
+| vite-plugin-pwa | 2.0.0 | `injectManifest`, `injectRegister: false` |
+| workbox-precaching / workbox-routing | 7.4.1 | |
+| typescript | **6.0.3** | 7.0.x bricht svelte-check; nicht anheben, bis 7.1 stabil und unterstützt ist |
+| svelte-check | 4.8.1 | |
+| vitest | 5.1.2 | Projekte: unit (node), component (jsdom), worker |
+| @testing-library/svelte · jsdom | 5.4.2 · 31.3.0 | |
+| @playwright/test | **1.63.0 exakt** | passt zu den vorinstallierten Browsern; bringt WebKit 26.6 |
+| fake-indexeddb · idb | 6.2.9 · 8.0.4 | |
+| wrangler · @cloudflare/vitest-plugin | 4.173.1 · 1.11.3 | nur gemeinsam anheben |
+| jspdf · jspdf-autotable | 4.2.1 · 5.0.9 | ab Phase 5 |
+| qr | 0.7.2 | QR erzeugen und lesen, ab Phase 3 |
+| sharp | 0.35.6 | nur für `scripts/gen-assets.mjs` |
+| npm-Override | `glob` 15.0.5 | räumt vier Audit-Meldungen aus workbox-build ab; fällt weg, wenn er den Build bricht |
+
+Vor Phasenbeginn werden die Versionen nicht „auf neu“ gezogen; ein Anheben ist eine bewusste Änderung mit Änderungslog-Zeile.
+
+### 3.3 Datenmodell
+
+Jeder Datensatz: `id` (Zeichenkette), `type`, `updatedAt` (Millisekunden), `deleted` (Löschmarke) und die Felder des Typs. Unbekannte Felder bleiben beim Ändern erhalten (immer `{...alt, ...änderung}`), damit ein älterer App-Stand nichts wegschneidet. Texte werden bei der Eingabe nach NFC normalisiert. Kalendertage sind Zeichenketten `JJJJ-MM-TT` ohne Uhrzeit und Zeitzone; „heute“ ist der Kalendertag des Geräts.
+
+| Typ | Kennung | Felder |
+|---|---|---|
+| `settings` | fest `settings` | `weddingDate?`, `rateMode` (`auto`/`manual`), `manualRate?` (VND je 1 EUR) |
+| `profile` | fest `profile:a`, `profile:b` | `name` |
+| `category` | zufällig bzw. `tpl:cat:<schlüssel>` | `name`, `tpl?`, `order` |
+| `task` | zufällig bzw. `tpl:task:<schlüssel>` | `title`, `tpl?`, `due?` (`{date}` oder `{offsetDays}`), `assignee` (`a`/`b`/`both`), `categoryId?`, `done`, `note` |
+| `budgetItem` | zufällig bzw. `budget:<vendorId>` | `categoryId?`, `title`, `plan`, `currency`, `note`, `vendorId?` |
+| `payment` | zufällig | `budgetItemId`, `amount`, `currency`, `date`, `kind` (`deposit`/`rest`), `paidBy` (`a`/`b`/`both`), `fixedRate?` |
+| `vendor` | zufällig | `name`, `categoryId?`, `phone`, `zalo`, `email`, `address`, `mapUrl?`, `status` (`idea`/`requested`/`offer`/`booked`/`cancelled`), `notes`, `rating?` (1–5) |
+| `offer` | zufällig | `vendorId`, `title`, `price`, `currency`, `values[]` (`label`, `value`), `note` |
+| `guest` | zufällig | `name`, `side` (`bride`/`groom`/`both`), `household`, `status` (`open`/`yes`/`no`), `companions`, `note`, `fromGermany`, `arrival?`, `departure?`, `lodging?` |
+| `gift` | zufällig | `guestId`, `amount`, `currency`, `note` |
+| `table` | zufällig | `name`, `seats` (Standard 10), `order` |
+| `seat` | fest `seat:<guestId>` | `guestId`, `tableId` (oder leer) |
+
+- **Beträge** sind ganze Zahlen in der kleinsten Einheit (Cent bzw. Đồng) in der eingegebenen Währung. Umgerechnet wird nur für die Anzeige. Kurs = VND je 1 EUR.
+- **Umrechnung:** Planbeträge werden je Währung summiert und dann zum geltenden Kurs umgerechnet. Zahlungen mit fixiertem Kurs werden einzeln zu ihrem Kurs umgerechnet und dann summiert. Geltender Kurs: im Modus `auto` der zuletzt geholte Tageskurs (gerätelokal gemerkt, mit Datum), ersatzweise der manuelle; im Modus `manual` der manuelle. Ohne jeden Kurs zeigt die App nur die Summen je Währung und den Hinweis „Kurs fehlt“.
+- **Abgeleitete Kennungen** sorgen dafür, dass es bestimmte Datensätze höchstens einmal gibt, auch wenn beide Geräte gleichzeitig tippen: ein Sitzplatz je Gast, ein verknüpfter Budgetposten je Dienstleister, jeder Vorlagen-Eintrag genau einmal.
+- **Vorlagen-Einträge** tragen `tpl`. Solange `title`/`name` leer ist, zeigt die App den Text aus der Sprachdatei des Geräts; sobald jemand den Text ändert, gilt der eigene Text.
+- **Fristen:** `{date}` ist ein fester Tag. `{offsetDays}` ist relativ zum Hochzeitsdatum (negativ = davor); ohne Hochzeitsdatum wird „ca. … vorher/nachher“ angezeigt, die Aufgabe gilt nie als überfällig und sortiert nach den datierten Aufgaben in der Reihenfolge des Abstands.
+- **Schema-Version:** Konstante `SCHEMA_VERSION` in `meta` und in jedem verschlüsselten Datensatz bzw. jeder Sicherung. `migrations.ts` enthält je Versionsschritt eine reine Funktion pro Datensatz; sie läuft beim Start über die lokale Datenbank, beim Import über die Sicherung und beim Abgleich über ältere empfangene Datensätze. Empfängt ein Gerät eine neuere Version, als es kennt, wendet es nichts an, zeigt „Update nötig“ und stößt die Update-Suche an.
+
+### 3.4 Lokale Speicherung
+
+IndexedDB über `idb` mit drei Stores:
+
+- `records` (Schlüssel `id`, Index `type`): alle Datensätze samt Löschmarken.
+- `outbox` (Schlüssel `id`): je geändertem Datensatz höchstens ein Eintrag (Warteschlange, zusammengefasst).
+- `meta` (Schlüssel–Wert, nur dieses Gerät): Schema-Version, Sprache, eigenes Profil, Kopplung (Code, Raum, Schlüssel), Sync-Marke, Kurs-Cache, Datum der letzten Sicherung.
+
+Beim Start lädt `store.svelte.ts` alle Datensätze in reaktive Maps; jede Nutzeraktion schreibt Datensatz und Warteschlangen-Eintrag in **einer** Transaktion und stempelt `updatedAt = max(jetzt, bisheriger Wert + 1)`. Der Wrapper hält eine Verbindung, schließt bei `versionchange`, öffnet bei verlorener Verbindung neu und wiederholt einmal; letzter Ausweg ist ein Hinweis „App neu laden“. In der installierten App wird `navigator.storage.persist()` aufgerufen.
+
+### 3.5 Kopplung und Sync
+
+- **Paar-Code:** 24 Zeichen Crockford-Base32 in Vierergruppen (22 Zufallszeichen = 110 Bit, 2 Prüfzeichen aus SHA-256). Eingabe verzeiht Groß/Klein, Trennzeichen und O/0, I/L/1; Tippfehler fängt die Prüfsumme lokal ab. Der Code wird nie übertragen.
+- **Ableitung (WebCrypto, HKDF-SHA-256, Salt `double-joy/v1`):** `room` → 32 Byte → 64 Hex-Zeichen Raum-Kennung · `enc` → AES-GCM-256-Schlüssel (nicht exportierbar) · `id` → HMAC-SHA-256-Schlüssel (nicht exportierbar). Im Gerät gespeichert werden der Code (zum erneuten Anzeigen) und die Schlüssel; beim Start wird geprüft, dass die Schlüssel lesbar sind, sonst wird neu abgeleitet.
+- **Blinde Kennungen:** Der Server sieht statt `seat:…` oder `tpl:task:…` nur `sid = base64url(HMAC(idKey, id))`, gekürzt auf 22 Zeichen.
+- **Umschlag:** `data = base64(0x01 ‖ Nonce(12) ‖ AES-GCM(JSON {v, r}))`, Zusatzdaten `Raum|sid|updatedAt`. `v` ist die Schema-Version, `r` der vollständige Datensatz einschließlich Typ und Löschmarke.
+- **Server (D1):** `records(room, id, seq, updated_at, data)`, Primärschlüssel `(room, id)`, eindeutiger Index `(room, seq)`. Schreiben mit einer Anweisung je Datensatz in einem `db.batch()`: `seq = MAX(seq)+1` des Raums, `ON CONFLICT … DO UPDATE … WHERE excluded.updated_at > records.updated_at`. Gleicher oder älterer Zeitstempel = „stale“, nichts wird geschrieben. Zeilen werden nie einzeln gelöscht.
+- **Endpunkte:** `GET /v1/rooms/{room}/changes?since={seq}&limit={n}` → `{changes[], seq, more}` · `POST /v1/rooms/{room}/changes` (Text-Body mit JSON, dadurch keine Vorabanfrage) → `{results[], seq}`. Sonst nichts.
+- **Grenzen im Worker:** nur erlaubte Herkunft (`https://<github-user>.github.io`, lokal die Test-Ports), sonst 403 · Body ≤ 256 KiB, ≤ 100 Änderungen je Anfrage, Datensatz ≤ 65 536 Zeichen → 413 · `updatedAt` höchstens 24 h in der Zukunft → 400 · Seiten ≤ 200 Zeilen und ≤ 256 KiB · Raum-Obergrenze über `MAX(seq)` und Mengenbegrenzung je Raum → 429 · immer `Cache-Control: no-store`.
+- **Client-Ablauf je Durchgang:** (1) Warteschlange senden; „stored“ und „stale“ entfernen den Eintrag, sofern der Datensatz seither nicht erneut geändert wurde. (2) Ab der gemerkten Marke seitenweise holen; ein empfangener Datensatz wird übernommen, wenn er lokal fehlt, neuer ist oder gleich alt und nicht in der Warteschlange steht; ist er älter als der lokale und steht nicht in der Warteschlange, wird der lokale erneut eingereiht. (3) Marke nur aus GET-Antworten fortschreiben. Meldet der Server eine kleinere Marke als die eigene, beginnt das Gerät bei 0 und reiht alles neu ein.
+- **Auslöser:** 2 s nach jeder Änderung, bei Rückkehr in die App, alle 30 s solange sichtbar, bei `online`. Fehler jeder Art (Cloudflare-Fehlerseiten tragen keine CORS-Kopfzeilen) gelten einheitlich als „nicht erreichbar“ mit wachsender Wartezeit bis 5 min.
+- **Status:** nicht gekoppelt · aktuell · ausstehend · offline · Update nötig.
+- **Bedrohungsmodell in einem Satz:** Der Server und jeder Mitleser sehen weder Inhalte noch Datensatzarten; wer die Raum-Kennung kennt, könnte Zeilen mit Müll überschreiben oder alte Zeilen wieder einspielen – die Geräte verwerfen Unentschlüsselbares, behalten ihre lokale Kopie und stellen sie wieder ein. Ein Dienst-Ausfall verzögert nur den Abgleich.
+
+### 3.6 Update-Ablauf und Auslieferung
+
+- Service Worker (`src/sw.ts`): Precache der App-Shell, Schriften (`ttf`), Icons und nachgeladenen Blöcke; Startbilder ausgenommen; Navigations-Rückfall auf `index.html`; kein automatisches `skipWaiting`; `clients.claim()` beim Aktivieren. Fremde Adressen (Kursquellen, Worker) fasst er nicht an.
+- Registrierung von Hand nur im Produktions-Build mit `updateViaCache: 'none'`; Suche bei Rückkehr höchstens einmal je Minute und über den Knopf; Hinweis bei wartendem Worker; Übernahme erst auf Tippen; genau ein Neuladen bei `controllerchange`.
+- Keine Pfad-Navigation und keine URL-Änderungen: Die App hat eine Adresse, Navigation ist Zustand (Tab und Stapel). Das vermeidet 404 bei Pages und erneute Kamera-Abfragen.
+- Workflow `deploy.yml` bei Push auf `main`: Typecheck → Vitest → Build → Playwright → Deploy Pages → (ab Phase 3) D1-Migrationen und Worker-Deploy. Fehlt ein Schritt, wird nichts ausgeliefert. Fehlen die Cloudflare-Secrets, wird der Worker-Teil übersprungen statt rot.
+
+### 3.7 Oberfläche
+
+- App-Hülle: `html`/`body` fest, eine Flex-Spalte mit `100dvh`, ein innerer Scrollbereich, Tab-Leiste als normales Kind (nicht `position: fixed`), solange ein Eingabefeld den Fokus hat ausgeblendet. Sheets mit Eingaben in voller Höhe.
+- Safe Area nur über `--safe-top/-right/-bottom/-left` (einzige Stelle mit `env()`); Tests überschreiben diese Variablen.
+- Farben: tiefes Rot als Akzent, warmer heller Grund, Text in dunklem Rotbraun; Gold nur für Flächen und Linien. Nur helles Farbschema.
+- Schrift: Be Vietnam Pro Regular und SemiBold als TTF, dieselben Dateien für Oberfläche und PDF.
+- Alle Eingabefelder mindestens 16 px (sonst zoomt iOS), Tap-Ziele mindestens 44 px, `prefers-reduced-motion` schaltet Übergänge ab.
+- Querformat: gleiche Anordnung mit seitlichen Sicherheitsabständen; kein Drehhinweis.
+
+### 3.8 Teststrategie
+
+- **Vitest:** Logik (Modell, Geld, Datum, Migration, Speicher mit fake-indexeddb, Sync-Engine gegen einen Schein-Server, Krypto, CSV, PDF-Text) und Komponenten (jsdom). Worker-Tests laufen mit `@cloudflare/vitest-plugin` in workerd.
+- **Playwright**, zwei Projekte bei 440×956, Skalierung 3, Touch: `webkit-iphone` (Pflicht für alle Abläufe) und `chromium-touch` (nur für echte Touch-Eingabe über CDP und als Gegenprobe).
+- **WebKit-Rezept:** Offline wird über einen nicht erreichbaren Server simuliert (`e2e/pages-server.mjs` mit Schalter), nie über `setOffline` plus Neuladen · nach einem Update nie auf `controller.state === 'activated'` warten · WebKit sucht 1 s nach jeder Navigation selbst nach Updates · `navigator.share`, Kamera und Standalone-Modus fehlen und werden in Tests ersetzt · Schlüssel in IndexedDB werden in echtem WebKit geprüft.
+- **Server für Tests:** `vite preview` (Port 4173) für normale Abläufe, Pages-ähnlicher Server (4174, `max-age=600`, echte 404) für Update und Offline, `wrangler dev` (8787) für Sync.
+- **Screenshots:** je Bildschirm und Sprache mit Safe-Area-Überlagerung (Dynamic Island, Home-Indikator) und einer Prüfung, dass kein bedienbares Element darunter liegt; Ablage unter `test-results/` (nicht im Repo), kein Pixelvergleich.
+- **Lücke:** Playwright-WebKit 26.6 unter Linux ist nicht iOS 27 auf dem Gerät. Alles, was nur das Gerät zeigt, steht je Phase in der Liste „vom Auftraggeber zu prüfen“.
+
+## 4. Ergebnisse der Machbarkeitsproben (Phase 0)
+
+Die Proben lagen unter `spikes/` und sind gelöscht; hier steht, was sie belegt haben.
+
+| Thema | Ergebnis | Beleg |
+|---|---|---|
+| Toolchain | Versionen aus 3.2 installieren ohne Konflikt; Build, Typecheck und Tests grün. TypeScript 7.0.2 und Playwright 1.66 scheitern. | ausgeführt |
+| Update-Ablauf | Warten → Hinweis → Tippen → genau ein Neuladen, zwei offene Fenster, Offline-Start aus dem Precache: 10/10 in Chromium und in WebKit 26.6 gegen einen Pages-ähnlichen Server. `registration.update()` umgeht `max-age=600`, außer bei `updateViaCache: 'all'`. | ausgeführt |
+| WebKit im Container | läuft nach apt und Download; WebCrypto (HKDF, AES-GCM, HMAC), nicht exportierbarer Schlüssel in IndexedDB, Service Worker auf localhost funktionieren. | ausgeführt |
+| Worker + D1 | 25/25 Verhaltensprüfungen lokal; Schreibanweisung und Seitenabruf wie in 3.5. Tagesbedarf zweier Geräte: ca. 1 300 Anfragen (1,3 % von 100 000), 900 geschriebene Zeilen (0,9 % von 100 000), 2 500 gelesene Zeilen (0,05 % von 5 Mio.). Ein `COUNT(*)` je Push würde 12 % des Lesekontingents kosten und entfällt. | ausgeführt, lokal |
+| Vorabanfragen | GET ohne eigene Kopfzeilen und POST als Text lösen in Chromium und WebKit keine Vorabanfrage aus. | ausgeführt |
+| Kursquelle | Frankfurter v2 (`/v2/rate/EUR/VND`) und open.er-api.com liefern VND ohne Schlüssel mit CORS; Abweichung untereinander ca. 0,4 %. Abruf braucht `cache: 'no-store'`. | ausgeführt |
+| PDF | jsPDF + autoTable mit Be-Vietnam-Pro-TTF: alle vietnamesischen Zeichen korrekt (Sichtprüfung des gerenderten PDFs, 174/174 Texte auslesbar), 137 KiB gzip, ca. 65 ms. WOFF2 als PDF-Schrift ergibt leere Seiten bei bestandener Textprüfung – deshalb TTF und eine Sichtprüfung im Test. | ausgeführt |
+| Ziehen | Eigene Umsetzung mit Pointer Events: Chromium 19/19 (davon 10 mit echter Touch-Eingabe), WebKit 9/9 (Tippen echt, Ziehen mit nachgebildeten Touch-Ereignissen). 300 Gäste und 30 Tische ohne Virtualisierung flüssig. `touch-action` muss vor der Berührung gelten. | ausgeführt |
+| Startbilder | 11 iPhone-Klassen × 2 Ausrichtungen = 22 Bilder, je Klasse trifft genau ein Link; eigenes sharp-Skript erzeugt sie reproduzierbar (ca. 145 kB). | ausgeführt |
+| Safe Area im Test | Variablen plus Überlagerung erkennen ein fehlerhaftes Layout und lassen ein korrektes durch. | ausgeführt |
+| QR | Paket `qr` erzeugt und liest (22 kB gzip, kein WASM); alle Kombinationen lesbar, auch aus einem gedrehten, verrauschten Kamerabild. | ausgeführt |
+| Subagenten | Felder `model` (`haiku`/`sonnet`/`opus` oder volle Kennung) und `effort` (`low`/`medium`/`high`/`xhigh`/`max`); `Agent` aus `tools` weglassen verhindert weitere Subagenten. mittel = `medium`, hoch = `high`, extra = `xhigh`. | aktuelle Doku |
+| iOS (nur Doku und Quelltext, nicht am Gerät) | iOS 27 ist aktuell · Teilen mit Datei braucht eine Nutzergeste, gültig 5 s · Home-Bildschirm-Apps sind von der 7-Tage-Löschung ausgenommen, Speicher ist von Safari getrennt, Icon löschen löscht die Daten · Kamera in der installierten App möglich, Erlaubnis je Sitzung · Kamera-App öffnet Links in Safari, nicht in der App · Hochformat-Angabe wird ignoriert · Eingaben unter 16 px zoomen. | nicht ausgeführt |
+
+Nicht prüfbar aus der Sitzung und deshalb eingeplant: echtes iPhone, echtes Cloudflare-Konto (Mengenbegrenzung im Free-Plan, Zeilenzählung in Produktion), Verhalten des Pages-CDN direkt nach einem Deploy, Nutzungsbedingungen von open.er-api.com (nur aus zweiter Hand gelesen).
+
+## 5. Entscheidungsregister
+
+„Entschieden von“: **A** = Auftraggeber · **C/A** = Empfehlung von Claude, vom Auftraggeber mit „entscheide du“ übernommen · **C** = Vorentscheidung von Claude (Widerspruch bei der Freigabe möglich).
+
+### 5.1 Richtungsentscheidungen
+
+| Nr. | Entscheidung | Gewählt | Verworfen | Grund | Entschieden von |
+|---|---|---|---|---|---|
+| E1 | Stand von Sitzung zu Sitzung | Am Phasenende Push auf `main` nach Freigabe; Zwischenstände ohne Rückfrage auf den Sitzungs-Branch | Pull Request je Phase · nur am Phasenende pushen | Die nächste Sitzung klont `main`; Container können abgeräumt werden | C/A |
+| E2 | Zuschnitt der Datensätze | Fein: Zahlung, Angebot, Geschenk, Sitzplatz als eigene Datensätze; Beträge in kleinster Einheit | Verschachtelt im Elterndatensatz | Konfliktregel gilt je Datensatz; so geht bei gleichzeitiger Arbeit am wenigsten verloren | C/A |
+| E3 | Dienstleister → Budgetposten | Genau ein verknüpfter Posten, Kennung aus dem Dienstleister abgeleitet; Feld `vendorId` am Posten | Mehrere verknüpfte Posten mit Auswahl im Formular | „Genau einer“ gilt auch bei gleichzeitigem Tippen; spätere Erweiterung ohne Datenumbau möglich | C/A |
+| E4 | Kategorien | Eine gemeinsame, änderbare Liste für Budget, Dienstleister, Aufgaben | Getrennte Listen je Modul | Gebuchter Dienstleister landet ohne Zuordnung in der passenden Budgetkategorie | C/A |
+| E5 | Sprache der Vorlagen-Inhalte | Zweisprachig über Schlüssel, bis der Text geändert wird | Einmalig in der Sprache des ladenden Geräts | Jedes Gerät liest die Vorlage in seiner Sprache | C/A |
+| E6 | Fristen ohne Hochzeitsdatum | Relativ gespeicherte Fristen (`offsetDays`), die mit dem Datum wandern | Vorläufiges Datum und Sammelverschieben | Das Datum ist optional und steht noch nicht fest | C/A |
+| E7 | Tab-Leiste | Übersicht · Aufgaben · Budget · Dienstleister · Gäste; Einstellungen über Zahnrad in der Übersicht; Tischplan und Geschenke unter Gäste | Wie im Prompt mit „Mehr“ · Dienstleister statt Übersicht | Alle Module einen Tipper entfernt; Dienstleister werden zuerst am meisten gebraucht | C/A |
+| E8 | Sync-Format und Protokoll | Server entscheidet „letzte Änderung gewinnt“ über `updatedAt` im Klartext; Marke je Raum; ein AES-GCM-Chiffrat je Datensatz; blinde Kennungen (3.5) | Server speichert nur, Geräte gleichen selbst aus · Protokoll aller Änderungen zum Nachspielen | Einfachste Regel, die nachweislich zusammenläuft; der Server erfährt nur den Änderungszeitpunkt | C/A |
+| E9 | Schlüsselableitung und Code | HKDF-SHA-256; 24 Zeichen mit Prüfzeichen | PBKDF2 mit 600 000 Runden · Argon2 (WASM) | Der Code ist zufällig mit 110 Bit; Streckung bringt nichts, Argon2 verletzt „nur WebCrypto“ | C/A |
+| E10 | Kopplung per QR | Scanner in der App (Kamera, Paket `qr`), dazu Einfügen und Eintippen | QR als Link für die Kamera-App · nur Kopieren | Die Kamera-App öffnet Safari, dessen Speicher von der App getrennt ist | C/A |
+| E11 | Statusleiste | `black-translucent` mit `viewport-fit=cover`; tiefrotes Kopfband hinter Uhr und Dynamic Island (weiße Systemschrift) | Statusleiste `default` (Inhalt beginnt darunter) | Einziger Weg, den Hintergrund bis unter die Uhr zu ziehen; muss vor der ersten Installation feststehen | C/A |
+| E12 | PDF und Schrift | jsPDF + autoTable; Be Vietnam Pro als TTF in zwei Schnitten für Oberfläche und PDF | pdfmake (doppelt so groß, bleibt Ausweichlösung) · Systemschrift | Kleinste und schnellste Lösung mit belegter vietnamesischer Darstellung; eine Schriftquelle | C/A |
+| E13 | Ziehen | Eigene Umsetzung (ca. 230 Zeilen); Aufnehmen über einen Griff mit festem `touch-action: none` | Langes Drücken auf der Zeile · @dnd-kit/svelte (bleibt Ausweichlösung) | Besteht alle Proben; der Griff ist der auf iOS verlässlichste Auslöser und lässt die Zeile scrollen | C/A |
+| E14 | Kursquelle | Frankfurter v2, ersatzweise open.er-api.com (mit Quellenhinweis), direkt aus dem Browser; kein Umweg über den Worker | Nur eine Quelle · Abruf über den Worker | Zwei unabhängige Betreiber; ein Ausfall friert den Kurs nicht ein | C/A |
+| E15 | Import einer Sicherung | Ersetzen: der Stand der Sicherung gewinnt überall, lokal Zusätzliches wird gelöscht markiert | Zusammenführen nach Zeitstempel | Nur so holt eine Wiederherstellung versehentlich Gelöschtes zurück | C/A |
+| E16 | Koppeln mit vorhandenen Daten | Zusammenführen: beide Bestände bleiben, je Datensatz gewinnt die letzte Änderung | Zweites Gerät übernimmt nur den Raum | Nichts geht verloren; Einzelstücke haben feste Kennungen und verdoppeln sich nicht | C/A |
+| E17 | Begleitpersonen | Anzahl am Gast; am Tisch belegt ein Gast 1 + Begleitung Plätze | Begleitpersonen als eigene Gäste mit Verknüpfung | Deckt Zähler und Belegung ab; wer getrennt sitzen soll, wird eigener Gast | C/A |
+
+### 5.2 Vorentscheidungen von Claude
+
+| Nr. | Entscheidung | Grund |
+|---|---|---|
+| V1 | IndexedDB über `idb`; ein Store für alle Datensätze, Warteschlange und Meta getrennt; alle Datensätze im Speicher gespiegelt | Ein Weg für Sync, Export und Migration; wenige tausend Datensätze passen bequem in den Speicher |
+| V2 | Keine Router-Bibliothek, keine URL-Änderungen | Pages hat keinen Rückfall für Unterpfade; Adresswechsel können die Kamera-Erlaubnis verwerfen |
+| V3 | Eigene typisierte Sprachdateien statt Bibliothek; `Intl` für Zahlen, Währungen, Datum; ein Namensraum je Modul | Fehlende Schlüssel fallen beim Typecheck auf; parallele Arbeit ohne Konflikte |
+| V4 | Service-Worker-Registrierung von Hand statt `virtual:pwa-register` | Nur so sind Drosselung, Ergebnis-Meldung und `updateViaCache` steuerbar (erprobt) |
+| V5 | Ein npm-Projekt, eine Lockfile, eine TypeScript-Version | Der Worker prüft auch mit TypeScript 6.0.3 sauber |
+| V6 | Playwright 1.63.0 in Container und Workflow | Gleiche Browser an beiden Orten; die Lücke zu iOS 27 schließt die Geräteliste |
+| V7 | Startbilder und Icons mit eigenem sharp-Skript erzeugen und committen; 11 Klassen × 2 Ausrichtungen; nicht im Precache | Volle Kontrolle über Motiv und Dateinamen; das Gerät lädt nur sein eines Bild |
+| V8 | Gleich alter Zeitstempel gilt als veraltet (erster gewinnt); Geräte stempeln `max(jetzt, bekannt + 1)` | Wiederholungen kosten nichts, keine Endlosschleifen, Uhren-Abweichungen bleiben folgenlos |
+| V9 | Mengenbegrenzung über die Rate-Limiting-Bindung je Raum, als optional programmiert; Ausweichlösung Zähler in D1 nur für POST | Verfügbarkeit im Free-Plan ist erst beim ersten Deploy prüfbar |
+| V10 | Kein Zugangsschutz für das Anlegen von Räumen; Restrisiko (jemand verbraucht das Tageskontingent) wird hingenommen | Es verzögert nur den Abgleich; die Daten liegen auf den Geräten |
+| V11 | D1 mit Standort-Hinweis Westeuropa, keine feste Jurisdiktion | Inhalte sind verschlüsselt; die Jurisdiktion wäre unumkehrbar |
+| V12 | Tageskurs gerätelokal gemerkt; Kursmodus und manueller Kurs werden abgeglichen | Kein täglicher Schreibkonflikt; beide Geräte rechnen im manuellen Modus gleich |
+| V13 | Kursmodus `auto`/`manual` als Schalter | Ohne Schalter könnte der manuelle Kurs einen eingefrorenen Tageskurs nicht ersetzen |
+| V14 | Kartenlink: Google-Maps-Suche aus der Adresse, wahlweise eigener Link | In Vietnam die brauchbarste Karte |
+| V15 | „Zuständig“ und „bezahlt von“: Profil A, Profil B, beide | Einheitlich; gemeinsame Zahlungen kommen vor |
+| V16 | Haushalt als Freitext mit Vorschlägen aus vorhandenen Werten | Kein eigener Datensatztyp nötig |
+| V17 | Nur helles Farbschema; Gold nur für Flächen und Linien, Text in dunklem Rotbraun | Gold-Text erreicht auf hellem Grund kein AA; so steht es als Alternative im Prompt |
+| V18 | Querformat: gleiche Anordnung mit seitlichen Abständen, kein Drehhinweis | iOS ignoriert die Hochformat-Angabe |
+| V19 | Im Safari-Tab auf dem iPhone zeigt die App zuerst die Installationsanleitung („Im Browser fortfahren“ bleibt möglich) | Daten im Safari-Tab wandern nicht in die installierte App und unterliegen der 7-Tage-Löschung |
+| V20 | Dateien werden zuerst über das Teilen-Menü angeboten, Download ist Rückfall; dauert die Erzeugung länger als etwa 3 s, wird in zwei Schritten geteilt | Downloads können in der installierten App in einer Sackgasse enden |
+| V21 | PDF einsprachig in der Sprache des Geräts; Zeichen ohne Glyphe werden durch „?“ ersetzt | Passt in die Spaltenbreite; jsPDF kann keine fehlenden Zeichen überspringen |
+| V22 | CSV: Semikolon, BOM, CRLF, Anführungszeichen nach RFC 4180, Beträge mit Dezimalkomma ohne Tausenderpunkt, Datum `JJJJ-MM-TT`, Schutz vor Formeln (`=`, `+`, `-`, `@` am Zellanfang) | Öffnet in Excel mit deutschen wie vietnamesischen Einstellungen |
+| V23 | Vorlage ist wiederholbar und überall dort angeboten, wo noch keine Aufgaben und Posten bestehen, sowie in den Einstellungen | Feste Kennungen verhindern Doppelte, auch nach dem Koppeln |
+| V24 | Während eines Zieh-Vorgangs werden eingehende Änderungen am Tischplan bis zum Loslassen zurückgestellt | Verschwindet die gezogene Zeile, bricht das Ziehen ab |
+| V25 | Screenshots liegen nicht im Repo; keine Pixelvergleiche | Container und Workflow nutzen unterschiedliche Chromium-Stände |
+| V26 | Echte Daten ab der ersten Installation sind möglich, wenn bis zum Koppeln (Phase 3) regelmäßig eine Sicherung exportiert und das Icon nicht gelöscht wird; die App zeigt das Datum der letzten Sicherung | Bis zum Sync ist die JSON-Sicherung der einzige Schutz |
+| V27 | Öffentliche Konfigurationswerte: Sync-Adresse und Konto-Kennung als Repository-Variable bzw. Secret, erlaubte Herkunft aus dem Repo-Besitzer berechnet; nur die D1-Kennung steht im Repo | Die Worker-Adresse enthält die Konto-Subdomain und könnte einen Namen tragen |
+
+## 6. Risiken und Gegenmaßnahmen
+
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Verhalten nur am echten iPhone sichtbar (Statusleiste, Tastatur, Teilen, Kamera, Ziehen, Startbild) | Je Phase eine Geräteliste mit Entscheidungsregel; Statusleiste und Icon werden vor der ersten Installation festgelegt und direkt nach Phase 2 geprüft, bevor echte Daten eingegeben werden |
+| Icon löschen oder App erneut hinzufügen löscht bzw. spaltet die lokalen Daten | Hinweis in der Installationsanleitung; Datum der letzten Sicherung sichtbar; nach Phase 3 ist das zweite Gerät bzw. der Server die Kopie |
+| IndexedDB-Verbindung geht nach langer Zeit im Hintergrund verloren | Wrapper öffnet neu und wiederholt einmal; sonst Hinweis „App neu laden“ |
+| Paar-Code ist die einzige Zugangssicherung | 110 Bit Zufall; „Neuen Code erzeugen“ zieht in einen neuen Raum um; der Code steht nie in Adressen oder Anfragen |
+| Gleichzeitige Änderung desselben Datensatzes verliert eine Seite | Feiner Zuschnitt (E2), feste Kennungen für Einzelstücke |
+| Uhr eines Geräts geht falsch | Stempelregel V8; der Server lehnt Stempel ab, die mehr als 24 h in der Zukunft liegen |
+| Kursdienst fällt aus oder ändert sich | Zweite Quelle, Plausibilitätsprüfung, Modus „manuell“; Quellen hinter einer kleinen Schnittstelle |
+| Free-Plan-Grenzen oder Missbrauch der offenen Endpunkte | Bedarf liegt bei rund 1 % der Kontingente; Größen- und Mengengrenzen; Geräte warten und holen nach |
+| Rate-Limiting-Bindung im Free-Plan nicht verfügbar | Optional programmiert; Ausweichlösung D1-Zähler (V9); Prüfung beim ersten Deploy |
+| Werkzeuge ändern sich schnell (Wrangler, Vitest-Plugin, TypeScript 7) | Feste Versionen; Anheben nur als bewusste Änderung |
+| Pages-CDN liefert kurz nach dem Deploy noch den alten Service Worker | „Nach Updates suchen“ kann dann kurz „aktuell“ melden; nach dem ersten Deploy gemessen und in PROGRESS.md vermerkt |
+| PDF-Seite ist leer, obwohl der Text auslesbar ist | TTF statt WOFF2; Test prüft zusätzlich das gerenderte Bild |
+| Ziehen wird auf iOS vom Scrollen oder von Systemgesten gestört | Griff mit festem `touch-action: none`; Tippen ist gleichwertig; Ausweichlösung @dnd-kit |
+| Vietnamesische Texte fehlerhaft | Gegenlesen durch die Verlobte; Korrekturen sind normale Änderungen |
+| Personenbezogene Daten im öffentlichen Repo | Regel in CLAUDE.md; Platzhalternamen in Tests; Prüfung vor jedem Push; Konfigurationswerte nach V27 |
+| Neue iPhone-Bildschirmklasse ohne Startbild | Geräteliste an einer Stelle (`scripts/devices.mjs`); Test „genau ein Link je Klasse“ |
+
+## 7. Vom Auftraggeber zu erledigen
+
+| Wann | Was |
+|---|---|
+| Vor dem ersten Deploy (Phase 2) | Auf github.com im Repo: Settings → Pages → Source „GitHub Actions“ wählen. Icon-Vorschau freigeben. |
+| Nach Phase 2 | Installation auf beiden iPhones und Geräteliste Phase 2. |
+| Phase 3 | Cloudflare-Konto (workers.dev-Subdomain ohne Namen wählen), API-Token mit Workers- und D1-Schreibrecht, zwei Repo-Secrets und eine Repo-Variable anlegen; Geräteliste Phase 3. |
+| Phase 4 | Vorlage gegenlesen (Liste kommt zu Phasenbeginn); Nutzungsbedingungen von open.er-api.com einmal lesen; CSV in Excel öffnen. |
+| Phase 5 | Geräteliste Phase 5 (Ziehen, PDF teilen). |
+| Phase 6 | Definition of Done bestätigen. |
+
+---
+
+## Phase 0 – Detailplanung
+
+- **Ziel:** Dieser Plan, vom Auftraggeber freigegeben.
+- **Modell (Effort):** Opus 5.5 (extra) laut Prompt; die Sitzung lief tatsächlich auf Fable 5.2.
+- **Abhängigkeiten:** keine.
+
+**Teilschritte**
+
+- [x] **0.1 Erfassen** – Prompt, leeres Repo, Umgebung, aktuelle Doku. Check: Ergebnisse in Abschnitt 2 und 4.
+- [x] **0.2 Machbarkeit** – acht Proben unter `spikes/` plus Gegenprüfung in WebKit. Check: Abschnitt 4; `spikes/` gelöscht.
+- [x] **0.3 Abwägen und Klären** – drei Entscheidungsrunden (17 Entscheidungen); der Auftraggeber hat für alle die Empfehlung übernommen. Check: kein Eintrag „Vorschlag“ mehr im Register.
+- [ ] **0.4 Festhalten** – PLAN.md vollständig. Check: jede Phase hat Teilschritte mit Check.
+- [ ] **0.5 Freigabe** – Übersicht, Freigabe, Commit „Phase 0: Detailplan“, Push.
+
+**Akzeptanzkriterien**
+
+- P0-A1: Jede Phase hat Teilschritte mit Check.
+- P0-A2: Keine offene Frage.
+- P0-A3: Freigabe des Auftraggebers.
+
+---
+
+## Phase 1 – Fundament
+
+- **Ziel:** Leere App mit fünf Tabs, die Daten speichern und migrieren kann; alle Grundlagen, auf denen die folgenden Phasen aufsetzen.
+- **Modell (Effort):** Opus 5.5 (hoch).
+- **Abhängigkeiten:** freigegebene PLAN.md auf `main`.
+
+**Plan-Check vor Beginn**
+
+- Installieren die Versionen aus 3.2 noch ohne Konflikt (`npm install`), und startet WebKit (`scripts/check-webkit.mjs`)?
+- Stimmen die Feldnamen für Subagenten noch mit der aktuellen Claude-Code-Doku überein?
+- Hat sich an den Rahmenbedingungen aus Abschnitt 2 etwas geändert (Netzfreigabe, Branch-Vorgabe)?
+
+**Teilschritte**
+
+- [ ] **1.1 Umgebung** – WebKit samt Systembibliotheken für Playwright 1.63.0 bereitstellen; Prüfskript, das laut scheitert, wenn WebKit fehlt. Dateien: `scripts/check-webkit.mjs`. Check: Skript meldet die WebKit-Version.
+- [ ] **1.2 Projektgerüst** – Svelte 5 + Vite + TypeScript mit `base: '/double-joy/'`, vite-plugin-pwa (`injectManifest`), minimaler Service Worker (nur Precache), `define` für Version, Build-Zeit, Commit. Dateien: `package.json`, Lockfile, `vite.config.ts`, `svelte.config.js`, `index.html`, `src/main.ts`, `src/App.svelte`, `src/sw.ts`, `.gitignore`. Check: `npm run build` erzeugt `dist/` mit `sw.js` und Manifest; `npm run dev` startet.
+- [ ] **1.3 Typecheck** – vier TypeScript-Projekte (App, Service Worker mit WebWorker-Bibliothek, Konfiguration, E2E). Dateien: `tsconfig*.json`, Skript `check`. Check: `npm run check` grün; ein absichtlich eingebauter DOM-Zugriff in `sw.ts` wird gemeldet (danach entfernt).
+- [ ] **1.4 Datenmodell** – Typen aller Datensätze aus 3.3, Kennungen (zufällig und abgeleitet), Geld (kleinste Einheit, Eingabe lesen, Umrechnung, Rundung), Kalendertage und Fristen, Schema-Version und Migrationsregister. Dateien: `src/lib/model/*`. Check: Vitest – Umrechnung und Rundung mit festen Kursen, abgeleitete Kennungen stabil, Fristberechnung mit und ohne Hochzeitsdatum, Migration eines Datensatzes über zwei Versionen.
+- [ ] **1.5 Speicherschicht** – Öffnen und Aufrüsten der Datenbank, robuster Wrapper, reaktiver Speicher mit `put`/`patch`/`remove` (Löschmarke), Stempelregel, Warteschlange in derselben Transaktion, `applyRemote` ohne Warteschlange, Meta-Zugriff, Start-Migration. Dateien: `src/lib/db/idb.ts`, `src/lib/db/store.svelte.ts`. Check: Vitest mit fake-indexeddb – Anlegen, Ändern, Löschen, Warteschlange (ein Eintrag je Datensatz), Migration von Schema 1 auf 2 mit vorhandenen Daten, Wiederöffnen nach geschlossener Verbindung; Playwright (WebKit) – Daten überstehen ein Neuladen.
+- [ ] **1.6 Sprachgerüst** – typisierte Sprachdateien DE/VI je Namensraum, `t()`, Sprachwahl in `meta`, `<html lang>`, Formatierer für Zahl, EUR, VND, Datum, relative Fristen. Dateien: `src/lib/i18n/*`. Check: Vitest – Schlüsselgleichheit DE/VI, Formate beider Sprachen (geschützte Leerzeichen normalisiert); Komponententest – Umschalten ändert sichtbaren Text ohne Neuladen; Test, der Klartext in `.svelte`-Dateien außerhalb der Sprachdateien findet.
+- [ ] **1.7 Gestaltung** – Tokens (Farben, Abstände, Radien, Schriftgrößen, `--safe-*`), Schriften mit Lizenztext, App-Hülle nach 3.7, Grundkomponenten: Tab-Leiste, Kopfband, Liste, Zeile, Sheet, Felder (Text, Betrag mit Währung, Datum, Auswahl, Segment, Schalter, mehrzeilig), Knopf, Leerzustand. Dateien: `src/app.css`, `src/assets/fonts/*`, `src/lib/ui/*`. Check: Vitest – WCAG-Kontrast aller Text/Grund-Paare der Tokens ≥ 4,5 (große Schrift ≥ 3); Komponententests für Sheet und Felder; Playwright – Tap-Ziele ≥ 44 px, kein `env(safe-area-` außerhalb der einen Stelle.
+- [ ] **1.8 App-Gerüst** – fünf Tabs nach E7 mit Leerzuständen, Einstellungen mit Sprachumschaltung. Dateien: `src/screens/*`, `src/App.svelte`. Check: Playwright (WebKit) – Tabs wechseln, Sprache wechselt ohne Neuladen und bleibt nach Neuladen; Screenshots der fünf Tabs in beiden Sprachen mit Safe-Area-Überlagerung ohne Überdeckung, zusätzlich Querformat.
+- [ ] **1.9 Test-Setup** – Vitest-Projekte, Playwright-Projekte nach 3.8, Hilfen (Safe-Area-Überlagerung, Daten vorab in IndexedDB legen, feste Uhr), npm-Skripte `test`, `e2e`, `check`. Dateien: `vitest.config.ts`, `playwright.config.ts`, `e2e/helpers/*`. Check: `npm test` und `npm run e2e` grün.
+- [ ] **1.10 CLAUDE.md** – unter 200 Zeilen: Benennung, Ordnerstruktur, Designentscheidungen, verbotene Ansätze (u. a. localStorage, `position: fixed` für die Tab-Leiste, `setPointerCapture`, WOFF2 im PDF, `updateViaCache: 'all'`, Klartext in Komponenten), WebKit-Testrezept, Regel zu personenbezogenen Daten. Check: Abgleich gegen Abschnitt 3 und 5.
+- [ ] **1.11 Subagenten** – fünf Definitionen mit `name`, `description`, `tools` (ohne `Agent`), `model`, `effort` und eigenen Regeln laut Prompt. Dateien: `.claude/agents/{explorer,fliessband,zusammenfasser,pruefer,builder}.md`. Check: Skript prüft Kopfdaten gegen die erlaubten Werte der aktuellen Doku.
+- [ ] **1.12 tests.json und PROGRESS.md** – alle Akzeptanzkriterien aller Phasen mit Kennung, Text, Check, Status, Beleg. Dateien: `tests.json`, `PROGRESS.md`, `scripts/check-tests-json.mjs`. Check: Skript bestätigt, dass jede Kennung `P*-A*` aus PLAN.md in tests.json steht.
+- [ ] **1.13 Umgebung für Folgesitzungen** – eigene Cloud-Umgebung „double-joy“ mit Setup-Skript (Systembibliotheken, WebKit zur festgelegten Playwright-Version, `npm ci`) und den nötigen Hosts vorschlagen; der Auftraggeber bestätigt die Karte und wählt die Umgebung für neue Sitzungen. Check: Die Befehle des Skripts liefen in dieser Sitzung erfolgreich.
+- [ ] **1.14 Abschluss** – Checks aller Teilschritte, Commit „Phase 1: Fundament“, PROGRESS.md, tests.json, Push nach Freigabe.
+
+**Akzeptanzkriterien**
+
+- P1-A1: `npm run check` (svelte-check und alle TypeScript-Projekte) ohne Fehler.
+- P1-A2: Vitest grün, darunter Anlegen, Ändern, Löschen und Migration in der Speicherschicht.
+- P1-A3: Ein Playwright-Lauf in WebKit grün (Tabs, Persistenz nach Neuladen).
+- P1-A4: Sprachumschaltung wirkt ohne Neuladen (Komponenten- und Playwright-Test).
+- P1-A5: tests.json enthält die Akzeptanzkriterien aller Phasen (Prüfskript grün).
+- P1-A6: Fünf Subagenten-Definitionen mit geprüften Feldnamen liegen vor.
+- P1-A7: Screenshots der fünf Tabs in beiden Sprachen und im Querformat ohne verdeckte Inhalte.
+
+---
+
+## Phase 2 – Update, Deploy, iOS-Hülle
+
+- **Ziel:** Die App wird automatisch ausgeliefert, lässt sich installieren, aktualisiert sich kontrolliert und sichert ihren Stand als Datei.
+- **Modell (Effort):** Opus 5.5 (hoch).
+- **Subagenten:** explorer, zusammenfasser, fliessband (Geräteliste, Startbild- und Icon-Prüfungen).
+- **Abhängigkeiten:** Phase 1; Pages-Einstellung durch den Auftraggeber; Freigabe der Icon-Vorschau.
+
+**Plan-Check vor Beginn**
+
+- Sind alle fünf Subagenten registriert?
+- Aktuelle Hauptversionen der Actions (`checkout`, `setup-node`, `configure-pages`, `upload-pages-artifact`, `deploy-pages`) nachschlagen.
+- Ist Pages auf „GitHub Actions“ gestellt? Ist `<github-user>.github.io` für die Sitzung freigegeben (sonst Live-Prüfungen beim Auftraggeber)?
+- Welche iPhone-Modelle und iOS-Versionen nutzt das Paar (bestimmt die Geräteliste)?
+
+**Teilschritte**
+
+- [ ] **2.1 Service Worker** – Precache-Regeln (`js`, `css`, `html`, `ttf`, Icons; `splash/**` ausgenommen), Navigations-Rückfall, `SKIP_WAITING`-Nachricht, `clients.claim()`. Dateien: `src/sw.ts`, `vite.config.ts`. Check: Build-Ausgabe listet Schriften und Icons genau einmal und keine Startbilder.
+- [ ] **2.2 Update-Logik** – Registrierung, gedrosselte Suche bei Rückkehr, Erkennen des wartenden Workers, Übernahme auf Tippen, ein Neuladen, Ergebnis der manuellen Suche (aktuell / neue Version / Prüfung nicht möglich). Dateien: `src/lib/pwa/update.svelte.ts`. Check: Vitest mit nachgebildeter Registrierung (Drosselung, Zustände); Playwright in WebKit und Chromium gegen den Pages-ähnlichen Server mit zwei Builds: Hinweis erscheint, Tippen lädt genau einmal neu, Versionszeile zeigt den neuen Stand, zwei offene Fenster.
+- [ ] **2.3 Einstellungen** – Sprache, Versionszeile „Version · Build-Zeit · Commit“, Knopf „Nach Updates suchen“, Hinweisleiste „Neue Version – Aktualisieren“, Speicherstatus (`persist`). Dateien: `src/screens/settings/*`, Sprachdateien. Check: Playwright – Knopf meldet „aktuell“ ohne neuen Build und „nicht möglich“ bei abgeschaltetem Server.
+- [ ] **2.4 Motiv** – Icon und Startbild als SVG (abstrahiertes Doppelglück; Ringe als Alternative), Vorschau an den Auftraggeber **vor** dem ersten Deploy. Dateien: `assets-src/*`. Check: Vorschau-PNG gesichtet; Freigabe des Auftraggebers.
+- [ ] **2.5 Icons und Startbilder** – Geräteliste (11 Klassen), Erzeugung von apple-touch-icon 180, 192, 512, maskierbar 512 und 22 Startbildern, Link-Tags aus derselben Liste in `index.html`. Dateien: `scripts/devices.mjs`, `scripts/gen-assets.mjs`, `public/icons/*`, `public/splash/*`, Vite-Plugin in `vite.config.ts`. Check: Vitest – jede Klasse und Ausrichtung trifft genau ein Link, jedes PNG hat exakt Breite × Faktor mal Höhe × Faktor; maskierbares Icon hält die Sicherheitszone ein (Sichtprüfung).
+- [ ] **2.6 iOS-Hülle** – Meta-Angaben nach E11 (`viewport-fit=cover`, Statusleiste, `apple-mobile-web-app-capable`, `mobile-web-app-capable`, `theme-color`), Manifest (Name, `id`, `scope`, `start_url`, `display`, Hochformat, Farben, Icons), Kopfband, Querformat, Installationsanleitung im Safari-Tab (V19). Dateien: `index.html`, `vite.config.ts`, `src/lib/ui/AppShell.svelte`, `src/screens/install/*`. Check: Vitest – Manifest-Felder; Playwright – Screenshots Hoch- und Querformat mit Überlagerung ohne Überdeckung, Anleitung erscheint bei nachgestelltem `navigator.standalone === false`.
+- [ ] **2.7 JSON-Sicherung** – Export des gesamten Stands mit Schema-Version, Import mit Prüfung der Datei und Migration älterer Sicherungen nach E15, Teilen-zuerst nach V20, Datum der letzten Sicherung. Dateien: `src/lib/export/json.ts`, `src/lib/export/share.ts`, Einstellungen. Check: Vitest – Export → leeren → Import ergibt identischen Stand (alle Felder außer `updatedAt`), fehlerhafte Datei wird abgelehnt, ältere Schema-Version wird migriert; Playwright (WebKit) – derselbe Ablauf über die Oberfläche mit ersetztem `navigator.share` und über den Download-Rückfall.
+- [ ] **2.8 Workflow** – `deploy.yml`: bei Push auf `main` Typecheck → Vitest → Build (Commit aus `GITHUB_SHA`) → Playwright (Browser mit `--with-deps` installiert) → Pages-Deploy; Rechte, Nebenläufigkeit, Abbruch bei Fehler. Dateien: `.github/workflows/deploy.yml`. Check: Lauf nach dem Push grün; ein absichtlich roter Test auf einem Probe-Commit verhindert den Deploy (danach zurückgenommen).
+- [ ] **2.9 Live-Prüfung** – Live-Adresse lädt; zweiter Deploy löst im offen gehaltenen Fenster den Hinweis aus, Tippen aktualisiert; Server-Kopfzeilen und Verzögerung des CDN für `sw.js` messen. Check: Playwright gegen die Live-Adresse (wenn der Host freigegeben ist), sonst Auftraggeber.
+- [ ] **2.10 Geräteliste Phase 2** für den Auftraggeber, mit Entscheidungsregel: Stimmen Statusleiste, Kopfband oder Höhe nicht, wird das **vor** der Eingabe echter Daten korrigiert.
+- [ ] **2.11 Abschluss** – Review der Checks, temporäre Dateien entfernen, Commit „Phase 2: Update, Deploy, iOS-Hülle“, PROGRESS.md, tests.json.
+
+**Akzeptanzkriterien**
+
+- P2-A1: Push auf `main` deployt automatisch; die Live-Adresse lädt.
+- P2-A2: Schlägt Typecheck, Test oder Build fehl, wird nicht deployt.
+- P2-A3: Ein zweiter Deploy löst nach Rückkehr in die App den Hinweis aus; Tippen aktualisiert; die Versionszeile zeigt den neuen Stand (Playwright lokal mit zwei Builds; live nach 2.9).
+- P2-A4: „Nach Updates suchen“ meldet aktuell, neue Version oder Prüfung nicht möglich.
+- P2-A5: Netz aus und neu laden: Die App läuft samt Schriften (Playwright mit abgeschaltetem Server).
+- P2-A6: Export → Daten leeren → Import ergibt identischen Stand.
+- P2-A7: Screenshots in Hoch- und Querformat ohne verdeckte Inhalte.
+- P2-A8: Für jede iPhone-Klasse und Ausrichtung trifft genau ein Startbild-Link, die Bildmaße stimmen.
+- P2-A9 (vom Auftraggeber zu prüfen): Installation auf dem iPhone, Startbild, Statusleiste und Sicherheitsabstände, Start im Flugmodus, Update-Hinweis auf dem Gerät, Teilen und Wiedereinlesen der Sicherung, Tastatur mit Tab-Leiste.
+
+---
+
+## Phase 3 – Sync
+
+- **Ziel:** Zwei gekoppelte Geräte zeigen denselben Stand; der Server sieht nur Chiffrat.
+- **Modell (Effort):** Opus 5.5 (hoch).
+- **Subagenten:** explorer, zusammenfasser.
+- **Abhängigkeiten:** Phase 2; Cloudflare-Konto, Token und Repo-Secrets durch den Auftraggeber (für den Deploy, nicht für die lokalen Tests).
+
+**Plan-Check vor Beginn**
+
+- Wrangler, Vitest-Plugin und D1-Grenzen gegen die aktuelle Doku prüfen; funktioniert `wrangler dev` weiter ohne Anmeldung?
+- Ergebnis der Geräteliste Phase 2 (insbesondere Speicherstatus und Teilen).
+- Cloudflare: Konto vorhanden, Subdomain ohne Namen, Token-Rechte, Secrets gesetzt?
+
+**Teilschritte**
+
+- [ ] **3.1 Worker** – zwei Endpunkte, Herkunftsprüfung und CORS, Grenzen, Schreib- und Leseanweisungen nach 3.5, Mengenbegrenzung (V9), Fehlerantworten mit CORS-Kopfzeilen. Dateien: `worker/src/index.ts`, `worker/migrations/0001_init.sql`, `worker/wrangler.jsonc`, `worker/tsconfig.json`. Check: Vitest in workerd – Marke steigt je Raum, älter und gleich alt = „stale“, Seitenabruf mit `more`, unbekannter Raum liefert leere Liste, fremde oder fehlende Herkunft 403, Vorabanfrage, 413/429/400, Zeilenzählung je Vorgang.
+- [ ] **3.2 Code und Krypto** – Code erzeugen, normalisieren, Prüfzeichen; Ableitung; Umschlag ver- und entschlüsseln; blinde Kennung. Dateien: `src/lib/sync/code.ts`, `src/lib/sync/crypto.ts`. Check: Vitest – HKDF gegen RFC-5869-Testvektor, Hin- und Rückweg mit vietnamesischem Text, veränderte Zusatzdaten oder Chiffrat werden abgelehnt, falscher Code ergibt anderen Raum und entschlüsselt nicht, Prüfzeichen fangen Einzelfehler und Dreher; Playwright (WebKit) – Schlüssel überstehen Neuladen in IndexedDB.
+- [ ] **3.3 Sync-Engine** – Ablauf, Auslöser, Wartezeiten, Status, Schema-Sperre nach 3.5. Dateien: `src/lib/sync/client.ts`, `src/lib/sync/engine.svelte.ts`. Check: Vitest mit Schein-Server und zwei Clients – Abgleich in beide Richtungen, Offline-Phase mit Nachholen, gleichzeitige Änderung desselben Datensatzes endet auf beiden gleich, falsch gehende Uhr, Antwort „stale“, eigenes Echo, Seiten, Abbruch mitten im Durchgang, neuere Schema-Version hält an; dazu zufällige Abfolgen mit festem Startwert, die immer zusammenlaufen müssen.
+- [ ] **3.4 Kopplung** – Einstellungen: Code erzeugen und als QR, Text und über Teilen anzeigen; beitreten per Scanner (Kamera, nachgeladen), Einfügen oder Tippen; Prüfung „Raum existiert“; Profilwahl und Anzeigenamen; vorhandene Daten nach E16; Code erneut anzeigen; neuen Code erzeugen (Umzug); Kopplung lösen. Dateien: `src/screens/settings/pairing/*`, `src/lib/sync/qr.ts`, Sprachdateien. Check: Vitest – QR erzeugen und wieder lesen; Playwright mit zwei Browser-Kontexten gegen `wrangler dev` – Koppeln per getipptem Code, falscher Code liefert nichts, Tippfehler wird lokal gemeldet.
+- [ ] **3.5 Sync-Status** – Anzeige in Übersicht und Einstellungen. Check: Playwright – Status wechselt über aktuell → ausstehend → offline → aktuell.
+- [ ] **3.6 Zwei-Geräte-Abläufe** – Playwright mit zwei Kontexten: Änderung A → B und B → A, Offline-Phase eines Geräts mit Nachholen, gleichzeitige Änderung desselben Datensatzes. Dateien: `e2e/sync.spec.ts`. Check: grün in WebKit.
+- [ ] **3.7 Kein Klartext** – Test schreibt Datensätze mit markanten Texten über den echten Client in die lokale D1 und durchsucht alle Spalten nach diesen Texten, nach Typnamen und nach festen Kennungen. Check: Vitest/Worker-Test grün.
+- [ ] **3.8 Deploy** – D1 anlegen (mit Zustimmung über das Cloudflare-Werkzeug der Sitzung oder im Dashboard), Kennung in `wrangler.jsonc`; Workflow-Teil: Migrationen anwenden, Worker ausliefern, übersprungen ohne Secrets; Sync-Adresse als Build-Variable; Konfiguration nach V27. Dateien: `.github/workflows/deploy.yml`, `worker/wrangler.jsonc`. Check: Lauf grün; Live-App koppelt in zwei Browser-Kontexten; Zeilenzählung einmal protokolliert; Bindung für Mengenbegrenzung akzeptiert oder Ausweichlösung aktiv.
+- [ ] **3.9 Secret-Prüfung** – Suche nach Token-Mustern im Arbeitsstand und in der Historie. Check: Skript ohne Fund.
+- [ ] **3.10 Geräteliste Phase 3** und Abschluss – Commit „Phase 3: Sync“, PROGRESS.md, tests.json.
+
+**Akzeptanzkriterien**
+
+- P3-A1: Worker-Tests gegen die lokale D1 grün.
+- P3-A2: Zwei Browser-Kontexte gleichen in beide Richtungen ab.
+- P3-A3: Abgleich holt nach einer Offline-Phase nach.
+- P3-A4: Gleichzeitige Änderung desselben Datensatzes endet auf beiden Geräten im selben Stand (letzte Änderung gewinnt).
+- P3-A5: Die D1 enthält keinen Klartext (Inhalte, Typnamen, feste Kennungen).
+- P3-A6: Ein falscher Code liefert nichts; ein Tippfehler wird lokal erkannt.
+- P3-A7: Kein Secret im Repo.
+- P3-A8: Profile mit Anzeigenamen werden beim Koppeln gesetzt und abgeglichen.
+- P3-A9: Sync-Status zeigt aktuell, ausstehend, offline.
+- P3-A10: Worker und Migrationen werden über den Workflow ausgeliefert.
+- P3-A11 (vom Auftraggeber zu prüfen): Kopplung beider iPhones per QR-Code, Einfügen als Rückfall, Abgleich in beide Richtungen.
+
+---
+
+## Phase 4 – Listenmodule
+
+- **Ziel:** Aufgaben, Budget, Dienstleister, Gäste, Geschenke, Übersicht, Vorlage und CSV-Export.
+- **Modell (Effort):** Sonnet 5.5 (hoch).
+- **Subagenten:** builder (Module parallel), fliessband (Tests je Modul, Sprachschlüssel), explorer, zusammenfasser, pruefer.
+- **Abhängigkeiten:** Phase 3; Vorlage vom Auftraggeber gegengelesen (vor 4.9).
+
+**Plan-Check vor Beginn**
+
+- Alle fünf Subagenten registriert?
+- Antworten beide Kursquellen noch im erwarteten Format?
+- Ergebnis der Geräteliste Phase 3.
+
+**Teilschritte**
+
+- [ ] **4.1 Vorlage als Liste** – rund 30 Aufgaben mit Abstand zum Hochzeitsdatum und die Kategorien, Deutsch und Vietnamesisch, dem Auftraggeber zum Gegenlesen vorgelegt. Check: Rückmeldung eingearbeitet.
+- [ ] **4.2 Gemeinsame Grundlage** (Hauptsitzung, vor den Buildern) – Auswertungen (`selectors.ts`: Summen, Zähler, Sortierungen), Kursmodul mit zwei Quellen, Prüfung, Cache und Modus, Kategorienverwaltung, Anzeige von Vorlagen-Texten, Listen-, Filter- und Suchmuster, Einstellungen für Hochzeitsdatum und Kurs. Dateien: `src/lib/model/selectors.ts`, `src/lib/rates/*`, `src/lib/ui/*`, Einstellungen. Check: Vitest – Soll und Ist je Kategorie und gesamt in beiden Währungen mit festen Kursen, fixierter Kurs je Zahlung, Kursprüfung (Bereich, Datum, Sprung), offline bleibt der letzte Kurs mit Datum.
+- [ ] **4.3 Aufgaben** (builder) – Liste nach Frist mit überfälligen oben, Filter nach Zuständigkeit, Formular, erledigt, Kategorie, Notiz. Dateien: `src/screens/tasks/*`, `i18n/*/tasks.ts`.
+- [ ] **4.4 Budget** (builder) – Posten, Zahlungen mit Art, bezahlt von und fixiertem Kurs, Summen je Kategorie und gesamt in EUR und VND, Kursanzeige mit Quelle und Datum. Dateien: `src/screens/budget/*`, `i18n/*/budget.ts`.
+- [ ] **4.5 Dienstleister** (builder) – Eintrag mit Kontakt (Telefon, Zalo, E-Mail, Adresse mit Kartenlink), Status, Bewertung, Angebote mit Vergleichswerten, Vergleichsansicht je Kategorie in beiden Währungen, Budgetposten aus gebuchtem Dienstleister, dessen Zahlungen beim Dienstleister. Dateien: `src/screens/vendors/*`, `i18n/*/vendors.ts`.
+- [ ] **4.6 Gäste und Geschenke** (builder) – Liste mit Suche und Filtern (Seite, Status, Anreise), Zähler der Zusagen samt Begleitung, schnelles Formular (nach dem Speichern der nächste Gast), Anreisefelder, Geschenke je Gast mit Summen je Währung und Seite; Umschalter Liste · Tischplan (Platzhalter bis Phase 5) · Geschenke. Dateien: `src/screens/guests/*`, `i18n/*/guests.ts`.
+- [ ] **4.7 Tests je Modul** (fliessband, Stichproben durch die Hauptsitzung) – Vitest für die Logik und ein Playwright-Ablauf je Modul; fehlende Sprachschlüssel. Check: alle grün; Stichprobe je Modul gelesen und ausgeführt.
+- [ ] **4.8 Übersicht** – Countdown (nur mit Datum), Budget Soll/Ist, Zusagen, nächste fällige Aufgaben, Sync-Status. Dateien: `src/screens/overview/*`. Check: Playwright – Zahlen stimmen mit den Modulen überein (gleiche Auswertungen, geprüft an einem festen Datenbestand).
+- [ ] **4.9 Vorlage einbauen** – Auswahl beim ersten Start und nach V23, feste Kennungen, alles änderbar und löschbar. Dateien: `src/lib/template/*`, Sprachdateien. Check: Vitest – zweimaliges Anwenden erzeugt keine Doppelten, relative Fristen folgen dem Datum; Playwright – Vorlage laden, Eintrag ändern, löschen.
+- [ ] **4.10 CSV** – Budget, Gäste, Dienstleister nach V22, Teilen-zuerst. Dateien: `src/lib/export/csv.ts`. Check: Vitest – erste drei Bytes `EF BB BF`, Semikolon, Anführungszeichen, Formelschutz, vietnamesische Zeichen unverändert.
+- [ ] **4.11 Menge** – 300 Gäste: Aufbauzeit und Bildabstände beim Scrollen gemessen. Check: Playwright-Messung unter festgelegter Schwelle (Aufbau < 300 ms, 95 % der Bilder < 34 ms bei vierfach gedrosselter CPU in Chromium); zusätzlich Geräteprüfung.
+- [ ] **4.12 Review** – pruefer gegen Akzeptanzkriterien und CLAUDE.md; Mängel beheben. Check: Bericht ohne offene Mängel.
+- [ ] **4.13 Abschluss** – Commit „Phase 4: Listenmodule“, PROGRESS.md, tests.json.
+
+**Akzeptanzkriterien**
+
+- P4-A1: Je Modul (Aufgaben, Budget, Dienstleister, Gäste, Geschenke, Übersicht, Vorlage) Vitest und ein Playwright-Ablauf grün.
+- P4-A2: Summen und Umrechnungen mit festen Kursen rechnerisch geprüft, einschließlich fixierter Kurse.
+- P4-A3: Offline wird der letzte Kurs mit Datum genutzt; ohne jeden Kurs erscheinen Summen je Währung.
+- P4-A4: Die Buchung eines Dienstleisters erzeugt genau einen verknüpften Budgetposten, auch bei zweimaligem Tippen und von zwei Geräten; dessen Zahlungen erscheinen beim Dienstleister.
+- P4-A5: Die Zahlen der Übersicht stimmen mit den Modulen überein.
+- P4-A6: 300 Gäste: Messwerte unter der Schwelle.
+- P4-A7: Aufgaben sortieren nach Frist, überfällige oben; Filter nach Zuständigkeit wirkt.
+- P4-A8: Gästesuche, Filter und Zähler der Zusagen samt Begleitung stimmen.
+- P4-A9: Vorlage vom Auftraggeber gegengelesen und eingebaut; doppeltes Anwenden erzeugt keine Doppelten.
+- P4-A10: CSV entspricht V22 auf Byte-Ebene.
+- P4-A11: Review durch pruefer ohne offene Mängel.
+- P4-A12 (vom Auftraggeber zu prüfen): CSV öffnet in Excel mit korrekten Zeichen; flüssiges Scrollen am Gerät.
+
+---
+
+## Phase 5 – Tischplan und PDF
+
+- **Ziel:** Gäste per Ziehen und per Tippen an Tische setzen; PDF-Übersicht teilen.
+- **Modell (Effort):** Opus 5.5 (hoch).
+- **Subagenten:** explorer, zusammenfasser, fliessband (Tests).
+- **Abhängigkeiten:** Phase 4.
+
+**Plan-Check vor Beginn**
+
+- Alle fünf Subagenten registriert?
+- jsPDF und autoTable in den festgelegten Versionen noch unauffällig (Sicherheitsmeldungen)?
+- Ergebnis der Geräteliste Phase 4.
+
+**Teilschritte**
+
+- [ ] **5.1 Auswertungen** – Belegung je Tisch (Gast + Begleitung), nicht Zugeordnete, Überbelegung, Zuordnungen zu gelöschten Tischen gelten als nicht zugeordnet. Dateien: `src/lib/model/selectors.ts`. Check: Vitest.
+- [ ] **5.2 Tische** – anlegen, ändern, löschen; Kreise im festen Raster mit Belegung „8/10“; Farben nach Seite mit zweitem Merkmal (Form); Tippen auf einen Tisch zeigt die Namen; Überbelegung hervorgehoben; Liste der nicht Zugeordneten. Dateien: `src/screens/guests/seating/*`, Sprachdateien. Check: Playwright – 30 Tische bei 440×956 bedienbar (Tap-Ziele, kein Überlappen), Namen im Sheet.
+- [ ] **5.3 Zuweisen per Tippen** – Gast wählen, Tisch tippen; im Tisch-Sheet umsetzen und entfernen; vollständig beschriftet. Check: Playwright (WebKit, echte Tipp-Eingabe).
+- [ ] **5.4 Ziehen** – `drag.ts` nach E13: Zustände ruhend → gezogen, Griff mit festem `touch-action: none`, kein `setPointerCapture`, Treffer über `elementFromPoint`, Namens-Chip über dem Finger, Abbruch bei `pointercancel` und Verlassen der App, kein Tippen nach dem Ziehen, Randscrollen; Liste → Tisch, Tisch → Tisch, Tisch → nicht zugeordnet; Zurückstellen eingehender Änderungen (V24). Dateien: `src/lib/seating/drag.ts`, Tischplan-Komponenten. Check: Playwright – WebKit mit nachgebildeten Touch-Ereignissen (Zuweisen, Umsetzen, Abbruch); Chromium mit echter Touch-Eingabe über CDP (Ziehen weist zu, Wischen scrollt weiter, Ziehen scrollt nicht).
+- [ ] **5.5 Zwei Geräte** – gleichzeitiges Umsetzen desselben Gasts auf zwei Kontexten endet auf beiden gleich; Überbelegung durch gleichzeitiges Setzen wird angezeigt. Check: Playwright gegen `wrangler dev`.
+- [ ] **5.6 PDF** – nachgeladener Block mit jsPDF + autoTable, Schrift aus den TTF-Dateien, Textaufbereitung (NFC, Ersatz fehlender Zeichen), Inhalt: Budget (Summen und Posten), Gästeliste, Tischplan als Liste je Tisch; optionale jsPDF-Abhängigkeiten im Build ausgeblendet; Teilen-zuerst mit Rückfall. Dateien: `src/lib/pdf/pdf.ts`, `vite.config.ts`, Einstellungen/Export. Check: Vitest – erzeugtes PDF, Text mit `pdfjs-dist` ausgelesen, vietnamesische Testtexte vollständig; Playwright – PDF im Browser gerendert, Textbereich nicht leer (Pixelanteil), Sichtprüfung eines Screenshots; Teilen erhält eine Datei `.pdf` mit Kopf `%PDF`; Offline-Erzeugung nach Precache.
+- [ ] **5.7 Tests ergänzen** (fliessband, Stichproben) und **Geräteliste Phase 5**.
+- [ ] **5.8 Abschluss** – Commit „Phase 5: Tischplan und PDF“, PROGRESS.md, tests.json.
+
+**Akzeptanzkriterien**
+
+- P5-A1: Zuweisen per Tippen in Playwright (WebKit, echte Touch-Eingabe) grün.
+- P5-A2: Zuweisen per Ziehen grün: WebKit mit nachgebildeten Touch-Ereignissen, Chromium mit echter Touch-Eingabe.
+- P5-A3: Überbelegung und nicht Zugeordnete sind sichtbar.
+- P5-A4: Gleichzeitiges Umsetzen auf zwei Geräten endet in einem widerspruchsfreien Stand.
+- P5-A5: 30 Tische bleiben bedienbar.
+- P5-A6: Das PDF enthält Budget, Gästeliste und Tischplan; vietnamesische Zeichen sind auslesbar und sichtbar.
+- P5-A7: PDF-Erzeugung funktioniert offline; Teilen mit Download als Rückfall.
+- P5-A8 (vom Auftraggeber zu prüfen): Ziehen auf dem iPhone, PDF teilen und in der Vorschau ansehen.
+
+---
+
+## Phase 6 – Abnahme
+
+- **Ziel:** Nachweis, dass alles erfüllt ist, und Übergabe.
+- **Modell (Effort):** Sonnet 5.5 (hoch).
+- **Subagenten:** fliessband (Sprachschlüssel, Tap-Ziele, Kontrast je Bildschirm), explorer, zusammenfasser, pruefer.
+- **Abhängigkeiten:** Phase 5; Rückmeldungen aller Gerätelisten.
+
+**Plan-Check vor Beginn**
+
+- Alle fünf Subagenten registriert?
+- Offene Punkte „vom Auftraggeber zu prüfen“ aus Phase 2 bis 5 gesammelt?
+- Korrekturen der vietnamesischen Texte eingegangen?
+
+**Teilschritte**
+
+- [ ] **6.1 Sprache** – Test „kein Klartext außerhalb der Sprachdateien“ und Schlüsselgleichheit grün; eingegangene Korrekturen eingearbeitet. Check: `npm test`.
+- [ ] **6.2 Bedienbarkeit** – je Bildschirm: Tap-Ziele ≥ 44 px, Kontrast AA (Token-Test und axe-Prüfung der gerenderten Bildschirme), reduzierte Bewegung (Übergänge abgeschaltet). Dateien: `e2e/a11y.spec.ts`. Check: Playwright grün.
+- [ ] **6.3 Screenshots** – alle Bildschirme und Sheets in beiden Sprachen mit festem, erfundenem Datenbestand, fester Uhr und Safe-Area-Überlagerung; Sichtprüfung auf Abschneiden und Überdeckung. Dateien: `e2e/screens.spec.ts`. Check: Liste der Bildschirme vollständig abgehakt.
+- [ ] **6.4 Gesamtlauf** – Typecheck, Vitest, Playwright lokal und im Workflow grün. Check: Ausgaben und Workflow-Lauf.
+- [ ] **6.5 Abschlussbericht** – jeder Punkt der Akzeptanzkriterien aller Phasen und der Qualitätskriterien einzeln: erfüllt, offen oder vom Auftraggeber zu prüfen; alle Teilschritte erledigt oder im Änderungslog begründet. Dateien: `PROGRESS.md`, `tests.json`. Check: `scripts/check-tests-json.mjs`.
+- [ ] **6.6 Installationsanleitung** – für beide, Deutsch und Vietnamesisch: Safari öffnen → Teilen → „Zum Home-Bildschirm“ → Koppeln; Hinweise zu „Als Web-App öffnen“, Icon nicht löschen, Sicherung. Check: gegen die tatsächlichen Bildschirme gelesen.
+- [ ] **6.7 Review** – pruefer; Mängel beheben. Check: Bericht ohne offene Mängel.
+- [ ] **6.8 Abschluss** – Commit „Phase 6: Abnahme“; Bestätigung der Definition of Done durch den Auftraggeber.
+
+**Akzeptanzkriterien**
+
+- P6-A1: Kein Text außerhalb der Sprachdateien; DE und VI vollständig.
+- P6-A2: Tap-Ziele ≥ 44 px auf allen Bildschirmen.
+- P6-A3: Kontrast AA auf allen Bildschirmen.
+- P6-A4: Reduzierte Bewegung wird berücksichtigt.
+- P6-A5: Screenshots aller Bildschirme in beiden Sprachen ohne Abschneiden und ohne verdeckte Inhalte.
+- P6-A6: Alle Tests lokal und im Workflow grün.
+- P6-A7: Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet.
+- P6-A8: Abschlussbericht weist jeden Punkt einzeln aus.
+- P6-A9: Installationsanleitung übergeben.
+- P6-A10: Review durch pruefer ohne offene Mängel.
+- P6-A11: Definition of Done vom Auftraggeber bestätigt.
+
+**Qualitätskriterien des Prompts (gelten durchgehend, Nachweis in Phase 6)**
+
+- Q1: Typecheck, Vitest und Playwright (WebKit) lokal und im Workflow grün.
+- Q2: Jeder Bildschirm per Screenshot bei 440×956 geprüft; nichts unter Uhr, Dynamic Island oder Home-Indikator; in beiden Sprachen kein abgeschnittener Text.
+- Q3: Der Server enthält zu keinem Zeitpunkt lesbare Nutzdaten.
+- Q4: Summen und Umrechnungen durch Tests mit festen Kursen belegt.
+- Q5: Was nur am echten iPhone prüfbar ist, ist als „vom Auftraggeber zu prüfen“ ausgewiesen.
+
+---
+
+## Änderungslog
+
+| Datum | Änderung | Anlass |
+|---|---|---|
+| 2026-12-15 | Entwurf angelegt | Phase 0 |
