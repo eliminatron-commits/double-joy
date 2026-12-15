@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 import { openApp, seed } from './helpers/app';
 import { guest } from './helpers/data';
+import { realTouch } from './helpers/touch';
 
 const COUNT = 300;
 const SIDES = ['bride', 'groom', 'both'] as const;
@@ -75,15 +76,10 @@ test('@perf @chromium-only 300 Gäste: Liste baut sich unter 300 ms auf, Bildabs
         },
       };
     });
+    // Echte Touch-Ereignisse wie im Tischplan-Test: zwölfmal von unten nach oben wischen.
+    const touch = await realTouch(page);
     for (let swipe = 0; swipe < 12; swipe += 1) {
-      await client.send('Input.synthesizeScrollGesture', {
-        x: 220,
-        y: 700,
-        yDistance: -600,
-        speed: 1500,
-        gestureSourceType: 'touch',
-        preventFling: true,
-      });
+      await touch.swipe({ x: 220, y: 700 }, { x: 220, y: 180 }, 10, 12);
     }
     gaps = await frames.evaluate((probe) => {
       probe.stop();

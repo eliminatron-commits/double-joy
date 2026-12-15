@@ -33,7 +33,11 @@ function watchKeyboard(): void {
   const isTextEntry = (target: EventTarget | null): boolean => {
     if (target instanceof HTMLTextAreaElement) return true;
     if (target instanceof HTMLInputElement) {
-      return !['checkbox', 'radio', 'button', 'submit', 'file', 'range'].includes(target.type);
+      // Datums- und Zeitfelder öffnen eine Auswahl, keine Tastatur – und behalten danach den Fokus.
+      return ![
+        'checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color',
+        'date', 'time', 'datetime-local', 'month', 'week',
+      ].includes(target.type);
     }
     return false;
   };

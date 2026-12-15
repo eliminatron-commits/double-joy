@@ -130,7 +130,8 @@ test('manueller Kurs: gültig, ungültig mit Fehler, geleert – und die Wirkung
   await budgetRateLine();
   const summary = page.getByRole('group', { name: x.t('budget.summary'), exact: true });
   await expect(summary).toContainText(x.t('budget.rate.missing'));
-  await expect(summary.getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(2);
+  // Nur beim Soll: Ohne Zahlungen ist das Ist null, und null braucht keinen Kurs.
+  await expect(summary.getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(1);
 
   await openSettings(page, x);
   const section = sectionOf(page, x.t('settings.rate.heading'));
@@ -180,7 +181,8 @@ test('manueller Kurs: gültig, ungültig mit Fehler, geleert – und die Wirkung
   await expect(section).toContainText(x.t('budget.rate.missing'));
   await budgetRateLine();
   await expect(summary).toContainText(x.t('budget.rate.missing'));
-  await expect(summary.getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(2);
+  // Nur beim Soll: Ohne Zahlungen ist das Ist null, und null braucht keinen Kurs.
+  await expect(summary.getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(1);
 });
 
 test('Kategorien hinzufügen, umbenennen, löschen', async ({ page }) => {

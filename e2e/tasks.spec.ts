@@ -280,7 +280,8 @@ for (const locale of ['de', 'vi'] as const) {
     await form.getByLabel(x.t('common.category'), { exact: true }).selectOption({ label: x.t('common.newCategory') });
     await expect(form.getByPlaceholder(x.t('common.newCategory'))).toBeVisible();
     await checkScreen(page, locale, 'task-new-category');
-    await form.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
+    // Der erste „Abbrechen“-Knopf gehört zur Kopfzeile des Sheets, der zweite zur neuen Kategorie.
+    await form.getByRole('button', { name: x.t('common.cancel'), exact: true }).first().tap();
     await expect(form).toBeHidden();
 
     await rowOf(page, 'Aufgabe Eins').getByRole('button', { name: 'Aufgabe Eins' }).tap();

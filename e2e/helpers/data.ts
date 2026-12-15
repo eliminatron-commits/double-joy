@@ -56,12 +56,13 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 
 /** Teile in dieser Reihenfolge, getrennt durch beliebigen Leerraum (auch keinen). */
 export function seq(...parts: string[]): RegExp {
-  return new RegExp(parts.map((part) => escapeRegExp(norm(part))).join('\\s*'));
+  // Muster vergleicht Playwright mit dem rohen Text: Dort stehen zwischen Zahl und Währung geschützte Leerzeichen.
+  return new RegExp(parts.map((part) => escapeRegExp(norm(part)).replace(/ /g, '\\s+')).join('\\s*'));
 }
 
 /** Der Text einer Sprachdatei mit `{n}` als Zahl, als Muster, das die Zahl herausgibt. */
 export function numberPattern(template: string): RegExp {
-  return new RegExp(`^${escapeRegExp(norm(template)).replace(/\\\{n\\\}/g, '(\\d+)')}$`);
+  return new RegExp(`^${escapeRegExp(norm(template)).replace(/ /g, '\\s+').replace(/\\\{n\\\}/g, '(\\d+)')}$`);
 }
 
 export function texts(locale: Locale) {

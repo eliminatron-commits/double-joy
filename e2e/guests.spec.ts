@@ -88,7 +88,7 @@ test('schnelles Formular: drei Gäste hintereinander, Enter im Namensfeld speich
   const form = sheet(page, x.t('guests.newTitle'));
   const name = form.getByLabel(x.t('common.name'), { exact: true });
   const saveButton = form.getByRole('button', { name: x.t('common.save'), exact: true });
-  const savedLine = form.getByRole('status');
+  const savedLine = form.locator('p[role="status"]');
   await expect(saveButton).toBeDisabled();
 
   // Enter bei leerem Namen speichert nichts.
@@ -232,7 +232,7 @@ test('Reisedaten, Bearbeiten und Löschen eines Gasts', async ({ page }) => {
   const form = sheet(page, x.t('guests.editTitle'));
   await expect(form.getByLabel(x.t('common.name'), { exact: true })).toHaveValue('Gast Zwei');
   // Bearbeiten ist kein schnelles Formular: keine Statuszeile, Schließen heißt „Abbrechen“.
-  await expect(form.getByRole('status')).toHaveCount(0);
+  await expect(form.locator('p[role="status"]')).toHaveCount(0);
   await expect(form.getByRole('button', { name: x.t('common.cancel'), exact: true })).toBeVisible();
 
   const travel = form.getByRole('switch', { name: x.t('guests.fromGermany') });
@@ -458,7 +458,7 @@ for (const locale of ['de', 'vi'] as const) {
     await checkScreen(page, locale, 'guest-new');
     await fast.getByLabel(x.t('common.name'), { exact: true }).fill('Gast Fünf');
     await fast.getByLabel(x.t('common.name'), { exact: true }).press('Enter');
-    await expect(fast.getByRole('status')).toHaveText(x.t('guests.saved', { name: 'Gast Fünf' }));
+    await expect(fast.locator('p[role="status"]')).toHaveText(x.t('guests.saved', { name: 'Gast Fünf' }));
     await checkScreen(page, locale, 'guest-new-saved');
     await fast.getByRole('button', { name: x.t('common.done'), exact: true }).tap();
 

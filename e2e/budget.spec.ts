@@ -240,7 +240,10 @@ test('Posten und Zahlungen anlegen: Soll und Ist in EUR und VND entsprechen der 
   expect(payments).toHaveLength(PAYMENTS.length);
   for (const entry of PAYMENTS) {
     const stored = payments.find((record) => record.amount === entry.amount && record.currency === entry.currency);
-    expect(stored).toMatchObject({ budgetItemId: entry.itemId, kind: entry.kind, date: entry.date, paidBy: 'a' });
+    // Die Posten sind über die Oberfläche entstanden und tragen zufällige Kennungen: Zuordnung über den Titel.
+    const title = ITEMS.find((item) => item.id === entry.itemId)!.title;
+    const itemId = items.find((record) => record.title === title)!.id;
+    expect(stored).toMatchObject({ budgetItemId: itemId, kind: entry.kind, date: entry.date, paidBy: 'a' });
     if (entry.fixedRate) expect(stored).toMatchObject({ fixedRate: entry.fixedRate });
     else expect(stored?.fixedRate).toBeUndefined();
   }
