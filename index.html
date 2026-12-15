@@ -2,11 +2,94 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
+    <!-- Ab der ersten Installation eingefroren (siehe CLAUDE.md): viewport und Statusleisten-Angabe. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Double Joy" />
+    <meta name="theme-color" content="#9c1c1f" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon-180.png" />
+    <link rel="icon" type="image/png" href="%BASE_URL%icons/icon-192.png" />
     <title>Double Joy</title>
+    <style>
+      /* Erstes Bild: dasselbe Rot wie das Kopfband, damit die weiße Systemuhr nie auf hellem Grund steht. */
+      html {
+        background: #9c1c1f;
+      }
+      #boot-fallback {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        background: #fbf4ea;
+        color: #3a1a14;
+        font: 17px/1.4 system-ui, -apple-system, sans-serif;
+        text-align: center;
+      }
+      #boot-fallback[hidden] {
+        display: none;
+      }
+      #boot-fallback button {
+        min-height: 44px;
+        padding: 10px 18px;
+        border: 1px solid #e6d5bc;
+        border-radius: 10px;
+        background: #9c1c1f;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <!-- Rückfall, falls die App nicht startet: Er hängt an keinem App-Code, damit eine Korrektur
+         ankommt, ohne dass jemand das Icon (und damit die Daten) löscht. Beide Sprachen fest. -->
+    <div id="boot-fallback" hidden>
+      <p>Double Joy konnte nicht starten.<br />Double Joy không khởi động được.</p>
+      <button id="boot-update" type="button">Nach Updates suchen · Kiểm tra cập nhật</button>
+      <button id="boot-reload" type="button">Neu laden · Tải lại</button>
+    </div>
+    <script>
+      (function () {
+        var box = document.getElementById('boot-fallback');
+        function show() {
+          if (!window.__doubleJoyStarted) box.hidden = false;
+        }
+        window.addEventListener('error', show);
+        window.addEventListener('unhandledrejection', show);
+        setTimeout(show, 12000);
+        document.getElementById('boot-reload').onclick = function () {
+          location.reload();
+        };
+        document.getElementById('boot-update').onclick = function () {
+          var sw = navigator.serviceWorker;
+          if (!sw) return location.reload();
+          sw.getRegistration()
+            .then(function (reg) {
+              return reg ? reg.update().then(function () { return reg; }) : null;
+            })
+            .then(function (reg) {
+              var next = reg && (reg.waiting || reg.installing);
+              if (!next) return location.reload();
+              if (next.state === 'installed') next.postMessage({ type: 'SKIP_WAITING' });
+              next.addEventListener('statechange', function () {
+                if (next.state === 'installed') next.postMessage({ type: 'SKIP_WAITING' });
+                if (next.state === 'activated') location.reload();
+              });
+              setTimeout(function () { location.reload(); }, 8000);
+            })
+            .catch(function () {
+              location.reload();
+            });
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

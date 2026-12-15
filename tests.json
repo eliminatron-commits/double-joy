@@ -88,63 +88,63 @@
       "text": "Push auf `main` deployt automatisch; die Live-Adresse lädt.",
       "check": "Workflow-Lauf nach Push auf main; Live-Adresse",
       "status": "offen",
-      "evidence": ""
+      "evidence": "Workflow geschrieben; wartet auf die Freigabe für den Push auf main und das Einschalten von Pages (PLAN 8.6)"
     },
     {
       "id": "P2-A2",
       "phase": 2,
       "text": "Schlägt Typecheck, Test oder Build fehl, wird nicht deployt.",
       "check": "tests/unit/workflow.test.ts (Abhängigkeiten in deploy.yml)",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/workflow.test.ts 6/6: deploy braucht check=success, worker vor deploy, Reihenfolge Typecheck→Tests→Build→Playwright (15.12.2026)"
     },
     {
       "id": "P2-A3",
       "phase": 2,
       "text": "Ein zweiter Deploy löst nach Rückkehr in die App den Hinweis aus; Tippen aktualisiert; die Versionszeile zeigt den neuen Stand (Playwright lokal mit zwei Builds; live nach 2.9).",
       "check": "e2e/update.spec.ts (zwei Builds); live nach erstem Deploy",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/update.spec.ts 4/4 in WebKit mit zwei gebauten Ständen: Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile (15.12.2026); live nach erstem Deploy"
     },
     {
       "id": "P2-A4",
       "phase": 2,
       "text": "„Nach Updates suchen“ meldet aktuell, neue Version oder Prüfung nicht möglich.",
       "check": "e2e/update.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/update.spec.ts und tests/component/update.test.ts 11/11: aktuell, neue Version, Prüfung nicht möglich"
     },
     {
       "id": "P2-A5",
       "phase": 2,
       "text": "Netz aus und neu laden: Die App läuft samt Schriften (Playwright mit abgeschaltetem Server).",
       "check": "e2e/update.spec.ts (Server abgeschaltet)",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/update.spec.ts: Server abgeschaltet, Neuladen, App läuft, beide Schriftschnitte aus dem Precache; scripts/check-build.mjs: jede Datei genau einmal im Precache"
     },
     {
       "id": "P2-A6",
       "phase": 2,
       "text": "Export → Daten leeren → Import ergibt identischen Stand.",
       "check": "tests/unit/backup.test.ts und e2e/backup.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/backup.test.ts 7/7; e2e/backup.spec.ts: Export über Teilen → leeren → Import ergibt identische Datensätze"
     },
     {
       "id": "P2-A7",
       "phase": 2,
       "text": "Screenshots in Hoch- und Querformat ohne verdeckte Inhalte.",
-      "check": "e2e/screens.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "check": "e2e/shell.spec.ts (Liste wächst in e2e/screens.spec.ts ab Phase 4)",
+      "status": "erfuellt",
+      "evidence": "e2e/shell.spec.ts: alle Bildschirme de/vi im Hochformat und Querformat mit expectScreenOk, Gegenprobe schlägt an; Bilder unter test-results/screens"
     },
     {
       "id": "P2-A8",
       "phase": 2,
       "text": "Für jede iPhone-Klasse und Ausrichtung trifft genau ein Startbild-Link, die Bildmaße stimmen.",
       "check": "tests/unit/assets.test.ts und e2e/startup-images.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/assets.test.ts 10/10 (Maße, kein Alphakanal); e2e/startup-images.spec.ts: 22 Klassen×Ausrichtungen treffen genau einen Link, unbekannte Klasse keinen"
     },
     {
       "id": "P2-A9",

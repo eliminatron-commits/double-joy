@@ -7,3 +7,4 @@ playwright-report/
 worker/.wrangler/
 *.log
 .DS_Store
+e2e/.builds/

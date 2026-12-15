@@ -1,0 +1,110 @@
+// Prüft Datensätze aus einer Datei, bevor sie in den Speicher gelangen. Eine Sicherung kann von
+// Hand verändert oder beschädigt sein; ein fehlerhafter Datensatz darf die App nicht zum Absturz bringen.
+
+import { isDay } from './dates';
+import { RECORD_TYPES, type AnyRecord, type RecordType } from './types';
+
+type Check = (value: unknown) => boolean;
+
+const text: Check = (value) => typeof value === 'string';
+const flag: Check = (value) => typeof value === 'boolean';
+const amount: Check = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+const positive: Check = (value) => typeof value === 'number' && Number.isFinite(value) && value > 0;
+const count: Check = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+const order: Check = (value) => typeof value === 'number' && Number.isFinite(value);
+const oneOf =
+  (...allowed: string[]): Check =>
+  (value) =>
+    typeof value === 'string' && allowed.includes(value);
+const optional =
+  (check: Check): Check =>
+  (value) =>
+    value === undefined || value === null || check(value);
+const currency = oneOf('EUR', 'VND');
+const assignee = oneOf('a', 'b', 'both');
+
+const due: Check = (value) => {
+  if (value === null || typeof value !== 'object') return false;
+  const candidate = value as { date?: unknown; offsetDays?: unknown };
+  if ('date' in candidate) return isDay(candidate.date);
+  return typeof candidate.offsetDays === 'number' && Number.isInteger(candidate.offsetDays);
+};
+
+const offerValues: Check = (value) =>
+  Array.isArray(value) &&
+  value.every(
+    (entry) =>
+      entry !== null &&
+      typeof entry === 'object' &&
+      typeof (entry as { label?: unknown }).label === 'string' &&
+      typeof (entry as { value?: unknown }).value === 'string',
+  );
+
+/** Je Typ die Felder, die vorhanden und vom richtigen Typ sein müssen. */
+const FIELDS: Record<RecordType, Record<string, Check>> = {
+  wedding: { date: optional(isDay) },
+  rate: { manual: optional(positive) },
+  profile: { name: text },
+  category: { name: text, tpl: optional(text), order },
+  task: {
+    title: text,
+    tpl: optional(text),
+    due: optional(due),
+    assignee,
+    categoryId: optional(text),
+    done: flag,
+    note: text,
+  },
+  budgetItem: { categoryId: optional(text), title: text, plan: amount, currency, note: text, vendorId: optional(text) },
+  payment: {
+    budgetItemId: text,
+    amount,
+    currency,
+    date: isDay,
+    kind: oneOf('deposit', 'rest'),
+    paidBy: assignee,
+    fixedRate: optional(positive),
+  },
+  vendor: {
+    name: text,
+    categoryId: optional(text),
+    phone: text,
+    zalo: text,
+    email: text,
+    address: text,
+    mapUrl: optional(text),
+    status: oneOf('idea', 'requested', 'offer', 'booked', 'cancelled'),
+    notes: text,
+    rating: optional((value) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5),
+  },
+  offer: { vendorId: text, title: text, price: amount, currency, values: offerValues, note: text },
+  guest: {
+    name: text,
+    side: oneOf('bride', 'groom', 'both'),
+    household: text,
+    status: oneOf('open', 'yes', 'no'),
+    companions: count,
+    note: text,
+    fromGermany: flag,
+    arrival: optional(isDay),
+    departure: optional(isDay),
+    lodging: optional(text),
+  },
+  gift: { guestId: text, amount, currency, note: text },
+  table: { name: text, seats: count, order },
+  seat: { guestId: text, tableId: optional(text) },
+};
+
+/** Wahr, wenn `value` ein vollständiger Datensatz eines bekannten Typs ist. */
+export function isValidRecord(value: unknown): value is AnyRecord {
+  if (value === null || typeof value !== 'object') return false;
+  const record = value as Record<string, unknown>;
+  if (typeof record.id !== 'string' || record.id === '') return false;
+  if (typeof record.type !== 'string' || !(RECORD_TYPES as readonly string[]).includes(record.type)) return false;
+  if (typeof record.updatedAt !== 'number' || !Number.isFinite(record.updatedAt) || record.updatedAt <= 0) return false;
+  if (typeof record.deleted !== 'boolean') return false;
+  // Löschmarken tragen keine Inhalte.
+  if (record.deleted) return true;
+  const fields = FIELDS[record.type as RecordType];
+  return Object.entries(fields).every(([name, check]) => check(record[name]));
+}

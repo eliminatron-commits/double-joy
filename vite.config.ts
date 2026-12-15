@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { startupLinks } from './scripts/devices.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string;
@@ -13,6 +14,14 @@ const BASE = '/double-joy/';
 const buildTime = process.env.BUILD_TIME ?? new Date().toISOString();
 const commit = (process.env.GITHUB_SHA ?? 'dev').slice(0, 7);
 
+/** Trägt die Startbild-Links für jede iPhone-Klasse in index.html ein (Liste in scripts/devices.mjs). */
+function startupImages(): Plugin {
+  return {
+    name: 'double-joy:startup-images',
+    transformIndexHtml: () => startupLinks(BASE),
+  };
+}
+
 export default defineConfig({
   base: BASE,
   define: {
@@ -22,6 +31,7 @@ export default defineConfig({
   },
   plugins: [
     svelte(),
+    startupImages(),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -42,7 +52,11 @@ export default defineConfig({
         start_url: BASE,
         background_color: '#fbf4ea',
         theme_color: '#9c1c1f',
-        icons: [],
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       injectManifest: {
         // Schriften (ttf) und Medien gehören in den Precache; Startbilder lädt iOS selbst.

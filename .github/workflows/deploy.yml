@@ -1,0 +1,111 @@
+# Prüfen → Bauen → (Sync-Server) → Ausliefern. Schlägt ein Schritt fehl, wird nicht ausgeliefert.
+# Geprüft wird bei jedem Push, auch auf Arbeits-Branches; ausgeliefert wird nur von main.
+name: Prüfen und ausliefern
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Typecheck, Tests, Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Die Suche nach Zugangsdaten prüft die gesamte Historie.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Abhängigkeiten
+        run: npm ci
+      - name: Browser für Playwright
+        run: npx playwright install --with-deps webkit chromium
+      - name: Typecheck
+        run: npm run check
+      - name: Vitest
+        run: npm test
+      - name: Kriterien, Subagenten, Secrets
+        run: npm run check:tests-json && node scripts/check-agents.mjs && node scripts/check-secrets.mjs
+      - name: Build
+        run: npm run build
+        env:
+          # Ohne Sync-Adresse blendet der Build die Kopplung aus.
+          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
+      - name: Build prüfen
+        run: node scripts/check-build.mjs
+      # Das Paket für Pages entsteht vor Playwright: Die Tests bauen eigene Stände und ändern dist/ nicht.
+      - name: Paket für Pages
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - name: Playwright
+        run: npm run e2e
+        env:
+          CI: 'true'
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: test-results/screens
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Der Sync-Server wird vor der App ausgeliefert (erst Migrationen, dann Worker): Scheitert er,
+  # geht keine App live, die ihn voraussetzt. Pflicht, sobald die Variable SYNC_URL gesetzt ist.
+  worker:
+    name: Sync-Server ausliefern
+    needs: check
+    if: github.ref == 'refs/heads/main' && vars.SYNC_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: D1-Migrationen und Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: |
+            d1 migrations apply double-joy-sync --remote
+            deploy --var ALLOWED_ORIGINS:https://${{ github.repository_owner }}.github.io
+
+  deploy:
+    name: App ausliefern
+    needs: [check, worker]
+    # Läuft nur von main, nur nach grüner Prüfung und nur, wenn der Sync-Server ausgeliefert oder
+    # (ohne SYNC_URL) übersprungen wurde.
+    if: >-
+      always() && github.ref == 'refs/heads/main' && needs.check.result == 'success' &&
+      (needs.worker.result == 'success' || needs.worker.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5

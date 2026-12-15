@@ -6,4 +6,5 @@ export const settings = {
     de: 'Deutsch',
     vi: 'Tiếng Việt',
   },
+  app: 'App',
 };

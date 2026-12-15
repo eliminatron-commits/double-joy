@@ -4,6 +4,8 @@
   import { pop } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
+  import AppSection from './AppSection.svelte';
+  import BackupSection from './BackupSection.svelte';
 
   const languageOptions = $derived(
     LOCALES.map((value) => ({ value, label: t(`settings.languageNames.${value}`) })),
@@ -18,4 +20,6 @@
     value={i18n.locale}
     onchange={(locale: Locale) => void setLocale(locale)}
   />
+  <BackupSection />
+  <AppSection />
 </Screen>

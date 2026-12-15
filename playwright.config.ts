@@ -42,8 +42,13 @@ export default defineConfig({
       grep: /@realtouch|@chromium-only/,
     },
   ],
+  // Zeitmessungen laufen nicht im Lauf, der die Auslieferung freigibt (geteilte Runner schwanken).
+  grepInvert: process.env.CI ? /@perf/ : undefined,
   webServer: {
-    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+    // Im Workflow ist dist/ schon gebaut und geprüft; dort wird genau dieser Stand getestet.
+    command: process.env.CI
+      ? `npx vite preview --port ${PORT} --strictPort`
+      : `npm run build && npx vite preview --port ${PORT} --strictPort`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

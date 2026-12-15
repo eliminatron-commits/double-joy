@@ -1,0 +1,146 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { Store } from '../../src/lib/db/store.svelte';
+import { BackupError, backupFile, createBackup, parseBackup } from '../../src/lib/export/json';
+import { seatId } from '../../src/lib/model/ids';
+import type { MigrationSteps, StoredRecord } from '../../src/lib/model/migrations';
+import { RECORD_TYPES, type AnyRecord } from '../../src/lib/model/types';
+import { isValidRecord } from '../../src/lib/model/validate';
+
+let n = 0;
+async function openStore(): Promise<Store> {
+  n += 1;
+  const store = new Store();
+  await store.init({ dbName: `backup-${n}` });
+  return store;
+}
+
+/** Legt von jedem Datensatztyp mindestens einen Eintrag an. */
+async function fill(store: Store): Promise<void> {
+  await store.create('wedding', { date: '2028-02-05' }, 'setting:wedding');
+  await store.create('rate', { manual: 27_000 }, 'setting:rate');
+  await store.create('profile', { name: 'Profil Eins' }, 'profile:a');
+  const category = await store.create('category', { name: 'Kategorie Ắ', order: 1 });
+  await store.create('task', { title: 'Aufgabe', due: { offsetDays: -90 }, assignee: 'a', categoryId: category.id, done: false, note: 'Notiz ễ' });
+  const vendor = await store.create('vendor', { name: 'Saal Süd', categoryId: category.id, phone: '+84 000', zalo: '', email: '', address: 'Musterweg 1', status: 'booked', notes: '', rating: 4 });
+  await store.create('offer', { vendorId: vendor.id, title: 'Paket', price: 81_000_000, currency: 'VND', values: [{ label: 'Kapazität', value: '30 Tische' }], note: '' });
+  const item = await store.create('budgetItem', { title: 'Saal', plan: 200_000, currency: 'EUR', note: '', vendorId: vendor.id });
+  await store.create('payment', { budgetItemId: item.id, amount: 13_000_000, currency: 'VND', date: '2027-06-01', kind: 'deposit', paidBy: 'both', fixedRate: 26_000 });
+  const guest = await store.create('guest', { name: 'Mẫu Ắng', side: 'bride', household: 'Haus Eins', status: 'yes', companions: 2, note: '', fromGermany: true, arrival: '2028-02-01', departure: '2028-02-10', lodging: 'Hotel Muster' });
+  await store.create('gift', { guestId: guest.id, amount: 2_000_000, currency: 'VND', note: '' });
+  const table = await store.create('table', { name: 'Tisch 1', seats: 10, order: 1 });
+  await store.create('seat', { guestId: guest.id, tableId: table.id }, seatId(guest.id));
+  const gone = await store.create('guest', { name: 'Gast Weg', side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false });
+  await store.remove(gone.id);
+}
+
+const byId = (records: AnyRecord[]) => [...records].sort((a, b) => a.id.localeCompare(b.id));
+
+describe('Sicherung', () => {
+  it('enthält jeden Datensatztyp, Löschmarken, Schema-Version und Datum – aber keine Gerätewerte', async () => {
+    const store = await openStore();
+    await fill(store);
+    await store.setMeta('pairing', { code: 'GEHEIMER-CODE-0000', roomId: 'a'.repeat(64) });
+    await store.setMeta('cursor', 99);
+    const backup = createBackup(store.everything());
+
+    expect(backup.format).toBe('double-joy-backup');
+    expect(backup.schemaVersion).toBe(1);
+    expect(Number.isNaN(Date.parse(backup.exportedAt))).toBe(false);
+    expect(new Set(backup.records.map((record) => record.type))).toEqual(new Set(RECORD_TYPES));
+    expect(backup.records.filter((record) => record.deleted)).toHaveLength(1);
+
+    const text = JSON.stringify(backup);
+    expect(text).not.toContain('GEHEIMER-CODE');
+    expect(text).not.toContain('a'.repeat(64));
+    expect(text).not.toContain('cursor');
+  });
+
+  it('Export → Daten leeren → Import ergibt den identischen Stand', async () => {
+    const source = await openStore();
+    await fill(source);
+    const before = byId(source.everything());
+    const file = backupFile(createBackup(source.everything()));
+    expect(file.name).toMatch(/^double-joy-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(file.type).toBe('application/json');
+
+    // Ein leeres Gerät (wie nach dem Leeren der Daten oder einer Neuinstallation).
+    const target = await openStore();
+    expect(target.everything()).toEqual([]);
+    await target.restore(parseBackup(await file.text()), 'keepStamps');
+    expect(byId(target.everything())).toEqual(before);
+
+    // Auch nach erneutem Öffnen der Datenbank.
+    target.close();
+    const reopened = new Store();
+    await reopened.init({ dbName: `backup-${n}` });
+    expect(byId(reopened.everything())).toEqual(before);
+  });
+
+  it('ersetzt beim Einspielen den vorhandenen Stand', async () => {
+    const store = await openStore();
+    await fill(store);
+    const backup = JSON.stringify(createBackup(store.everything()));
+    const extra = await store.create('task', { title: 'nach der Sicherung', assignee: 'both', done: false, note: '' });
+    const guest = store.list('guest')[0]!;
+    await store.update('guest', guest.id, { status: 'no' });
+
+    await store.restore(parseBackup(backup), 'keepStamps');
+    expect(store.get('task', extra.id)).toBeUndefined();
+    expect(store.get('guest', guest.id)!.status).toBe('yes');
+  });
+
+  it('lehnt fremde, beschädigte und zu neue Dateien ab', () => {
+    const problem = (text: string) => {
+      try {
+        parseBackup(text);
+        return 'kein Fehler';
+      } catch (error) {
+        return error instanceof BackupError ? error.problem : `anderer Fehler: ${String(error)}`;
+      }
+    };
+    const valid = { id: 'g', type: 'guest', updatedAt: 5, deleted: false, name: 'Gast', side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false };
+    const wrap = (records: unknown[], schemaVersion = 1) => JSON.stringify({ format: 'double-joy-backup', schemaVersion, exportedAt: '2027-01-01T00:00:00Z', records });
+
+    expect(problem('kein json')).toBe('not-json');
+    expect(problem('{"irgendwas":1}')).toBe('wrong-format');
+    expect(problem('null')).toBe('wrong-format');
+    expect(problem(wrap([valid], 2))).toBe('newer');
+    expect(problem(wrap([{ ...valid, status: 'vielleicht' }]))).toBe('invalid-record');
+    expect(problem(wrap([{ ...valid, companions: -1 }]))).toBe('invalid-record');
+    expect(problem(wrap([{ ...valid, type: 'unbekannt' }]))).toBe('invalid-record');
+    expect(problem(wrap([{ ...valid, updatedAt: 'gestern' }]))).toBe('invalid-record');
+    expect(problem(wrap([valid, valid]))).toBe('invalid-record'); // doppelte Kennung
+    expect(problem(wrap(['text']))).toBe('invalid-record');
+    expect(problem(wrap([valid]))).toBe('kein Fehler');
+  });
+
+  it('hebt eine Sicherung aus einer älteren Schema-Version', () => {
+    const steps: MigrationSteps = {
+      1: (record) => {
+        if (record.type !== 'guest') return record;
+        const { plusOnes, ...rest } = record;
+        return { ...rest, companions: plusOnes ?? 0 } as StoredRecord;
+      },
+    };
+    const old = { id: 'g', type: 'guest', updatedAt: 5, deleted: false, name: 'Gast', side: 'both', household: '', status: 'open', plusOnes: 2, note: '', fromGermany: false };
+    const text = JSON.stringify({ format: 'double-joy-backup', schemaVersion: 1, exportedAt: '2027-01-01T00:00:00Z', records: [old] });
+    const [migrated] = parseBackup(text, 2, steps);
+    expect(migrated).toMatchObject({ id: 'g', companions: 2, updatedAt: 5 });
+    expect(migrated).not.toHaveProperty('plusOnes');
+  });
+});
+
+describe('Prüfung einzelner Datensätze', () => {
+  it('lässt Löschmarken ohne Inhalte gelten', () => {
+    expect(isValidRecord({ id: 'x', type: 'vendor', updatedAt: 3, deleted: true })).toBe(true);
+  });
+
+  it('verlangt die Felder des Typs', () => {
+    expect(isValidRecord({ id: 'x', type: 'payment', updatedAt: 3, deleted: false, budgetItemId: 'b', amount: 100, currency: 'EUR', date: '2027-01-31', kind: 'rest', paidBy: 'a' })).toBe(true);
+    expect(isValidRecord({ id: 'x', type: 'payment', updatedAt: 3, deleted: false, budgetItemId: 'b', amount: 100.5, currency: 'EUR', date: '2027-01-31', kind: 'rest', paidBy: 'a' })).toBe(false);
+    expect(isValidRecord({ id: 'x', type: 'payment', updatedAt: 3, deleted: false, budgetItemId: 'b', amount: 100, currency: 'USD', date: '2027-01-31', kind: 'rest', paidBy: 'a' })).toBe(false);
+    expect(isValidRecord({ id: 'x', type: 'payment', updatedAt: 3, deleted: false, budgetItemId: 'b', amount: 100, currency: 'EUR', date: '2027-02-31', kind: 'rest', paidBy: 'a' })).toBe(false);
+    expect(isValidRecord({ id: '', type: 'profile', updatedAt: 3, deleted: false, name: 'x' })).toBe(false);
+  });
+});

@@ -7,9 +7,11 @@ Stand: 15.12.2026 · Arbeitsweise laut PLAN.md Abschnitt 8.1 (alle Phasen in ein
 - **Phase 0 – Detailplanung:** PLAN.md mit Machbarkeitsproben, 17 Entscheidungen, Gegenprüfung (Abschnitt 8).
 - **Phase 1 – Fundament:** Projektgerüst, Datenmodell, Speicherschicht mit Warteschlange und Abgleichsregeln, Sprachgerüst DE/VI, Tokens und Grundkomponenten, fünf Tabs, Tests (Vitest, Playwright WebKit), CLAUDE.md, Subagenten, tests.json.
 
+- **Phase 2 – Update, Deploy, iOS-Hülle:** Update-Ablauf von Hand (Suche bei Rückkehr, Hinweis, Übernahme erst auf Tippen), Versionszeile, „Nach Updates suchen“, Icons und 22 Startbilder, Installationshinweis im Safari-Tab, Start-Rückfall, JSON-Sicherung mit Teilen-Menü, Workflow (`.github/workflows/deploy.yml`), Prüfungen für Build und Zugangsdaten. Offen bleibt nur, was den Push auf `main` braucht (P2-A1) oder ein Gerät (P2-A9).
+
 ## Nächste Phase
 
-Phase 2 – Update, Deploy, iOS-Hülle.
+Phase 3 – Sync (Phase 4 läuft parallel: die vier Listenmodule sind gebaut und geprüft, Einbindung folgt).
 
 ## Wartet auf den Auftraggeber
 

@@ -8,4 +8,5 @@ export const settings: typeof de = {
     de: 'Deutsch',
     vi: 'Tiếng Việt',
   },
+  app: 'Ứng dụng',
 };
