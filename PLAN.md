@@ -2,7 +2,7 @@
 
 Verbindlicher Detailplan. Nach der Freigabe geht dieses Dokument dem Projekt-Prompt in Details vor; alle übrigen Regeln des Prompts gelten weiter. Abweichungen laufen über die Abweichungsregel (anhalten, Optionen, Entscheidung, Änderungslog).
 
-Status: **ENTWURF – noch nicht freigegeben.** Alle Richtungsentscheidungen sind beantwortet („entscheide du“ für alle drei Runden am 15.12.2026).
+Status: **In Arbeit.** Alle Richtungsentscheidungen sind beantwortet („entscheide du“ für alle drei Runden am 15.12.2026). Der Auftraggeber hat am selben Abend angewiesen, ohne weitere Rückfragen durchzuarbeiten; damit gilt der Plan als freigegeben, Einwände sind nachträglich möglich. **Abschnitt 8 enthält die Korrekturen aus der Gegenprüfung und geht den Abschnitten 3 bis 7 vor, wo sie sich widersprechen.**
 
 ---
 
@@ -101,7 +101,8 @@ Jeder Datensatz: `id` (Zeichenkette), `type`, `updatedAt` (Millisekunden), `dele
 
 | Typ | Kennung | Felder |
 |---|---|---|
-| `settings` | fest `settings` | `weddingDate?`, `rateMode` (`auto`/`manual`), `manualRate?` (VND je 1 EUR) |
+| `wedding` | fest `setting:wedding` | `date?` (Hochzeitsdatum) |
+| `rate` | fest `setting:rate` | `manual?` (manueller Kurs, VND je 1 EUR) |
 | `profile` | fest `profile:a`, `profile:b` | `name` |
 | `category` | zufällig bzw. `tpl:cat:<schlüssel>` | `name`, `tpl?`, `order` |
 | `task` | zufällig bzw. `tpl:task:<schlüssel>` | `title`, `tpl?`, `due?` (`{date}` oder `{offsetDays}`), `assignee` (`a`/`b`/`both`), `categoryId?`, `done`, `note` |
@@ -115,7 +116,7 @@ Jeder Datensatz: `id` (Zeichenkette), `type`, `updatedAt` (Millisekunden), `dele
 | `seat` | fest `seat:<guestId>` | `guestId`, `tableId` (oder leer) |
 
 - **Beträge** sind ganze Zahlen in der kleinsten Einheit (Cent bzw. Đồng) in der eingegebenen Währung. Umgerechnet wird nur für die Anzeige. Kurs = VND je 1 EUR.
-- **Umrechnung:** Planbeträge werden je Währung summiert und dann zum geltenden Kurs umgerechnet. Zahlungen mit fixiertem Kurs werden einzeln zu ihrem Kurs umgerechnet und dann summiert. Geltender Kurs: im Modus `auto` der zuletzt geholte Tageskurs (gerätelokal gemerkt, mit Datum), ersatzweise der manuelle; im Modus `manual` der manuelle. Ohne jeden Kurs zeigt die App nur die Summen je Währung und den Hinweis „Kurs fehlt“.
+- **Umrechnung:** Planbeträge werden je Währung summiert und dann zum geltenden Kurs umgerechnet. Zahlungen mit fixiertem Kurs werden einzeln zu ihrem Kurs umgerechnet und dann summiert. Geltender Kurs: der zuletzt geholte Tageskurs (gerätelokal gemerkt, mit Datum), solange er höchstens 7 Tage alt ist; sonst der manuelle Kurs; fehlt auch der, der ältere Tageskurs mit Datum. Ohne jeden Kurs zeigt die App nur die Summen je Währung und den Hinweis „Kurs fehlt“.
 - **Abgeleitete Kennungen** sorgen dafür, dass es bestimmte Datensätze höchstens einmal gibt, auch wenn beide Geräte gleichzeitig tippen: ein Sitzplatz je Gast, ein verknüpfter Budgetposten je Dienstleister, jeder Vorlagen-Eintrag genau einmal.
 - **Vorlagen-Einträge** tragen `tpl`. Solange `title`/`name` leer ist, zeigt die App den Text aus der Sprachdatei des Geräts; sobald jemand den Text ändert, gilt der eigene Text.
 - **Fristen:** `{date}` ist ein fester Tag. `{offsetDays}` ist relativ zum Hochzeitsdatum (negativ = davor); ohne Hochzeitsdatum wird „ca. … vorher/nachher“ angezeigt, die Aufgabe gilt nie als überfällig und sortiert nach den datierten Aufgaben in der Reihenfolge des Abstands.
@@ -284,6 +285,101 @@ Nicht prüfbar aus der Sitzung und deshalb eingeplant: echtes iPhone, echtes Clo
 
 ---
 
+## 8. Korrekturen nach der Gegenprüfung (15.12.2026)
+
+Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umfang und Widersprüche) haben den Entwurf gelesen; je ein Gegenprüfer hat versucht, jeden Befund zu widerlegen. Von 111 Befunden wurden 4 als Blocker und 53 als wichtig bestätigt oder teilweise bestätigt. Dieser Abschnitt hält fest, was daraus gilt. Wo er den Abschnitten 3 bis 7 widerspricht, gilt dieser Abschnitt.
+
+### 8.1 Geänderte Arbeitsweise
+
+| Thema | Gilt jetzt |
+|---|---|
+| Sitzungen und Modell | Der Auftraggeber hat angewiesen, in der laufenden Sitzung über Nacht durchzuarbeiten. Phasen 1 bis 6 laufen deshalb in **einer** Sitzung auf dem Modell dieser Sitzung (Fable 5.2) statt je Phase in einer neuen Sitzung auf Opus bzw. Sonnet. Die Phasenschnitte, Commits je Phase, PROGRESS.md und tests.json bleiben. |
+| Subagenten | Parallele Arbeit läuft über Workflow-Agenten, denen Modell und Effort der fünf Rollen zugewiesen sind (builder: Sonnet/hoch · fliessband: Haiku/hoch · pruefer: Opus/mittel · explorer und zusammenfasser: Haiku/mittel). Die Definitionen unter `.claude/agents/` liegen für spätere Sitzungen bereit. |
+| Push | Nur auf den Sitzungs-Branch. Push auf `main`, Standard-Branch umstellen, Pages einschalten, Deploys und alle Geräteprüfungen warten auf den Auftraggeber (Abschnitt 8.6). Typecheck, Tests und Build laufen im Workflow auch auf `claude/**`-Branches; ausgeliefert wird nur von `main`. |
+| Freigaben im Plan | Icon-Vorschau, Vorlage und Cloudflare-Zugang werden vorbereitet und als „wartet auf Auftraggeber“ geführt, statt die Arbeit anzuhalten. Die Vorlage wird als Entwurf eingebaut und bleibt bis zum Gegenlesen so gekennzeichnet (Texte liegen in den Sprachdateien, Korrekturen sind normale Änderungen). |
+
+### 8.2 Datenmodell
+
+- **Einzelstücke getrennt:** `setting:wedding {date?}` und `setting:rate {manual?}` statt eines Datensatzes `settings`; beide entstehen erst mit der ersten echten Eingabe, gelesen wird mit Vorgabewerten. Dasselbe gilt für `profile:a`/`profile:b`.
+- **Kein Kursmodus:** Der manuelle Kurs ist Rückfall nach fester Regel (Tageskurs höchstens 7 Tage alt → sonst manuell → sonst älterer Tageskurs). V13 entfällt; V12 lautet: Tageskurs gerätelokal, manueller Kurs abgeglichen.
+- **Löschmarken** tragen nur `id`, `type`, `updatedAt`, `deleted`. Eine Änderung an einem gelöschten Datensatz geschieht nicht; das erneute Anlegen einer festen Kennung beginnt mit frischen Feldern.
+- **Keine Kaskade.** Ein Datensatz zählt überall (Listen, Summen, Zähler, Belegung, CSV, PDF) nur, wenn er und sein Elterndatensatz bestehen: Zahlung → Budgetposten, Angebot → Dienstleister, Geschenk und Sitzplatz → Gast. Ein Sitzplatz an einem gelöschten Tisch gilt als nicht zugeordnet, eine gelöschte Kategorie als „ohne Kategorie“. Die Regel steht einmal in `selectors.ts`. Wird ein gelöschter verknüpfter Budgetposten erneut angelegt, erscheinen seine früheren Zahlungen wieder (gleiche Kennung).
+- **Vorlagen-Einträge** entstehen mit festem Zeitstempel 1 und nur, wo es die Kennung lokal noch nicht gibt (eine Löschmarke zählt als vorhanden). Sie überschreiben nichts, holen Gelöschtes nicht zurück und verlieren beim Abgleich gegen jede echte Änderung. Die Vorlage wird beim ersten Start und im Leerzustand von Aufgaben und Budget angeboten, bis sie geladen oder abgelehnt ist (V23 neu).
+- **Verknüpfter Budgetposten:** Titel = Name des Dienstleisters, Kategorie = dessen Kategorie; Planbetrag und Währung aus dem beim Anlegen gewählten Angebot oder leer. Ändert sich der Status später, bleibt der Posten bestehen.
+- **Schema-Version:** Ein neues optionales Feld erhöht sie nicht (dafür bleiben unbekannte Felder erhalten); neuer Typ, neuer Aufzählungswert oder geänderte Bedeutung erhöhen sie. Start-Migration und Migration beim Empfang ändern weder `updatedAt` noch die Warteschlange.
+- **Längengrenzen** für Texteingaben (`MAX_LENGTH`) halten jeden Datensatz unter der Servergrenze.
+- **Profile:** Das Gerät, das den Code erzeugt, ist A. Das beitretende Gerät übernimmt nach dem ersten Abruf das Profil ohne Namen oder ausdrücklich ein benanntes („Ich bin …“, für ein Ersatzgerät). Ein nicht gekoppeltes Gerät ist A. Beide Namen sind auf beiden Geräten änderbar.
+
+### 8.3 Sync-Verfahren (ersetzt die betroffenen Sätze in 3.5)
+
+- **Paar-Code:** Die zwei Prüfzeichen sind die gewichtete Summe der 22 Zeichenwerte modulo 1021 (Gewichte 2^(i+1)), als zwei Base32-Zeichen. Das fängt jede Einzelverwechslung und jeden Nachbartausch. HKDF erhält die 22 normalisierten Zufallszeichen als ASCII. Der QR-Code enthält nur die 24 Zeichen.
+- **Umschlag:** 12 Zufallsbytes je Verschlüsselung, auch beim erneuten Senden. Ein unbekanntes Versionsbyte wird wie eine neuere Schema-Version behandelt (anhalten, Marke bleibt, „Update nötig“); nur ein Fehlschlag der Entschlüsselung unter bekannter Version gilt als unbrauchbare Zeile.
+- **Antworten des Servers:** `GET` liefert `{changes, seq, more, head, now}` – `seq` ist die Marke der letzten gelieferten Zeile (oder `since`), `more` ist auch nach einem Schnitt nach Bytes wahr, `head` die höchste Marke des Raums, `now` die Serverzeit. `POST` antwortet **je Datensatz**: `stored` (mit Marke), `stale` (mit Marke und Zeitstempel der gespeicherten Zeile) oder `rejected` (Grund `future` oder `too_large`); ein Fehlerstatus für die ganze Anfrage gibt es nur bei unlesbarem Body, fremder Herkunft oder Mengenbegrenzung.
+- **Grenzen:** Datensatz höchstens 16 KiB (Base64-Zeichen), höchstens 100 Datensätze und 256 KiB je POST, Seiten höchstens 200 Zeilen und 256 KiB. Mengenbegrenzung je Raum: 60 POST und 120 GET je 60 s, Antwort 429 mit `Retry-After`, die das Gerät einhält, ohne die Wartezeit zu verlängern. Keine Raum-Obergrenze. Die erlaubte Herkunft wird in Kleinbuchstaben verglichen.
+- **Regeln des Geräts beim Empfang** (im Speicher, eine Transaktion zusammen mit der Marke): lokal fehlend oder älter → übernehmen, ein wartender lokaler Stand hat verloren; gleich alt → übernehmen, außer der lokale Stand wartet auf den Versand, dann wird er auf empfangenen Zeitstempel + 1 gestempelt; lokal neuer → behalten und, falls er nicht wartet, erneut einreihen.
+- **Regeln des Geräts nach dem Senden:** `stored` → aus der Warteschlange (wenn seither unverändert). `stale` mit Marke höchstens gleich der eigenen Marke (die gespeicherte Fassung ist schon verarbeitet, die eigene Änderung ist später) → auf gespeicherten Zeitstempel + 1 stempeln und erneut senden. `stale` mit höherer Marke → aus der Warteschlange; der folgende Abruf bringt die Gewinnerfassung. `rejected: future` → auf Serverzeit stempeln, erneut senden und „Uhrzeit prüfen“ anzeigen. `rejected: too_large` → Eintrag bleibt stehen, sichtbarer Fehlerzustand.
+- **Marke:** nur aus GET-Antworten, zusammen mit der Seite gespeichert. Ist `head` kleiner als die eigene Marke, beginnt das Gerät bei 0 und reiht alles ein. Die Tabelle wird nie geleert; geschieht es doch, koppeln beide Geräte mit neuem Code.
+- **Schema-Sperre:** Enthält eine Seite einen Datensatz mit neuerer Schema-Version, wird von dieser Seite nichts übernommen, die Marke bleibt stehen, und der Abgleich ruht vollständig (auch das Senden), bis die App aktualisiert ist.
+- **Ein Durchgang zur Zeit.** Entschlüsselt wird vor der Transaktion.
+- **Auslöser zusätzlich:** App-Start, und beim Verlassen der App (`visibilitychange` → verborgen) ein sofortiger Sendeversuch mit `keepalive`, wenn der Body höchstens 60 KiB hat; sein Fehlschlag verlängert die Wartezeit nicht.
+- **Koppeln und Umzug:** Erzeugen eines Codes schreibt das eigene Profil und sendet sofort; der QR-Code erscheint erst nach dem ersten erfolgreichen Senden. Beitreten und Umzug reihen den gesamten Bestand ein und setzen die Marke auf 0. Beim Umzug in einen neuen Raum schreibt das Gerät in den alten Raum einen verschlüsselten Umzugs-Vermerk; ein Gerät, das ihn empfängt, hält an und zeigt „Das andere Gerät ist umgezogen – neuen Code scannen“. „Kopplung lösen“ entfernt Code, Schlüssel und Marke; die Daten bleiben. Was mit einem bekannt gewordenen Code vor dem Umzug abgerufen wurde, bleibt lesbar.
+- **Sicherung einspielen (E15 präzisiert):** Die Datei enthält alle Datensätze samt Löschmarken, Schema-Version und Datum – nie Meta-Werte, Code oder Schlüssel. Auf einem **nicht gekoppelten** Gerät behalten die Datensätze ihre Zeitstempel (identischer Stand einschließlich `updatedAt`); nach späterem Koppeln gewinnt je Datensatz weiter die letzte echte Änderung. Auf einem **gekoppelten** Gerät wird nach einer Rückfrage, die die Wirkung auf das zweite Gerät nennt, alles neu gestempelt. Lokal Zusätzliches erhält die Löschmarke, ausgenommen Profile und Einstellungen. Nach einer Neuinstallation gilt: koppeln, nicht einspielen.
+- **Koppeln mit vorhandenen Daten (E16 präzisiert):** Je Datensatz gewinnt die letzte echte Änderung; Vorlagen-Einträge verlieren gegen jede Änderung.
+- **Bedrohungsmodell (ersetzt den Satz in 3.5):** Vertraulichkeit der Inhalte ist gedeckt. Sichtbar bleiben dem Server Größe, Änderungszeitpunkt, Zahl der Zeilen und Netzadressen. Nicht gedeckt sind Verfügbarkeit, das Zurückhalten von Zeilen und das Ausliefern eines alten Stands an ein neu gekoppeltes Gerät. Der Code liegt im Klartext auf dem Gerät (zum erneuten Anzeigen); wer das entsperrte Gerät hat, hat ohnehin die Daten. Der Abgleich ist keine Sicherung: Löschungen und Überschreibungen wandern in Sekunden auf beide Geräte, D1 hält je Datensatz eine Fassung – die JSON-Sicherung bleibt der Weg zurück, das Datum der letzten Sicherung bleibt sichtbar.
+- **Missbrauch (V10 präzisiert):** Jemand Fremdes kann die Tageskontingente verbrauchen (verzögert den Abgleich) oder den Speicher dauerhaft füllen, bis fremde Räume gelöscht sind; das geschieht dann in einer Entwicklersitzung mit dem Cloudflare-Werkzeug.
+
+### 8.4 iOS und Oberfläche
+
+- **Ein rotes Band für alles:** Hinter Uhr und Dynamic Island liegt auf jedem Bildschirm, Sheet, Installationsbildschirm und beim ersten Bild das tiefrote Band; die Grundfarbe hinter der App ist dasselbe Rot. Rückfallreihenfolge für E11, falls die Geräteprüfung scheitert: (A) `black-translucent` wie gebaut, (B) Statusleiste `black` (schwarze Leiste, Inhalt darunter), (C) `default`.
+- **Datumsfelder** zeigen das Datum in der Sprache der App; das native Feld liegt unsichtbar darüber und öffnet die Auswahl. Optionale Daten haben einen eigenen Knopf zum Leeren.
+- **Betragsfelder** zeigen unter der Eingabe, wie sie gelesen wurde („= 1.234,50 €“), weil der Trennzeichen-Knopf der iOS-Tastatur der Region des Geräts folgt.
+- **Formulare:** Aktionen in der Kopfzeile des Sheets, der Formularbereich ist der einzige Scrollbereich; `enterkeyhint` gesetzt; im Schnellformular für Gäste speichert die Eingabetaste und setzt den Fokus zurück auf den Namen.
+- **Teilen:** Wo `canShare({files})` wahr ist, wird nie automatisch heruntergeladen. Abbruch des Teilen-Menüs ist kein Fehler. Ist die Nutzergeste abgelaufen, erscheint „Jetzt teilen“ mit der schon erzeugten Datei. Bei anderen Fehlern erscheint eine Meldung mit dem Knopf „Herunterladen“. Der automatische Download läuft nur, wo Teilen mit Dateien fehlt.
+- **Externe Adressen** (Telefon, E-Mail, Zalo, Karte) sind schlichte Links mit `target="_blank"`.
+- **Startfehler:** Wirft die App beim Start, zeigt `index.html` einen festen Rückfall-Bildschirm mit „Neu laden“ und „Nach Updates suchen“ in beiden Sprachen, damit eine Korrektur ohne Löschen des Icons ankommt.
+- **Kopplung:** Der Bildschirm sagt, dass der QR-Code mit der App des zweiten Geräts gescannt wird, nicht mit der Kamera-App. Das Code-Feld hat Autokorrektur und Rechtschreibprüfung abgeschaltet.
+- **Suche** vergleicht ohne Groß/Klein und ohne Tonzeichen. Texte werden beim Speichern normalisiert, nie während des Tippens.
+- **Eingefroren ab der ersten Installation** (Liste in CLAUDE.md): Basispfad, Manifest `id`/`scope`/`start_url`, Datenbankname, Statusleisten-Angabe, Viewport-Angabe, Format der verschlüsselten Datensätze, Ableitung aus dem Code. Ein Test vergleicht diese Werte mit festen Erwartungen.
+
+### 8.5 Tests und Workflow
+
+- Jeder neue Bildschirm und jedes Sheet erhält beim Bau die gemeinsame Prüfung `expectScreenOk` (Überdeckung durch Dynamic Island und Home-Indikator, rotes Band, Tap-Ziele, abgeschnittener Text, Schriftgröße der Eingaben) in beiden Sprachen, dazu das Querformat; die Liste der Bildschirme in `e2e/screens.spec.ts` ist zugleich die Liste für Phase 6.
+- Playwright läuft mit gesperrtem Service Worker, weil WebKit sonst Netz-Attrappen nicht mehr greifen lässt; nur die Update-Specs erlauben ihn. Die Update-Specs nutzen zwei vorab gebaute Stände unter `e2e/.builds/`, nicht `dist/`.
+- Zeitmessungen (300 Gäste, Ziehen) tragen die Marke `@perf` und laufen nicht im Lauf, der die Auslieferung freigibt; dort prüft ein fester Ersatz (300 Gäste erscheinen, letzte Zeile erreichbar). Die Messwerte stehen in PROGRESS.md und tests.json. Die Menge wird auch im Tischplan geprüft (300 Gäste, 30 Tische).
+- „Kein Klartext auf dem Server“ wird an den entschlüsselbaren Bytes geprüft (Base64 dekodiert), mit Gegenprobe: ein unverschlüsselter Umschlag lässt den Test scheitern.
+- Die Sync-Engine wird mit zufälligen Abläufen geprüft, die Uhrenfehler und -korrekturen in beide Richtungen, drei Geräte, Abbrüche zwischen Senden und Holen und Seitenwechsel enthalten; dazu ein Lauf gegen den echten Worker mit 500 Datensätzen je Seite.
+- Ein Test prüft, dass jede Datei aus `dist/` außer Startbildern, `sw.js` und Manifest genau einmal im Precache steht, und dass der Build keine der ausgeblendeten jsPDF-Abhängigkeiten enthält.
+- Texte in TypeScript-Modulen (CSV-Köpfe, PDF-Überschriften, Dateinamen) fallen ebenfalls unter den Test „kein Klartext“.
+- Workflow: Reihenfolge Prüfen → Bauen → (ab Phase 3) D1-Migrationen → Worker → Pages. Der Worker-Teil ist Pflicht, sobald die Repository-Variable für die Sync-Adresse gesetzt ist; ohne sie blendet der Build die Kopplung aus. Runner `ubuntu-24.04`.
+- `scripts/check-tests-json.mjs` prüft P- und Q-Kennungen und lehnt Einträge ohne Check ab.
+- Migration: je veröffentlichter Schema-Version eine Fixture mit einem Datensatz jedes Typs; ein Test hebt jede ältere Fixture auf den aktuellen Stand.
+
+### 8.6 Wartet auf den Auftraggeber
+
+| Nr. | Was | Wo | Wofür |
+|---|---|---|---|
+| 1 | Push auf `main` freigeben; danach Standard-Branch auf `main` stellen | github.com → Repo → Settings → General → Default branch | Neue Sitzungen und der Deploy brauchen `main` |
+| 2 | Pages einschalten | Settings → Pages → Source „GitHub Actions“ | Auslieferung |
+| 3 | Icon- und Startbild-Vorschau freigeben | Datei im Repo, wird gezeigt | Das Icon steht ab der Installation fest |
+| 4 | iPhone-Modelle, iOS-Versionen, Anzeigezoom nennen | Antwort im Gespräch | Startbild-Klassen, Gerätelisten |
+| 5 | Installieren und Geräteliste Phase 2 | Live-Adresse in Safari | Statusleiste, Höhe, Start im Flugmodus, Update-Hinweis |
+| 6 | Cloudflare: Konto, workers.dev-Subdomain ohne Namen, API-Token (Vorlage „Edit Cloudflare Workers“ plus D1-Schreibrecht, ohne Ablauf), Secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, Variable `SYNC_URL` | dash.cloudflare.com und GitHub → Settings → Secrets and variables → Actions | Sync-Server |
+| 7 | Geräteliste Phase 3 (Koppeln per QR, Einfügen, Abgleich, Neuinstallation eines Geräts) | beide iPhones | Kopplung |
+| 8 | Vorlage gegenlesen (Liste in PROGRESS.md), vietnamesische Texte gegenlesen | Datei bzw. App | Inhalte |
+| 9 | Nutzungsbedingungen von open.er-api.com lesen | Browser | Zweite Kursquelle mit Quellenhinweis |
+| 10 | Gerätelisten Phase 4 und 5 (CSV in Excel, Ziehen, PDF teilen) | iPhone, Excel | Abnahme |
+| 11 | Definition of Done bestätigen | Antwort im Gespräch | Abschluss |
+
+### 8.7 Bewusst zurückgestellt
+
+- Eine Diagnose-Seite für Gerätewerte (Befund zur Geräteprüfung der Tastatur vor Phase 4): nicht gebaut; die Tastatur wird mit dem ersten echten Formular geprüft.
+- Zweite Playwright-Breite (375 px) für Überlaufprüfungen: erst, wenn die Gerätemodelle bekannt sind.
+- Auffüllen der Chiffrate auf feste Längen: nicht gebaut; das Bedrohungsmodell nennt die sichtbare Größe.
+- Web Lock gegen zwei Fenster auf derselben Datenbank: nicht gebaut; ein Durchgang zur Zeit je Fenster genügt für die installierte App.
+- Erinnerung an eine alte Sicherung: nur das Datum wird gezeigt.
+
+---
+
 ## Phase 0 – Detailplanung
 
 - **Ziel:** Dieser Plan, vom Auftraggeber freigegeben.
@@ -295,8 +391,8 @@ Nicht prüfbar aus der Sitzung und deshalb eingeplant: echtes iPhone, echtes Clo
 - [x] **0.1 Erfassen** – Prompt, leeres Repo, Umgebung, aktuelle Doku. Check: Ergebnisse in Abschnitt 2 und 4.
 - [x] **0.2 Machbarkeit** – acht Proben unter `spikes/` plus Gegenprüfung in WebKit. Check: Abschnitt 4; `spikes/` gelöscht.
 - [x] **0.3 Abwägen und Klären** – drei Entscheidungsrunden (17 Entscheidungen); der Auftraggeber hat für alle die Empfehlung übernommen. Check: kein Eintrag „Vorschlag“ mehr im Register.
-- [ ] **0.4 Festhalten** – PLAN.md vollständig. Check: jede Phase hat Teilschritte mit Check.
-- [ ] **0.5 Freigabe** – Übersicht, Freigabe, Commit „Phase 0: Detailplan“, Push.
+- [x] **0.4 Festhalten** – PLAN.md vollständig; Gegenprüfung durch vier unabhängige Prüfer mit je einem Gegenprüfer, Korrekturen in Abschnitt 8. Check: jede Phase hat Teilschritte mit Check; bestätigte Mängel eingearbeitet oder in Abschnitt 8 mit Begründung zurückgestellt.
+- [x] **0.5 Freigabe** – durch die Anweisung „arbeite durch“ ersetzt (siehe Status und Änderungslog); Commit „Phase 0: Detailplan“ auf dem Sitzungs-Branch. Der Push auf `main` und das Umstellen des Standard-Branches warten auf den Auftraggeber.
 
 **Akzeptanzkriterien**
 
@@ -567,3 +663,7 @@ Nicht prüfbar aus der Sitzung und deshalb eingeplant: echtes iPhone, echtes Clo
 | Datum | Änderung | Anlass |
 |---|---|---|
 | 2026-12-15 | Entwurf angelegt | Phase 0 |
+| 2026-12-15 | Alle 17 Richtungsentscheidungen: Empfehlung übernommen | Antwort des Auftraggebers „deine Empfehlungen für alles“ |
+| 2026-12-15 | Abschnitt 8 ergänzt: Korrekturen aus der Gegenprüfung (u. a. getrennte Einzelstücke, Vorlagen-Zeitstempel, Antworten je Datensatz, Regeln bei gleichem Zeitstempel, Sicherung auf gekoppeltem Gerät, rotes Band über Sheets) | Review durch vier Prüfer mit Gegenprüfung |
+| 2026-12-15 | Arbeitsweise: alle Phasen in einer Sitzung auf dem Sitzungsmodell (Fable 5.2), kein Halt an Phasengrenzen, Push nur auf den Sitzungs-Branch; Phase 0 lief ebenfalls auf Fable 5.2 statt Opus 5.5 | Anweisung des Auftraggebers „arbeite durch … bis 07:00“ |
+| 2026-12-15 | Kursmodus-Schalter (V13) entfällt zugunsten einer festen Regel; Raum-Obergrenze entfällt; „Code über Teilen“ entfällt (QR und Kopieren) | Review: Umfang |
