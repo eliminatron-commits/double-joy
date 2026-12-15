@@ -49,6 +49,9 @@
         env(),
       ),
     );
+
+  // jsPDF und die Schriften kommen erst beim Tippen: nicht im Startpaket.
+  const makePdf = async (): Promise<File> => (await import('../../lib/pdf/pdf')).pdfFile();
 </script>
 
 <section class="group">
@@ -57,6 +60,7 @@
   <ShareButton label={t('exports.csv.guests')} make={makeGuests} />
   <ShareButton label={t('exports.csv.vendors')} make={makeVendors} />
   <p class="note">{t('exports.csv.hint')}</p>
+  <ShareButton label={t('exports.pdf.button')} make={makePdf} />
 </section>
 
 <style>
@@ -77,5 +81,7 @@
     font-size: var(--fs-small);
     color: var(--c-text-muted);
     padding: 0 6px;
+    /* Abstand zum PDF-Knopf: Der Hinweis gehört sichtbar zu den CSV-Knöpfen darüber. */
+    margin-bottom: 12px;
   }
 </style>

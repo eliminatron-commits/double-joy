@@ -85,6 +85,44 @@ describe('Status', () => {
     expect(server.pulls + server.pushes).toBe(calls);
   });
 
+  it('bleibt nach einem Neustart im selben App-Stand gesperrt und sendet nichts', async () => {
+    await sync.start(server);
+    const code = await sync.create();
+    const newer = new Store();
+    await newer.init({ dbName: `engine-newer-${n}`, schemaVersion: 2 });
+    await newer.create('guest', guest('Gast aus der neuen App'));
+    await runPass({ store: newer, server, pairing: await derivePairing(code), schemaVersion: 2, sids: new Map() });
+    await sync.now();
+    expect(sync.status).toBe('needsUpdate');
+
+    await store.create('guest', guest('Gast Eins'));
+    sync.stop();
+    await store.init({ dbName: `engine-${n}` });
+    const calls = server.pulls + server.pushes;
+    await sync.start(server);
+    await sync.now();
+    expect(sync.status).toBe('needsUpdate');
+    expect(server.pulls + server.pushes).toBe(calls);
+
+    // Ein neuer App-Stand, der die Daten immer noch nicht kennt: erst holen, dann wieder sperren – nichts geht hinaus.
+    sync.stop();
+    const pushes = server.pushes;
+    await sync.start(server, 'neuer Stand');
+    await sync.now();
+    expect(sync.status).toBe('needsUpdate');
+    expect(server.pushes).toBe(pushes);
+
+    // Ein App-Stand, der das neue Schema kennt: Die Sperre fällt, das Wartende geht hinaus.
+    sync.stop();
+    await store.init({ dbName: `engine-${n}`, schemaVersion: 2 });
+    await sync.start(server, 'Stand mit Schema 2');
+    await sync.now();
+    expect(sync.status).toBe('current');
+    expect(store.meta.syncLockedBuild).toBeUndefined();
+    expect(store.pendingCount).toBe(0);
+    expect(store.list('guest')).toHaveLength(2);
+  });
+
   it('meldet eine falsch gehende Uhr und nimmt die Meldung nach erfolgreichem Senden zurück', async () => {
     await sync.start(server);
     await sync.create();
@@ -144,6 +182,47 @@ describe('Auslöser', () => {
     await vi.waitFor(() => expect(store.pendingCount).toBe(0));
     expect(server.keepalives.slice(sent)).toEqual([true]);
     expect(server.pulls).toBe(pulls);
+  });
+
+  it('gibt einem Auslöser, der während eines Durchgangs eintrifft, danach einen eigenen Durchgang', async () => {
+    await sync.start(server);
+    await sync.create();
+    let release: () => void = () => undefined;
+    let held = false;
+    server.gate = (kind) => {
+      if (kind !== 'push' || held) return Promise.resolve();
+      held = true;
+      return new Promise<void>((resolve) => (release = resolve));
+    };
+    await store.create('guest', guest('Gast Eins'));
+    setVisibility('hidden');
+    await vi.waitFor(() => expect(held).toBe(true));
+    // Zurück in der App, noch während der Sendeversuch vom Verlassen läuft.
+    setVisibility('visible');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const pulls = server.pulls;
+    release();
+    await vi.waitFor(() => expect(server.pulls).toBeGreaterThan(pulls));
+    await vi.waitFor(() => expect(sync.status).toBe('current'));
+  });
+
+  it('hält die vom Server verlangte Wartezeit ein, auch wenn das Gerät „online“ meldet', async () => {
+    await sync.start(server);
+    await sync.create();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    let attempts = 0;
+    server.fault = () => {
+      attempts += 1;
+      return 'limit';
+    };
+    await store.create('guest', guest('Gast Eins'));
+    await vi.advanceTimersByTimeAsync(2100);
+    await vi.waitFor(() => expect(attempts).toBe(1));
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(attempts).toBe(1);
+    await vi.advanceTimersByTimeAsync(11_000);
+    await vi.waitFor(() => expect(attempts).toBe(2));
   });
 
   it('wartet nach Fehlschlägen wachsend länger und hält eine verlangte Wartezeit genau ein', async () => {
@@ -211,6 +290,27 @@ describe('Kopplung', () => {
     expect(other.store.list('guest')).toHaveLength(2);
   });
 
+  it('ist nach bestandener Raum-Prüfung gekoppelt, auch wenn der erste Abgleich scheitert, und holt ihn nach', async () => {
+    await sync.start(server);
+    const code = await sync.create();
+    const other = await otherDevice(code);
+    await other.store.create('guest', guest('Gast vom anderen Gerät'));
+    await other.pass();
+    await sync.unpair();
+
+    // Die Raum-Prüfung (erster Abruf) gelingt, danach fällt das Netz aus.
+    let pulls = 0;
+    server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 1 ? 'none' : 'before');
+    expect(await sync.join(code)).toBe('ok');
+    expect(sync.paired).toBe(true);
+    expect(sync.status).toBe('offline');
+
+    server.fault = () => 'none';
+    await sync.now();
+    expect(store.list('guest')).toHaveLength(1);
+    expect(sync.status).toBe('current');
+  });
+
   it('meldet beim Beitreten einen nicht erreichbaren Server und bleibt ungekoppelt', async () => {
     await sync.start(server);
     const code = await sync.create();
@@ -228,21 +328,87 @@ describe('Kopplung', () => {
     const other = await otherDevice(oldCode);
     await other.pass();
 
-    const newCode = await sync.move();
-    expect(newCode).toBeDefined();
+    expect(await sync.move()).toBe('moved');
+    const newCode = store.meta.pairing!.code;
     expect(newCode).not.toBe(oldCode);
-    expect(store.meta.pairing).toEqual({ code: newCode });
-    const newRoom = server.rooms.get((await derivePairing(newCode!)).roomId)!;
+    expect(parseCode(newCode)).toEqual({ code: newCode });
+    expect(sync.moving).toBe(false);
+    const newRoom = server.rooms.get((await derivePairing(newCode)).roomId)!;
     expect(newRoom.size).toBe(store.everything().length);
     expect((await other.pass()).state).toBe('moved');
   });
 
-  it('bleibt im alten Raum, wenn der Vermerk nicht geschrieben werden kann', async () => {
+  it('merkt den Umzug vor, wenn der Server nicht erreichbar ist, und schließt ihn später ab', async () => {
     await sync.start(server);
     const code = await sync.create();
+    const other = await otherDevice(code);
     server.fault = () => 'before';
-    expect(await sync.move()).toBeUndefined();
+    expect(await sync.move()).toBe('pending');
+    expect(sync.moving).toBe(true);
+    expect(sync.status).toBe('offline');
     expect(store.meta.pairing).toEqual({ code });
+
+    // Bis zum Umzug gleicht das Gerät im alten Raum nichts mehr ab.
+    server.fault = (kind) => (kind === 'push' ? 'before' : 'none');
+    await store.create('guest', guest('Gast Eins'));
+    const pulls = server.pulls;
+    await sync.now();
+    expect(server.pulls).toBe(pulls);
+
+    server.fault = () => 'none';
+    await sync.now();
+    expect(sync.moving).toBe(false);
+    expect(sync.status).toBe('current');
+    const newCode = store.meta.pairing!.code;
+    expect(newCode).not.toBe(code);
+    expect(server.rooms.get((await derivePairing(newCode)).roomId)!.size).toBe(store.everything().length);
+    expect((await other.pass()).state).toBe('moved');
+  });
+
+  it('schließt den Umzug auch ab, wenn die Antwort auf den Vermerk verloren ging – ohne sich selbst als umgezogen zu melden', async () => {
+    await sync.start(server);
+    const code = await sync.create();
+    await store.create('guest', guest('Gast Eins'));
+    await sync.now();
+    let pushes = 0;
+    server.fault = (kind) => (kind === 'push' && (pushes += 1) === 1 ? 'after' : 'none');
+    expect(await sync.move()).toBe('pending');
+    // Der Vermerk liegt schon im alten Raum; der nächste Durchgang erkennt das und zieht um.
+    await sync.now();
+    expect(sync.status).toBe('current');
+    expect(store.meta.moved).toBeUndefined();
+    expect(sync.moving).toBe(false);
+    const newCode = store.meta.pairing!.code;
+    expect(newCode).not.toBe(code);
+    expect(server.rooms.get((await derivePairing(newCode)).roomId)!.size).toBe(store.everything().length);
+  });
+
+  it('verliert nichts, wenn während des Umzugs noch ein Durchgang für den alten Raum läuft', async () => {
+    await sync.start(server);
+    await sync.create();
+    await store.create('guest', guest('Gast Eins'));
+    await store.create('guest', guest('Gast Zwei'));
+    // Der laufende Durchgang hängt an seiner Sendung fest, während der Umzug beginnt.
+    let release: () => void = () => undefined;
+    let held = false;
+    server.gate = (kind) => {
+      if (kind !== 'push' || held) return Promise.resolve();
+      held = true;
+      return new Promise<void>((resolve) => (release = resolve));
+    };
+    const running = sync.now();
+    await vi.waitFor(() => expect(held).toBe(true));
+    const moving = sync.move();
+    release();
+    await running;
+    expect(await moving).toBe('moved');
+
+    expect(sync.status).toBe('current');
+    expect(store.meta.moved).toBeUndefined();
+    expect(store.pendingCount).toBe(0);
+    const newRoom = server.rooms.get((await derivePairing(store.meta.pairing!.code)).roomId)!;
+    expect(newRoom.size).toBe(store.everything().length);
+    expect(store.list('guest')).toHaveLength(2);
   });
 
   it('hält an, wenn das andere Gerät umgezogen ist, bis ein neuer Code eingegeben wird', async () => {

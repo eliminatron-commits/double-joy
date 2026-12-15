@@ -19,15 +19,15 @@
   let { params }: Props = $props();
 
   const category = $derived(categoryOf(params.categoryId || undefined, store.list('category')));
-  // Ein Dienstleister mit gelöschter Kategorie gilt als „ohne Kategorie“.
-  const vendors = $derived(
-    store.list('vendor').map((vendor) => ({
-      ...vendor,
-      categoryId: categoryOf(vendor.categoryId, store.list('category'))?.id,
-    })),
-  );
   const comparison = $derived(
-    compareVendors(vendors, store.list('offer'), category?.id, currentRate(), INTL_LOCALE[i18n.locale]),
+    compareVendors(
+      store.list('vendor'),
+      store.list('offer'),
+      category?.id,
+      currentRate(),
+      INTL_LOCALE[i18n.locale],
+      store.list('category'),
+    ),
   );
   const hasRate = $derived(comparison.columns.every((column) => column.price !== null));
   const NO_VALUE = '–';

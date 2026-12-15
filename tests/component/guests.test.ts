@@ -50,6 +50,10 @@ async function openNew(): Promise<void> {
 }
 
 async function pick(group: string, option: string): Promise<void> {
+  // Die Filter der Liste liegen hinter dem Knopf „Filter“.
+  if (!screen.queryByRole('radiogroup', { name: group })) {
+    await fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+  }
   await fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name: option }));
 }
 
@@ -62,6 +66,15 @@ async function search(query: string): Promise<void> {
 }
 
 describe('Gäste: schnelles Formular', () => {
+  it('speichert bei „Fertig“ den Gast, der noch im Formular steht', async () => {
+    render(GuestsScreen);
+    await openNew();
+    await fireEvent.input(within(sheet()).getByLabelText('Name'), { target: { value: 'Gast Letzter' } });
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Fertig' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.list('guest').map((entry) => entry.name)).toEqual(['Gast Letzter']);
+  });
+
   it('speichert drei Gäste nacheinander ohne das Formular zu schließen', async () => {
     render(GuestsScreen);
     await openNew();
@@ -328,6 +341,25 @@ describe('Gäste: Liste', () => {
     expect(screen.getByText('Zusagen: 2 · Offen: 1 · Abgesagt: 1 · Einträge: 4')).toBeTruthy();
   });
 
+  it('zeigt die Filter erst auf Tippen und nennt am Knopf, wie viele wirken', async () => {
+    await store.create('guest', guest({ name: 'Braut Eins', side: 'bride', status: 'yes' }));
+    render(GuestsScreen);
+    const toggle = screen.getByRole('button', { name: 'Filter' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('radiogroup', { name: 'Seite' })).toBeNull();
+
+    await fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    await pick('Seite', 'Braut');
+    await pick('Status', 'Zugesagt');
+    expect(screen.getByRole('button', { name: 'Filter (2 aktiv)' })).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter (2 aktiv)' }));
+    expect(screen.queryByRole('radiogroup', { name: 'Seite' })).toBeNull();
+    // Eingeklappt wirken die Filter weiter.
+    expect(names()).toEqual(['Braut Eins']);
+  });
+
   it('behält die Filter beim Wechsel der Ansicht', async () => {
     await store.create('guest', guest({ name: 'Braut Eins', side: 'bride' }));
     await store.create('guest', guest({ name: 'Groom Eins', side: 'groom' }));
@@ -432,7 +464,7 @@ describe('Gäste: Ansichten und Sprache', () => {
     await store.create('guest', guest({ name: 'Mẫu Ắng', status: 'yes' }));
     applyLocale('vi');
     render(GuestsScreen);
-    expect(screen.getByText('Sẽ đến: 1 · Chưa trả lời: 0 · Không đến: 0 · Số lượt mời: 1')).toBeTruthy();
+    expect(screen.getByText('Sẽ đến: 1 · Chưa trả lời: 0 · Không đến: 0 · Số mục: 1')).toBeTruthy();
     expect(screen.getByRole('radiogroup', { name: 'Chế độ xem' })).toBeTruthy();
   });
 });

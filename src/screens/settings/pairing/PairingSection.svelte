@@ -30,9 +30,8 @@
     message = undefined;
     working = true;
     try {
-      const created = await sync.move();
-      if (created) sheet = 'code';
-      else message = t('sync.newCodeFailed');
+      // Ohne Verbindung bleibt der Umzug vorgemerkt; der Hinweis dazu steht im Abschnitt.
+      if ((await sync.move()) === 'moved') sheet = 'code';
     } finally {
       working = false;
     }
@@ -62,6 +61,10 @@
       <SyncStatus />
       {#if store.meta.moved}
         <Button block variant="primary" onclick={() => (sheet = 'join')}>{t('sync.startJoin')}</Button>
+      {:else if sync.moving}
+        <!-- Der alte Code gilt nicht mehr, der neue erst nach dem Umzug: Solange wird keiner gezeigt. -->
+        <p class="note" role="status">{t('sync.newCodePending')}</p>
+        <Button block disabled={working} onclick={() => void syncNow()}>{t('sync.syncNow')}</Button>
       {:else}
         <Button block disabled={working} onclick={() => void syncNow()}>{t('sync.syncNow')}</Button>
         <Button block onclick={() => (sheet = 'code')}>{t('sync.showCode')}</Button>

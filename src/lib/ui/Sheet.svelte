@@ -9,7 +9,8 @@
     onclose: () => void;
     /** Beschriftung des Hauptknopfs rechts oben; ohne Angabe gibt es keinen. */
     primaryLabel?: string;
-    onprimary?: () => void;
+    /** Liefert die Aktion eine Zusage, bleibt der Knopf bis zu ihrem Ende gesperrt (kein doppeltes Speichern). */
+    onprimary?: () => void | Promise<void>;
     primaryDisabled?: boolean;
     /** Beschriftung links; Standard „Abbrechen“. */
     closeLabel?: string;
@@ -28,6 +29,17 @@
   }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
+  let busy = $state(false);
+
+  async function primary(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    try {
+      await onprimary?.();
+    } finally {
+      busy = false;
+    }
+  }
 
   $effect(() => {
     const el = dialog;
@@ -57,13 +69,16 @@
         <button type="button" class="text-button" onclick={onclose}>
           {closeLabel ?? t('common.cancel')}
         </button>
-        <h2>{title}</h2>
+        <!-- Der Titel erhält beim Öffnen den Fokus: Hilfstechnik liest ihn vor, und kein Knopf
+             trägt ungefragt einen Fokusrahmen. Die Tastatur öffnet sich erst beim Antippen eines Felds. -->
+        <!-- svelte-ignore a11y_autofocus -->
+        <h2 tabindex="-1" autofocus>{title}</h2>
         {#if primaryLabel}
           <button
             type="button"
             class="text-button primary"
-            onclick={onprimary}
-            disabled={primaryDisabled}
+            onclick={() => void primary()}
+            disabled={primaryDisabled || busy}
           >
             {primaryLabel}
           </button>
@@ -112,6 +127,8 @@
     height: 100%;
     display: flex;
     flex-direction: column;
+    /* Der Formularbereich endet über dem Home-Indikator: Unter ihm liegt nie ein Eingabefeld. */
+    padding-bottom: var(--safe-bottom);
   }
 
   .band {
@@ -137,6 +154,10 @@
     text-align: center;
     padding: 0 4px;
     overflow-wrap: anywhere;
+  }
+
+  h2:focus {
+    outline: none;
   }
 
   .text-button {
@@ -169,7 +190,7 @@
     padding: var(--gap);
     padding-left: calc(var(--gap) + var(--safe-left));
     padding-right: calc(var(--gap) + var(--safe-right));
-    padding-bottom: calc(var(--gap) * 2 + var(--safe-bottom));
+    padding-bottom: calc(var(--gap) * 2);
     display: flex;
     flex-direction: column;
     gap: var(--gap);

@@ -31,6 +31,17 @@
         font: 17px/1.4 system-ui, -apple-system, sans-serif;
         text-align: center;
       }
+      /* Auch hier das rote Band hinter der Uhr; eigenständig, weil der Rückfall nicht an app.css hängt. */
+      #boot-fallback::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: env(safe-area-inset-top, 0px);
+        background: #9c1c1f;
+        border-bottom: 2px solid #c8a04a;
+      }
       #boot-fallback[hidden] {
         display: none;
       }

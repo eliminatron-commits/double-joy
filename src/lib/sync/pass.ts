@@ -35,6 +35,8 @@ export interface PassOptions {
   pushOnly?: boolean;
   keepalive?: boolean;
   maxChars?: number;
+  /** Erst holen, dann senden: nach einer Schema-Sperre, damit vor der Prüfung nichts hinausgeht. */
+  pullFirst?: boolean;
 }
 
 export interface PassOutcome {
@@ -201,6 +203,10 @@ async function restoreUnreadable(ctx: PassContext, sids: readonly string[]): Pro
 
 export async function runPass(ctx: PassContext, options: PassOptions = {}): Promise<PassOutcome> {
   const outcome: PassOutcome = { state: 'ok', clockRejected: false, tooLarge: new Set(), pushed: 0, pulled: 0 };
+  if (options.pullFirst) {
+    await pull(ctx, outcome);
+    if (outcome.state !== 'ok') return outcome;
+  }
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     await push(ctx, outcome, options);
     if (options.pushOnly) break;
@@ -213,11 +219,15 @@ export async function runPass(ctx: PassContext, options: PassOptions = {}): Prom
   return outcome;
 }
 
-/** Schreibt den Umzugs-Vermerk in den (alten) Raum. */
+/**
+ * Schreibt den Umzugs-Vermerk in den (alten) Raum. Liegt dort schon einer (die Antwort eines
+ * früheren Versuchs ging verloren), gilt das ebenfalls als geschafft.
+ */
 export async function pushMovedMarker(ctx: Omit<PassContext, 'store'>, now: number): Promise<void> {
   const id = await blindId(ctx.pairing.keys, MOVED_ID);
   const record = { id: MOVED_ID, type: MOVED_TYPE, updatedAt: now, deleted: false } as unknown as AnyRecord;
   const data = await seal(ctx.pairing, id, { v: ctx.schemaVersion, r: record });
   const response = await ctx.server.push(ctx.pairing.roomId, [{ id, updatedAt: now, data }]);
-  if (response.results[0]?.status !== 'stored') throw new UnreachableError('Vermerk nicht gespeichert');
+  const status = response.results[0]?.status;
+  if (status !== 'stored' && status !== 'stale') throw new UnreachableError('Vermerk nicht gespeichert');
 }

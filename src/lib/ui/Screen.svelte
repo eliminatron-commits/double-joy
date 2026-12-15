@@ -31,11 +31,12 @@
       </div>
     </div>
   </header>
-  <div class="scroll" data-scroll>
+  <!-- Hauptbereich für Hilfstechnik; zugleich der einzige Scrollbereich des Bildschirms. -->
+  <main class="scroll" data-scroll>
     <div class="content">
       {@render children()}
     </div>
-  </div>
+  </main>
 </section>
 
 <style>

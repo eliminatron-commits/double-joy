@@ -8,6 +8,7 @@ import { sortCategories } from './model/selectors';
 import type {
   Assignee,
   CategoryRecord,
+  DataOf,
   Day,
   ProfileKey,
   TaskRecord,
@@ -18,8 +19,17 @@ export function weddingDate(): Day | undefined {
   return store.get('wedding', WEDDING_ID)?.date;
 }
 
+/**
+ * Einzelstücke entstehen mit der ersten Eingabe; danach wird nur das geänderte Feld geschrieben,
+ * damit Felder erhalten bleiben, die erst eine neuere App-Version kennt.
+ */
+async function put<T extends 'wedding' | 'rate' | 'profile'>(type: T, id: string, data: DataOf<T>): Promise<void> {
+  if (store.get(type, id)) await store.update(type, id, data);
+  else await store.create(type, data, id);
+}
+
 export async function setWeddingDate(date: Day | undefined): Promise<void> {
-  await store.create('wedding', { date }, WEDDING_ID);
+  await put('wedding', WEDDING_ID, { date });
 }
 
 /** Der manuelle Kurs (VND je 1 EUR) oder undefined. */
@@ -28,7 +38,7 @@ export function manualRate(): number | undefined {
 }
 
 export async function setManualRate(manual: number | undefined): Promise<void> {
-  await store.create('rate', { manual }, RATE_ID);
+  await put('rate', RATE_ID, { manual });
 }
 
 /** Anzeigename eines Profils; ohne eigenen Namen „Profil A“ bzw. „Profil B“. */
@@ -38,7 +48,7 @@ export function profileName(key: ProfileKey): string {
 }
 
 export async function setProfileName(key: ProfileKey, name: string): Promise<void> {
-  await store.create('profile', { name: name.trim() }, profileId(key));
+  await put('profile', profileId(key), { name: name.trim() });
 }
 
 /** Beschriftung für „zuständig“ und „bezahlt von“. */
@@ -82,7 +92,7 @@ export function taskTitle(task: TaskRecord): string {
   return task.tpl ? t(`template.tasks.${task.tpl}` as TextKey) : '';
 }
 
-export async function createCategory(name: string): Promise<CategoryRecord> {
+export async function createCategory(name: string, id?: string): Promise<CategoryRecord> {
   const order = Math.max(0, ...store.list('category').map((category) => category.order)) + 1;
-  return store.create('category', { name: name.trim(), order });
+  return store.create('category', { name: name.trim(), order }, id);
 }

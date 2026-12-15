@@ -7,7 +7,9 @@ import { existsSync, readFileSync } from 'node:fs';
 const PATTERNS = [
   ['Cloudflare-API-Token', /\b[A-Za-z0-9_-]{40}\b(?=.*cloudflare)/i],
   ['Token-Zuweisung', /(api[_-]?token|secret|password|passwort)\s*[:=]\s*['"][^'"\s${}]{12,}['"]/i],
-  ['GitHub-Token', /\bgh[pousr]_[A-Za-z0-9]{30,}\b/],
+  ['GitHub-Token', /\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b/],
+  // Zuweisungen in jeder Schreibweise (.env, export, YAML, JSON), deren Wert wie ein Schlüssel aussieht.
+  ['Schlüssel-Zuweisung', /\b[A-Z0-9_]*(TOKEN|SECRET|PASSWORD|API_KEY|PRIVATE_KEY)[A-Z0-9_]*["']?\s*[:=]\s*["']?[A-Za-z0-9_\-]{24,}/],
   ['Privater Schlüssel', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   // Reservierte Beispiel-Domains (RFC 2606) sind erkennbar erfunden und erlaubt.
   ['E-Mail-Adresse', /\b[A-Za-z0-9._%+-]+@(?!example\.(org|com|net|invalid)\b|[A-Za-z0-9.-]+\.(invalid|example|test)\b|anthropic\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/],

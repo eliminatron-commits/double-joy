@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { store } from '../../lib/db/store.svelte';
+  import { changedFields } from '../../lib/model/changes';
   import { t } from '../../lib/i18n/index.svelte';
   import { knownHouseholds } from '../../lib/model/selectors';
   import { MAX_LENGTH, type Day, type GuestStatus, type Side } from '../../lib/model/types';
@@ -64,7 +65,7 @@
 
   async function saveAndClose(): Promise<void> {
     if (!canSave || !guest) return;
-    await store.update('guest', guest.id, data());
+    await store.update('guest', guest.id, changedFields(guest, data()));
     onclose();
   }
 
@@ -94,8 +95,17 @@
     }
   }
 
-  function onprimary(): void {
-    void (guest ? saveAndClose() : saveAndNext());
+  /** „Fertig“ im Schnellformular: Ein schon getippter Gast wird noch gespeichert, nicht verworfen. */
+  async function finish(): Promise<void> {
+    if (!guest && canSave) await store.create('guest', data());
+    onclose();
+  }
+
+  function onprimary(): Promise<void> | void {
+    if (guest) return saveAndClose();
+    // Das Schnellformular leert sich sofort und nimmt gleich den nächsten Gast an; der Knopf
+    // bleibt deshalb nicht gesperrt, bis der vorige gespeichert ist.
+    void saveAndNext();
   }
 
   function onnamekey(event: KeyboardEvent): void {
@@ -116,7 +126,7 @@
 <Sheet
   open
   title={guest ? t('guests.editTitle') : t('guests.newTitle')}
-  {onclose}
+  onclose={() => void finish()}
   primaryLabel={t('common.save')}
   {onprimary}
   primaryDisabled={!canSave}

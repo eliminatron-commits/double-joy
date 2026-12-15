@@ -39,8 +39,8 @@
 
   function oncurrency(next: Currency): void {
     // Die eingegebene Zahl bleibt, sie wird in der neuen Währung gelesen.
+    // Der Text bleibt, wie er ist: Ein versehentlicher Wechsel zu VND und zurück verliert so keine Cent.
     amount = text.trim() === '' ? null : parseAmount(text, next);
-    if (amount !== null) text = formatAmountInput(amount, next);
   }
 
   const currencyOptions = CURRENCIES.map((value) => ({ value, label: value }));

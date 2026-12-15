@@ -3,7 +3,7 @@
 
 import { store, type CachedRate } from '../db/store.svelte';
 import { manualRate } from '../data.svelte';
-import { isPlausible, MAX_SOURCE_AGE_DAYS, RATE_SOURCES, type RateSource } from './sources';
+import { CONFIRM_WITHIN, isPlausible, MAX_JUMP, MAX_SOURCE_AGE_DAYS, RATE_SOURCES, type RateSource } from './sources';
 
 export interface EffectiveRate {
   /** VND je 1 EUR. */
@@ -73,9 +73,21 @@ async function refresh(force: boolean): Promise<void> {
   const triedRecently = now - (store.meta.rateAttemptAt ?? 0) < RETRY_AFTER_MS;
   if (!force && (fetchedToday || triedRecently)) return;
   await store.setMeta('rateAttemptAt', now);
+  const apart = (a: number, b: number): number => Math.abs(a - b) / b;
+  /** Ein Kurs, der stark vom gemerkten abweicht: glaubhaft erst, wenn die andere Quelle ihn bestätigt. */
+  let suspect: CachedRate | undefined;
   for (const source of RATE_SOURCES) {
     try {
-      await store.setMeta('rate', await fetchQuote(source));
+      const quote = await fetchQuote(source);
+      if (cached && apart(quote.rate, cached.rate) > MAX_JUMP) {
+        if (suspect && apart(quote.rate, suspect.rate) <= CONFIRM_WITHIN) {
+          await store.setMeta('rate', quote);
+          return;
+        }
+        suspect ??= quote;
+        continue;
+      }
+      await store.setMeta('rate', quote);
       return;
     } catch {
       // nächste Quelle versuchen

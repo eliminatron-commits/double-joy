@@ -138,8 +138,16 @@ export async function expectBandBehindStatusBar(page: Page): Promise<void> {
   expect(colors).toEqual(['rgb(156, 28, 31)', 'rgb(156, 28, 31)', 'rgb(156, 28, 31)']);
 }
 
-/** Alle Layout-Prüfungen eines Bildschirms in einem Aufruf. */
+/** Wartet, bis laufende Übergänge (z. B. das Einblenden eines Sheets) beendet sind. */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+}
+
+/** Alle Layout-Prüfungen eines Bildschirms in einem Aufruf – am ruhenden Bild. */
 export async function expectScreenOk(page: Page): Promise<void> {
+  await settled(page);
   await expectNothingCovered(page);
   await expectBandBehindStatusBar(page);
   await expectTapTargets(page);

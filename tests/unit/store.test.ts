@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Database } from '../../src/lib/db/idb';
 import { Store } from '../../src/lib/db/store.svelte';
 import { seatId } from '../../src/lib/model/ids';
 import type { MigrationSteps, StoredRecord } from '../../src/lib/model/migrations';
@@ -394,5 +395,32 @@ describe('Vorlagen-Einträge', () => {
     expect(result).toEqual({ applied: 0, restamped: 1, requeued: 0, kept: 1 });
     expect(edited.get('task', 'tpl:task:a')!.done).toBe(true);
     expect(edited.get('task', 'tpl:task:b')).toMatchObject({ tpl: 'b', done: false });
+  });
+});
+
+describe('Scheitert das Schreiben', () => {
+  it('steht der Eintrag auch nicht im Arbeitsspeicher, und ein zweiter Versuch legt ihn genau einmal an', async () => {
+    const store = await openStore();
+    const kept = await store.create('guest', guest('Gast Eins'));
+    const failing = vi.spyOn(Database.prototype, 'run').mockRejectedValueOnce(new Error('Speicher voll'));
+
+    await expect(store.create('guest', guest('Gast Zwei'))).rejects.toThrow('Speicher voll');
+    expect(store.failed).toBe(true);
+    expect(store.list('guest')).toEqual([kept]);
+    expect(store.pendingCount).toBe(1);
+
+    // Auch eine Änderung und eine Löschung nehmen ihren alten Stand wieder ein.
+    failing.mockRejectedValueOnce(new Error('Speicher voll'));
+    await expect(store.update('guest', kept.id, { note: 'geht verloren' })).rejects.toThrow();
+    expect(store.get('guest', kept.id)).toEqual(kept);
+    failing.mockRejectedValueOnce(new Error('Speicher voll'));
+    await expect(store.remove(kept.id)).rejects.toThrow();
+    expect(store.get('guest', kept.id)).toEqual(kept);
+
+    failing.mockRestore();
+    await store.create('guest', guest('Gast Zwei'));
+    expect(store.list('guest').map((entry) => entry.name).sort()).toEqual(['Gast Eins', 'Gast Zwei']);
+    expect(store.pendingCount).toBe(2);
+    expect(await rawOutbox()).toHaveLength(2);
   });
 });

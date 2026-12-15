@@ -7,7 +7,6 @@
   import { profileId } from '../../../lib/model/ids';
   import { MAX_LENGTH } from '../../../lib/model/types';
   import { sync } from '../../../lib/sync/engine.svelte';
-  import Button from '../../../lib/ui/Button.svelte';
   import Sheet from '../../../lib/ui/Sheet.svelte';
   import TextField from '../../../lib/ui/TextField.svelte';
   import CodeView from './CodeView.svelte';
@@ -21,23 +20,12 @@
   let name = $state(store.get('profile', profileId('a'))?.name ?? '');
   let working = $state(false);
   const code = $derived(store.meta.pairing?.code);
-  /** Gesendet ist, wenn seit dem Erzeugen ein Durchgang den Server erreicht hat. */
-  const sent = $derived(code !== undefined && !sync.failing && !working && sync.lastSyncAt !== undefined);
 
   async function create(): Promise<void> {
     working = true;
     try {
       await setProfileName('a', name);
       await sync.create();
-    } finally {
-      working = false;
-    }
-  }
-
-  async function retry(): Promise<void> {
-    working = true;
-    try {
-      await sync.now();
     } finally {
       working = false;
     }
@@ -50,7 +38,7 @@
   {onclose}
   closeLabel={code ? t('common.done') : undefined}
   primaryLabel={code ? undefined : t('sync.create.action')}
-  onprimary={() => void create()}
+  onprimary={create}
   primaryDisabled={working}
 >
   {#if !code}
@@ -62,23 +50,13 @@
       maxlength={MAX_LENGTH.name}
     />
     {#if working}<p class="note" role="status">{t('sync.create.preparing')}</p>{/if}
-  {:else if sent}
-    <CodeView {code} />
   {:else}
-    <p class="note" role="status">{working ? t('sync.create.preparing') : t('sync.create.waiting')}</p>
-    {#if !working}
-      <p class="note error" role="alert">{t('sync.join.problems.unreachable')}</p>
-      <Button block onclick={() => void retry()}>{t('sync.create.retry')}</Button>
-    {/if}
+    <CodeView {code} />
   {/if}
 </Sheet>
 
 <style>
   .note {
     color: var(--c-text-muted);
-  }
-
-  .note.error {
-    color: var(--c-danger);
   }
 </style>

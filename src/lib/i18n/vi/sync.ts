@@ -5,10 +5,10 @@ export const sync: typeof de = {
   status: {
     off: 'Chưa thiết lập',
     unpaired: 'Chưa ghép đôi',
-    current: 'Đã cập nhật',
+    current: 'Đã đồng bộ',
     pending: 'Đang chờ',
     offline: 'Ngoại tuyến',
-    needsUpdate: 'Cần cập nhật',
+    needsUpdate: 'Cần cập nhật ứng dụng',
     moved: 'Cần mã mới',
   },
   detail: {
@@ -35,13 +35,14 @@ export const sync: typeof de = {
   newCode: 'Tạo mã mới',
   newCodeHint: 'Khi mã đã lọt vào tay người khác.',
   confirmNewCode: 'Tạo mã mới? Sau đó máy kia phải quét mã mới. Cho đến lúc đó máy kia sẽ không đồng bộ nữa.',
-  newCodeFailed: 'Không kết nối được máy chủ. Mã hiện tại vẫn có hiệu lực.',
+  newCodePending:
+    'Mã mới đang được chuẩn bị. Khi kết nối được máy chủ, máy này sẽ chuyển sang mã mới và hiện mã; cho đến lúc đó dữ liệu chưa được đồng bộ.',
   unpair: 'Hủy ghép đôi',
   confirmUnpair: 'Hủy ghép đôi? Dữ liệu vẫn ở trên máy này nhưng sẽ không được đồng bộ nữa.',
   create: {
     title: 'Tạo mã',
     yourName: 'Tên của bạn',
-    nameHint: 'Hiển thị ở mục “phụ trách” và “người trả”.',
+    nameHint: 'Hiển thị ở mục “Người phụ trách” và “Người trả”.',
     action: 'Tạo',
     preparing: 'Đang chuẩn bị mã …',
     waiting: 'Mã sẽ hiện ra ngay khi lần gửi đầu tiên thành công.',
@@ -69,6 +70,7 @@ export const sync: typeof de = {
     mergeHint: 'Dữ liệu của hai máy sẽ được gộp lại. Với mỗi mục, thay đổi sau cùng sẽ được giữ.',
     remaining: { one: 'Còn {n} ký tự', other: 'Còn {n} ký tự' },
     problems: {
+      tooLong: 'Mã dài quá: mã chỉ có 24 ký tự.',
       characters: 'Mã có một ký tự không hợp lệ.',
       checksum: 'Mã bị gõ nhầm. Hãy kiểm tra lại từng ký tự.',
       empty: 'Không có dữ liệu nào dưới mã này. Hãy kiểm tra mã trên máy thứ nhất.',

@@ -38,7 +38,8 @@ export default defineConfig({
     {
       name: 'webkit-iphone',
       use: { browserName: 'webkit', ...iphone, userAgent: devices['iPhone 15 Pro Max'].userAgent },
-      grepInvert: /@chromium-only/,
+      // Echte Touch-Eingabe über CDP gibt es nur in Chromium.
+      grepInvert: /@chromium-only|@realtouch/,
     },
     {
       // Nur für echte Touch-Eingabe über CDP und als Gegenprobe.

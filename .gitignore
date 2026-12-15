@@ -8,3 +8,8 @@ worker/.wrangler/
 *.log
 .DS_Store
 e2e/.builds/
+# Zugangsdaten für lokale Werkzeuge gehören nie ins Repo.
+.env
+.env.*
+.dev.vars
+worker/.dev.vars

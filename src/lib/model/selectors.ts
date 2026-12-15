@@ -343,9 +343,13 @@ export function compareVendors(
   categoryId: string | undefined,
   rate: number | undefined,
   locale: string,
+  categories: readonly CategoryRecord[],
 ): Comparison {
+  // Wie in der Liste: Ein Dienstleister mit gelöschter Kategorie gilt als „ohne Kategorie“.
   const inCategory = sortVendors(
-    vendors.filter((vendor) => (vendor.categoryId ?? undefined) === categoryId && vendor.status !== 'cancelled'),
+    vendors.filter(
+      (vendor) => categoryOf(vendor.categoryId, categories)?.id === categoryId && vendor.status !== 'cancelled',
+    ),
     locale,
   );
   const labels: string[] = [];
@@ -371,7 +375,10 @@ export function compareVendors(
         vendor,
         offer,
         price: inBoth(offer.price, offer.currency, rate),
-        values: keys.map((key) => offer.values.find((value) => foldText(value.label) === key)?.value),
+        // Ein leer gelassener Wert gilt wie ein fehlender.
+        values: keys.map(
+          (key) => offer.values.find((value) => foldText(value.label) === key)?.value.trim() || undefined,
+        ),
       });
     }
   }
@@ -391,9 +398,25 @@ export function knownOfferLabels(offers: readonly OfferRecord[]): string[] {
 }
 
 /** Karten-Link: der eigene Link, sonst eine Kartensuche nach der Adresse. */
+/**
+ * Macht aus der Eingabe im Feld „Kartenlink“ einen Link: ergänzt `https://`, wenn es fehlt.
+ * `undefined` = leer, `null` = kein Link (z. B. eine eingetippte Adresse).
+ */
+export function mapUrlFromInput(input: string): string | undefined | null {
+  const text = input.trim();
+  if (text === '') return undefined;
+  if (/\s/.test(text)) return null;
+  const candidate = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+  try {
+    return new URL(candidate).hostname.includes('.') ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
 export function mapLink(vendor: Pick<VendorRecord, 'mapUrl' | 'address' | 'name'>): string | undefined {
   const own = vendor.mapUrl?.trim();
-  if (own && /^https?:\/\//i.test(own)) return own;
+  if (own && /^https?:\/\/\S+$/i.test(own)) return own;
   const address = vendor.address.trim();
   if (address === '') return undefined;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
@@ -576,6 +599,11 @@ export function seatingPlan(
   return plan;
 }
 
+/** Wie viele Personen mehr am Tisch sitzen, als er Plätze hat (0, wenn er nicht überbelegt ist). */
+export function overBy(seating: TableSeating): number {
+  return Math.max(0, seating.occupied - seating.table.seats);
+}
+
 /** Der Tisch eines Gasts oder undefined. */
 export function tableOfGuest(
   guestId: string,
@@ -584,4 +612,21 @@ export function tableOfGuest(
 ): TableRecord | undefined {
   const seat = seats.find((entry) => entry.id === seatId(guestId));
   return seat?.tableId ? tables.find((table) => table.id === seat.tableId) : undefined;
+}
+
+/**
+ * Der Tisch, an dem ein Gast im Plan sitzt – wie in `seatingPlan`: Wer abgesagt hat, sitzt nirgends,
+ * auch wenn sein Sitzplatz noch gespeichert ist.
+ */
+export function seatedTable(
+  guest: GuestRecord,
+  seats: readonly SeatRecord[],
+  tables: readonly TableRecord[],
+): TableRecord | undefined {
+  return guest.status === 'no' ? undefined : tableOfGuest(guest.id, seats, tables);
+}
+
+/** Reihenfolge für einen neuen Tisch: hinter allen vorhandenen. */
+export function nextTableOrder(tables: readonly TableRecord[]): number {
+  return tables.reduce((max, table) => Math.max(max, table.order), 0) + 1;
 }

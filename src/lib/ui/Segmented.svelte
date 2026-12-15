@@ -63,7 +63,9 @@
   }
 
   button {
-    flex: 1;
+    /* Breite nach Inhalt, der Rest wird gleich verteilt: So bricht kein Wort mitten im Wort um,
+       solange die Zeile reicht (z. B. „Gemeinsam“ neben drei kurzen Beschriftungen). */
+    flex: 1 1 auto;
     min-height: var(--tap);
     min-width: 0;
     padding: 6px 8px;

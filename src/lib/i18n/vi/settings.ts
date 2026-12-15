@@ -19,7 +19,7 @@ export const settings: typeof de = {
   wedding: {
     heading: 'Đám cưới',
     date: 'Ngày cưới',
-    hint: 'Hạn chót của các mẫu công việc tính theo ngày này.',
+    hint: 'Hạn chót của các công việc trong bản mẫu được tính theo ngày này.',
   },
   rate: {
     heading: 'Tỷ giá',
@@ -31,8 +31,8 @@ export const settings: typeof de = {
     failed: 'Không lấy được tỷ giá',
   },
   template: {
-    heading: 'Mẫu có sẵn',
-    load: 'Tải mẫu',
+    heading: 'Bản mẫu',
+    load: 'Dùng bản mẫu',
     hint: 'Tạo các công việc và hạng mục ngân sách của mẫu. Những gì đã có được giữ nguyên, những gì đã xóa sẽ không quay lại.',
     created: { one: 'Đã tạo {n} mục.', other: 'Đã tạo {n} mục.' },
     nothing: 'Tất cả các mục của mẫu đã có sẵn.',

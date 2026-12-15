@@ -111,6 +111,15 @@ describe('Sicherung', () => {
     expect(problem(wrap([{ ...valid, type: 'unbekannt' }]))).toBe('invalid-record');
     expect(problem(wrap([{ ...valid, updatedAt: 'gestern' }]))).toBe('invalid-record');
     expect(problem(wrap([valid, valid]))).toBe('invalid-record'); // doppelte Kennung
+    // Werte, an denen Auswertungen oder der Abgleich später scheitern würden.
+    const task = { id: 't', type: 'task', updatedAt: 5, deleted: false, title: 'Aufgabe', assignee: 'both', done: false, note: '' };
+    expect(problem(wrap([task]))).toBe('kein Fehler');
+    expect(problem(wrap([{ ...task, due: null }]))).toBe('invalid-record');
+    expect(problem(wrap([{ ...task, due: { offsetDays: 10_000_000_000 } }]))).toBe('invalid-record');
+    expect(problem(wrap([{ ...task, due: { date: '2027-02-30' } }]))).toBe('invalid-record');
+    expect(problem(wrap([{ ...valid, arrival: null }]))).toBe('invalid-record');
+    expect(problem(wrap([{ ...valid, updatedAt: 1_700_000_000_000.5 }]))).toBe('invalid-record');
+    expect(problem(wrap([{ ...valid, updatedAt: 2 ** 60 }]))).toBe('invalid-record');
     expect(problem(wrap(['text']))).toBe('invalid-record');
     expect(problem(wrap([valid]))).toBe('kein Fehler');
   });

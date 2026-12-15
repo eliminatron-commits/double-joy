@@ -13,6 +13,8 @@ export const guests = {
   counters: 'Zusagen: {confirmed} · Offen: {open} · Abgesagt: {declined} · Einträge: {guests}',
   search: 'Gäste suchen',
   noMatches: 'Keine Treffer',
+  filters: 'Filter',
+  filtersActive: { one: 'Filter ({n} aktiv)', other: 'Filter ({n} aktiv)' },
   filterSide: 'Seite',
   filterStatus: 'Status',
   filterTravel: 'Anreise aus Deutschland',

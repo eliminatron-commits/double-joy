@@ -1,0 +1,350 @@
+// Ablauf Budget (P4-A2, P4-A3): Posten in EUR und VND in zwei Kategorien, Zahlungen mit und ohne
+// fixierten Kurs, Soll/Ist in beiden Währungen gegen eine Rechnung im Test, Kurszeile mit gemerktem
+// Kurs, manuellem Kurs und ganz ohne Kurs.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { cachedRate, seed, setLanguage, type SeedRecord } from './helpers/app';
+import {
+  budgetItem,
+  category,
+  checkScreen,
+  dayPlus,
+  eurToVnd,
+  liveRecords,
+  manualRate,
+  openFixed,
+  payment,
+  profile,
+  RATE,
+  rowOf,
+  saveSheet,
+  seq,
+  sheet,
+  tab,
+  TODAY,
+  texts,
+  vndToEur,
+  type Texts,
+} from './helpers/data';
+
+type Currency = 'EUR' | 'VND';
+
+const CATEGORIES = [category('c1', 'Kategorie Eins', 1), category('c2', 'Kategorie Zwei', 2)];
+
+interface ItemSpec {
+  id: string;
+  title: string;
+  categoryId: string;
+  currency: Currency;
+  /** Wie getippt. */
+  text: string;
+  /** Wie gespeichert (kleinste Einheit). */
+  plan: number;
+}
+
+interface PaymentSpec {
+  id: string;
+  itemId: string;
+  currency: Currency;
+  text: string;
+  amount: number;
+  kind: 'deposit' | 'rest';
+  date: string;
+  /** Wie getippt und wie gespeichert. */
+  fixedText?: string;
+  fixedRate?: number;
+}
+
+const ITEMS: ItemSpec[] = [
+  { id: 'i1', title: 'Posten Eins', categoryId: 'c1', currency: 'EUR', text: '1.500,00', plan: 150_000 },
+  { id: 'i2', title: 'Posten Zwei', categoryId: 'c1', currency: 'VND', text: '30.000.000', plan: 30_000_000 },
+  { id: 'i3', title: 'Posten Drei', categoryId: 'c2', currency: 'EUR', text: '800,50', plan: 80_050 },
+];
+
+// Anzahlungen mit fixiertem Kurs, Reste ohne; eine Zahlung in der anderen Währung als ihr Posten.
+const PAYMENTS: PaymentSpec[] = [
+  { id: 'p1', itemId: 'i1', currency: 'EUR', text: '500,00', amount: 50_000, kind: 'deposit', date: dayPlus(TODAY, -40), fixedText: '26.500', fixedRate: 26_500 },
+  { id: 'p2', itemId: 'i1', currency: 'EUR', text: '250,00', amount: 25_000, kind: 'rest', date: dayPlus(TODAY, -10) },
+  { id: 'p3', itemId: 'i2', currency: 'VND', text: '10.000.000', amount: 10_000_000, kind: 'deposit', date: dayPlus(TODAY, -30), fixedText: '26.500', fixedRate: 26_500 },
+  { id: 'p4', itemId: 'i3', currency: 'EUR', text: '100,25', amount: 10_025, kind: 'rest', date: dayPlus(TODAY, -5) },
+  { id: 'p5', itemId: 'i3', currency: 'VND', text: '2.700.000', amount: 2_700_000, kind: 'rest', date: dayPlus(TODAY, -3) },
+];
+
+const itemRecords = (): SeedRecord[] =>
+  ITEMS.map((item) => budgetItem(item.id, item.title, item.plan, item.currency, { categoryId: item.categoryId }));
+const paymentRecords = (): SeedRecord[] =>
+  PAYMENTS.map((entry) =>
+    payment(entry.id, entry.itemId, entry.amount, entry.currency, {
+      kind: entry.kind,
+      date: entry.date,
+      fixedRate: entry.fixedRate,
+    }),
+  );
+const allRecords = (): SeedRecord[] => [...CATEGORIES, ...itemRecords(), ...paymentRecords()];
+
+// ───────────────────────────── Erwartete Zahlen: einfache Rechnung im Test ─────────────────────────────
+
+interface Dual {
+  EUR: number;
+  VND: number;
+}
+interface Sums {
+  native: Dual;
+  total: Dual | null;
+}
+
+/** Eine Zahlung in beiden Währungen: mit eigenem Kurs, sonst mit dem geltenden; null, wenn keiner da ist. */
+function paymentInBoth(entry: PaymentSpec, rate: number | undefined): Dual | null {
+  const used = entry.fixedRate ?? rate;
+  if (used === undefined) return null;
+  return entry.currency === 'EUR'
+    ? { EUR: entry.amount, VND: eurToVnd(entry.amount, used) }
+    : { EUR: vndToEur(entry.amount, used), VND: entry.amount };
+}
+
+function actualOf(itemIds: string[], rate: number | undefined): Sums {
+  const own = PAYMENTS.filter((entry) => itemIds.includes(entry.itemId));
+  const native: Dual = { EUR: 0, VND: 0 };
+  let total: Dual | null = { EUR: 0, VND: 0 };
+  for (const entry of own) {
+    native[entry.currency] += entry.amount;
+    const both = paymentInBoth(entry, rate);
+    if (both === null) total = null;
+    else if (total) {
+      total.EUR += both.EUR;
+      total.VND += both.VND;
+    }
+  }
+  return { native, total };
+}
+
+/** Soll: erst je Währung summieren, dann zum geltenden Kurs umrechnen. */
+function planOf(itemIds: string[], rate: number | undefined): Sums {
+  const native: Dual = { EUR: 0, VND: 0 };
+  for (const item of ITEMS.filter((entry) => itemIds.includes(entry.id))) native[item.currency] += item.plan;
+  if (rate === undefined) return { native, total: null };
+  return {
+    native,
+    total: { EUR: native.EUR + vndToEur(native.VND, rate), VND: native.VND + eurToVnd(native.EUR, rate) },
+  };
+}
+
+/** Haupt- und Nebenzeile einer Summe, wie die App sie zeigt. */
+function shown(x: Texts, sums: Sums): string[] {
+  if (sums.total) return [x.money(sums.total.EUR, 'EUR'), x.money(sums.total.VND, 'VND')];
+  return [`${x.money(sums.native.EUR, 'EUR')} + ${x.money(sums.native.VND, 'VND')}`, x.t('common.rateMissing')];
+}
+
+/** „Ist … von …“ in der Zeile eines Postens, in dessen Währung. */
+function itemSubtitle(x: Texts, item: ItemSpec, rate: number | undefined): string {
+  const actual = actualOf([item.id], rate);
+  const other: Currency = item.currency === 'EUR' ? 'VND' : 'EUR';
+  let text: string;
+  if (actual.total) text = x.money(actual.total[item.currency], item.currency);
+  else if (actual.native[other] === 0) text = x.money(actual.native[item.currency], item.currency);
+  else text = `${x.money(actual.native.EUR, 'EUR')} + ${x.money(actual.native.VND, 'VND')}`;
+  return x.t('budget.itemSubtitle', { actual: text, plan: x.money(item.plan, item.currency) });
+}
+
+const summaryOf = (page: Page, x: Texts): Locator => page.getByRole('group', { name: x.t('budget.summary'), exact: true });
+const groupOf = (page: Page, name: string): Locator =>
+  page.locator('section.group', { has: page.getByRole('heading', { name, exact: true, level: 2 }) });
+
+/** Soll und Ist des Bildschirms (oder Postens) in der Reihenfolge der Karte. */
+async function expectSummary(group: Locator, x: Texts, plan: Sums, actual: Sums): Promise<void> {
+  await expect(group).toContainText(seq(x.t('budget.plan'), ...shown(x, plan), x.t('budget.actual'), ...shown(x, actual)));
+}
+
+async function expectBudgetScreen(page: Page, x: Texts, rate: number | undefined): Promise<void> {
+  const all = ITEMS.map((item) => item.id);
+  await expectSummary(summaryOf(page, x), x, planOf(all, rate), actualOf(all, rate));
+  for (const [name, ids] of [
+    ['Kategorie Eins', ['i1', 'i2']],
+    ['Kategorie Zwei', ['i3']],
+  ] as const) {
+    const group = groupOf(page, name);
+    await expectSummary(group, x, planOf([...ids], rate), actualOf([...ids], rate));
+    for (const item of ITEMS.filter((entry) => ids.some((id) => id === entry.id))) {
+      await expect(group.getByRole('listitem').filter({ hasText: item.title })).toContainText(itemSubtitle(x, item, rate));
+    }
+  }
+}
+
+// ───────────────────────────── Bedienschritte ─────────────────────────────
+
+async function addItem(page: Page, x: Texts, item: ItemSpec): Promise<void> {
+  await page.getByRole('button', { name: x.t('budget.addItem'), exact: true }).tap();
+  const form = sheet(page, x.t('budget.item.newTitle'));
+  await form.getByLabel(x.t('common.title'), { exact: true }).fill(item.title);
+  // Erst die Währung, dann der Betrag: Die Zahl wird in der gewählten Währung gelesen.
+  await form.getByRole('radiogroup', { name: x.t('common.currency') }).getByRole('radio', { name: item.currency, exact: true }).tap();
+  await form.getByLabel(x.t('budget.item.plan'), { exact: true }).fill(item.text);
+  await expect(form.getByText(`= ${x.money(item.plan, item.currency)}`)).toBeVisible();
+  const categoryName = CATEGORIES.find((entry) => entry.id === item.categoryId)!.name as string;
+  await form.getByLabel(x.t('common.category'), { exact: true }).selectOption({ label: categoryName });
+  await saveSheet(form, x);
+}
+
+async function addPayment(page: Page, x: Texts, entry: PaymentSpec): Promise<void> {
+  await page.getByRole('button', { name: x.t('budget.addPayment'), exact: true }).tap();
+  const form = sheet(page, x.t('budget.payment.newTitle'));
+  await form.getByRole('radiogroup', { name: x.t('common.currency') }).getByRole('radio', { name: entry.currency, exact: true }).tap();
+  await form.getByLabel(x.t('common.amount'), { exact: true }).fill(entry.text);
+  await form.getByLabel(x.t('common.date'), { exact: true }).fill(entry.date);
+  await form.getByRole('radiogroup', { name: x.t('budget.payment.kind'), exact: true }).getByRole('radio', { name: x.t(`budget.kind.${entry.kind}`), exact: true }).tap();
+  if (entry.fixedText) await form.getByLabel(x.t('budget.payment.fixedRate'), { exact: true }).fill(entry.fixedText);
+  await saveSheet(form, x);
+}
+
+test('Posten und Zahlungen anlegen: Soll und Ist in EUR und VND entsprechen der Rechnung mit Kurs 27.000', async ({ page }) => {
+  const x = texts('de');
+  await openFixed(page, CATEGORIES, cachedRate(RATE, TODAY));
+  await tab(page, 'budget');
+  await expect(page.getByRole('heading', { name: x.t('budget.emptyTitle') })).toBeVisible();
+
+  for (const item of ITEMS) await addItem(page, x, item);
+
+  const items = await liveRecords(page, 'budgetItem');
+  expect(items).toHaveLength(ITEMS.length);
+  for (const item of ITEMS) {
+    expect(items.find((record) => record.title === item.title)).toMatchObject({
+      plan: item.plan,
+      currency: item.currency,
+      categoryId: item.categoryId,
+    });
+  }
+
+  const fixedWord = x.t('budget.payment.fixedRateLine', { rate: '' }).replace(/[:\s]+$/, '');
+  for (const item of ITEMS) {
+    await rowOf(page, item.title).getByRole('button').tap();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(item.title);
+    for (const entry of PAYMENTS.filter((candidate) => candidate.itemId === item.id)) await addPayment(page, x, entry);
+
+    // Die Seite des Postens zeigt dessen Soll und Ist und jede Zahlung mit ihrem Kurs.
+    await expectSummary(summaryOf(page, x), x, planOf([item.id], RATE), actualOf([item.id], RATE));
+    for (const entry of PAYMENTS.filter((candidate) => candidate.itemId === item.id)) {
+      const row = page.getByRole('listitem').filter({ hasText: x.money(entry.amount, entry.currency) });
+      await expect(row).toContainText(x.day(entry.date));
+      await expect(row).toContainText(x.t(`budget.kind.${entry.kind}`));
+      await expect(row).toContainText(x.t('budget.payment.paidByLine', { name: x.t('common.profiles.a') }));
+      if (entry.fixedRate) {
+        await expect(row).toContainText(x.t('budget.payment.fixedRateLine', { rate: x.rate(entry.fixedRate) }));
+      } else {
+        await expect(row).not.toContainText(fixedWord);
+      }
+    }
+    await page.getByRole('button', { name: x.t('common.back'), exact: true }).tap();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(x.t('common.tabs.budget'));
+  }
+
+  const payments = await liveRecords(page, 'payment');
+  expect(payments).toHaveLength(PAYMENTS.length);
+  for (const entry of PAYMENTS) {
+    const stored = payments.find((record) => record.amount === entry.amount && record.currency === entry.currency);
+    expect(stored).toMatchObject({ budgetItemId: entry.itemId, kind: entry.kind, date: entry.date, paidBy: 'a' });
+    if (entry.fixedRate) expect(stored).toMatchObject({ fixedRate: entry.fixedRate });
+    else expect(stored?.fixedRate).toBeUndefined();
+  }
+
+  await expectBudgetScreen(page, x, RATE);
+  await expect(summaryOf(page, x)).toContainText(x.t('budget.rate.daily', { rate: x.rate(RATE), date: x.day(TODAY) }));
+
+  // Auch nach dem Neuladen steht dasselbe da.
+  await page.reload();
+  await tab(page, 'budget');
+  await expectBudgetScreen(page, x, RATE);
+});
+
+const RATE_CASES: {
+  name: string;
+  meta: Record<string, unknown>;
+  records: SeedRecord[];
+  rate: number | undefined;
+  line: (x: Texts) => string;
+}[] = [
+  {
+    name: 'Tageskurs von heute',
+    meta: cachedRate(RATE, TODAY),
+    records: [],
+    rate: RATE,
+    line: (x) => x.t('budget.rate.daily', { rate: x.rate(RATE), date: x.day(TODAY) }),
+  },
+  {
+    name: 'gemerkter Tageskurs von vorgestern ist noch ein Tageskurs mit seinem Datum',
+    meta: cachedRate(26_800, dayPlus(TODAY, -2)),
+    records: [],
+    rate: 26_800,
+    line: (x) => x.t('budget.rate.daily', { rate: x.rate(26_800), date: x.day(dayPlus(TODAY, -2)) }),
+  },
+  {
+    name: 'gemerkter Kurs von einem älteren Tag wird mit seinem Datum als älterer Tageskurs gezeigt und gilt',
+    meta: cachedRate(26_500, dayPlus(TODAY, -45)),
+    records: [],
+    rate: 26_500,
+    line: (x) => x.t('budget.rate.stale', { rate: x.rate(26_500), date: x.day(dayPlus(TODAY, -45)) }),
+  },
+  {
+    name: 'manueller Kurs hat Vorrang vor einem älteren Tageskurs',
+    meta: cachedRate(26_500, dayPlus(TODAY, -45)),
+    records: [manualRate(26_000)],
+    rate: 26_000,
+    line: (x) => x.t('budget.rate.manual', { rate: x.rate(26_000) }),
+  },
+  {
+    name: 'ohne jeden Kurs: Summen je Währung und der Hinweis „Kurs fehlt“',
+    meta: {},
+    records: [],
+    rate: undefined,
+    line: (x) => x.t('budget.rate.missing'),
+  },
+];
+
+for (const scenario of RATE_CASES) {
+  test(`Kurszeile und Summen: ${scenario.name}`, async ({ page }) => {
+    const x = texts('de');
+    await openFixed(page, [...allRecords(), ...scenario.records], scenario.meta);
+    await tab(page, 'budget');
+    await expect(summaryOf(page, x)).toContainText(scenario.line(x));
+    await expectBudgetScreen(page, x, scenario.rate);
+    if (scenario.rate === undefined) {
+      // Ohne Kurs gibt es Beträge je Währung wie eingegeben, nirgends eine umgerechnete Gesamtsumme.
+      await expect(summaryOf(page, x).getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(2);
+    } else {
+      await expect(summaryOf(page, x).getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(0);
+    }
+  });
+}
+
+for (const locale of ['de', 'vi'] as const) {
+  test(`Budget-Bildschirme ohne verdeckte Inhalte (${locale})`, async ({ page }) => {
+    const x = texts(locale);
+    await openFixed(page);
+    await setLanguage(page, locale);
+    await seed(page, allRecords());
+    await tab(page, 'budget');
+    await expect(summaryOf(page, x)).toBeVisible();
+    await checkScreen(page, locale, 'budget-no-rate');
+
+    await seed(page, [profile('a', 'Profil Eins')], cachedRate(RATE, TODAY));
+    await tab(page, 'budget');
+    await expect(summaryOf(page, x)).toContainText(x.t('budget.rate.daily', { rate: x.rate(RATE), date: x.day(TODAY) }));
+    await checkScreen(page, locale, 'budget');
+
+    await page.getByRole('button', { name: x.t('budget.addItem'), exact: true }).tap();
+    await expect(sheet(page, x.t('budget.item.newTitle'))).toBeVisible();
+    await checkScreen(page, locale, 'budget-item-new');
+    await sheet(page, x.t('budget.item.newTitle')).getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
+
+    await rowOf(page, 'Posten Eins').getByRole('button').tap();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posten Eins');
+    await checkScreen(page, locale, 'budget-item');
+
+    await page.getByRole('button', { name: x.t('budget.addPayment'), exact: true }).tap();
+    await expect(sheet(page, x.t('budget.payment.newTitle'))).toBeVisible();
+    await checkScreen(page, locale, 'payment-new');
+    await sheet(page, x.t('budget.payment.newTitle')).getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
+
+    await page.getByRole('button', { name: x.t('common.edit'), exact: true }).tap();
+    await expect(sheet(page, x.t('budget.item.editTitle'))).toBeVisible();
+    await checkScreen(page, locale, 'budget-item-edit');
+  });
+}

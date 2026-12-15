@@ -6,20 +6,24 @@ import { RECORD_TYPES, type AnyRecord, type RecordType } from './types';
 
 type Check = (value: unknown) => boolean;
 
+const MAX_OFFSET_DAYS = 36_500;
+
 const text: Check = (value) => typeof value === 'string';
 const flag: Check = (value) => typeof value === 'boolean';
-const amount: Check = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+const amount: Check = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const positive: Check = (value) => typeof value === 'number' && Number.isFinite(value) && value > 0;
-const count: Check = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+const count: Check = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const order: Check = (value) => typeof value === 'number' && Number.isFinite(value);
 const oneOf =
   (...allowed: string[]): Check =>
   (value) =>
     typeof value === 'string' && allowed.includes(value);
+// Nur „fehlt“ gilt als leer: `null` kennt die App nicht, und ein `null` an der Stelle einer Frist
+// oder eines Datums ließe Auswertungen abstürzen.
 const optional =
   (check: Check): Check =>
   (value) =>
-    value === undefined || value === null || check(value);
+    value === undefined || check(value);
 const currency = oneOf('EUR', 'VND');
 const assignee = oneOf('a', 'b', 'both');
 
@@ -27,7 +31,12 @@ const due: Check = (value) => {
   if (value === null || typeof value !== 'object') return false;
   const candidate = value as { date?: unknown; offsetDays?: unknown };
   if ('date' in candidate) return isDay(candidate.date);
-  return typeof candidate.offsetDays === 'number' && Number.isInteger(candidate.offsetDays);
+  // Abstände jenseits von 100 Jahren ergäben kein gültiges Datum mehr.
+  return (
+    typeof candidate.offsetDays === 'number' &&
+    Number.isInteger(candidate.offsetDays) &&
+    Math.abs(candidate.offsetDays) <= MAX_OFFSET_DAYS
+  );
 };
 
 const offerValues: Check = (value) =>
@@ -101,7 +110,8 @@ export function isValidRecord(value: unknown): value is AnyRecord {
   const record = value as Record<string, unknown>;
   if (typeof record.id !== 'string' || record.id === '') return false;
   if (typeof record.type !== 'string' || !(RECORD_TYPES as readonly string[]).includes(record.type)) return false;
-  if (typeof record.updatedAt !== 'number' || !Number.isFinite(record.updatedAt) || record.updatedAt <= 0) return false;
+  // Ganzzahlig wie vom Server verlangt: Ein gebrochener Zeitstempel ließe jede Sendung scheitern.
+  if (typeof record.updatedAt !== 'number' || !Number.isSafeInteger(record.updatedAt) || record.updatedAt <= 0) return false;
   if (typeof record.deleted !== 'boolean') return false;
   // Löschmarken tragen keine Inhalte.
   if (record.deleted) return true;

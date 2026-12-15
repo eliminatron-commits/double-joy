@@ -26,7 +26,7 @@
     padding-right: calc(12px + var(--safe-right));
     background: var(--c-gold-soft);
     color: var(--c-text);
-    border-bottom: 1px solid var(--c-gold);
+    border-top: 1px solid var(--c-gold);
     font-size: var(--fs-small);
   }
 

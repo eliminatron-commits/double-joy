@@ -18,7 +18,8 @@ interface Row {
   data: string;
 }
 
-export type Fault = 'none' | 'before' | 'after';
+/** `limit`: Mengenbegrenzung mit verlangter Wartezeit von 30 s. */
+export type Fault = 'none' | 'before' | 'after' | 'limit';
 
 export class FakeServer implements SyncServer {
   rooms = new Map<string, Map<string, Row>>();
@@ -31,6 +32,8 @@ export class FakeServer implements SyncServer {
   pulls = 0;
   /** Je Sendung: ob sie das Schließen der Seite überleben sollte. */
   keepalives: boolean[] = [];
+  /** Hält eine Anfrage auf, bis die Zusage erfüllt ist (für Abläufe, die sich überschneiden). */
+  gate: (kind: 'pull' | 'push') => Promise<void> = async () => undefined;
 
   #head(room: Map<string, Row> | undefined): number {
     let head = 0;
@@ -40,7 +43,9 @@ export class FakeServer implements SyncServer {
 
   async pull(roomId: string, since: number): Promise<PullPage> {
     this.pulls += 1;
+    await this.gate('pull');
     const fault = this.fault('pull');
+    if (fault === 'limit') throw new UnreachableError('Status 429', 30_000);
     if (fault !== 'none') throw new UnreachableError('Test: nicht erreichbar');
     const room = this.rooms.get(roomId);
     const rows: RemoteChange[] = [...(room?.entries() ?? [])]
@@ -60,7 +65,9 @@ export class FakeServer implements SyncServer {
   async push(roomId: string, changes: readonly OutgoingChange[], keepalive = false): Promise<PushResponse> {
     this.pushes += 1;
     this.keepalives.push(keepalive);
+    await this.gate('push');
     const fault = this.fault('push');
+    if (fault === 'limit') throw new UnreachableError('Status 429', 30_000);
     if (fault === 'before') throw new UnreachableError('Test: nicht erreichbar');
     if (changes.length > 100) throw new UnreachableError('Status 413');
     let room = this.rooms.get(roomId);

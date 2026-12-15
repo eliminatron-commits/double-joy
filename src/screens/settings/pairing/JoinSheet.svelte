@@ -31,7 +31,7 @@
   /** Tippfehler meldet das Gerät selbst – erst, wenn die Länge stimmt, damit nichts beim Tippen aufblitzt. */
   const problem = $derived.by((): TextKey | undefined => {
     if ('code' in parsed) return undefined;
-    if (parsed.problem === 'length') return undefined;
+    if (parsed.problem === 'length') return typed > CODE_LENGTH ? 'sync.join.problems.tooLong' : undefined;
     return `sync.join.problems.${parsed.problem}`;
   });
   const hasData = $derived(store.everything().some((record) => !record.deleted));
@@ -46,9 +46,10 @@
         failure = `sync.join.problems.${result}`;
         return;
       }
-      // Vorschlag: das Profil, das noch keinen Namen hat (für ein Ersatzgerät änderbar).
+      // Vorschlag für ein neues Gerät: das Profil, das noch keinen Namen hat (für ein Ersatzgerät änderbar).
       const named = (key: ProfileKey): boolean => (store.get('profile', profileId(key))?.name ?? '') !== '';
-      who = named('a') && !named('b') ? 'b' : named('b') && !named('a') ? 'a' : 'b';
+      // Ein Gerät, das schon ein Profil hat (erneutes Koppeln nach einem Umzug), behält es.
+      who = store.meta.myProfile ?? (named('b') && !named('a') ? 'a' : 'b');
       name = store.get('profile', profileId(who))?.name ?? '';
       step = 'profile';
     } finally {
@@ -85,7 +86,7 @@
     title={t('sync.join.title')}
     {onclose}
     primaryLabel={t('sync.join.action')}
-    onprimary={() => void join()}
+    onprimary={join}
     primaryDisabled={!('code' in parsed) || working}
   >
     {#if scanning}

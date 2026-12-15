@@ -1,7 +1,9 @@
 <script lang="ts">
   // Zeigt den Paar-Code als QR-Code und als Text. Der QR-Baustein wird erst hier nachgeladen.
   import { t } from '../../../lib/i18n/index.svelte';
+  import { store } from '../../../lib/db/store.svelte';
   import { formatCode } from '../../../lib/sync/code';
+  import { sync } from '../../../lib/sync/engine.svelte';
   import Button from '../../../lib/ui/Button.svelte';
 
   interface Props {
@@ -10,6 +12,20 @@
 
   let { code }: Props = $props();
   let copied = $state(false);
+  let retrying = $state(false);
+
+  // Erst wenn dieses Gerät etwas aus dem Raum geholt hat (mindestens sein eigenes Echo), liegt dort
+  // etwas: Vorher fände das zweite Gerät unter dem Code nichts.
+  const roomReady = $derived((store.meta.cursor ?? 0) > 0);
+
+  async function retry(): Promise<void> {
+    retrying = true;
+    try {
+      await sync.now();
+    } finally {
+      retrying = false;
+    }
+  }
 
   const qr = $derived(import('../../../lib/sync/qr').then((module) => module.qrSvg(code)));
 
@@ -19,6 +35,15 @@
   }
 </script>
 
+{#if !roomReady}
+  <div class="code-view">
+    <p class="hint" role="status">{retrying || sync.running ? t('sync.create.preparing') : t('sync.create.waiting')}</p>
+    {#if sync.failing && !retrying}
+      <p class="hint error" role="alert">{t('sync.join.problems.unreachable')}</p>
+      <Button onclick={() => void retry()}>{t('sync.create.retry')}</Button>
+    {/if}
+  </div>
+{:else}
 <div class="code-view">
   {#await qr then svg}
     <!-- Das SVG stammt aus dem eigenen QR-Baustein und enthält nur Rechtecke. -->
@@ -29,6 +54,7 @@
   <p class="hint">{t('sync.code.scanHint')}</p>
   <p class="hint">{t('sync.code.secretHint')}</p>
 </div>
+{/if}
 
 <style>
   .code-view {
@@ -67,5 +93,9 @@
   .hint {
     font-size: var(--fs-small);
     color: var(--c-text-muted);
+  }
+
+  .hint.error {
+    color: var(--c-danger);
   }
 </style>

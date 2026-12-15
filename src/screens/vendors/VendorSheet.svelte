@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { store } from '../../lib/db/store.svelte';
+  import { changedFields } from '../../lib/model/changes';
+  import { mapUrlFromInput } from '../../lib/model/selectors';
   import { t } from '../../lib/i18n/index.svelte';
   import { MAX_LENGTH, type VendorRecord, type VendorStatus } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
@@ -33,7 +35,9 @@
   let mapUrl = $state(vendor?.mapUrl ?? '');
   let notes = $state(vendor?.notes ?? '');
 
-  const canSave = $derived(name.trim() !== '');
+  // type=url prüft unter iOS nichts; ohne Schema wird https:// ergänzt, eine Adresse ist kein Link.
+  const map = $derived(mapUrlFromInput(mapUrl));
+  const canSave = $derived(name.trim() !== '' && map !== null);
   const statusOptions = $derived(
     (['idea', 'requested', 'offer', 'booked', 'cancelled'] as const).map((value) => ({
       value,
@@ -42,9 +46,7 @@
   );
 
   async function save(): Promise<void> {
-    if (!canSave) return;
-    // type=url prüft unter iOS nichts: Ohne Schema würde mapLink den Link verwerfen, also ergänzen wir es.
-    const map = mapUrl.trim();
+    if (!canSave || map === null) return;
     const data = {
       name: name.trim(),
       categoryId,
@@ -54,10 +56,10 @@
       zalo: zalo.trim(),
       email: email.trim(),
       address: address.trim(),
-      mapUrl: map === '' ? undefined : /^https?:\/\//i.test(map) ? map : `https://${map}`,
+      mapUrl: map,
       notes,
     };
-    if (vendor) await store.update('vendor', vendor.id, data);
+    if (vendor) await store.update('vendor', vendor.id, changedFields(vendor, data));
     else await store.create('vendor', data);
     onclose();
   }
@@ -74,7 +76,7 @@
   title={vendor ? t('vendors.editTitle') : t('vendors.newTitle')}
   {onclose}
   primaryLabel={t('common.save')}
-  onprimary={() => void save()}
+  onprimary={save}
   primaryDisabled={!canSave}
 >
   <TextField label={t('common.name')} bind:value={name} maxlength={MAX_LENGTH.name} enterkeyhint="next" />
@@ -115,6 +117,7 @@
     label={t('vendors.mapUrl')}
     type="url"
     hint={t('vendors.mapUrlHint')}
+    error={map === null ? t('vendors.mapUrlInvalid') : undefined}
     bind:value={mapUrl}
     maxlength={MAX_LENGTH.note}
   />

@@ -13,7 +13,7 @@
 <!-- Im Safari-Tab auf dem iPhone: Daten hier landen nicht in der installierten App. -->
 <section class="install">
   <div class="band"></div>
-  <div class="content" data-scroll>
+  <main class="content" data-scroll>
     <img src="{import.meta.env.BASE_URL}icons/icon-192.png" alt="" width="96" height="96" />
     <h1>{t('install.title')}</h1>
     <p>{t('install.intro')}</p>
@@ -25,7 +25,7 @@
     </ol>
     <p class="keep">{t('install.keep')}</p>
     <Button variant="plain" onclick={oncontinue}>{t('install.continue')}</Button>
-  </div>
+  </main>
 </section>
 
 <style>

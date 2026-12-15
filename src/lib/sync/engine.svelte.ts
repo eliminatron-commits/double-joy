@@ -5,7 +5,7 @@
 
 import { store } from '../db/store.svelte';
 import { profileId } from '../model/ids';
-import { SCHEMA_VERSION } from '../model/types';
+import { checkForUpdate } from '../pwa/update.svelte';
 import { httpServer, UnreachableError, type SyncServer } from './client';
 import { generateCode } from './code';
 import { derivePairing, type Pairing } from './crypto';
@@ -22,12 +22,16 @@ export type SyncStatus =
   | 'moved';
 
 export type JoinResult = 'ok' | 'empty' | 'unreachable';
+/** `pending`: Der Umzug ist vorgemerkt und wird abgeschlossen, sobald der Server erreichbar ist. */
+export type MoveResult = 'moved' | 'pending';
 
 const AFTER_CHANGE_MS = 2000;
 const INTERVAL_MS = 30_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
 /** Browser begrenzen Anfragen mit `keepalive` auf 64 KiB. */
 const KEEPALIVE_CHARS = 60_000;
+/** Kennung dieses App-Stands: Eine Schema-Sperre gilt, bis ein anderer Stand läuft. */
+const BUILD = `${__BUILD_TIME__}·${__COMMIT__}`;
 
 class SyncEngine {
   /** Der letzte Versuch hat den Server nicht erreicht. */
@@ -45,15 +49,30 @@ class SyncEngine {
   #server: SyncServer | undefined;
   #pairing: Pairing | undefined;
   #sids = new Map<string, string>();
+  #build = BUILD;
   #active: Promise<void> | undefined;
+  /** Während eines Durchgangs kam ein weiterer Auslöser: Danach folgt gleich noch einer. */
+  #again = false;
+  /** Die Kopplung wird gerade geändert: Solange läuft kein Durchgang. */
+  #paused = false;
+  /** Nach einer Schema-Sperre in einem früheren App-Stand: erst holen und prüfen, dann senden. */
+  #pullFirst = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #dueAt = Infinity;
-  #blockedUntil = 0;
+  /** Wachsende Wartezeit nach Fehlschlägen. */
+  #backoffUntil = 0;
+  /** Vom Server verlangte Wartezeit (Mengenbegrenzung); „online“ hebt sie nicht auf. */
+  #rateLimitedUntil = 0;
   #failures = 0;
   #stop: (() => void) | undefined;
 
   get paired(): boolean {
     return store.meta.pairing !== undefined;
+  }
+
+  /** Ein Umzug auf einen neuen Code ist vorgemerkt, aber noch nicht abgeschlossen. */
+  get moving(): boolean {
+    return store.meta.moving !== undefined;
   }
 
   get status(): SyncStatus {
@@ -62,27 +81,34 @@ class SyncEngine {
     if (this.locked) return 'needsUpdate';
     if (store.meta.moved) return 'moved';
     if (this.failing) return 'offline';
-    if (store.pendingCount > 0 || this.running) return 'pending';
+    if (store.pendingCount > 0 || this.running || this.moving) return 'pending';
     return 'current';
   }
 
   /**
    * Startet den Abgleich. Ohne Server-Adresse (`VITE_SYNC_URL` fehlt im Build) bleibt er aus.
-   * Im Test wird der Server übergeben.
+   * Im Test werden Server und App-Stand übergeben.
    */
-  async start(server?: SyncServer): Promise<void> {
+  async start(server?: SyncServer, build: string = BUILD): Promise<void> {
     this.stop();
     const url = import.meta.env.VITE_SYNC_URL as string | undefined;
     this.#server = server ?? (url ? httpServer(url) : undefined);
+    this.#build = build;
     this.available = this.#server !== undefined;
     this.failing = false;
-    this.locked = false;
     this.clockWarning = false;
     this.tooLarge = 0;
     this.#failures = 0;
-    this.#blockedUntil = 0;
+    this.#backoffUntil = 0;
+    this.#rateLimitedUntil = 0;
+    this.#again = false;
+    this.#paused = false;
     this.#pairing = undefined;
     this.#sids.clear();
+    // Die Sperre übersteht den Neustart: Im selben App-Stand geht weiterhin nichts hinaus.
+    const lockedBuild = store.meta.syncLockedBuild;
+    this.locked = lockedBuild === build;
+    this.#pullFirst = lockedBuild !== undefined && lockedBuild !== build;
     if (!this.#server) return;
 
     const code = store.meta.pairing?.code;
@@ -96,7 +122,8 @@ class SyncEngine {
       else void this.#flush();
     };
     const onOnline = (): void => {
-      this.#blockedUntil = 0;
+      this.#backoffUntil = 0;
+      this.#failures = 0;
       this.#request(0);
     };
     const interval = setInterval(() => {
@@ -123,13 +150,13 @@ class SyncEngine {
 
   /** Gleicht sofort ab und wartet auf das Ende des Durchgangs (auch eines schon laufenden). */
   async now(): Promise<void> {
-    if (this.#active) await this.#active;
+    while (this.#active) await this.#active;
     await this.#run();
   }
 
   #request(delayMs: number): void {
     if (!this.#ready()) return;
-    const due = Math.max(Date.now() + delayMs, this.#blockedUntil);
+    const due = Math.max(Date.now() + delayMs, this.#backoffUntil, this.#rateLimitedUntil);
     if (this.#timer !== undefined && due >= this.#dueAt) return;
     clearTimeout(this.#timer);
     this.#dueAt = due;
@@ -144,7 +171,14 @@ class SyncEngine {
   }
 
   #ready(): boolean {
-    return this.#server !== undefined && this.#pairing !== undefined && !this.locked && !store.meta.moved && store.ready;
+    return (
+      this.#server !== undefined &&
+      this.#pairing !== undefined &&
+      !this.#paused &&
+      !this.locked &&
+      !store.meta.moved &&
+      store.ready
+    );
   }
 
   #context(): PassContext {
@@ -158,9 +192,18 @@ class SyncEngine {
   }
 
   #run(options: PassOptions = {}): Promise<void> {
-    // Ein Durchgang zur Zeit: Wer währenddessen auslöst, wartet auf den laufenden.
-    this.#active ??= this.#pass(options).finally(() => {
+    if (this.#active) {
+      // Ein Durchgang zur Zeit. Was währenddessen auslöst, bekommt danach einen eigenen Durchgang –
+      // der laufende hat die neue Änderung vielleicht schon verpasst.
+      this.#again = true;
+      return this.#active;
+    }
+    this.#active = this.#pass(options).finally(() => {
       this.#active = undefined;
+      if (this.#again) {
+        this.#again = false;
+        this.#request(0);
+      }
     });
     return this.#active;
   }
@@ -173,14 +216,24 @@ class SyncEngine {
     this.#dueAt = Infinity;
     this.running = true;
     try {
-      const outcome = await runPass(this.#context(), options);
+      // Ein vorgemerkter Umzug kommt zuerst: Im alten Raum wird nichts mehr abgeglichen.
+      if (store.meta.moving) await this.#finishMove(store.meta.moving.code);
+      const outcome = await runPass(this.#context(), { ...options, pullFirst: this.#pullFirst });
       this.#failures = 0;
       this.failing = false;
       this.lastSyncAt = Date.now();
       this.tooLarge = outcome.tooLarge.size;
       if (outcome.clockRejected) this.clockWarning = true;
       else if (outcome.pushed > 0) this.clockWarning = false;
-      if (outcome.state === 'needsUpdate') this.locked = true;
+      if (outcome.state === 'needsUpdate') {
+        this.locked = true;
+        await store.setMeta('syncLockedBuild', this.#build);
+        // Die neuere Version, die das andere Gerät schon hat, soll gleich gefunden werden.
+        void checkForUpdate(true);
+      } else if (this.#pullFirst) {
+        this.#pullFirst = false;
+        await store.setMeta('syncLockedBuild', undefined);
+      }
       if (outcome.state === 'moved') await store.setMeta('moved', true);
       // Was der Durchgang nicht geschafft hat (oder währenddessen hinzukam), geht gleich weiter.
       if (outcome.state === 'ok' && store.pendingCount > outcome.tooLarge.size && !options.pushOnly) {
@@ -192,10 +245,10 @@ class SyncEngine {
       this.failing = true;
       if (error.retryAfterMs !== undefined) {
         // Mengenbegrenzung: genau so lange warten wie verlangt, ohne die Wartezeit zu verlängern.
-        this.#blockedUntil = Date.now() + error.retryAfterMs;
+        this.#rateLimitedUntil = Date.now() + error.retryAfterMs;
       } else {
         this.#failures += 1;
-        this.#blockedUntil = Date.now() + Math.min(MAX_BACKOFF_MS, 1000 * 2 ** this.#failures);
+        this.#backoffUntil = Date.now() + Math.min(MAX_BACKOFF_MS, 1000 * 2 ** this.#failures);
       }
       this.#request(0);
     } finally {
@@ -209,34 +262,73 @@ class SyncEngine {
     await this.#run({ pushOnly: true, keepalive: true, maxChars: KEEPALIVE_CHARS });
   }
 
+  /** Führt eine Änderung der Kopplung aus, ohne dass währenddessen ein Durchgang läuft. */
+  async #exclusive<T>(change: () => Promise<T>): Promise<T> {
+    while (this.#active) await this.#active;
+    this.#paused = true;
+    try {
+      return await change();
+    } finally {
+      this.#paused = false;
+    }
+  }
+
   async #enter(code: string, pairing: Pairing): Promise<void> {
     this.#pairing = pairing;
     this.#sids.clear();
     this.locked = false;
+    this.#pullFirst = false;
     this.failing = false;
     this.#failures = 0;
-    this.#blockedUntil = 0;
+    this.#backoffUntil = 0;
+    this.#rateLimitedUntil = 0;
     await store.setMeta('pairing', { code });
     await store.setMeta('moved', undefined);
+    await store.setMeta('syncLockedBuild', undefined);
     // Alles geht in den neuen Raum; geholt wird von vorn.
     await store.enqueueAll();
   }
 
   /**
+   * Schließt einen vorgemerkten Umzug ab: Vermerk in den alten Raum, dann mit allen Daten in den
+   * neuen. Läuft innerhalb eines Durchgangs; scheitert der Vermerk, bleibt der Umzug vorgemerkt.
+   */
+  async #finishMove(code: string): Promise<void> {
+    if (store.meta.pairing?.code === code) {
+      // Der Umzug war schon vollzogen, nur der Merker blieb stehen (App während des Umzugs beendet).
+      await store.enqueueAll();
+      await store.setMeta('moving', undefined);
+      return;
+    }
+    await pushMovedMarker(
+      { server: this.#server!, pairing: this.#pairing!, schemaVersion: store.schemaVersion, sids: this.#sids },
+      Date.now(),
+    );
+    await this.#enter(code, await derivePairing(code));
+    await store.setMeta('moving', undefined);
+  }
+
+  /**
    * Erzeugt einen Code und zieht in dessen Raum. Dieses Gerät ist Profil A. Der Code darf erst
-   * gezeigt werden, wenn `now()` einmal erfolgreich gesendet hat (sonst fände das zweite Gerät nichts).
+   * gezeigt werden, wenn ein Durchgang den Server erreicht hat (sonst fände das zweite Gerät nichts).
    */
   async create(): Promise<string> {
     const code = generateCode();
     const pairing = await derivePairing(code);
-    await store.setMeta('myProfile', 'a');
-    if (!store.get('profile', profileId('a'))) await store.create('profile', { name: '' }, profileId('a'));
-    await this.#enter(code, pairing);
+    await this.#exclusive(async () => {
+      await store.setMeta('myProfile', 'a');
+      if (!store.get('profile', profileId('a'))) await store.create('profile', { name: '' }, profileId('a'));
+      await store.setMeta('moving', undefined);
+      await this.#enter(code, pairing);
+    });
     await this.now();
     return code;
   }
 
-  /** Tritt dem Raum eines geprüften Codes bei – nur, wenn dort schon Daten liegen. */
+  /**
+   * Tritt dem Raum eines geprüften Codes bei – nur, wenn dort schon Daten liegen. Nach der Prüfung
+   * ist das Gerät gekoppelt; scheitert der erste Abgleich, holt es ihn von selbst nach.
+   */
   async join(code: string): Promise<JoinResult> {
     if (!this.#server) return 'unreachable';
     const pairing = await derivePairing(code);
@@ -247,47 +339,47 @@ class SyncEngine {
       if (error instanceof UnreachableError) return 'unreachable';
       throw error;
     }
-    await this.#enter(code, pairing);
-    // Die Daten des anderen Geräts kommen jetzt; das Angebot der Vorlage ist damit entschieden.
-    await store.setMeta('onboarded', true);
+    await this.#exclusive(async () => {
+      await store.setMeta('moving', undefined);
+      await this.#enter(code, pairing);
+      // Die Daten des anderen Geräts kommen jetzt; das Angebot der Vorlage ist damit entschieden.
+      await store.setMeta('onboarded', true);
+    });
     await this.now();
-    return this.failing ? 'unreachable' : 'ok';
+    return 'ok';
   }
 
   /**
-   * Neuer Code (der alte ist z. B. bekannt geworden): hinterlässt im alten Raum einen Vermerk für
-   * das andere Gerät und zieht mit allen Daten um. Scheitert der Vermerk, bleibt alles beim Alten.
+   * Neuer Code (der alte ist z. B. bekannt geworden): Der Umzug wird vorgemerkt, dann hinterlässt
+   * das Gerät im alten Raum einen Vermerk für das andere Gerät und zieht mit allen Daten um. Ist der
+   * Server nicht erreichbar, bleibt der Umzug vorgemerkt und wird beim nächsten Durchgang abgeschlossen;
+   * bis dahin gleicht das Gerät im alten Raum nichts mehr ab.
    */
-  async move(): Promise<string | undefined> {
+  async move(): Promise<MoveResult | undefined> {
     if (!this.#server || !this.#pairing) return undefined;
-    if (this.#active) await this.#active;
-    try {
-      await pushMovedMarker(
-        { server: this.#server, pairing: this.#pairing, schemaVersion: SCHEMA_VERSION, sids: this.#sids },
-        Date.now(),
-      );
-    } catch (error) {
-      if (error instanceof UnreachableError) return undefined;
-      throw error;
-    }
-    const code = generateCode();
-    await this.#enter(code, await derivePairing(code));
+    await this.#exclusive(async () => {
+      if (!store.meta.moving) await store.setMeta('moving', { code: generateCode() });
+    });
     await this.now();
-    return code;
+    return store.meta.moving ? 'pending' : 'moved';
   }
 
   /** Löst die Kopplung: Code, Schlüssel und Marke verschwinden, die Daten bleiben. */
   async unpair(): Promise<void> {
-    if (this.#active) await this.#active;
-    this.#pairing = undefined;
-    this.#sids.clear();
-    this.failing = false;
-    this.locked = false;
-    this.clockWarning = false;
-    this.tooLarge = 0;
-    await store.setMeta('pairing', undefined);
-    await store.setMeta('cursor', undefined);
-    await store.setMeta('moved', undefined);
+    await this.#exclusive(async () => {
+      this.#pairing = undefined;
+      this.#sids.clear();
+      this.failing = false;
+      this.locked = false;
+      this.#pullFirst = false;
+      this.clockWarning = false;
+      this.tooLarge = 0;
+      await store.setMeta('pairing', undefined);
+      await store.setMeta('cursor', undefined);
+      await store.setMeta('moved', undefined);
+      await store.setMeta('moving', undefined);
+      await store.setMeta('syncLockedBuild', undefined);
+    });
   }
 }
 

@@ -170,6 +170,37 @@ describe('Aufgaben: Liste', () => {
 });
 
 describe('Aufgaben: Bearbeiten', () => {
+  it('überschreibt beim Speichern nicht, was das andere Gerät inzwischen an anderen Feldern geändert hat', async () => {
+    const created = await store.create('task', task({ title: 'Saal Süd anfragen', note: 'alt' }));
+    render(TasksScreen);
+    await fireEvent.click(screen.getByText('Saal Süd anfragen'));
+    // Während das Formular offen ist, hakt das andere Gerät die Aufgabe ab.
+    await store.applyRemote([{ ...created, done: true, assignee: 'a', updatedAt: created.updatedAt + 1 }]);
+    await fireEvent.input(within(sheet()).getByLabelText('Notiz'), { target: { value: 'neu' } });
+    await save();
+    expect(store.get('task', created.id)).toMatchObject({ note: 'neu', done: true, assignee: 'a', title: 'Saal Süd anfragen' });
+  });
+
+  it('schreibt nichts, wenn im Formular nichts geändert wurde', async () => {
+    const created = await store.create('task', task({ title: 'Saal Süd anfragen' }));
+    render(TasksScreen);
+    await fireEvent.click(screen.getByText('Saal Süd anfragen'));
+    await save();
+    expect(store.get('task', created.id)?.updatedAt).toBe(created.updatedAt);
+    expect(store.isPending(created.id)).toBe(true); // nur der ursprüngliche Eintrag wartet
+  });
+
+  it('legt bei doppeltem Tippen auf „Speichern“ nur eine Aufgabe an', async () => {
+    render(TasksScreen);
+    await openNew();
+    await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: 'Nur einmal' } });
+    const button = within(sheet()).getByRole('button', { name: 'Speichern' });
+    button.click();
+    button.click();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.list('task')).toHaveLength(1);
+  });
+
   it('begrenzt die Notiz auf die Höchstlänge', async () => {
     render(TasksScreen);
     await openNew();

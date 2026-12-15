@@ -44,6 +44,10 @@ export interface MetaValues {
   pairing: { code: string };
   /** Das andere Gerät ist in einen neuen Raum umgezogen; der Abgleich ruht bis zum neuen Code. */
   moved: boolean;
+  /** Ein begonnener Umzug in einen neuen Raum: wird abgeschlossen, sobald der Vermerk im alten Raum liegt. */
+  moving: { code: string };
+  /** App-Stand, in dem der Abgleich wegen neuerer Daten angehalten hat; er ruht, bis ein anderer Stand läuft. */
+  syncLockedBuild: string;
   /** Marke, bis zu der Änderungen vom Server geholt sind. */
   cursor: number;
   rate: CachedRate;
@@ -192,6 +196,11 @@ export class Store {
     this.#typeOf.set(record.id, record.type);
   }
 
+  #forget(record: AnyRecord): void {
+    this.#byType[record.type]?.delete(record.id);
+    this.#typeOf.delete(record.id);
+  }
+
   #emit(source: ChangeSource): void {
     for (const listener of this.#listeners) listener(source);
   }
@@ -258,6 +267,13 @@ export class Store {
     const { puts, enqueue, dequeue, cursor } = batch;
     if (puts.length === 0 && enqueue.length === 0 && dequeue.length === 0 && cursor === undefined) return;
     const queuedAt = Date.now();
+    // Für den Fall, dass das Schreiben scheitert: der Stand davor.
+    const before = {
+      records: puts.map((record) => [record, this.peek(record.id)] as const),
+      enqueued: enqueue.filter((id) => !this.#outbox.has(id)),
+      dequeued: dequeue.filter((id) => this.#outbox.has(id)),
+      cursor: this.meta.cursor,
+    };
     for (const record of puts) this.#remember(record);
     for (const id of enqueue) this.#outbox.add(id);
     for (const id of dequeue) this.#outbox.delete(id);
@@ -272,6 +288,20 @@ export class Store {
         await tx.done;
       });
     } catch (error) {
+      // Was nicht gespeichert ist, darf auch nicht im Arbeitsspeicher stehen: Sonst zeigte die App
+      // Einträge, die ein Neuladen verschwinden ließe, und ein erneuter Versuch legte sie doppelt an.
+      for (const [record, previous] of before.records) {
+        if (previous) this.#remember(previous);
+        else this.#forget(record);
+      }
+      for (const id of before.enqueued) this.#outbox.delete(id);
+      for (const id of before.dequeued) this.#outbox.add(id);
+      if (cursor !== undefined) {
+        const meta = { ...this.meta };
+        if (before.cursor === undefined) delete meta.cursor;
+        else meta.cursor = before.cursor;
+        this.meta = meta;
+      }
       this.failed = true;
       throw error;
     }
@@ -330,6 +360,8 @@ export class Store {
   ): Promise<RecordOf<T> | undefined> {
     const previous = this.#byType[type].get(id);
     if (!previous || previous.deleted) return undefined;
+    // Ohne geändertes Feld entsteht kein neuer Zeitstempel, der beim Abgleich eine fremde Änderung überstimmen könnte.
+    if (Object.keys(patch).length === 0) return previous as RecordOf<T>;
     const record = {
       ...previous,
       ...normalizeStrings(patch),

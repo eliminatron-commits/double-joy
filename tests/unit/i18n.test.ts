@@ -62,10 +62,10 @@ describe('Texte und Umschaltung', () => {
   });
 
   it('ersetzt Platzhalter und wählt Einzahl oder Mehrzahl', () => {
-    expect(tn('common.offset.daysBefore', 1)).toBe('1 Tag vorher');
-    expect(tn('common.offset.daysBefore', 3)).toBe('3 Tage vorher');
+    expect(tn('common.offset.daysBefore', 1)).toBe('1 Tag vor der Hochzeit');
+    expect(tn('common.offset.daysBefore', 3)).toBe('3 Tage vor der Hochzeit');
     applyLocale('vi');
-    expect(tn('common.offset.daysBefore', 1)).toBe('1 ngày trước');
+    expect(tn('common.offset.daysBefore', 1)).toBe('1 ngày trước đám cưới');
   });
 
   it('erkennt die Sprache des Geräts', () => {
@@ -104,17 +104,17 @@ describe('Formate folgen der Sprache', () => {
 
   it('beschreibt relative Fristen in Worten', () => {
     expect(formatOffset(0)).toBe('am Hochzeitstag');
-    expect(formatOffset(-3)).toBe('3 Tage vorher');
-    expect(formatOffset(-21)).toBe('ca. 3 Wochen vorher');
-    expect(formatOffset(-180)).toBe('ca. 6 Monate vorher');
-    expect(formatOffset(-30)).toBe('ca. 4 Wochen vorher');
-    expect(formatOffset(14)).toBe('ca. 2 Wochen danach');
+    expect(formatOffset(-3)).toBe('3 Tage vor der Hochzeit');
+    expect(formatOffset(-21)).toBe('ca. 3 Wochen vor der Hochzeit');
+    expect(formatOffset(-180)).toBe('ca. 6 Monate vor der Hochzeit');
+    expect(formatOffset(-30)).toBe('ca. 4 Wochen vor der Hochzeit');
+    expect(formatOffset(14)).toBe('ca. 2 Wochen nach der Hochzeit');
     applyLocale('vi');
-    expect(formatOffset(-180)).toBe('khoảng 6 tháng trước');
+    expect(formatOffset(-180)).toBe('khoảng 6 tháng trước đám cưới');
   });
 
   it('zeigt Fristen als Datum oder als Abstand', () => {
-    expect(formatDue({ offsetDays: -180 }, undefined)).toBe('ca. 6 Monate vorher');
+    expect(formatDue({ offsetDays: -180 }, undefined)).toBe('ca. 6 Monate vor der Hochzeit');
     expect(formatDue({ offsetDays: -180 }, '2028-02-05')).toBe('09.08.2027');
     expect(formatDue({ date: '2027-11-15' }, undefined)).toBe('15.11.2027');
     expect(formatDue(undefined, '2028-02-05')).toBe('Ohne Frist');

@@ -46,7 +46,7 @@
   title={category ? t('settings.categories.editTitle') : t('settings.categories.newTitle')}
   {onclose}
   primaryLabel={t('common.save')}
-  onprimary={() => void save()}
+  onprimary={save}
   primaryDisabled={!canSave}
 >
   <TextField label={t('common.name')} bind:value={name} maxlength={MAX_LENGTH.name} enterkeyhint="done" />

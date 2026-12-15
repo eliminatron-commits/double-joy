@@ -32,9 +32,11 @@ for (const url of precached) {
 for (const file of expected) {
   if (/html2canvas|canvg|purify/i.test(file)) problems.push(`ausgeblendete Bibliothek im Build: ${file}`);
 }
-if (!sw.includes('SKIP_WAITING')) problems.push('sw.js reagiert nicht auf SKIP_WAITING');
-if (/self\.skipWaiting\(\)\s*[;,]?\s*$/m.test(sw.split('addEventListener("install"')[1] ?? '')) {
-  problems.push('sw.js ruft skipWaiting bei der Installation auf');
+// Die neue Version übernimmt nur auf Tippen: skipWaiting steht genau einmal im Service Worker,
+// und zwar in der Antwort auf die Nachricht SKIP_WAITING – unabhängig davon, wie der Build Anführungszeichen setzt.
+const skips = sw.match(/skipWaiting\(\)/g)?.length ?? 0;
+if (skips !== 1 || !/SKIP_WAITING[^]{0,160}skipWaiting\(\)/.test(sw)) {
+  problems.push(`sw.js ruft skipWaiting ${skips}-mal auf; erlaubt ist genau ein Aufruf als Antwort auf SKIP_WAITING`);
 }
 
 if (problems.length > 0) {

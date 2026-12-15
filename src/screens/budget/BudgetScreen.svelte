@@ -75,17 +75,13 @@
     </div>
 
     {#each summary.groups as group (group.category?.id ?? '')}
-      <List heading={categoryName(group.category)}>
+      <List heading={categoryName(group.category)} stacked>
         {#snippet trailing()}
           <span class="group-totals">
-            <span class="pair">
-              <span>{t('budget.plan')}</span>
-              <DualMoney totals={group.plan} />
-            </span>
-            <span class="pair">
-              <span>{t('budget.actual')}</span>
-              <DualMoney totals={group.actual} />
-            </span>
+            <span>{t('budget.plan')}</span>
+            <DualMoney totals={group.plan} inline />
+            <span>{t('budget.actual')}</span>
+            <DualMoney totals={group.actual} inline />
           </span>
         {/snippet}
         {#each group.lines as line (line.item.id)}
@@ -158,15 +154,10 @@
   }
 
   .group-totals {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--gap-small);
-  }
-
-  .pair {
-    display: inline-flex;
-    align-items: flex-start;
-    gap: 4px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 1px;
+    align-items: baseline;
   }
 </style>

@@ -27,6 +27,7 @@ export const vendors = {
   address: 'Adresse',
   mapUrl: 'Kartenlink',
   mapUrlHint: 'Ohne Link wird die Adresse auf der Karte gesucht.',
+  mapUrlInvalid: 'Das ist kein Link. Die Adresse gehört in das Feld darüber; einen Link liefert die Karten-App über „Teilen“.',
   openMap: 'Karte öffnen',
   notes: 'Notizen',
   offers: 'Angebote',

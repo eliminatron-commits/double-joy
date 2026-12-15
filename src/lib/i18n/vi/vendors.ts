@@ -29,6 +29,7 @@ export const vendors: typeof de = {
   address: 'Địa chỉ',
   mapUrl: 'Liên kết bản đồ',
   mapUrlHint: 'Nếu không có liên kết, địa chỉ sẽ được tìm trên bản đồ.',
+  mapUrlInvalid: 'Đây không phải là đường liên kết. Địa chỉ hãy ghi ở ô phía trên; liên kết lấy từ ứng dụng bản đồ qua “Chia sẻ”.',
   openMap: 'Mở bản đồ',
   notes: 'Ghi chú',
   offers: 'Báo giá',

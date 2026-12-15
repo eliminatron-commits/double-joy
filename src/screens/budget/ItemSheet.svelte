@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n/index.svelte';
   import { store } from '../../lib/db/store.svelte';
+  import { changedFields } from '../../lib/model/changes';
   import { MAX_LENGTH, type BudgetItemRecord, type Currency } from '../../lib/model/types';
   import AmountField from '../../lib/ui/AmountField.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -43,7 +44,7 @@
         categoryId,
         note,
       };
-      if (item) await store.update('budgetItem', item.id, data);
+      if (item) await store.update('budgetItem', item.id, changedFields(item, data));
       else await store.create('budgetItem', data);
       onclose();
     } finally {
@@ -64,7 +65,7 @@
   title={item ? t('budget.item.editTitle') : t('budget.item.newTitle')}
   {onclose}
   primaryLabel={t('common.save')}
-  onprimary={() => void save()}
+  onprimary={save}
   primaryDisabled={!valid}
 >
   <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} />

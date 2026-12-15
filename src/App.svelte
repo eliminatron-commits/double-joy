@@ -18,35 +18,40 @@
   const Page = $derived(page ? pageNamed(page.name) : undefined);
 </script>
 
-{#if store.failed}
-  <Banner tone="warn">
-    {t('common.storageFailed')}
-    {#snippet action()}
-      <Button variant="plain" onclick={() => location.reload()}>{t('common.reload')}</Button>
-    {/snippet}
-  </Banner>
-{/if}
+<!-- Hinweise liegen am unteren Rand über der Tab-Leiste: Oben stünden sie hinter Uhr und Dynamic Island. -->
+{#snippet notices()}
+  {#if store.failed}
+    <Banner tone="warn">
+      {t('common.storageFailed')}
+      {#snippet action()}
+        <Button variant="plain" onclick={() => location.reload()}>{t('common.reload')}</Button>
+      {/snippet}
+    </Banner>
+  {/if}
+  {#if update.available}
+    <!-- Kein automatisches Neuladen während der Nutzung: Die neue Version wartet auf das Tippen. -->
+    <Banner>
+      {t('update.available')}
+      {#snippet action()}
+        <Button variant="primary" onclick={applyUpdate}>{t('update.apply')}</Button>
+      {/snippet}
+    </Banner>
+  {/if}
+{/snippet}
 
-{#if update.available}
-  <!-- Kein automatisches Neuladen während der Nutzung: Die neue Version wartet auf das Tippen. -->
-  <Banner>
-    {t('update.available')}
-    {#snippet action()}
-      <Button variant="primary" onclick={applyUpdate}>{t('update.apply')}</Button>
-    {/snippet}
-  </Banner>
-{/if}
-
-{#if store.needsUpdate}
-  <div class="status" role="alert">{t('common.needsUpdate')}</div>
-{:else if !store.ready}
-  <div class="status" aria-busy="true">{t('common.loading')}</div>
+{#if store.needsUpdate || !store.ready}
+  <!-- Auch hier liegt hinter der Uhr das rote Band. -->
+  <div class="band"></div>
+  {#if store.needsUpdate}
+    <div class="status" role="alert">{t('common.needsUpdate')}</div>
+  {:else}
+    <div class="status" aria-busy="true">{t('common.loading')}</div>
+  {/if}
+  <div class="last">{@render notices()}</div>
 {:else if inBrowserTab && !continueInBrowser}
   <InstallScreen oncontinue={() => (continueInBrowser = true)} />
+  <div class="last">{@render notices()}</div>
 {:else}
-  {#if inBrowserTab}
-    <Banner tone="warn">{t('install.browserNotice')}</Banner>
-  {/if}
   {#if Page && page}
     {#key page}
       <Page params={page.params ?? {}} />
@@ -54,17 +59,35 @@
   {:else}
     <Root />
   {/if}
+  {#if inBrowserTab}
+    <Banner tone="warn">{t('install.browserNotice')}</Banner>
+  {/if}
+  {@render notices()}
   <TabBar />
 {/if}
 
 <style>
+  .band {
+    flex: none;
+    height: var(--safe-top);
+    background: var(--c-accent);
+    border-bottom: 2px solid var(--c-gold);
+  }
+
   .status {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: calc(var(--safe-top) + 24px) 24px 24px;
+    padding: 24px;
     color: var(--c-text-muted);
+  }
+
+  /* Ohne Tab-Leiste darunter halten die Hinweise selbst Abstand zum Home-Indikator. */
+  .last {
+    flex: none;
+    padding-bottom: var(--safe-bottom);
+    background: var(--c-surface-2);
   }
 </style>

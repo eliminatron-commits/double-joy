@@ -14,7 +14,7 @@ import {
   sortGuests,
   sortVendors,
   summarizeBudget,
-  tableOfGuest,
+  seatedTable,
 } from '../model/selectors';
 import type {
   Assignee,
@@ -192,7 +192,7 @@ export function guestsCsv(data: GuestsCsvData, env: CsvEnv): Row[] {
       { day: guest.arrival },
       { day: guest.departure },
       guest.lodging ?? '',
-      tableOfGuest(guest.id, seats, tables)?.name ?? '',
+      seatedTable(guest, seats, tables)?.name ?? '',
       { amount: given.EUR, currency: 'EUR' },
       { amount: given.VND, currency: 'VND' },
       guest.note,

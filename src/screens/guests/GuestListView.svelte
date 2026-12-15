@@ -6,6 +6,7 @@
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import SearchField from '../../lib/ui/SearchField.svelte';
@@ -19,6 +20,12 @@
   }
 
   let { filter = $bindable(), onadd, onedit }: Props = $props();
+
+  // Die drei Filter liegen hinter einem Knopf: So beginnt die Liste weit oben auf dem Bildschirm.
+  let filtersOpen = $state(false);
+  const activeFilters = $derived(
+    [filter.side, filter.status, filter.travel].filter((value) => value !== 'all').length,
+  );
 
   const all = $derived(store.list('guest'));
   const counts = $derived(countGuests(all));
@@ -65,9 +72,21 @@
     })}
   </p>
   <SearchField label={t('guests.search')} bind:value={filter.query} />
-  <Segmented label={t('guests.filterSide')} showLabel options={sideFilter} bind:value={filter.side} />
-  <Segmented label={t('guests.filterStatus')} showLabel options={statusFilter} bind:value={filter.status} />
-  <Segmented label={t('guests.filterTravel')} showLabel options={travelFilter} bind:value={filter.travel} />
+  <button
+    type="button"
+    class="filter-toggle"
+    class:open={filtersOpen}
+    aria-expanded={filtersOpen}
+    onclick={() => (filtersOpen = !filtersOpen)}
+  >
+    <span>{activeFilters > 0 ? tn('guests.filtersActive', activeFilters) : t('guests.filters')}</span>
+    <Icon name="chevron" size={18} />
+  </button>
+  {#if filtersOpen}
+    <Segmented label={t('guests.filterSide')} showLabel options={sideFilter} bind:value={filter.side} />
+    <Segmented label={t('guests.filterStatus')} showLabel options={statusFilter} bind:value={filter.status} />
+    <Segmented label={t('guests.filterTravel')} showLabel options={travelFilter} bind:value={filter.travel} />
+  {/if}
 
   {#if shown.length === 0}
     <p class="none">{t('guests.noMatches')}</p>
@@ -95,6 +114,29 @@
     font-weight: 600;
     color: var(--c-text-muted);
     overflow-wrap: anywhere;
+  }
+
+  .filter-toggle {
+    align-self: flex-start;
+    min-height: var(--tap);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--radius-small);
+    color: var(--c-accent);
+    font-weight: 600;
+  }
+
+  .filter-toggle :global(svg) {
+    transform: rotate(90deg);
+    transition: transform 150ms ease;
+  }
+
+  .filter-toggle.open :global(svg) {
+    transform: rotate(-90deg);
   }
 
   .none {

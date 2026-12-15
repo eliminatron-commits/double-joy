@@ -182,7 +182,9 @@ test('ein Tippfehler im Code wird auf dem Gerät erkannt; ein unbekannter Code l
 });
 
 test('die Datenbank des Servers enthält keinen Klartext', async ({ browser }) => {
-  const { a } = await pair(browser);
+  const { a, b } = await pair(browser);
+  // Auch das Profil des zweiten Geräts soll auf dem Server liegen, bevor gesucht wird.
+  await syncNow(b.page);
   await seed(a.page, [
     { id: 'g-secret', type: 'guest', updatedAt: Date.now(), deleted: false, name: 'Mẫu Nguyễn Geheimgast', side: 'bride', household: 'Haushalt Geheim', status: 'yes', companions: 1, note: 'Streng vertrauliche Notiz', fromGermany: false },
     { id: 'setting:wedding', type: 'wedding', updatedAt: Date.now(), deleted: false, date: '2028-03-04' },

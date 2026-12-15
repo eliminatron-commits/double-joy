@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { store } from '../../lib/db/store.svelte';
+  import { changedFields } from '../../lib/model/changes';
   import { t } from '../../lib/i18n/index.svelte';
   import { knownOfferLabels } from '../../lib/model/selectors';
   import { MAX_LENGTH, type Currency, type OfferRecord } from '../../lib/model/types';
@@ -39,7 +40,9 @@
 
   const listId = $props.id();
   const labels = $derived(knownOfferLabels(store.list('offer')));
-  const canSave = $derived(title.trim() !== '' && price !== null);
+  /** Ein Wert ohne Bezeichnung ließe sich nicht vergleichen; statt ihn zu verwerfen, wird er angemahnt. */
+  const unlabeled = (row: Row): boolean => row.label.trim() === '' && row.value.trim() !== '';
+  const canSave = $derived(title.trim() !== '' && price !== null && !rows.some(unlabeled));
 
   function addRow(): void {
     if (rows.length >= MAX_LENGTH.offerValues) return;
@@ -57,13 +60,13 @@
       title: title.trim(),
       price,
       currency,
-      // Zeilen ohne Bezeichnung entfallen.
+      // Ganz leere Zeilen entfallen.
       values: rows
         .map((row) => ({ label: row.label.trim(), value: row.value.trim() }))
         .filter((entry) => entry.label !== ''),
       note,
     };
-    if (offer) await store.update('offer', offer.id, data);
+    if (offer) await store.update('offer', offer.id, changedFields(offer, data));
     else await store.create('offer', data);
     onclose();
   }
@@ -80,7 +83,7 @@
   title={offer ? t('vendors.offer.editTitle') : t('vendors.offer.newTitle')}
   {onclose}
   primaryLabel={t('common.save')}
-  onprimary={() => void save()}
+  onprimary={save}
   primaryDisabled={!canSave}
 >
   <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} enterkeyhint="next" />
@@ -101,6 +104,7 @@
             list={listId}
             bind:value={row.label}
             maxlength={MAX_LENGTH.name}
+            error={unlabeled(row) ? t('common.required') : undefined}
           />
           <TextField label={t('vendors.offer.valueValue')} bind:value={row.value} maxlength={MAX_LENGTH.short} />
         </div>

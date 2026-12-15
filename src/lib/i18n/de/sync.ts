@@ -34,7 +34,8 @@ export const sync = {
   newCodeHint: 'Wenn der Code in fremde Hände gelangt ist.',
   confirmNewCode:
     'Neuen Code erzeugen? Das andere Gerät muss danach den neuen Code scannen. Bis dahin gleicht es nicht mehr ab.',
-  newCodeFailed: 'Server nicht erreichbar. Der bisherige Code gilt weiter.',
+  newCodePending:
+    'Der neue Code wird vorbereitet. Sobald der Server erreichbar ist, zieht dieses Gerät um und zeigt den Code; bis dahin wird nicht abgeglichen.',
   unpair: 'Kopplung lösen',
   confirmUnpair: 'Kopplung lösen? Die Daten bleiben auf diesem Gerät, werden aber nicht mehr abgeglichen.',
   create: {
@@ -68,6 +69,7 @@ export const sync = {
     mergeHint: 'Die Daten beider Geräte werden zusammengeführt. Je Eintrag gilt die letzte Änderung.',
     remaining: { one: 'Noch {n} Zeichen', other: 'Noch {n} Zeichen' },
     problems: {
+      tooLong: 'Der Code ist zu lang: Er hat genau 24 Zeichen.',
       characters: 'Der Code enthält ein Zeichen, das nicht vorkommen kann.',
       checksum: 'Der Code enthält einen Tippfehler. Bitte Zeichen für Zeichen prüfen.',
       empty: 'Unter diesem Code liegt nichts. Bitte den Code auf dem ersten Gerät prüfen.',

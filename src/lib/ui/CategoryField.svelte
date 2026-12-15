@@ -1,6 +1,7 @@
 <script lang="ts">
   import { categoryOptions, createCategory } from '../data.svelte';
   import { t } from '../i18n/index.svelte';
+  import { newId } from '../model/ids';
   import { MAX_LENGTH } from '../model/types';
   import Button from './Button.svelte';
   import Field from './Field.svelte';
@@ -28,10 +29,23 @@
     value = selected === '' ? undefined : selected;
   }
 
-  async function add(): Promise<void> {
-    if (name.trim() === '') return;
-    const created = await createCategory(name);
-    value = created.id;
+  /** „Abbrechen“ wird gerade angetippt: Das Verlassen des Felds legt dann nichts an. */
+  let cancelling = false;
+
+  function add(): void {
+    const entered = name.trim();
+    if (entered === '') return;
+    // Die Kennung steht vorab fest: Der Wert gilt sofort – auch wenn direkt danach gespeichert
+    // wird – und ein zweites Enter findet ein leeres Feld vor.
+    const created = newId();
+    value = created;
+    name = '';
+    adding = false;
+    void createCategory(entered, created);
+  }
+
+  function cancel(): void {
+    cancelling = false;
     name = '';
     adding = false;
   }
@@ -51,11 +65,15 @@
         enterkeyhint="done"
         autofocus
         onkeydown={(event) => {
-          if (event.key === 'Enter') void add();
+          if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) add();
+        }}
+        onblur={() => {
+          // Wer einen Namen tippt und gleich das Formular speichert, meint die neue Kategorie.
+          if (!cancelling) add();
         }}
       />
-      <Button variant="primary" onclick={() => void add()} disabled={name.trim() === ''}>{t('common.add')}</Button>
-      <Button variant="plain" onclick={() => (adding = false)}>{t('common.cancel')}</Button>
+      <Button variant="primary" onclick={add} disabled={name.trim() === ''}>{t('common.add')}</Button>
+      <Button variant="plain" onpointerdown={() => (cancelling = true)} onclick={cancel}>{t('common.cancel')}</Button>
     </div>
   {:else}
     <select class="control" {id} value={value ?? ''} {onchange}>

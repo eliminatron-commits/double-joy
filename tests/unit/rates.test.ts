@@ -95,6 +95,29 @@ describe('Abruf', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('glaubt einem Sprung von mehr als 10 % erst, wenn die zweite Quelle ihn bestätigt', async () => {
+    const er = (rate: number) => ok({ result: 'success', base_code: 'EUR', time_last_update_unix: NOW / 1000, rates: { VND: rate } });
+    const fr = (rate: number) => ok({ date: '2027-03-10', base: 'EUR', quote: 'VND', rate });
+
+    // Nur die Hauptquelle springt (fehlerhafter Wert): Es gilt der Wert der Ersatzquelle.
+    await store.setMeta('rate', cached('2027-03-08'));
+    const before = store.meta.rate!.rate;
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url === frankfurter.url ? fr(before * 1.5) : er(before * 1.01))));
+    await refreshRate(true);
+    expect(store.meta.rate).toMatchObject({ rate: before * 1.01, source: 'er-api' });
+
+    // Die Hauptquelle springt und die Ersatzquelle fällt aus: Der gemerkte Kurs bleibt.
+    await store.setMeta('rate', cached('2027-03-08'));
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url === frankfurter.url ? fr(before * 1.5) : Promise.reject(new TypeError('Load failed')))));
+    await refreshRate(true);
+    expect(store.meta.rate).toEqual(cached('2027-03-08'));
+
+    // Beide Quellen melden denselben Sprung: Er ist echt.
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url === frankfurter.url ? fr(before * 1.2) : er(before * 1.21))));
+    await refreshRate(true);
+    expect(store.meta.rate).toMatchObject({ rate: before * 1.21, source: 'er-api' });
+  });
+
   it('behält offline den gemerkten Kurs und versucht es frühestens nach einer Stunde erneut', async () => {
     await store.setMeta('rate', cached('2027-03-08'));
     const fetchMock = vi.fn(() => Promise.reject(new TypeError('Load failed')));

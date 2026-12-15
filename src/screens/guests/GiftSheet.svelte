@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { store } from '../../lib/db/store.svelte';
+  import { changedFields } from '../../lib/model/changes';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
   import { sortGuests } from '../../lib/model/selectors';
   import { MAX_LENGTH, type Currency } from '../../lib/model/types';
@@ -38,7 +39,7 @@
   async function save(): Promise<void> {
     if (!canSave || amount === null) return;
     const data = { guestId, amount, currency, note };
-    if (gift) await store.update('gift', gift.id, data);
+    if (gift) await store.update('gift', gift.id, changedFields(gift, data));
     else await store.create('gift', data);
     onclose();
   }
@@ -55,7 +56,7 @@
   title={gift ? t('gifts.editTitle') : t('gifts.newTitle')}
   {onclose}
   primaryLabel={t('common.save')}
-  onprimary={() => void save()}
+  onprimary={save}
   primaryDisabled={!canSave}
 >
   <SelectField label={t('gifts.guest')} {options} bind:value={guestId} />

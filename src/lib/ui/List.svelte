@@ -6,15 +6,17 @@
     heading?: string;
     /** Rechts neben der Überschrift, z. B. eine Summe. */
     trailing?: Snippet;
+    /** Stellt `trailing` unter die Überschrift statt daneben (für mehrzeilige Zwischensummen). */
+    stacked?: boolean;
     children: Snippet;
   }
 
-  let { heading, trailing, children }: Props = $props();
+  let { heading, trailing, stacked = false, children }: Props = $props();
 </script>
 
 <section class="group">
   {#if heading || trailing}
-    <div class="head">
+    <div class="head" class:stacked>
       {#if heading}<h2>{heading}</h2>{/if}
       {#if trailing}<div class="trailing">{@render trailing()}</div>{/if}
     </div>
@@ -37,6 +39,16 @@
     justify-content: space-between;
     gap: var(--gap-small);
     padding: 0 6px;
+  }
+
+  .head.stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .head.stacked .trailing {
+    text-align: left;
   }
 
   h2 {

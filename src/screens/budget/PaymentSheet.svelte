@@ -1,6 +1,7 @@
 <script lang="ts">
   import { assigneeOptions, myProfile } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
+  import { changedFields } from '../../lib/model/changes';
   import { clock } from '../../lib/clock.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
@@ -63,7 +64,7 @@
     saving = true;
     try {
       const data = { budgetItemId: item.id, amount, currency, date, kind, paidBy, fixedRate };
-      if (payment) await store.update('payment', payment.id, data);
+      if (payment) await store.update('payment', payment.id, changedFields(payment, data));
       else await store.create('payment', data);
       onclose();
     } finally {
@@ -83,7 +84,7 @@
   title={payment ? t('budget.payment.editTitle') : t('budget.payment.newTitle')}
   {onclose}
   primaryLabel={t('common.save')}
-  onprimary={() => void save()}
+  onprimary={save}
   primaryDisabled={!valid}
 >
   <AmountField label={t('common.amount')} bind:amount bind:currency />

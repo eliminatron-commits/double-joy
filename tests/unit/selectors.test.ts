@@ -12,9 +12,12 @@ import {
   linkedBudgetItem,
   mailLink,
   mapLink,
+  mapUrlFromInput,
   matchesSearch,
+  nextTableOrder,
   nextTasks,
   NO_GUEST_FILTER,
+  overBy,
   phoneLink,
   seatingPlan,
   sortGuests,
@@ -187,6 +190,7 @@ describe('Budget mit festem Kurs 27.000', () => {
 });
 
 describe('Dienstleister', () => {
+  const categories = [category('catering', 2), category('location', 1)];
   const vendors = [
     vendor('Saal Süd', { categoryId: 'location', status: 'offer' }),
     vendor('Saal Nord', { categoryId: 'location', status: 'requested' }),
@@ -202,7 +206,7 @@ describe('Dienstleister', () => {
   ];
 
   it('stellt die Angebote einer Kategorie nebeneinander und rechnet in beide Währungen um', () => {
-    const comparison = compareVendors(vendors, offers, 'location', RATE, 'de-DE');
+    const comparison = compareVendors(vendors, offers, 'location', RATE, 'de-DE', categories);
     expect(comparison.columns.map((c) => c.vendor.id)).toEqual(['Saal Nord', 'Saal Süd']);
     expect(comparison.withoutOffer.map((v) => v.id)).toEqual(['Saal West']);
     expect(comparison.labels).toEqual(['kapazitat', 'Parkplätze', 'Preis pro Tisch']);
@@ -213,8 +217,32 @@ describe('Dienstleister', () => {
     expect(comparison.columns[1]!.values).toEqual(['30 Tische', undefined, '4.500.000']);
   });
 
+  it('zählt Dienstleister mit gelöschter Kategorie zu „ohne Kategorie“', () => {
+    const orphan = [vendor('Saal Verwaist', { categoryId: 'gibt-es-nicht' }), vendor('Saal Frei', {})];
+    const priced = [offer('o5', 'Saal Verwaist', 100, 'EUR'), offer('o6', 'Saal Frei', 200, 'EUR')];
+    const comparison = compareVendors(orphan, priced, undefined, RATE, 'de-DE', categories);
+    expect(comparison.columns.map((c) => c.vendor.id)).toEqual(['Saal Frei', 'Saal Verwaist']);
+    expect(compareVendors(orphan, priced, 'gibt-es-nicht', RATE, 'de-DE', categories).columns).toEqual([]);
+  });
+
   it('zeigt ohne Kurs keine umgerechneten Preise', () => {
-    expect(compareVendors(vendors, offers, 'location', undefined, 'de-DE').columns[0]!.price).toBeNull();
+    expect(compareVendors(vendors, offers, 'location', undefined, 'de-DE', categories).columns[0]!.price).toBeNull();
+  });
+
+  it('macht aus der Eingabe einen Kartenlink oder meldet, dass es keiner ist', () => {
+    expect(mapUrlFromInput('')).toBeUndefined();
+    expect(mapUrlFromInput('  maps.example.org/saal ')).toBe('https://maps.example.org/saal');
+    expect(mapUrlFromInput('http://maps.example.org/x')).toBe('http://maps.example.org/x');
+    expect(mapUrlFromInput('12 Phố Mẫu, Quận Eins')).toBeNull();
+    expect(mapUrlFromInput('Beispielweg')).toBeNull();
+    // Ein gespeicherter Wert mit Leerzeichen ist kein Link: Dann wird die Adresse gesucht.
+    expect(mapLink({ name: 'Saal', address: 'Beispielweg 1', mapUrl: 'https://12 Phố Mẫu' })).toContain('google.com/maps/search');
+  });
+
+  it('behandelt einen leer gelassenen Vergleichswert wie einen fehlenden', () => {
+    const two = [vendor('Saal A', { categoryId: 'location' }), vendor('Saal B', { categoryId: 'location' })];
+    const filled = [offer('o7', 'Saal A', 100, 'EUR', [['Gäste', '  ']]), offer('o8', 'Saal B', 100, 'EUR', [['Gäste', '200']])];
+    expect(compareVendors(two, filled, 'location', RATE, 'de-DE', categories).columns.map((c) => c.values)).toEqual([[undefined], ['200']]);
   });
 
   it('schlägt vorhandene Vergleichswerte vor', () => {
@@ -335,5 +363,28 @@ describe('Tischplan', () => {
     const seated = plan.tables.flatMap((t) => t.guests.map((g) => g.id));
     expect(seated.filter((id) => id === 'a')).toHaveLength(1);
     expect(new Set([...seated, ...plan.unassigned.map((g) => g.id)]).size).toBe(4);
+  });
+});
+
+describe('Reihenfolge neuer Tische', () => {
+  const table = (id: string, order: number): TableRecord => ({ ...base, id, type: 'table', name: id, seats: 10, order });
+
+  it('setzt einen neuen Tisch hinter den mit der höchsten Reihenfolge, auch nach Lücken', () => {
+    expect(nextTableOrder([])).toBe(1);
+    expect(nextTableOrder([table('t1', 1), table('t5', 5), table('t3', 3)])).toBe(6);
+  });
+});
+
+describe('Überbelegung eines Tisches', () => {
+  const table: TableRecord = { ...base, id: 't1', type: 'table', name: 'Tisch Eins', seats: 4, order: 1 };
+  const seat = (guestId: string): SeatRecord => ({ ...base, id: seatId(guestId), type: 'seat', guestId, tableId: 't1' });
+
+  it('zählt die Personen über den Plätzen, mit Begleitung, und ist sonst 0', () => {
+    const full = seatingPlan([guest('a', { companions: 3 })], [seat('a')], [table]).tables[0]!;
+    expect(overBy(full)).toBe(0);
+    const over = seatingPlan([guest('a', { companions: 3 }), guest('b', { companions: 1 })], [seat('a'), seat('b')], [table]).tables[0]!;
+    expect(over.over).toBe(true);
+    expect(overBy(over)).toBe(2);
+    expect(overBy(seatingPlan([], [], [table]).tables[0]!)).toBe(0);
   });
 });

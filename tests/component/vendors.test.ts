@@ -206,7 +206,7 @@ describe('Dienstleister: Seite', () => {
     expect(screen.queryByRole('heading', { name: 'Kontakt' })).toBeNull();
   });
 
-  it('legt ein Angebot mit zwei Vergleichswerten an; leere Bezeichnungen entfallen, Texte sind gekürzt', async () => {
+  it('legt ein Angebot mit zwei Vergleichswerten an; leere Zeilen entfallen, Texte sind gekürzt', async () => {
     const created = await store.create('vendor', vendor());
     await store.create('offer', offer(created.id, { title: 'Alt', values: [{ label: 'Plätze', value: '80' }] }));
     render(VendorPage, { params: { id: created.id } });
@@ -227,9 +227,15 @@ describe('Dienstleister: Seite', () => {
     await fireEvent.input(labels[0]!, { target: { value: ' Preis pro Tisch ' } });
     await fireEvent.input(values[0]!, { target: { value: ' 450 € ' } });
     await fireEvent.input(labels[1]!, { target: { value: '   ' } });
-    await fireEvent.input(values[1]!, { target: { value: 'verloren' } });
+    await fireEvent.input(values[1]!, { target: { value: 'ohne Bezeichnung' } });
     await fireEvent.input(labels[2]!, { target: { value: 'Kapazität' } });
     await fireEvent.input(values[2]!, { target: { value: '120' } });
+    // Ein Wert ohne Bezeichnung wird nicht stillschweigend verworfen, sondern angemahnt.
+    expect(primary.disabled).toBe(true);
+    expect(form.getByText('Bitte ausfüllen')).toBeTruthy();
+    await fireEvent.input(values[1]!, { target: { value: '' } });
+    expect(primary.disabled).toBe(false);
+    // Die nun ganz leere Zeile entfällt beim Speichern.
     await save();
 
     const stored = store.list('offer').find((entry) => entry.title === 'Paket Zwei');
@@ -364,6 +370,30 @@ describe('Dienstleister: Vergleich', () => {
     expect(screen.getByText('Noch keine Angebote in dieser Kategorie')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText('Saal Süd')).toBeTruthy();
+  });
+});
+
+describe('Dienstleister: gleichzeitige Änderungen', () => {
+  it('behält den Status, den das andere Gerät gesetzt hat, wenn hier nur das Telefon geändert wird', async () => {
+    const created = await store.create('vendor', vendor({ name: 'Saal Süd' }));
+    nav.stacks.vendors = [{ name: 'vendor', params: { id: created.id } }];
+    render(VendorPage, { params: { id: created.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await store.applyRemote([{ ...created, status: 'booked', updatedAt: created.updatedAt + 1 }]);
+    await fireEvent.input(within(sheet()).getByLabelText('Telefon'), { target: { value: '+84 000 0000009' } });
+    await save();
+    expect(store.get('vendor', created.id)).toMatchObject({ status: 'booked', phone: '+84 000 0000009' });
+  });
+
+  it('legt bei doppeltem Tippen auf „Speichern“ nur einen Dienstleister an', async () => {
+    render(VendorsScreen);
+    await fireEvent.click(screen.getByRole('button', { name: 'Dienstleister hinzufügen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Name'), { target: { value: 'Saal Süd' } });
+    const button = within(sheet()).getByRole('button', { name: 'Speichern' });
+    button.click();
+    button.click();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.list('vendor')).toHaveLength(1);
   });
 });
 

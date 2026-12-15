@@ -22,6 +22,23 @@ function startupImages(): Plugin {
   };
 }
 
+/**
+ * jsPDF lädt html2canvas, canvg und DOMPurify nur für HTML- und SVG-Ausgabe nach, die die App nicht
+ * nutzt. Alle drei zeigen auf ein leeres Modul, damit sie weder im Build noch im Precache landen.
+ * Der Name des leeren Moduls darf keinen der drei Namen enthalten (scripts/check-build.mjs).
+ */
+const UNUSED_JSPDF_DEPS = new Set(['html2canvas', 'canvg', 'dompurify']);
+const UNUSED_ID = '\0jspdf-unused';
+
+function unusedJsPdfDeps(): Plugin {
+  return {
+    name: 'double-joy:unused-jspdf-deps',
+    enforce: 'pre',
+    resolveId: (id) => (UNUSED_JSPDF_DEPS.has(id) ? UNUSED_ID : null),
+    load: (id) => (id === UNUSED_ID ? 'export default {};' : null),
+  };
+}
+
 export default defineConfig({
   base: BASE,
   define: {
@@ -32,6 +49,7 @@ export default defineConfig({
   plugins: [
     svelte(),
     startupImages(),
+    unusedJsPdfDeps(),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',

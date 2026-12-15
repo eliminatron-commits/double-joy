@@ -63,6 +63,11 @@ export const RATE_RANGE = { min: 15_000, max: 60_000 } as const;
 /** Ein Kurs der Quelle darf höchstens so viele Tage alt sein. */
 export const MAX_SOURCE_AGE_DAYS = 7;
 
+/** Weicht ein neuer Kurs stärker vom gemerkten ab, muss ihn die zweite Quelle bestätigen. */
+export const MAX_JUMP = 0.1;
+/** So nah müssen zwei Quellen beieinander liegen, damit ein Sprung als bestätigt gilt. */
+export const CONFIRM_WITHIN = 0.02;
+
 /** Prüft einen gelieferten Kurs gegen Bereich und Datum. */
 export function isPlausible(quote: RateQuote, todayUtc: string): boolean {
   if (!Number.isFinite(quote.rate) || quote.rate < RATE_RANGE.min || quote.rate > RATE_RANGE.max) return false;

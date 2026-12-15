@@ -1,7 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 
-/** Öffnet die App und wartet, bis die Tab-Leiste da ist. */
+const RATE_HOSTS = /^https:\/\/(api\.frankfurter\.dev|open\.er-api\.com)\//;
+
+/**
+ * Öffnet die App und wartet, bis die Tab-Leiste da ist. Die Kursquellen im Netz sind dabei
+ * gesperrt, damit kein Test vom Tageskurs abhängt; `cachedRate` liefert einen festen Kurs zum Einspielen.
+ */
 export async function openApp(page: Page): Promise<void> {
+  await page.route(RATE_HOSTS, (route) => route.abort());
   await page.goto('./');
   await expect(page.locator('[data-tab="overview"]')).toBeVisible();
 }
@@ -61,4 +67,9 @@ export async function readRecords(page: Page): Promise<SeedRecord[]> {
 
 export async function setLanguage(page: Page, locale: 'de' | 'vi'): Promise<void> {
   await seed(page, [], { locale });
+}
+
+/** Ein gemerkter Tageskurs (VND je 1 EUR), als wäre er heute abgerufen worden. */
+export function cachedRate(rate: number, sourceDate: string, source = 'frankfurter'): Record<string, unknown> {
+  return { rate: { rate, sourceDate, fetchedAt: Date.now(), source }, rateAttemptAt: Date.now() };
 }

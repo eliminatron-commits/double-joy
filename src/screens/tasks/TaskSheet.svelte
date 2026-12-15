@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { assigneeOptions, taskTitle } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
+  import { changedFields } from '../../lib/model/changes';
   import { formatOffset } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { isRelativeDue } from '../../lib/model/dates';
@@ -71,7 +72,7 @@
       note,
       done,
     };
-    if (task) await store.update('task', task.id, data);
+    if (task) await store.update('task', task.id, changedFields(task, data));
     else await store.create('task', data);
     onclose();
   }
@@ -88,7 +89,7 @@
   title={task ? t('tasks.editTitle') : t('tasks.newTitle')}
   {onclose}
   primaryLabel={t('common.save')}
-  onprimary={() => void save()}
+  onprimary={save}
   primaryDisabled={!canSave}
 >
   <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} enterkeyhint="done" />
