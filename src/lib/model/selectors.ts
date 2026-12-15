@@ -1,0 +1,579 @@
+// Auswertungen über den Datenbestand. Reine Funktionen: Bildschirme, Übersicht, CSV und PDF rechnen
+// alle hiermit, damit überall dieselben Zahlen stehen.
+//
+// Grundregel: Ein Datensatz zählt nur, wenn er und sein Elterndatensatz bestehen (Zahlung → Posten,
+// Angebot → Dienstleister, Geschenk und Sitzplatz → Gast). Die übergebenen Listen enthalten nur
+// nicht gelöschte Datensätze (so liefert sie `store.list`).
+
+import { budgetIdForVendor, seatId } from './ids';
+import { compareDue, effectiveDay, isOverdue } from './dates';
+import { convert, isValidRate, type DualAmount } from './money';
+import type {
+  Assignee,
+  BudgetItemRecord,
+  CategoryRecord,
+  Currency,
+  Day,
+  GiftRecord,
+  GuestRecord,
+  GuestStatus,
+  OfferRecord,
+  PaymentRecord,
+  SeatRecord,
+  Side,
+  TableRecord,
+  TaskRecord,
+  VendorRecord,
+} from './types';
+
+// ───────────────────────────── Allgemein ─────────────────────────────
+
+/** Für die Suche: ohne Groß/Klein und ohne Tonzeichen („Nguyễn“ wird über „nguyen“ gefunden). */
+export function foldText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/[đĐ]/g, 'd')
+    .replace(/ß/g, 'ss')
+    .toLowerCase()
+    .trim();
+}
+
+/** Wahr, wenn jedes Wort der Suche in einem der Texte vorkommt. Leere Suche trifft alles. */
+export function matchesSearch(texts: readonly (string | undefined)[], query: string): boolean {
+  const words = foldText(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = foldText(texts.filter(Boolean).join(' '));
+  return words.every((word) => haystack.includes(word));
+}
+
+export function sortCategories(categories: readonly CategoryRecord[]): CategoryRecord[] {
+  return [...categories].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+}
+
+/** Die Kategorie eines Datensatzes; eine gelöschte oder fehlende Kategorie gilt als „ohne Kategorie“. */
+export function categoryOf(
+  categoryId: string | undefined,
+  categories: readonly CategoryRecord[],
+): CategoryRecord | undefined {
+  return categoryId ? categories.find((category) => category.id === categoryId) : undefined;
+}
+
+// ───────────────────────────── Aufgaben ─────────────────────────────
+
+export type AssigneeFilter = 'all' | Assignee;
+
+/**
+ * Filter nach Zuständigkeit. „Profil A“ und „Profil B“ zeigen auch gemeinsame Aufgaben, weil sie
+ * beide betreffen; „Beide“ zeigt nur die gemeinsamen.
+ */
+export function filterTasks(tasks: readonly TaskRecord[], filter: AssigneeFilter): TaskRecord[] {
+  if (filter === 'all') return [...tasks];
+  if (filter === 'both') return tasks.filter((task) => task.assignee === 'both');
+  return tasks.filter((task) => task.assignee === filter || task.assignee === 'both');
+}
+
+export interface SortedTasks {
+  /** Offene Aufgaben nach Frist; überfällige stehen dadurch oben. */
+  open: TaskRecord[];
+  /** Erledigte Aufgaben nach Frist. */
+  done: TaskRecord[];
+}
+
+export function sortTasks(tasks: readonly TaskRecord[], weddingDate: Day | undefined): SortedTasks {
+  const byDue = (a: TaskRecord, b: TaskRecord) =>
+    compareDue(a.due, b.due, weddingDate) || a.id.localeCompare(b.id);
+  return {
+    open: tasks.filter((task) => !task.done).sort(byDue),
+    done: tasks.filter((task) => task.done).sort(byDue),
+  };
+}
+
+export function isTaskOverdue(task: TaskRecord, weddingDate: Day | undefined, now: Day): boolean {
+  return !task.done && isOverdue(task.due, weddingDate, now);
+}
+
+/** Die nächsten fälligen offenen Aufgaben für die Übersicht (überfällige zuerst). */
+export function nextTasks(tasks: readonly TaskRecord[], weddingDate: Day | undefined, count: number): TaskRecord[] {
+  return sortTasks(tasks, weddingDate)
+    .open.filter((task) => task.due !== undefined)
+    .slice(0, count);
+}
+
+export interface TaskCounts {
+  open: number;
+  done: number;
+  overdue: number;
+}
+
+export function countTasks(tasks: readonly TaskRecord[], weddingDate: Day | undefined, now: Day): TaskCounts {
+  const counts: TaskCounts = { open: 0, done: 0, overdue: 0 };
+  for (const task of tasks) {
+    if (task.done) counts.done += 1;
+    else {
+      counts.open += 1;
+      if (isTaskOverdue(task, weddingDate, now)) counts.overdue += 1;
+    }
+  }
+  return counts;
+}
+
+/** Tag einer Aufgabe für Anzeige und Sortierung. */
+export function taskDay(task: TaskRecord, weddingDate: Day | undefined): Day | undefined {
+  return effectiveDay(task.due, weddingDate);
+}
+
+// ───────────────────────────── Budget ─────────────────────────────
+
+/** Summen je eingegebener Währung und – wenn ein Kurs gilt – die Gesamtsumme in beiden Währungen. */
+export interface Totals {
+  /** Wie eingegeben, ohne Umrechnung. */
+  native: DualAmount;
+  /** Alles zusammen in EUR und in VND; null, wenn ohne Kurs nicht umgerechnet werden kann. */
+  total: DualAmount | null;
+}
+
+const zero = (): DualAmount => ({ EUR: 0, VND: 0 });
+
+function emptyTotals(): Totals {
+  return { native: zero(), total: zero() };
+}
+
+/**
+ * Zählt einen Betrag zu Summen hinzu. `rate` ist der Kurs für die Umrechnung dieses Betrags
+ * (bei Zahlungen der fixierte Kurs, sonst der geltende). Fehlt er, gibt es keine Gesamtsumme mehr.
+ */
+function addAmount(totals: Totals, amount: number, currency: Currency, rate: number | undefined): void {
+  totals.native[currency] += amount;
+  if (totals.total === null) return;
+  const other: Currency = currency === 'EUR' ? 'VND' : 'EUR';
+  if (!isValidRate(rate)) {
+    if (amount !== 0) totals.total = null;
+    return;
+  }
+  totals.total[currency] += amount;
+  totals.total[other] += convert(amount, currency, other, rate);
+}
+
+/** Die Zahlungen eines Postens, älteste zuerst. */
+export function paymentsOf(itemId: string, payments: readonly PaymentRecord[]): PaymentRecord[] {
+  return payments
+    .filter((payment) => payment.budgetItemId === itemId)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+}
+
+/** Summe von Zahlungen; jede Zahlung mit fixiertem Kurs wird zu ihrem Kurs umgerechnet. */
+export function sumPayments(payments: readonly PaymentRecord[], rate: number | undefined): Totals {
+  const totals = emptyTotals();
+  for (const payment of payments) {
+    addAmount(totals, payment.amount, payment.currency, payment.fixedRate ?? rate);
+  }
+  return totals;
+}
+
+export interface BudgetLine {
+  item: BudgetItemRecord;
+  plan: Totals;
+  actual: Totals;
+  payments: PaymentRecord[];
+}
+
+export interface BudgetGroup {
+  /** undefined = ohne Kategorie. */
+  category: CategoryRecord | undefined;
+  lines: BudgetLine[];
+  plan: Totals;
+  actual: Totals;
+}
+
+export interface BudgetSummary {
+  groups: BudgetGroup[];
+  plan: Totals;
+  actual: Totals;
+}
+
+function mergeTotals(target: Totals, source: Totals): void {
+  target.native.EUR += source.native.EUR;
+  target.native.VND += source.native.VND;
+  if (target.total === null || source.total === null) {
+    target.total = null;
+    return;
+  }
+  target.total.EUR += source.total.EUR;
+  target.total.VND += source.total.VND;
+}
+
+/**
+ * Soll und Ist je Kategorie und gesamt. Planbeträge werden je Währung summiert und zum geltenden
+ * Kurs umgerechnet; Zahlungen einzeln zu ihrem fixierten Kurs, sonst zum geltenden.
+ * Zahlungen ohne bestehenden Posten zählen nicht.
+ */
+export function summarizeBudget(
+  items: readonly BudgetItemRecord[],
+  payments: readonly PaymentRecord[],
+  categories: readonly CategoryRecord[],
+  rate: number | undefined,
+): BudgetSummary {
+  const groups = new Map<string, BudgetGroup>();
+  const order = sortCategories(categories);
+  const groupFor = (category: CategoryRecord | undefined): BudgetGroup => {
+    const key = category?.id ?? '';
+    let group = groups.get(key);
+    if (!group) {
+      group = { category, lines: [], plan: emptyTotals(), actual: emptyTotals() };
+      groups.set(key, group);
+    }
+    return group;
+  };
+
+  const sortedItems = [...items].sort(
+    (a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
+  );
+  for (const item of sortedItems) {
+    const line: BudgetLine = {
+      item,
+      plan: emptyTotals(),
+      actual: emptyTotals(),
+      payments: paymentsOf(item.id, payments),
+    };
+    addAmount(line.plan, item.plan, item.currency, rate);
+    line.actual = sumPayments(line.payments, rate);
+    const group = groupFor(categoryOf(item.categoryId, categories));
+    group.lines.push(line);
+  }
+
+  const summary: BudgetSummary = { groups: [], plan: emptyTotals(), actual: emptyTotals() };
+  const ranked = [...groups.values()].sort((a, b) => {
+    if (!a.category) return 1;
+    if (!b.category) return -1;
+    return order.indexOf(a.category) - order.indexOf(b.category);
+  });
+  for (const group of ranked) {
+    // Planbeträge: erst je Währung summieren, dann umrechnen.
+    const native = zero();
+    for (const line of group.lines) native[line.item.currency] += line.item.plan;
+    group.plan = totalsFromNative(native, rate);
+    for (const line of group.lines) mergeTotals(group.actual, line.actual);
+    summary.groups.push(group);
+  }
+  const planNative = zero();
+  for (const item of items) planNative[item.currency] += item.plan;
+  summary.plan = totalsFromNative(planNative, rate);
+  for (const group of summary.groups) mergeTotals(summary.actual, group.actual);
+  return summary;
+}
+
+/** Aus Summen je Währung die Gesamtsumme in beiden Währungen. */
+export function totalsFromNative(native: DualAmount, rate: number | undefined): Totals {
+  if (!isValidRate(rate)) {
+    // Ohne Kurs gibt es keine Gesamtsumme – außer es ist ohnehin nichts da.
+    return { native: { ...native }, total: native.EUR === 0 && native.VND === 0 ? zero() : null };
+  }
+  return {
+    native: { ...native },
+    total: {
+      EUR: native.EUR + convert(native.VND, 'VND', 'EUR', rate),
+      VND: native.VND + convert(native.EUR, 'EUR', 'VND', rate),
+    },
+  };
+}
+
+/** Ein Betrag in beiden Währungen (für Vergleich und Anzeige); null ohne Kurs. */
+export function inBoth(amount: number, currency: Currency, rate: number | undefined): DualAmount | null {
+  if (!isValidRate(rate)) return null;
+  return {
+    EUR: convert(amount, currency, 'EUR', rate),
+    VND: convert(amount, currency, 'VND', rate),
+  };
+}
+
+// ───────────────────────────── Dienstleister ─────────────────────────────
+
+export function offersOf(vendorId: string, offers: readonly OfferRecord[]): OfferRecord[] {
+  return offers
+    .filter((offer) => offer.vendorId === vendorId)
+    .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+}
+
+/** Der mit einem Dienstleister verknüpfte Budgetposten (es gibt höchstens einen). */
+export function linkedBudgetItem(
+  vendorId: string,
+  items: readonly BudgetItemRecord[],
+): BudgetItemRecord | undefined {
+  const id = budgetIdForVendor(vendorId);
+  return items.find((item) => item.id === id);
+}
+
+/** Die Zahlungen des verknüpften Budgetpostens, sichtbar auch beim Dienstleister. */
+export function vendorPayments(
+  vendorId: string,
+  items: readonly BudgetItemRecord[],
+  payments: readonly PaymentRecord[],
+): PaymentRecord[] {
+  const item = linkedBudgetItem(vendorId, items);
+  return item ? paymentsOf(item.id, payments) : [];
+}
+
+export interface ComparisonColumn {
+  vendor: VendorRecord;
+  offer: OfferRecord;
+  /** Preis in beiden Währungen; null ohne Kurs. */
+  price: DualAmount | null;
+  /** Werte in der Reihenfolge von `Comparison.labels`; undefined, wo das Angebot nichts nennt. */
+  values: (string | undefined)[];
+}
+
+export interface Comparison {
+  /** Alle Vergleichswerte der Kategorie in der Reihenfolge ihres ersten Auftretens. */
+  labels: string[];
+  /** Je Angebot eine Spalte; Dienstleister ohne Angebot erscheinen nicht. */
+  columns: ComparisonColumn[];
+  /** Dienstleister der Kategorie ohne Angebot. */
+  withoutOffer: VendorRecord[];
+}
+
+/**
+ * Vergleich je Kategorie: Dienstleister nebeneinander mit ihren Angeboten. Gleich benannte
+ * Vergleichswerte (ohne Groß/Klein und Tonzeichen) stehen in derselben Zeile. Abgesagte
+ * Dienstleister fehlen im Vergleich.
+ */
+export function compareVendors(
+  vendors: readonly VendorRecord[],
+  offers: readonly OfferRecord[],
+  categoryId: string | undefined,
+  rate: number | undefined,
+): Comparison {
+  const inCategory = vendors
+    .filter((vendor) => (vendor.categoryId ?? undefined) === categoryId && vendor.status !== 'cancelled')
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const labels: string[] = [];
+  const keys: string[] = [];
+  const perVendor = inCategory.map((vendor) => ({ vendor, offers: offersOf(vendor.id, offers) }));
+  for (const { offers: list } of perVendor) {
+    for (const offer of list) {
+      for (const value of offer.values) {
+        const key = foldText(value.label);
+        if (key !== '' && !keys.includes(key)) {
+          keys.push(key);
+          labels.push(value.label.trim());
+        }
+      }
+    }
+  }
+  const columns: ComparisonColumn[] = [];
+  const withoutOffer: VendorRecord[] = [];
+  for (const { vendor, offers: list } of perVendor) {
+    if (list.length === 0) withoutOffer.push(vendor);
+    for (const offer of list) {
+      columns.push({
+        vendor,
+        offer,
+        price: inBoth(offer.price, offer.currency, rate),
+        values: keys.map((key) => offer.values.find((value) => foldText(value.label) === key)?.value),
+      });
+    }
+  }
+  return { labels, columns, withoutOffer };
+}
+
+/** Vorschläge für die Namen von Vergleichswerten aus den vorhandenen Angeboten. */
+export function knownOfferLabels(offers: readonly OfferRecord[]): string[] {
+  const seen = new Map<string, string>();
+  for (const offer of offers) {
+    for (const value of offer.values) {
+      const key = foldText(value.label);
+      if (key !== '' && !seen.has(key)) seen.set(key, value.label.trim());
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** Karten-Link: der eigene Link, sonst eine Kartensuche nach der Adresse. */
+export function mapLink(vendor: Pick<VendorRecord, 'mapUrl' | 'address' | 'name'>): string | undefined {
+  const own = vendor.mapUrl?.trim();
+  if (own && /^https?:\/\//i.test(own)) return own;
+  const address = vendor.address.trim();
+  if (address === '') return undefined;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+}
+
+export function phoneLink(phone: string): string | undefined {
+  const digits = phone.replace(/[^\d+]/g, '');
+  return digits.length >= 3 ? `tel:${digits}` : undefined;
+}
+
+export function mailLink(email: string): string | undefined {
+  const trimmed = email.trim();
+  return /^[^\s@]+@[^\s@]+$/.test(trimmed) ? `mailto:${trimmed}` : undefined;
+}
+
+/** Zalo öffnet einen Chat über die Telefonnummer. */
+export function zaloLink(zalo: string): string | undefined {
+  const digits = zalo.replace(/\D/g, '');
+  return digits.length >= 6 ? `https://zalo.me/${digits}` : undefined;
+}
+
+// ───────────────────────────── Gäste ─────────────────────────────
+
+/** Personen, die ein Gast mitbringt, einschließlich seiner selbst. */
+export function partySize(guest: Pick<GuestRecord, 'companions'>): number {
+  return 1 + Math.max(0, guest.companions);
+}
+
+export interface GuestCounts {
+  /** Einträge in der Gästeliste. */
+  guests: number;
+  /** Personen einschließlich Begleitung. */
+  persons: number;
+  /** Zusagen einschließlich Begleitung. */
+  confirmed: number;
+  open: number;
+  declined: number;
+}
+
+export function countGuests(guests: readonly GuestRecord[]): GuestCounts {
+  const counts: GuestCounts = { guests: guests.length, persons: 0, confirmed: 0, open: 0, declined: 0 };
+  for (const guest of guests) {
+    const size = partySize(guest);
+    counts.persons += size;
+    if (guest.status === 'yes') counts.confirmed += size;
+    else if (guest.status === 'open') counts.open += size;
+    else counts.declined += size;
+  }
+  return counts;
+}
+
+export interface GuestFilter {
+  query: string;
+  side: Side | 'all';
+  status: GuestStatus | 'all';
+  /** Anreise aus Deutschland. */
+  travel: 'all' | 'yes' | 'no';
+}
+
+export const NO_GUEST_FILTER: GuestFilter = { query: '', side: 'all', status: 'all', travel: 'all' };
+
+export function filterGuests(guests: readonly GuestRecord[], filter: GuestFilter): GuestRecord[] {
+  return guests.filter(
+    (guest) =>
+      (filter.side === 'all' || guest.side === filter.side) &&
+      (filter.status === 'all' || guest.status === filter.status) &&
+      (filter.travel === 'all' || guest.fromGermany === (filter.travel === 'yes')) &&
+      matchesSearch([guest.name, guest.household, guest.note, guest.lodging], filter.query),
+  );
+}
+
+/** Nach Namen in der Sortierung der Sprache. */
+export function sortGuests(guests: readonly GuestRecord[], locale: string): GuestRecord[] {
+  const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
+  return [...guests].sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id));
+}
+
+/** Vorhandene Haushalte als Vorschläge. */
+export function knownHouseholds(guests: readonly GuestRecord[]): string[] {
+  const seen = new Map<string, string>();
+  for (const guest of guests) {
+    const key = foldText(guest.household);
+    if (key !== '' && !seen.has(key)) seen.set(key, guest.household.trim());
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+// ───────────────────────────── Geschenke ─────────────────────────────
+
+export interface GiftSums {
+  /** Summen je Währung über alle Geschenke. */
+  total: DualAmount;
+  /** Summen je Währung und Seite. */
+  bySide: Record<Side, DualAmount>;
+  count: number;
+}
+
+/** Geschenke je Gast: Summen je Währung und Seite. Geschenke ohne bestehenden Gast zählen nicht. */
+export function sumGifts(gifts: readonly GiftRecord[], guests: readonly GuestRecord[]): GiftSums {
+  const sideOf = new Map(guests.map((guest) => [guest.id, guest.side]));
+  const sums: GiftSums = {
+    total: zero(),
+    bySide: { bride: zero(), groom: zero(), both: zero() },
+    count: 0,
+  };
+  for (const gift of gifts) {
+    const side = sideOf.get(gift.guestId);
+    if (!side) continue;
+    sums.total[gift.currency] += gift.amount;
+    sums.bySide[side][gift.currency] += gift.amount;
+    sums.count += 1;
+  }
+  return sums;
+}
+
+export function giftsOf(guestId: string, gifts: readonly GiftRecord[]): GiftRecord[] {
+  return gifts.filter((gift) => gift.guestId === guestId).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// ───────────────────────────── Tischplan ─────────────────────────────
+
+export interface TableSeating {
+  table: TableRecord;
+  guests: GuestRecord[];
+  /** Belegte Plätze: je Gast 1 + Begleitung. */
+  occupied: number;
+  /** Mehr belegt als Plätze vorhanden. */
+  over: boolean;
+}
+
+export interface SeatingPlan {
+  tables: TableSeating[];
+  /** Gäste ohne Tisch (abgesagte Gäste brauchen keinen Platz). */
+  unassigned: GuestRecord[];
+  /** Summe der Plätze und der belegten Plätze über alle Tische. */
+  seats: number;
+  occupied: number;
+}
+
+/**
+ * Wer sitzt wo. Je Gast gibt es höchstens einen Sitzplatz (feste Kennung). Ein Sitzplatz an einem
+ * gelöschten Tisch gilt als nicht zugeordnet; Sitzplätze gelöschter Gäste zählen nicht.
+ */
+export function seatingPlan(
+  guests: readonly GuestRecord[],
+  seats: readonly SeatRecord[],
+  tables: readonly TableRecord[],
+): SeatingPlan {
+  const tableOf = new Map(seats.map((seat) => [seat.id, seat.tableId]));
+  const byTable = new Map<string, TableSeating>();
+  const ordered = [...tables].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  for (const table of ordered) byTable.set(table.id, { table, guests: [], occupied: 0, over: false });
+
+  const unassigned: GuestRecord[] = [];
+  const byName = [...guests].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  for (const guest of byName) {
+    if (guest.status === 'no') continue;
+    const tableId = tableOf.get(seatId(guest.id));
+    const seating = tableId ? byTable.get(tableId) : undefined;
+    if (!seating) {
+      unassigned.push(guest);
+      continue;
+    }
+    seating.guests.push(guest);
+    seating.occupied += partySize(guest);
+  }
+
+  const plan: SeatingPlan = { tables: [...byTable.values()], unassigned, seats: 0, occupied: 0 };
+  for (const seating of plan.tables) {
+    seating.over = seating.occupied > seating.table.seats;
+    plan.seats += seating.table.seats;
+    plan.occupied += seating.occupied;
+  }
+  return plan;
+}
+
+/** Der Tisch eines Gasts oder undefined. */
+export function tableOfGuest(
+  guestId: string,
+  seats: readonly SeatRecord[],
+  tables: readonly TableRecord[],
+): TableRecord | undefined {
+  const seat = seats.find((entry) => entry.id === seatId(guestId));
+  return seat?.tableId ? tables.find((table) => table.id === seat.tableId) : undefined;
+}

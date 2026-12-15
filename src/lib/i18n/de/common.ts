@@ -30,6 +30,8 @@ export const common = {
   amount: 'Betrag',
   currency: 'Währung',
   date: 'Datum',
+  rateMissing: 'Kurs fehlt',
+  newCategory: 'Neue Kategorie …',
   noDate: 'Kein Datum',
   decrease: 'Weniger',
   increase: 'Mehr',

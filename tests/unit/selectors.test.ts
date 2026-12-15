@@ -1,0 +1,339 @@
+import { describe, expect, it } from 'vitest';
+import { budgetIdForVendor, seatId } from '../../src/lib/model/ids';
+import {
+  compareVendors,
+  countGuests,
+  countTasks,
+  filterGuests,
+  filterTasks,
+  foldText,
+  knownHouseholds,
+  knownOfferLabels,
+  linkedBudgetItem,
+  mailLink,
+  mapLink,
+  matchesSearch,
+  nextTasks,
+  NO_GUEST_FILTER,
+  phoneLink,
+  seatingPlan,
+  sortGuests,
+  sortTasks,
+  sumGifts,
+  summarizeBudget,
+  sumPayments,
+  tableOfGuest,
+  totalsFromNative,
+  vendorPayments,
+  zaloLink,
+} from '../../src/lib/model/selectors';
+import type {
+  BudgetItemRecord,
+  CategoryRecord,
+  GiftRecord,
+  GuestRecord,
+  OfferRecord,
+  PaymentRecord,
+  SeatRecord,
+  TableRecord,
+  TaskRecord,
+  VendorRecord,
+} from '../../src/lib/model/types';
+
+const base = { updatedAt: 1, deleted: false } as const;
+const RATE = 27_000;
+
+const task = (id: string, extra: Partial<TaskRecord> = {}): TaskRecord => ({
+  ...base, id, type: 'task', title: id, assignee: 'both', done: false, note: '', ...extra,
+});
+const category = (id: string, order: number): CategoryRecord => ({ ...base, id, type: 'category', name: id, order });
+const item = (id: string, plan: number, currency: 'EUR' | 'VND', extra: Partial<BudgetItemRecord> = {}): BudgetItemRecord => ({
+  ...base, id, type: 'budgetItem', title: id, plan, currency, note: '', ...extra,
+});
+const payment = (id: string, budgetItemId: string, amount: number, currency: 'EUR' | 'VND', extra: Partial<PaymentRecord> = {}): PaymentRecord => ({
+  ...base, id, type: 'payment', budgetItemId, amount, currency, date: '2027-06-01', kind: 'deposit', paidBy: 'a', ...extra,
+});
+const guest = (id: string, extra: Partial<GuestRecord> = {}): GuestRecord => ({
+  ...base, id, type: 'guest', name: id, side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false, ...extra,
+});
+const vendor = (id: string, extra: Partial<VendorRecord> = {}): VendorRecord => ({
+  ...base, id, type: 'vendor', name: id, phone: '', zalo: '', email: '', address: '', status: 'idea', notes: '', ...extra,
+});
+const offer = (id: string, vendorId: string, price: number, currency: 'EUR' | 'VND', values: [string, string][] = []): OfferRecord => ({
+  ...base, id, type: 'offer', vendorId, title: id, price, currency, values: values.map(([label, value]) => ({ label, value })), note: '',
+});
+
+describe('Suche', () => {
+  it('ignoriert Groß/Klein und Tonzeichen', () => {
+    expect(foldText('Nguyễn Thị Ánh')).toBe('nguyen thi anh');
+    expect(foldText('Đặng')).toBe('dang');
+    expect(foldText('Größe')).toBe('grosse');
+    expect(matchesSearch(['Nguyễn Thị Ánh', 'Haushalt Süd'], 'nguyen sud')).toBe(true);
+    expect(matchesSearch(['Nguyễn Thị Ánh'], 'tran')).toBe(false);
+    expect(matchesSearch(['irgendwas'], '   ')).toBe(true);
+    // Auch zerlegt eingegebene Zeichen (NFD) treffen.
+    expect(matchesSearch(['Mẫu Ắng'], 'Mẫu Ắng'.normalize('NFD'))).toBe(true);
+  });
+});
+
+describe('Aufgaben', () => {
+  const wedding = '2028-02-05';
+  const tasks = [
+    task('ohne'),
+    task('relativ-spät', { due: { offsetDays: -30 } }),
+    task('fest-früh', { due: { date: '2027-03-01' } }),
+    task('relativ-früh', { due: { offsetDays: -300 } }),
+    task('erledigt', { due: { date: '2027-01-01' }, done: true }),
+    task('fest-spät', { due: { date: '2028-01-20' } }),
+  ];
+
+  it('sortiert offene Aufgaben nach Frist; überfällige stehen oben, erledigte getrennt', () => {
+    const sorted = sortTasks(tasks, wedding);
+    expect(sorted.open.map((t) => t.id)).toEqual(['fest-früh', 'relativ-früh', 'relativ-spät', 'fest-spät', 'ohne']);
+    expect(sorted.done.map((t) => t.id)).toEqual(['erledigt']);
+  });
+
+  it('stellt ohne Hochzeitsdatum relative Fristen hinter die datierten, nach Abstand', () => {
+    const sorted = sortTasks(tasks, undefined);
+    expect(sorted.open.map((t) => t.id)).toEqual(['fest-früh', 'fest-spät', 'relativ-früh', 'relativ-spät', 'ohne']);
+  });
+
+  it('zählt offene, erledigte und überfällige Aufgaben', () => {
+    expect(countTasks(tasks, wedding, '2027-06-01')).toEqual({ open: 5, done: 1, overdue: 2 });
+    // Ohne Hochzeitsdatum sind relative Fristen nie überfällig.
+    expect(countTasks(tasks, undefined, '2027-06-01')).toEqual({ open: 5, done: 1, overdue: 1 });
+  });
+
+  it('filtert nach Zuständigkeit; gemeinsame Aufgaben gehören zu beiden Profilen', () => {
+    const list = [task('a', { assignee: 'a' }), task('b', { assignee: 'b' }), task('beide', { assignee: 'both' })];
+    expect(filterTasks(list, 'all').map((t) => t.id)).toEqual(['a', 'b', 'beide']);
+    expect(filterTasks(list, 'a').map((t) => t.id)).toEqual(['a', 'beide']);
+    expect(filterTasks(list, 'b').map((t) => t.id)).toEqual(['b', 'beide']);
+    expect(filterTasks(list, 'both').map((t) => t.id)).toEqual(['beide']);
+  });
+
+  it('nennt die nächsten fälligen offenen Aufgaben', () => {
+    expect(nextTasks(tasks, wedding, 3).map((t) => t.id)).toEqual(['fest-früh', 'relativ-früh', 'relativ-spät']);
+    expect(nextTasks(tasks, wedding, 10).map((t) => t.id)).not.toContain('ohne');
+  });
+});
+
+describe('Budget mit festem Kurs 27.000', () => {
+  const categories = [category('catering', 2), category('location', 1)];
+  const items = [
+    item('saal', 200_000, 'EUR', { categoryId: 'location' }), // 2.000 €
+    item('deko', 13_500_000, 'VND', { categoryId: 'location' }), // 500 €
+    item('menü', 54_000_000, 'VND', { categoryId: 'catering' }), // 2.000 €
+    item('sonstiges', 10_000, 'EUR'), // 100 €
+  ];
+  const payments = [
+    payment('p1', 'saal', 50_000, 'EUR'), // 500 €
+    payment('p2', 'menü', 27_000_000, 'VND'), // 1.000 € zum geltenden Kurs
+    payment('p3', 'menü', 13_000_000, 'VND', { fixedRate: 26_000 }), // 500 € zum fixierten Kurs
+    payment('p4', 'gelöscht', 99_900, 'EUR'), // Posten besteht nicht → zählt nicht
+  ];
+
+  it('summiert Soll und Ist je Kategorie und gesamt in EUR und VND', () => {
+    const summary = summarizeBudget(items, payments, categories, RATE);
+    expect(summary.groups.map((g) => g.category?.id)).toEqual(['location', 'catering', undefined]);
+
+    const [location, catering, none] = summary.groups;
+    expect(location!.plan).toEqual({
+      native: { EUR: 200_000, VND: 13_500_000 },
+      total: { EUR: 250_000, VND: 67_500_000 },
+    });
+    expect(location!.actual.total).toEqual({ EUR: 50_000, VND: 13_500_000 });
+    expect(catering!.plan.total).toEqual({ EUR: 200_000, VND: 54_000_000 });
+    // 27.000.000 ₫ zu 27.000 = 1.000 €; 13.000.000 ₫ zu 26.000 = 500 € (und bleiben 13.000.000 ₫).
+    expect(catering!.actual).toEqual({
+      native: { EUR: 0, VND: 40_000_000 },
+      total: { EUR: 150_000, VND: 40_000_000 },
+    });
+    expect(none!.plan.total).toEqual({ EUR: 10_000, VND: 2_700_000 });
+
+    expect(summary.plan).toEqual({
+      native: { EUR: 210_000, VND: 67_500_000 },
+      total: { EUR: 460_000, VND: 124_200_000 },
+    });
+    expect(summary.actual).toEqual({
+      native: { EUR: 50_000, VND: 40_000_000 },
+      total: { EUR: 200_000, VND: 53_500_000 },
+    });
+  });
+
+  it('rechnet eine Euro-Zahlung mit fixiertem Kurs zu diesem Kurs in Đồng um', () => {
+    const totals = sumPayments([payment('p', 'saal', 100_000, 'EUR', { fixedRate: 28_500 })], RATE);
+    expect(totals.total).toEqual({ EUR: 100_000, VND: 28_500_000 });
+  });
+
+  it('zeigt ohne Kurs nur die Summen je Währung', () => {
+    const summary = summarizeBudget(items, payments, categories, undefined);
+    expect(summary.plan).toEqual({ native: { EUR: 210_000, VND: 67_500_000 }, total: null });
+    expect(summary.actual.native).toEqual({ EUR: 50_000, VND: 40_000_000 });
+    expect(summary.actual.total).toBeNull();
+    expect(totalsFromNative({ EUR: 0, VND: 0 }, undefined).total).toEqual({ EUR: 0, VND: 0 });
+  });
+
+  it('rechnet Zahlungen mit fixiertem Kurs auch ohne geltenden Kurs um', () => {
+    const totals = sumPayments([payment('p', 'menü', 26_000_000, 'VND', { fixedRate: 26_000 })], undefined);
+    expect(totals.total).toEqual({ EUR: 100_000, VND: 26_000_000 });
+  });
+
+  it('summiert Planbeträge je Währung, bevor umgerechnet wird', () => {
+    // Drei Posten zu je 10.000 ₫: einzeln gerundet 3 × 37 = 111 Cent, gemeinsam 30.000 / 27.000 = 1,11 €.
+    const small = [item('a', 10_000, 'VND'), item('b', 10_000, 'VND'), item('c', 5_000, 'VND')];
+    expect(summarizeBudget(small, [], [], RATE).plan.total).toEqual({ EUR: 93, VND: 25_000 });
+  });
+});
+
+describe('Dienstleister', () => {
+  const vendors = [
+    vendor('Saal Süd', { categoryId: 'location', status: 'offer' }),
+    vendor('Saal Nord', { categoryId: 'location', status: 'requested' }),
+    vendor('Saal Ost', { categoryId: 'location', status: 'cancelled' }),
+    vendor('Saal West', { categoryId: 'location' }),
+    vendor('Küche', { categoryId: 'catering' }),
+  ];
+  const offers = [
+    offer('o1', 'Saal Süd', 81_000_000, 'VND', [['Preis pro Tisch', '4.500.000'], ['Kapazität', '30 Tische']]),
+    offer('o2', 'Saal Nord', 350_000, 'EUR', [['kapazitat', '25 Tische'], ['Parkplätze', '40']]),
+    offer('o3', 'Saal Ost', 100, 'EUR'),
+    offer('o4', 'gelöscht', 100, 'EUR'),
+  ];
+
+  it('stellt die Angebote einer Kategorie nebeneinander und rechnet in beide Währungen um', () => {
+    const comparison = compareVendors(vendors, offers, 'location', RATE);
+    expect(comparison.columns.map((c) => c.vendor.id)).toEqual(['Saal Nord', 'Saal Süd']);
+    expect(comparison.withoutOffer.map((v) => v.id)).toEqual(['Saal West']);
+    expect(comparison.labels).toEqual(['kapazitat', 'Parkplätze', 'Preis pro Tisch']);
+    expect(comparison.columns[0]!.price).toEqual({ EUR: 350_000, VND: 94_500_000 });
+    expect(comparison.columns[1]!.price).toEqual({ EUR: 300_000, VND: 81_000_000 });
+    // „Kapazität“ und „kapazitat“ stehen in derselben Zeile.
+    expect(comparison.columns[0]!.values).toEqual(['25 Tische', '40', undefined]);
+    expect(comparison.columns[1]!.values).toEqual(['30 Tische', undefined, '4.500.000']);
+  });
+
+  it('zeigt ohne Kurs keine umgerechneten Preise', () => {
+    expect(compareVendors(vendors, offers, 'location', undefined).columns[0]!.price).toBeNull();
+  });
+
+  it('schlägt vorhandene Vergleichswerte vor', () => {
+    expect(knownOfferLabels(offers)).toEqual(['Kapazität', 'Parkplätze', 'Preis pro Tisch']);
+  });
+
+  it('findet den einen verknüpften Budgetposten und dessen Zahlungen', () => {
+    const linked = item(budgetIdForVendor('Saal Süd'), 81_000_000, 'VND', { vendorId: 'Saal Süd' });
+    const items = [linked, item('anderes', 1, 'EUR')];
+    const payments = [payment('p1', linked.id, 20_000_000, 'VND'), payment('p2', 'anderes', 1, 'EUR')];
+    expect(linkedBudgetItem('Saal Süd', items)).toBe(linked);
+    expect(linkedBudgetItem('Saal Nord', items)).toBeUndefined();
+    expect(vendorPayments('Saal Süd', items, payments).map((p) => p.id)).toEqual(['p1']);
+    expect(vendorPayments('Saal Nord', items, payments)).toEqual([]);
+  });
+
+  it('baut Links für Karte, Telefon, E-Mail und Zalo', () => {
+    expect(mapLink({ name: 'x', address: 'Musterstraße 1, Musterstadt', mapUrl: undefined })).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Musterstra%C3%9Fe%201%2C%20Musterstadt',
+    );
+    expect(mapLink({ name: 'x', address: 'egal', mapUrl: 'https://maps.example/abc' })).toBe('https://maps.example/abc');
+    expect(mapLink({ name: 'x', address: '  ', mapUrl: 'kein link' })).toBeUndefined();
+    expect(phoneLink('+84 90 000 00 00')).toBe('tel:+84900000000');
+    expect(phoneLink('')).toBeUndefined();
+    expect(mailLink(' info@example.org ')).toBe('mailto:info@example.org');
+    expect(mailLink('kein-at')).toBeUndefined();
+    expect(zaloLink('+84 90 000 00 00')).toBe('https://zalo.me/84900000000');
+    expect(zaloLink('abc')).toBeUndefined();
+  });
+});
+
+describe('Gäste', () => {
+  const guests = [
+    guest('Ánh', { side: 'bride', status: 'yes', companions: 2, household: 'Haus Eins' }),
+    guest('Bernd', { side: 'groom', status: 'yes', fromGermany: true, lodging: 'Hotel Muster' }),
+    guest('Chi', { side: 'bride', status: 'open', companions: 1 }),
+    guest('Dieter', { side: 'groom', status: 'no', companions: 3, fromGermany: true }),
+    guest('Äbc', { side: 'both', status: 'open', household: 'haus eins' }),
+  ];
+
+  it('zählt Zusagen einschließlich Begleitung', () => {
+    expect(countGuests(guests)).toEqual({ guests: 5, persons: 11, confirmed: 4, open: 3, declined: 4 });
+  });
+
+  it('filtert nach Seite, Status, Anreise und Suche', () => {
+    expect(filterGuests(guests, { ...NO_GUEST_FILTER, side: 'bride' }).map((g) => g.id)).toEqual(['Ánh', 'Chi']);
+    expect(filterGuests(guests, { ...NO_GUEST_FILTER, status: 'yes' }).map((g) => g.id)).toEqual(['Ánh', 'Bernd']);
+    expect(filterGuests(guests, { ...NO_GUEST_FILTER, travel: 'yes' }).map((g) => g.id)).toEqual(['Bernd', 'Dieter']);
+    expect(filterGuests(guests, { ...NO_GUEST_FILTER, travel: 'yes', status: 'yes' }).map((g) => g.id)).toEqual(['Bernd']);
+    expect(filterGuests(guests, { ...NO_GUEST_FILTER, query: 'anh' }).map((g) => g.id)).toEqual(['Ánh']);
+    expect(filterGuests(guests, { ...NO_GUEST_FILTER, query: 'hotel' }).map((g) => g.id)).toEqual(['Bernd']);
+    expect(filterGuests(guests, NO_GUEST_FILTER)).toHaveLength(5);
+  });
+
+  it('sortiert nach Namen in der Sortierung der Sprache', () => {
+    expect(sortGuests(guests, 'de-DE').map((g) => g.id)).toEqual(['Äbc', 'Ánh', 'Bernd', 'Chi', 'Dieter']);
+  });
+
+  it('schlägt vorhandene Haushalte einmal vor', () => {
+    expect(knownHouseholds(guests)).toEqual(['Haus Eins']);
+  });
+});
+
+describe('Geschenke', () => {
+  it('summiert je Währung und Seite; Geschenke ohne bestehenden Gast zählen nicht', () => {
+    const guests = [guest('g1', { side: 'bride' }), guest('g2', { side: 'groom' }), guest('g3', { side: 'bride' })];
+    const gift = (id: string, guestId: string, amount: number, currency: 'EUR' | 'VND'): GiftRecord => ({
+      ...base, id, type: 'gift', guestId, amount, currency, note: '',
+    });
+    const sums = sumGifts(
+      [gift('a', 'g1', 2_000_000, 'VND'), gift('b', 'g2', 10_000, 'EUR'), gift('c', 'g3', 1_000_000, 'VND'), gift('d', 'g3', 5_000, 'EUR'), gift('e', 'weg', 9_999_999, 'VND')],
+      guests,
+    );
+    expect(sums.count).toBe(4);
+    expect(sums.total).toEqual({ EUR: 15_000, VND: 3_000_000 });
+    expect(sums.bySide.bride).toEqual({ EUR: 5_000, VND: 3_000_000 });
+    expect(sums.bySide.groom).toEqual({ EUR: 10_000, VND: 0 });
+    expect(sums.bySide.both).toEqual({ EUR: 0, VND: 0 });
+  });
+});
+
+describe('Tischplan', () => {
+  const tables: TableRecord[] = [
+    { ...base, id: 't2', type: 'table', name: 'Tisch 2', seats: 10, order: 2 },
+    { ...base, id: 't1', type: 'table', name: 'Tisch 1', seats: 4, order: 1 },
+  ];
+  const guests = [
+    guest('a', { companions: 2 }),
+    guest('b', { companions: 1 }),
+    guest('c'),
+    guest('d', { status: 'no', companions: 5 }),
+    guest('e'),
+  ];
+  const seat = (guestId: string, tableId?: string): SeatRecord => ({ ...base, id: seatId(guestId), type: 'seat', guestId, tableId });
+
+  it('zählt je Gast 1 + Begleitung, zeigt Überbelegung und nicht Zugeordnete', () => {
+    const plan = seatingPlan(guests, [seat('a', 't1'), seat('b', 't1'), seat('c', 't2'), seat('d', 't2'), seat('fremd', 't2')], tables);
+    expect(plan.tables.map((t) => t.table.id)).toEqual(['t1', 't2']);
+    expect(plan.tables[0]).toMatchObject({ occupied: 5, over: true });
+    expect(plan.tables[0]!.guests.map((g) => g.id)).toEqual(['a', 'b']);
+    // Der abgesagte Gast belegt keinen Platz und steht nicht bei den nicht Zugeordneten.
+    expect(plan.tables[1]).toMatchObject({ occupied: 1, over: false });
+    expect(plan.unassigned.map((g) => g.id)).toEqual(['e']);
+    expect(plan.seats).toBe(14);
+    expect(plan.occupied).toBe(6);
+  });
+
+  it('behandelt Sitzplätze an gelöschten Tischen und leere Zuordnungen als nicht zugeordnet', () => {
+    const plan = seatingPlan(guests, [seat('a', 'gelöscht'), seat('b', undefined)], tables);
+    expect(plan.unassigned.map((g) => g.id)).toEqual(['a', 'b', 'c', 'e']);
+    expect(tableOfGuest('a', [seat('a', 'gelöscht')], tables)).toBeUndefined();
+    expect(tableOfGuest('c', [seat('c', 't2')], tables)?.id).toBe('t2');
+  });
+
+  it('bleibt widerspruchsfrei: jeder Gast sitzt an höchstens einem Tisch', () => {
+    // Zwei Geräte setzen denselben Gast gleichzeitig um – es gibt nur einen Sitzplatz-Datensatz je Gast.
+    const plan = seatingPlan(guests, [seat('a', 't2')], tables);
+    const seated = plan.tables.flatMap((t) => t.guests.map((g) => g.id));
+    expect(seated.filter((id) => id === 'a')).toHaveLength(1);
+    expect(new Set([...seated, ...plan.unassigned.map((g) => g.id)]).size).toBe(4);
+  });
+});

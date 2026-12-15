@@ -32,6 +32,8 @@ export const common: typeof de = {
   amount: 'Số tiền',
   currency: 'Tiền tệ',
   date: 'Ngày',
+  rateMissing: 'Chưa có tỷ giá',
+  newCategory: 'Danh mục mới…',
   noDate: 'Chưa có ngày',
   decrease: 'Giảm',
   increase: 'Tăng',

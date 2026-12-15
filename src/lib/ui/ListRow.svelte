@@ -7,6 +7,8 @@
     subtitle?: string;
     /** Macht die Zeile tippbar. */
     onclick?: () => void;
+    /** Externe Adresse (Telefon, E-Mail, Karte): die Zeile wird ein Link, der außerhalb der App öffnet. */
+    href?: string;
     /** Links vor dem Text, z. B. ein Haken. */
     leading?: Snippet;
     /** Rechts, z. B. ein Betrag. */
@@ -16,7 +18,7 @@
     chevron?: boolean;
   }
 
-  let { title, subtitle, onclick, leading, trailing, muted = false, chevron = true }: Props = $props();
+  let { title, subtitle, onclick, href, leading, trailing, muted = false, chevron = true }: Props = $props();
 </script>
 
 {#snippet body()}
@@ -29,7 +31,12 @@
 
 <li class="row">
   {#if leading}<span class="leading">{@render leading()}</span>{/if}
-  {#if onclick}
+  {#if href}
+    <a class="main" {href} target="_blank" rel="noopener noreferrer">
+      {@render body()}
+      {#if chevron}<span class="chevron"><Icon name="chevron" size={18} /></span>{/if}
+    </a>
+  {:else if onclick}
     <button type="button" class="main" {onclick}>
       {@render body()}
       {#if chevron}<span class="chevron"><Icon name="chevron" size={18} /></span>{/if}
@@ -62,6 +69,8 @@
     background: none;
     border: 0;
     text-align: left;
+    color: inherit;
+    text-decoration: none;
   }
 
   .text {
