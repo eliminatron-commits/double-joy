@@ -191,5 +191,7 @@ export async function expectNoClippedText(page: Page): Promise<void> {
 
 /** Bildschirmfoto unter test-results/screens/, mit simulierter Safe Area. */
 export async function shoot(page: Page, name: string): Promise<void> {
+  // Am ruhenden Bild: Ein Foto mitten im Einblenden eines Sheets taugt nicht für die Sichtprüfung.
+  await settled(page);
   await page.screenshot({ path: `test-results/screens/${name}.png`, scale: 'css' });
 }

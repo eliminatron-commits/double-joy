@@ -118,7 +118,7 @@ describe('Aufgaben: Liste', () => {
     await store.create('task', task({ title: 'Karg' }));
     render(TasksScreen);
     const subtitles = new Map(rows().map((row) => [row.querySelector('.title')?.textContent, row.querySelector('.subtitle')?.textContent]));
-    expect(subtitles.get('Voll')).toMatch(/2026.* · Saal Süd · Profil A$/);
+    expect(subtitles.get('Voll')).toMatch(/2026.*\u00a0· Saal Süd\u00a0· Profil A$/);
     expect(subtitles.get('Karg')).toBe('Beide');
   });
 

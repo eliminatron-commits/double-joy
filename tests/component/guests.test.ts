@@ -274,11 +274,12 @@ describe('Gäste: Liste', () => {
     const rows = new Map(
       screen.getAllByRole('listitem').map((row) => [row.querySelector('.title')?.textContent, row]),
     );
+    // Vor dem Trenner steht ein geschütztes Leerzeichen, damit keine Zeile mit „·“ beginnt.
     expect(rows.get('Voll')?.querySelector('.subtitle')?.textContent).toBe(
-      'Bräutigam · Haus Süd · +2 Begleitpersonen · aus Deutschland',
+      'Bräutigam\u00a0· Haus Süd\u00a0· +2 Begleitpersonen\u00a0· aus Deutschland',
     );
     expect(within(rows.get('Voll')!).getByText('Zugesagt')).toBeTruthy();
-    expect(rows.get('Eine Begleitung')?.querySelector('.subtitle')?.textContent).toBe('Gemeinsam · +1 Begleitperson');
+    expect(rows.get('Eine Begleitung')?.querySelector('.subtitle')?.textContent).toBe('Gemeinsam\u00a0· +1 Begleitperson');
     expect(rows.get('Karg')?.querySelector('.subtitle')?.textContent).toBe('Gemeinsam');
     expect(rows.get('Karg')?.querySelector('.title')?.classList.contains('muted')).toBe(true);
     expect(rows.get('Voll')?.querySelector('.title')?.classList.contains('muted')).toBe(false);

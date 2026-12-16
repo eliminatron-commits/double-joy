@@ -21,6 +21,10 @@
   }
 
   let { title, subtitle, flag, onclick, href, leading, trailing, muted = false, chevron = true }: Props = $props();
+
+  // Der Trenner bleibt am Zeilenende: Bricht die Unterzeile um, beginnt die neue Zeile nie mit „·“.
+  const SEPARATOR = '\u00a0· ';
+  const subline = $derived(subtitle?.replaceAll(' · ', SEPARATOR) ?? '');
 </script>
 
 {#snippet body()}
@@ -28,7 +32,7 @@
     <span class="title" class:muted>{title}</span>
     {#if flag || subtitle}
       <span class="subtitle">
-        {#if flag}<span class="flag danger">{flag}</span>{#if subtitle}<span aria-hidden="true">{' · '}</span>{/if}{/if}{subtitle ?? ''}
+        {#if flag}<span class="flag danger">{flag}</span>{#if subtitle}<span aria-hidden="true">{SEPARATOR}</span>{/if}{/if}{subline}
       </span>
     {/if}
   </span>

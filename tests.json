@@ -312,7 +312,7 @@
       "text": "Vorlage vom Auftraggeber gegengelesen und eingebaut; doppeltes Anwenden erzeugt keine Doppelten.",
       "check": "tests/unit/template.test.ts; Gegenlesen durch den Auftraggeber",
       "status": "offen",
-      "evidence": "Eingebaut und geprüft (tests/unit/template.test.ts: 30 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)"
+      "evidence": "Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)"
     },
     {
       "id": "P4-A10",
@@ -326,9 +326,9 @@
       "id": "P4-A11",
       "phase": 4,
       "text": "Review durch pruefer ohne offene Mängel.",
-      "check": "Review-Berichte der Module und Fehlersuche Runde 1 (PROGRESS.md)",
+      "check": "PROGRESS.md (Abschnitt „Reviews und Fehlersuche“)",
       "status": "erfuellt",
-      "evidence": "Je Modul ein unabhängiges Review (Opus) mit Korrekturlauf; Fehlersuche Runde 1 mit Gegenprüfung: 35 Funde, 27 bestätigt, 5 weitere waren bei der Gegenprüfung schon behoben, 2 widerlegt, 1 nur am Gerät klärbar – alle bestätigten behoben und mit Tests gesichert (u. a. Formulare überschrieben fremde Änderungen, Doppel-Speichern, Abstürze durch beschädigte Sicherungen). Bewusst nicht geändert: Sterne stehen rechts statt im Untertitel"
+      "evidence": "Je Modul ein unabhängiges Review mit Korrekturlauf; Fehlersuche Runde 1 (35 Funde, 27 bestätigt und behoben) und Runde 2 (37 Funde, 25 bestätigt und behoben), jeweils mit Gegenprüfung durch einen zweiten Agenten – Einzelheiten in PROGRESS.md, Abschnitt „Reviews und Fehlersuche“"
     },
     {
       "id": "P4-A12",
@@ -407,32 +407,32 @@
       "phase": 6,
       "text": "Kein Text außerhalb der Sprachdateien; DE und VI vollständig.",
       "check": "npm test (tests/unit/no-plain-text.test.ts, tests/unit/i18n.test.ts)",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/no-plain-text.test.ts (Komponenten und Module über den Syntaxbaum, mit Gegenprobe) und tests/unit/i18n.test.ts (dieselben Schlüssel in de und vi) grün. Vietnamesische Texte in zwei Durchgängen auf muttersprachlichem Niveau geprüft und korrigiert (Fehlersuche Runde 1 und 2); Korrekturen des Auftraggebers sind nicht eingegangen (PLAN 8.6 Nr. 8)"
     },
     {
       "id": "P6-A2",
       "phase": 6,
       "text": "Tap-Ziele ≥ 44 px auf allen Bildschirmen.",
       "check": "e2e/screens.spec.ts (expectScreenOk)",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/screens.spec.ts und die Abläufe je Modul: expectScreenOk misst an 45 Stationen je Sprache jedes Bedienelement (mindestens 44 px) – alle Tabs, Unterseiten, Formulare, Kopplung, Tischplan, Querformat"
     },
     {
       "id": "P6-A3",
       "phase": 6,
       "text": "Kontrast AA auf allen Bildschirmen.",
-      "check": "tests/unit/contrast.test.ts und e2e/a11y.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "check": "tests/unit/contrast.test.ts, e2e/a11y.spec.ts und axe in e2e/helpers/a11y.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/contrast.test.ts: jedes Textfarb-Token auf jedem Grund mindestens 4,5:1, Marken auf ihrer Tönung, Gold nie als Textfarbe, keine Farbangabe außerhalb der Tokens. axe-core (WCAG 2.1 A/AA) an jeder Station von expectScreenOk ohne Verstoß. Lighthouse Barrierefreiheit 100"
     },
     {
       "id": "P6-A4",
       "phase": 6,
       "text": "Reduzierte Bewegung wird berücksichtigt.",
       "check": "e2e/a11y.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/a11y.spec.ts: Mit prefers-reduced-motion laufen Sheet, Umschalter und Ziehen ohne Übergang; der Ablauf Aufgabe anlegen → bearbeiten → abhaken bleibt bedienbar"
     },
     {
       "id": "P6-A5",
@@ -456,7 +456,7 @@
       "text": "Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet.",
       "check": "Durchsicht PLAN.md und Änderungslog",
       "status": "offen",
-      "evidence": ""
+      "evidence": "63 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
     },
     {
       "id": "P6-A8",
@@ -471,8 +471,8 @@
       "phase": 6,
       "text": "Installationsanleitung übergeben.",
       "check": "INSTALL.md",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "INSTALL.md (Deutsch und Vietnamesisch): Installieren über Safari, Koppeln, Aktualisieren, Sichern, Fehlerhilfe; jede zitierte Beschriftung steht wörtlich in den Sprachdateien (Abnahme-Review)"
     },
     {
       "id": "P6-A10",
@@ -511,24 +511,24 @@
       "phase": 6,
       "text": "Der Server enthält zu keinem Zeitpunkt lesbare Nutzdaten.",
       "check": "tests/unit/sync-pass.test.ts (Kein Klartext auf dem Server, mit Gegenprobe) und e2e/sync.spec.ts (Abfrage der lokalen D1)",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/sync-pass.test.ts „Kein Klartext auf dem Server“: Kennungen und Daten enthalten weder Inhalte noch Typnamen noch feste Kennungen, roh und nach Base64-Dekodierung; Gegenprobe: ein unverschlüsselter Umschlag fällt der Suche auf. e2e/sync.spec.ts liest alle Spalten der lokalen D1 nach echten Eingaben über die Oberfläche, mit derselben Gegenprobe. Der Code steht in keiner Anfrage (Raum = Hash)"
     },
     {
       "id": "Q4",
       "phase": 6,
       "text": "Summen und Umrechnungen durch Tests mit festen Kursen belegt.",
       "check": "tests/unit/money.test.ts und tests/unit/selectors.test.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "tests/unit/money.test.ts (Eingabe, Rundung, Umrechnung in beide Richtungen mit festen Kursen) und tests/unit/selectors.test.ts (Soll/Ist je Kategorie und gesamt, fixierter Kurs je Zahlung, fehlender Kurs, Geschenksummen je Seite und Währung) grün"
     },
     {
       "id": "Q5",
       "phase": 6,
       "text": "Was nur am echten iPhone prüfbar ist, ist als „vom Auftraggeber zu prüfen“ ausgewiesen.",
-      "check": "tests.json (Status vom-auftraggeber-zu-pruefen) und PLAN.md Abschnitt 8.6",
-      "status": "offen",
-      "evidence": ""
+      "check": "tests.json (Status vom-auftraggeber-zu-pruefen), GERAETELISTE.md und PLAN.md Abschnitt 8.6",
+      "status": "erfuellt",
+      "evidence": "Vier Kriterien tragen den Status vom-auftraggeber-zu-pruefen (P2-A9, P3-A11, P4-A12, P5-A8); die Prüfschritte je Phase stehen in GERAETELISTE.md, die Übergabepunkte in PLAN.md 8.6 und PROGRESS.md"
     }
   ]
 }
