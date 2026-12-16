@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { expectAccessible } from './a11y';
 
 export interface Insets {
   top: number;
@@ -145,7 +146,10 @@ export async function settled(page: Page): Promise<void> {
   });
 }
 
-/** Alle Layout-Prüfungen eines Bildschirms in einem Aufruf – am ruhenden Bild. */
+/**
+ * Alle Prüfungen eines Bildschirms in einem Aufruf – am ruhenden Bild: Überdeckung, rotes Band,
+ * Tap-Ziele, abgeschnittener Text, Schriftgröße der Eingaben und Barrierefreiheit (axe, WCAG 2.1 AA).
+ */
 export async function expectScreenOk(page: Page): Promise<void> {
   await settled(page);
   await expectNothingCovered(page);
@@ -153,6 +157,7 @@ export async function expectScreenOk(page: Page): Promise<void> {
   await expectTapTargets(page);
   await expectNoClippedText(page);
   await expectInputFontSizes(page);
+  await expectAccessible(page);
 }
 
 /** Kein Text ist abgeschnitten (weder durch überlaufende Kästen noch am Bildschirmrand). */

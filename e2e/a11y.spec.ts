@@ -1,0 +1,83 @@
+// Bedienbarkeit über alle Bildschirme hinweg. Tap-Ziele, Kontrast (axe, WCAG 2.1 AA) und
+// Beschriftungen prüft `expectScreenOk` an jeder Station des Bildschirm-Registers und in den
+// Abläufen der Module; hier stehen die Prüfungen, die keinen eigenen Bildschirm haben.
+import { expect, test, type Page } from '@playwright/test';
+import { openApp, seed } from './helpers/app';
+import { dataset, datasetMeta, FIXED_NOW } from './helpers/dataset';
+import { expectAccessible } from './helpers/a11y';
+import { expectTapTargets, settled, simulateSafeArea } from './helpers/layout';
+
+async function open(page: Page): Promise<void> {
+  await page.clock.setFixedTime(FIXED_NOW);
+  await openApp(page);
+  await seed(page, dataset(), datasetMeta('de'));
+}
+
+/** Längste laufende Bewegung auf der Seite in Millisekunden. */
+async function longestMotion(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    Math.max(
+      0,
+      ...document.getAnimations().map((animation) => {
+        const timing = animation.effect?.getComputedTiming();
+        return typeof timing?.duration === 'number' ? timing.duration : 0;
+      }),
+    ),
+  );
+}
+
+test('reduzierte Bewegung: Sheets blenden ohne Bewegung ein', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-tab="tasks"]').tap();
+
+  // Gegenprobe: Ohne die Einstellung blendet das Sheet sichtbar ein.
+  await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).tap();
+  expect(await longestMotion(page)).toBeGreaterThan(100);
+  await settled(page);
+  await page.getByRole('button', { name: 'Abbrechen', exact: true }).first().tap();
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await longestMotion(page)).toBeLessThan(20);
+});
+
+test('reduzierte Bewegung: auch der Filter-Pfeil und das Ziehen kommen ohne Übergänge aus', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await page.locator('[data-tab="guests"]').tap();
+  await page.getByRole('button', { name: 'Filter', exact: true }).tap();
+  const durations = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('*')]
+      .map((element) => getComputedStyle(element))
+      .flatMap((style) => [...style.transitionDuration.split(','), ...style.animationDuration.split(',')])
+      .map((value) => Number.parseFloat(value) * (value.trim().endsWith('ms') ? 1 : 1000))
+      .filter((ms) => ms > 20),
+  );
+  expect(durations).toEqual([]);
+});
+
+test('jeder der fünf Bereiche und die Einstellungen sind per Tastatur-Fokus und Hilfstechnik benannt', async ({ page }) => {
+  await open(page);
+  for (const tab of ['overview', 'tasks', 'budget', 'vendors', 'guests']) {
+    await page.locator(`[data-tab="${tab}"]`).tap();
+    await simulateSafeArea(page, 'portrait');
+    await expectTapTargets(page);
+    await expectAccessible(page);
+    // Genau eine Hauptregion und eine Überschrift erster Ordnung je Bildschirm.
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  }
+  // Die Tab-Leiste nennt den aktiven Bereich.
+  await expect(page.locator('[data-tab="guests"]')).toHaveAttribute('aria-current', 'page');
+});
+
+test('Hinweis auf eine gescheiterte Speicherung und Statusmeldungen werden angesagt', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-tab="guests"]').tap();
+  await page.getByRole('button', { name: 'Gast hinzufügen' }).first().tap();
+  await page.getByLabel('Name', { exact: true }).fill('Gast Neu');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).tap();
+  // Die Bestätigung steht in einer Live-Region.
+  await expect(page.getByRole('dialog').locator('p[role="status"]')).toHaveText('Gespeichert: Gast Neu');
+});

@@ -23,7 +23,7 @@ export const seating: typeof de = {
   move: 'Đổi bàn',
   moveGuest: 'Đổi bàn cho {name}',
   remove: 'Bỏ khỏi bàn',
-  removeGuest: 'Bỏ {name} khỏi bàn',
+  removeGuest: 'Bỏ khỏi bàn: {name}',
   moveTitle: 'Chuyển {name} sang …',
   noTable: 'Chưa có bàn',
   editTable: 'Sửa bàn',

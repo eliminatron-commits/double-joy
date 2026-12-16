@@ -5,7 +5,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { de } from '../src/lib/i18n/de';
 import { vi } from '../src/lib/i18n/vi';
-import { expectAccessible } from './helpers/a11y';
 import { openApp, seed } from './helpers/app';
 import { dataset, datasetMeta, FIXED_NOW } from './helpers/dataset';
 import { expectNothingCovered, expectScreenOk, shoot, simulateSafeArea } from './helpers/layout';
@@ -26,7 +25,6 @@ async function station(page: Page, locale: Locale, name: string): Promise<void> 
   // Erst das Foto: Scheitert die Prüfung, zeigt es den Zustand.
   await shoot(page, `${locale}/${name}`);
   await expectScreenOk(page);
-  await expectAccessible(page);
 }
 
 for (const locale of ['de', 'vi'] as const) {
