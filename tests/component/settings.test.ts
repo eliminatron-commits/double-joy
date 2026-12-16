@@ -90,6 +90,34 @@ describe('Einstellungen: Profile', () => {
   });
 });
 
+describe('Einstellungen: Speicherstatus', () => {
+  const withStorage = (storage: unknown) =>
+    Object.defineProperty(navigator, 'storage', { value: storage, configurable: true });
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'storage');
+  });
+
+  it('nennt den zugesicherten Speicher', async () => {
+    withStorage({ persisted: () => Promise.resolve(true) });
+    render(SettingsScreen);
+    expect((await screen.findByTestId('storage-status')).textContent?.trim()).toBe(t('settings.storage.persistent'));
+  });
+
+  it('rät zur Sicherung, solange nichts zugesichert ist', async () => {
+    withStorage({ persisted: () => Promise.resolve(false) });
+    render(SettingsScreen);
+    expect((await screen.findByTestId('storage-status')).textContent?.trim()).toBe(t('settings.storage.bestEffort'));
+  });
+
+  it('zeigt nichts, wenn das System keine Auskunft gibt', async () => {
+    withStorage(undefined);
+    render(SettingsScreen);
+    await screen.findByTestId('version-line');
+    expect(screen.queryByTestId('storage-status')).toBeNull();
+  });
+});
+
 describe('Einstellungen: Hochzeit', () => {
   it('setzt das Hochzeitsdatum und entfernt es wieder', async () => {
     render(SettingsScreen);

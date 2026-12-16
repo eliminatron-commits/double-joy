@@ -38,7 +38,8 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--gap-small);
-    padding: 0 6px;
+    /* Dieselbe linke Kante wie der Text der Zeilen (Rand 1 px + Innenabstand 14 px). */
+    padding: 0 15px;
   }
 
   .head.stacked {
@@ -54,7 +55,7 @@
   h2 {
     font-size: var(--fs-small);
     font-weight: 600;
-    color: var(--c-text-muted);
+    color: var(--c-text);
   }
 
   .trailing {

@@ -19,6 +19,13 @@
     unsupported: 'update.unsupported',
   } as const;
 
+  // Ob das System den Speicher dauerhaft zugesichert hat. Fehlt die Schnittstelle, bleibt die Zeile weg.
+  let persisted = $state<boolean>();
+  void navigator.storage
+    ?.persisted?.()
+    .then((value) => (persisted = value))
+    .catch(() => undefined);
+
   let asked = $state(false);
   const result = $derived(asked ? resultKey[update.check] : undefined);
 </script>
@@ -26,6 +33,11 @@
 <section class="group">
   <h2>{t('settings.app')}</h2>
   <p class="version" data-testid="version-line">{versionLine}</p>
+  {#if persisted !== undefined}
+    <p class="note" data-testid="storage-status">
+      {t(persisted ? 'settings.storage.persistent' : 'settings.storage.bestEffort')}
+    </p>
+  {/if}
   <Button
     block
     disabled={update.check === 'checking'}
@@ -48,18 +60,19 @@
     gap: 8px;
   }
 
+  /* Abschnittsüberschrift: kräftiger als die Feldbeschriftungen darunter, auf derselben linken Kante. */
   h2 {
-    font-size: var(--fs-small);
+    font-size: var(--fs-body);
     font-weight: 600;
-    color: var(--c-text-muted);
-    padding: 0 6px;
+    color: var(--c-text);
+    margin-top: 6px;
   }
 
   .version,
   .note {
     font-size: var(--fs-small);
     color: var(--c-text-muted);
-    padding: 0 6px;
+
     overflow-wrap: anywhere;
   }
 </style>

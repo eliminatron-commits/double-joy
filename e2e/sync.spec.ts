@@ -208,11 +208,24 @@ test('die Datenbank des Servers enthält keinen Klartext', async ({ browser }) =
   // Profil A, Profil B und der geänderte Gast liegen mindestens auf dem Server.
   expect(rows.length).toBeGreaterThanOrEqual(3);
 
-  const haystack = rows
-    .map((row) => `${row.id} ${row.data} ${Buffer.from(row.data, 'base64').toString('latin1')} ${Buffer.from(row.data, 'base64').toString('utf8')}`)
-    .join('\n');
   const secrets = ['Geheimgast', 'Nguy', 'Haushalt', 'vertrauliche', 'Profil Eins', 'Profil Zwei', 'guest', 'profile', 'setting:', 'tpl:', 'g-secret', 'updatedAt', 'deleted', 'bride'];
-  for (const secret of secrets) expect(haystack, secret).not.toContain(secret);
+  /** Welche der Begriffe in Kennung oder Daten lesbar sind – roh oder nach Base64-Dekodierung. */
+  const readable = (found: { id: string; data: string }[]): string[] => {
+    const haystack = found
+      .map((row) => `${row.id} ${row.data} ${Buffer.from(row.data, 'base64').toString('latin1')} ${Buffer.from(row.data, 'base64').toString('utf8')}`)
+      .join('\n');
+    return secrets.filter((secret) => haystack.includes(secret));
+  };
+  expect(readable(rows)).toEqual([]);
+  // Gegenprobe: Läge derselbe Gast unverschlüsselt im Umschlag, fiele er der Suche auf.
+  const plain = Buffer.concat([
+    Buffer.from([1]),
+    Buffer.alloc(12),
+    Buffer.from(JSON.stringify({ v: 1, r: { id: 'g-secret', type: 'guest', name: 'Mẫu Nguyễn Geheimgast', side: 'bride' } })),
+  ]);
+  expect(readable([{ id: rows[0]!.id, data: plain.toString('base64') }])).toEqual(
+    expect.arrayContaining(['Geheimgast', 'Nguy', 'guest', 'g-secret', 'bride']),
+  );
   for (const row of rows) {
     expect(row.id).toMatch(/^[A-Za-z0-9_-]{22}$/);
     expect(Buffer.from(row.data, 'base64')[0]).toBe(1);

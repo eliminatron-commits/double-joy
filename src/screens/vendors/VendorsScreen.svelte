@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { categories, categoryName } from '../../lib/data.svelte';
+  import { categoryName } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
-  import { categoryOf, sortVendors } from '../../lib/model/selectors';
-  import type { CategoryRecord, VendorRecord } from '../../lib/model/types';
+  import { groupVendors } from '../../lib/model/selectors';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -18,25 +17,7 @@
   let adding = $state(false);
 
   const vendors = $derived(store.list('vendor'));
-  const allCategories = $derived(store.list('category'));
-
-  interface Group {
-    category: CategoryRecord | undefined;
-    vendors: VendorRecord[];
-  }
-
-  // Ein Dienstleister mit gelöschter Kategorie gilt als „ohne Kategorie“.
-  const groups = $derived.by(() => {
-    const sorted = sortVendors(vendors, INTL_LOCALE[i18n.locale]);
-    const result: Group[] = [];
-    for (const category of categories()) {
-      const inCategory = sorted.filter((vendor) => categoryOf(vendor.categoryId, allCategories)?.id === category.id);
-      if (inCategory.length > 0) result.push({ category, vendors: inCategory });
-    }
-    const without = sorted.filter((vendor) => !categoryOf(vendor.categoryId, allCategories));
-    if (without.length > 0) result.push({ category: undefined, vendors: without });
-    return result;
-  });
+  const groups = $derived(groupVendors(vendors, store.list('category'), INTL_LOCALE[i18n.locale]));
 </script>
 
 <Screen title={t('common.tabs.vendors')}>
@@ -65,8 +46,10 @@
             onclick={() => push('vendor', { id: vendor.id })}
           >
             {#snippet trailing()}
-              {#if vendor.rating}<Stars rating={vendor.rating} />{/if}
-              <Badge label={t(`vendors.status.${vendor.status}`)} tone={vendor.status === 'booked' ? 'ok' : 'neutral'} />
+              <span class="meta">
+                {#if vendor.rating}<Stars rating={vendor.rating} />{/if}
+                <Badge label={t(`vendors.status.${vendor.status}`)} tone={vendor.status === 'booked' ? 'ok' : 'neutral'} />
+              </span>
             {/snippet}
           </ListRow>
         {/each}
@@ -78,3 +61,14 @@
 {#if adding}
   <VendorSheet onclose={() => (adding = false)} />
 {/if}
+
+<style>
+  /* Sterne und Status nebeneinander: Jede Zeile bleibt gleich hoch. */
+  .meta {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px 8px;
+  }
+</style>

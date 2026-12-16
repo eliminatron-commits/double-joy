@@ -7,6 +7,10 @@ export const settings = {
     vi: 'Tiếng Việt',
   },
   app: 'App',
+  storage: {
+    persistent: 'Speicher: dauerhaft zugesichert',
+    bestEffort: 'Speicher: nicht dauerhaft zugesichert – bitte regelmäßig sichern',
+  },
   profiles: {
     heading: 'Profile',
     nameA: 'Name Profil A',

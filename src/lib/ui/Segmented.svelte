@@ -77,9 +77,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* Die Auswahl hebt sich als helle Fläche ab; das kräftige Rot bleibt dem Kopfband vorbehalten. */
   button.selected {
-    background: var(--c-accent);
-    color: var(--c-on-accent);
+    background: var(--c-surface);
+    color: var(--c-accent);
     font-weight: 600;
+    box-shadow: var(--shadow-small);
   }
 </style>

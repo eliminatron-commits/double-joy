@@ -515,6 +515,16 @@ describe('Vorlage und Kopplung mit vorhandenen Daten', () => {
 });
 
 describe('Kein Klartext auf dem Server', () => {
+  const SECRETS = ['guest', 'wedding', 'profile', 'task', 'setting:', 'tpl:', 'venue', 'Nguy', 'Haushalt', 'Geheime', '2028-03-04', 'Profil Eins', 'updatedAt', 'deleted'];
+
+  /** Welche der Begriffe in Kennung oder Daten lesbar sind – roh oder nach Base64-Dekodierung. */
+  function readable(rows: { sid: string; data: string }[]): string[] {
+    const haystack = rows
+      .map(({ sid, data }) => `${sid} ${data} ${Buffer.from(data, 'base64').toString('latin1')} ${Buffer.from(data, 'base64').toString('utf8')}`)
+      .join('\n');
+    return SECRETS.filter((secret) => haystack.includes(secret));
+  }
+
   it('speichert weder Inhalte noch Typnamen noch feste Kennungen lesbar', async () => {
     const a = await device('a');
     at(a);
@@ -525,14 +535,20 @@ describe('Kein Klartext auf dem Server', () => {
     await pass(a);
     const rows = [...server.rooms.get(pairing.roomId)!.entries()];
     expect(rows).toHaveLength(4);
-    const haystack = rows
-      .map(([sid, row]) => `${sid} ${row.data} ${Buffer.from(row.data, 'base64').toString('latin1')} ${Buffer.from(row.data, 'base64').toString('utf8')}`)
-      .join('\n');
-    for (const secret of ['guest', 'wedding', 'profile', 'task', 'setting:', 'tpl:', 'venue', 'Nguy', 'Haushalt', 'Geheime', '2028-03-04', 'Profil Eins', 'updatedAt', 'deleted']) {
-      expect(haystack, secret).not.toContain(secret);
-    }
+    expect(readable(rows.map(([sid, row]) => ({ sid, data: row.data })))).toEqual([]);
     // Gegenprobe: Dieselbe Suche findet die Texte im entschlüsselten Bestand.
     expect(JSON.stringify(await decryptServer())).toContain('Geheime Notiz');
+  });
+
+  it('Gegenprobe: ein unverschlüsselter Umschlag fällt der Suche auf', () => {
+    const record = { id: 'setting:wedding', type: 'wedding', updatedAt: 5, deleted: false, date: '2028-03-04' };
+    // Gleicher Aufbau wie ein echter Umschlag (Versionsbyte, 12 Byte Nonce), aber der Inhalt steht offen da.
+    const open = Buffer.concat([Buffer.from([1]), Buffer.alloc(12), Buffer.from(JSON.stringify({ v: 1, r: record }))]);
+    expect(readable([{ sid: 'lkqqsXjPPY2T4EdTpdppri', data: open.toString('base64') }])).toEqual(
+      ['wedding', 'setting:', '2028-03-04', 'updatedAt', 'deleted'],
+    );
+    // Auch eine lesbare Kennung allein reicht.
+    expect(readable([{ sid: 'tpl:task:venue', data: '' }])).toEqual(['task', 'tpl:', 'venue']);
   });
 });
 

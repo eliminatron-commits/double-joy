@@ -9,6 +9,10 @@ export const settings: typeof de = {
     vi: 'Tiếng Việt',
   },
   app: 'Ứng dụng',
+  storage: {
+    persistent: 'Bộ nhớ: được giữ lâu dài',
+    bestEffort: 'Bộ nhớ: chưa được bảo đảm giữ lâu dài – hãy sao lưu thường xuyên',
+  },
   profiles: {
     heading: 'Hồ sơ',
     nameA: 'Tên hồ sơ A',

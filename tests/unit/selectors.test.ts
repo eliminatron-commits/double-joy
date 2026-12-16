@@ -7,6 +7,7 @@ import {
   filterGuests,
   filterTasks,
   foldText,
+  groupVendors,
   knownHouseholds,
   knownOfferLabels,
   linkedBudgetItem,
@@ -223,6 +224,17 @@ describe('Dienstleister', () => {
     const comparison = compareVendors(orphan, priced, undefined, RATE, 'de-DE', categories);
     expect(comparison.columns.map((c) => c.vendor.id)).toEqual(['Saal Frei', 'Saal Verwaist']);
     expect(compareVendors(orphan, priced, 'gibt-es-nicht', RATE, 'de-DE', categories).columns).toEqual([]);
+  });
+
+  it('gruppiert die Liste nach Kategorie in deren Reihenfolge, „ohne Kategorie“ zuletzt', () => {
+    const list = [...vendors, vendor('Saal Verwaist', { categoryId: 'gibt-es-nicht' }), vendor('Ganz frei', {})];
+    const groups = groupVendors(list, [...categories, category('leer', 0)], 'de-DE');
+    expect(groups.map((group) => [group.category?.id, group.vendors.map((v) => v.id)])).toEqual([
+      ['location', ['Saal Nord', 'Saal Ost', 'Saal Süd', 'Saal West']],
+      ['catering', ['Küche']],
+      [undefined, ['Ganz frei', 'Saal Verwaist']],
+    ]);
+    expect(groupVendors([], categories, 'de-DE')).toEqual([]);
   });
 
   it('zeigt ohne Kurs keine umgerechneten Preise', () => {

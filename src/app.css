@@ -38,6 +38,15 @@
   --c-danger: #a3211b;
   --c-ok: #2c6238;
   --c-warn: #7d5200;
+  /* Getönte Flächen für Marken (zugesagt, überfällig, Hinweis). */
+  --c-ok-soft: #e2efe0;
+  --c-danger-soft: #f7e1dd;
+  --c-warn-soft: #f6ead0;
+  /* Abdunklung hinter einem Sheet. */
+  --c-scrim: rgb(58 26 20 / 40%);
+  /* QR-Codes brauchen reines Weiß als Grund, das Kamerabild reines Schwarz. */
+  --c-qr-ground: #ffffff;
+  --c-camera-ground: #000000;
 
   --font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --fs-title: 1.25rem;
@@ -52,6 +61,7 @@
   --gap: 16px;
   --gap-small: 8px;
   --shadow: 0 1px 2px rgb(58 26 20 / 8%), 0 4px 14px rgb(58 26 20 / 6%);
+  --shadow-small: 0 1px 2px rgb(58 26 20 / 18%);
 
   color-scheme: light;
 }

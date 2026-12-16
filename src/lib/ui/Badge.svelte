@@ -24,14 +24,20 @@
   }
 
   .ok {
+    background: var(--c-ok-soft);
+    border-color: transparent;
     color: var(--c-ok);
   }
 
   .warn {
+    background: var(--c-warn-soft);
+    border-color: transparent;
     color: var(--c-warn);
   }
 
   .danger {
+    background: var(--c-danger-soft);
+    border-color: transparent;
     color: var(--c-danger);
   }
 

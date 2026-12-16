@@ -495,6 +495,27 @@ export function sortVendors(vendors: readonly VendorRecord[], locale: string): V
   return [...vendors].sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id));
 }
 
+export interface VendorGroup {
+  /** `undefined` = ohne Kategorie (auch: Kategorie gelöscht). */
+  category: CategoryRecord | undefined;
+  vendors: VendorRecord[];
+}
+
+/** Dienstleister je Kategorie in deren Reihenfolge, „ohne Kategorie“ zuletzt; leere Gruppen entfallen. */
+export function groupVendors(
+  vendors: readonly VendorRecord[],
+  categories: readonly CategoryRecord[],
+  locale: string,
+): VendorGroup[] {
+  const sorted = sortVendors(vendors, locale);
+  const groups: VendorGroup[] = sortCategories(categories).map((category) => ({
+    category,
+    vendors: sorted.filter((vendor) => categoryOf(vendor.categoryId, categories)?.id === category.id),
+  }));
+  groups.push({ category: undefined, vendors: sorted.filter((vendor) => !categoryOf(vendor.categoryId, categories)) });
+  return groups.filter((group) => group.vendors.length > 0);
+}
+
 export function sortGuests(guests: readonly GuestRecord[], locale: string): GuestRecord[] {
   const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
   return [...guests].sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id));

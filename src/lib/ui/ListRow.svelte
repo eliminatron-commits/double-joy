@@ -5,6 +5,8 @@
   interface Props {
     title: string;
     subtitle?: string;
+    /** Hervorgehobener Anfang der Unterzeile, z. B. „überfällig“ – als Wort, nicht nur als Farbe. */
+    flag?: string;
     /** Macht die Zeile tippbar. */
     onclick?: () => void;
     /** Externe Adresse (Telefon, E-Mail, Karte): die Zeile wird ein Link, der außerhalb der App öffnet. */
@@ -18,13 +20,17 @@
     chevron?: boolean;
   }
 
-  let { title, subtitle, onclick, href, leading, trailing, muted = false, chevron = true }: Props = $props();
+  let { title, subtitle, flag, onclick, href, leading, trailing, muted = false, chevron = true }: Props = $props();
 </script>
 
 {#snippet body()}
   <span class="text">
     <span class="title" class:muted>{title}</span>
-    {#if subtitle}<span class="subtitle">{subtitle}</span>{/if}
+    {#if flag || subtitle}
+      <span class="subtitle">
+        {#if flag}<span class="flag danger">{flag}</span>{#if subtitle}<span aria-hidden="true">{' · '}</span>{/if}{/if}{subtitle ?? ''}
+      </span>
+    {/if}
   </span>
   {#if trailing}<span class="trailing">{@render trailing()}</span>{/if}
 {/snippet}
@@ -96,6 +102,11 @@
     overflow-wrap: anywhere;
   }
 
+  .flag {
+    font-weight: 600;
+    color: var(--c-danger);
+  }
+
   .trailing {
     font-size: var(--fs-small);
     color: var(--c-text-muted);
@@ -108,6 +119,10 @@
 
   .chevron {
     display: flex;
-    color: var(--c-gold);
+  }
+
+  /* Gold ist eine Linienfarbe, keine Textfarbe: Sie hängt am Strich des Icons. */
+  .chevron :global(svg) {
+    stroke: var(--c-gold);
   }
 </style>

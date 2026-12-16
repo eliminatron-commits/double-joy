@@ -42,10 +42,6 @@
   });
 </script>
 
-{#snippet overdueBadge()}
-  <Badge label={t('tasks.overdue')} tone="danger" />
-{/snippet}
-
 <Screen title={t('common.tabs.overview')}>
   {#snippet actions()}
     <button class="icon-button" type="button" onclick={() => push('settings')} aria-label={t('settings.open')}>
@@ -88,7 +84,7 @@
           <ListRow
             title={taskTitle(task)}
             subtitle={formatDue(task.due, date)}
-            trailing={isTaskOverdue(task, date, clock.today) ? overdueBadge : undefined}
+            flag={isTaskOverdue(task, date, clock.today) ? t('tasks.overdue') : undefined}
             onclick={() => selectTab('tasks')}
           />
         {/each}
@@ -195,7 +191,11 @@
 
   .chevron {
     display: flex;
-    color: var(--c-gold);
+  }
+
+  /* Gold ist eine Linienfarbe, keine Textfarbe: Sie hängt am Strich des Icons. */
+  .chevron :global(svg) {
+    stroke: var(--c-gold);
   }
 
   .counts {

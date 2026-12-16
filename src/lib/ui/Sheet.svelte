@@ -109,7 +109,7 @@
   }
 
   .sheet::backdrop {
-    background: rgb(58 26 20 / 40%);
+    background: var(--c-scrim);
   }
 
   .sheet[open] {

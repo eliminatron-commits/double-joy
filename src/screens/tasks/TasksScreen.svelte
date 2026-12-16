@@ -6,7 +6,6 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { filterTasks, isTaskOverdue, sortTasks, type AssigneeFilter } from '../../lib/model/selectors';
   import type { TaskRecord } from '../../lib/model/types';
-  import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
@@ -44,16 +43,12 @@
   }
 </script>
 
-{#snippet overdueBadge()}
-  <Badge label={t('tasks.overdue')} tone="danger" />
-{/snippet}
-
 {#snippet row(task: TaskRecord)}
   <ListRow
     title={taskTitle(task)}
     subtitle={subtitle(task)}
     muted={task.done}
-    trailing={isTaskOverdue(task, weddingDate(), clock.today) ? overdueBadge : undefined}
+    flag={isTaskOverdue(task, weddingDate(), clock.today) ? t('tasks.overdue') : undefined}
     onclick={() => (sheet = { id: task.id })}
   >
     {#snippet leading()}
@@ -133,7 +128,9 @@
   }
 
   .checked .ring {
-    background: var(--c-accent);
-    border-color: var(--c-accent);
+    /* Erledigtes tritt zurück: gedämpfter Haken statt der kräftigsten Fläche des Bildschirms. */
+    background: var(--c-surface-2);
+    border-color: var(--c-line);
+    color: var(--c-text-muted);
   }
 </style>

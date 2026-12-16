@@ -43,7 +43,7 @@
     aspect-ratio: 1;
     overflow: hidden;
     border-radius: var(--radius);
-    background: #000;
+    background: var(--c-camera-ground);
   }
 
   video {

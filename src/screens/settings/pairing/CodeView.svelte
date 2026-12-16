@@ -69,7 +69,7 @@
     width: min(260px, 70vw);
     aspect-ratio: 1;
     padding: 8px;
-    background: #fff;
+    background: var(--c-qr-ground);
     border: 1px solid var(--c-line);
     border-radius: var(--radius-small);
   }

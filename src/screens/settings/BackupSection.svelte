@@ -65,11 +65,12 @@
     gap: 8px;
   }
 
+  /* Abschnittsüberschrift: kräftiger als die Feldbeschriftungen darunter, auf derselben linken Kante. */
   h2 {
-    font-size: var(--fs-small);
+    font-size: var(--fs-body);
     font-weight: 600;
-    color: var(--c-text-muted);
-    padding: 0 6px;
+    color: var(--c-text);
+    margin-top: 6px;
   }
 
   .file-button {
@@ -103,7 +104,6 @@
   .note {
     font-size: var(--fs-small);
     color: var(--c-text-muted);
-    padding: 0 6px;
   }
 
   .note.error {

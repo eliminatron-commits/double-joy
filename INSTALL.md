@@ -11,8 +11,8 @@ Die Adresse der App lautet `https://<github-name>.github.io/double-joy/` – `<g
 ### Installieren
 
 1. Auf dem iPhone **Safari** öffnen und die Adresse der App aufrufen. (Andere Browser können die App nicht auf den Home-Bildschirm legen.)
-2. Unten auf **Teilen** tippen (Quadrat mit Pfeil nach oben).
-3. **Zum Home-Bildschirm** wählen und mit **Hinzufügen** bestätigen.
+2. Auf **Teilen** tippen (Quadrat mit Pfeil nach oben – je nach iOS-Version unten, oben oder im Menü „…“).
+3. **Zum Home-Bildschirm** wählen, „Als Web-App öffnen“ eingeschaltet lassen und mit **Hinzufügen** bestätigen.
 4. Die App vom Home-Bildschirm aus öffnen. Sie startet im Vollbild und funktioniert danach auch ohne Netz.
 
 Wichtig: Die Daten gehören zur App auf dem Home-Bildschirm. Wer das Icon löscht, löscht auf diesem Gerät auch die Daten. Vorher eine Sicherung exportieren oder die Geräte koppeln.
@@ -55,8 +55,8 @@ Die App sucht bei jeder Rückkehr nach einer neuen Version. Liegt eine vor, ersc
 ### Cài đặt
 
 1. Trên iPhone, mở **Safari** và vào địa chỉ của ứng dụng. (Các trình duyệt khác không đưa được ứng dụng ra Màn hình chính.)
-2. Chạm vào **Chia sẻ** ở phía dưới (ô vuông có mũi tên hướng lên).
-3. Chọn **Thêm vào Màn hình chính** rồi chạm **Thêm**.
+2. Chạm vào **Chia sẻ** (ô vuông có mũi tên hướng lên – tùy phiên bản iOS nằm ở dưới, ở trên hoặc trong trình đơn “…”).
+3. Chọn **Thêm vào MH chính** (Màn hình chính), giữ bật “Mở dưới dạng ứng dụng web” rồi chạm **Thêm**.
 4. Mở ứng dụng từ Màn hình chính. Ứng dụng chạy toàn màn hình và sau đó dùng được cả khi không có mạng.
 
 Lưu ý: dữ liệu gắn với ứng dụng trên Màn hình chính. Xóa biểu tượng là xóa luôn dữ liệu trên máy đó. Trước khi xóa, hãy xuất bản sao lưu hoặc ghép đôi hai máy.
@@ -85,9 +85,9 @@ Mỗi lần quay lại, ứng dụng tự kiểm tra phiên bản mới. Khi có
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| Không thấy “Thêm vào Màn hình chính” | Trang chưa được mở bằng Safari. |
+| Không thấy “Thêm vào MH chính” | Trang chưa được mở bằng Safari. |
 | Trạng thái “Ngoại tuyến” | Không có mạng hoặc không kết nối được máy chủ. Thay đổi vẫn nằm trên máy và sẽ được gửi sau. |
-| Trạng thái “Cần cập nhật” | Máy kia đang dùng phiên bản mới hơn. Vào Cài đặt và chạm **Kiểm tra cập nhật**. |
+| Trạng thái “Cần cập nhật ứng dụng” | Máy kia đang dùng phiên bản mới hơn. Vào Cài đặt và chạm **Kiểm tra cập nhật**. |
 | Trạng thái “Cần mã mới” | Máy kia đã tạo mã mới. Trên máy đó chọn **Hiện mã** rồi quét ở máy này. |
 | Màn hình đỏ mãi khi khởi động | Chạm **Tải lại** hoặc **Kiểm tra cập nhật** trên màn hình thông báo. |
 | Camera không chạy | Gõ hoặc dán mã. Có thể cho phép trang web dùng camera trong phần Cài đặt của iOS. |

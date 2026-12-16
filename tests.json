@@ -94,17 +94,17 @@
       "id": "P2-A2",
       "phase": 2,
       "text": "Schlägt Typecheck, Test oder Build fehl, wird nicht deployt.",
-      "check": "tests/unit/workflow.test.ts (Abhängigkeiten in deploy.yml)",
+      "check": "tests/unit/workflow.test.ts (Abhängigkeiten in .github/workflows/deploy.yml); roter Lauf auf dem Sitzungs-Branch",
       "status": "erfuellt",
-      "evidence": "tests/unit/workflow.test.ts 6/6: deploy braucht check=success, worker vor deploy, Reihenfolge Typecheck→Tests→Build→Playwright (15.12.2026)"
+      "evidence": "tests/unit/workflow.test.ts: deploy braucht check=success, worker vor deploy, Reihenfolge Typecheck→Tests→Build→Playwright. Lauf 49676047125 auf dem Sitzungs-Branch (Commit 8ab263e): Schritt Playwright rot → Job rot, „Paket für Pages“ übersprungen, beide Auslieferungs-Jobs übersprungen. Der im Plan genannte Probe-Commit auf main entfällt bis zur Freigabe von main (Änderungslog)"
     },
     {
       "id": "P2-A3",
       "phase": 2,
       "text": "Ein zweiter Deploy löst nach Rückkehr in die App den Hinweis aus; Tippen aktualisiert; die Versionszeile zeigt den neuen Stand (Playwright lokal mit zwei Builds; live nach 2.9).",
       "check": "e2e/update.spec.ts (zwei Builds); live nach erstem Deploy",
-      "status": "erfuellt",
-      "evidence": "e2e/update.spec.ts 4/4 in WebKit mit zwei gebauten Ständen: Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile (15.12.2026); live nach erstem Deploy"
+      "status": "offen",
+      "evidence": "Lokaler Teil erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Offen: dieselbe Prüfung gegen die Live-Adresse nach dem ersten Deploy (Teilschritt 2.9)"
     },
     {
       "id": "P2-A4",
@@ -311,8 +311,8 @@
       "phase": 4,
       "text": "Vorlage vom Auftraggeber gegengelesen und eingebaut; doppeltes Anwenden erzeugt keine Doppelten.",
       "check": "tests/unit/template.test.ts; Gegenlesen durch den Auftraggeber",
-      "status": "vom-auftraggeber-zu-pruefen",
-      "evidence": "Eingebaut und geprüft (tests/unit/template.test.ts: 30 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen der Texte in src/lib/i18n/de|vi/template.ts durch den Auftraggeber"
+      "status": "offen",
+      "evidence": "Eingebaut und geprüft (tests/unit/template.test.ts: 30 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)"
     },
     {
       "id": "P4-A10",
@@ -350,7 +350,7 @@
       "id": "P5-A2",
       "phase": 5,
       "text": "Zuweisen per Ziehen grün: WebKit mit nachgebildeten Touch-Ereignissen, Chromium mit echter Touch-Eingabe.",
-      "check": "e2e/seating.spec.ts (WebKit) und e2e/seating-touch.spec.ts (@realtouch)",
+      "check": "e2e/seating.spec.ts (WebKit: nachgebildete Touch-Ereignisse; Chromium: Marke @realtouch)",
       "status": "erfuellt",
       "evidence": "e2e/seating.spec.ts: WebKit mit nachgebildeten Touch-Ereignissen (Liste→Tisch, Tisch→Tisch, Tisch→ohne Tisch, Abbruch); Chromium mit echter Touch-Eingabe über CDP (Ziehen weist zu und scrollt nicht, Wischen scrollt)"
     },
@@ -366,7 +366,7 @@
       "id": "P5-A4",
       "phase": 5,
       "text": "Gleichzeitiges Umsetzen auf zwei Geräten endet in einem widerspruchsfreien Stand.",
-      "check": "e2e/seating-sync.spec.ts",
+      "check": "e2e/seating.spec.ts (zwei Geräte gegen den lokalen Sync-Server)",
       "status": "erfuellt",
       "evidence": "e2e/seating.spec.ts gegen wrangler dev: beide Geräte setzen offline denselben Gast an verschiedene Tische, danach zeigen beide denselben Tisch; gleichzeitiges Setzen auf den letzten Platz zeigt auf beiden die Überbelegung"
     },
@@ -510,7 +510,7 @@
       "id": "Q3",
       "phase": 6,
       "text": "Der Server enthält zu keinem Zeitpunkt lesbare Nutzdaten.",
-      "check": "worker/test/no-plaintext.test.ts",
+      "check": "tests/unit/sync-pass.test.ts (Kein Klartext auf dem Server, mit Gegenprobe) und e2e/sync.spec.ts (Abfrage der lokalen D1)",
       "status": "offen",
       "evidence": ""
     },

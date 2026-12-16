@@ -52,13 +52,14 @@ for (const locale of ['de', 'vi'] as const) {
       await page.locator(`[data-tab="${tab}"]`).tap();
       await simulateSafeArea(page, 'portrait');
       await expectScreenOk(page);
-      await shoot(page, `${locale}/${tab}`);
+      // Eigener Name: Das Bildschirm-Register legt dieselben Tabs mit Daten ab.
+      await shoot(page, `${locale}/empty-${tab}`);
     }
     await page.locator('[data-tab="overview"]').tap();
     await page.locator('.band .icon-button').tap();
     await simulateSafeArea(page, 'portrait');
     await expectScreenOk(page);
-    await shoot(page, `${locale}/settings`);
+    await shoot(page, `${locale}/empty-settings`);
   });
 }
 
@@ -69,7 +70,7 @@ test('Querformat bricht nicht', async ({ page }) => {
     await page.locator(`[data-tab="${tab}"]`).tap();
     await simulateSafeArea(page, 'landscape');
     await expectScreenOk(page);
-    await shoot(page, `landscape/${tab}`);
+    await shoot(page, `landscape/empty-${tab}`);
   }
 });
 

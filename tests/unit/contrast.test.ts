@@ -1,10 +1,16 @@
 // WCAG-Kontrast der Farb-Tokens: normaler Text mindestens 4,5:1, große Schrift und Bedienelemente 3:1.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(join(import.meta.dirname, '../../src/app.css'), 'utf8');
+const SRC = join(import.meta.dirname, '../../src');
+const css = readFileSync(join(SRC, 'app.css'), 'utf8');
+
+/** Alle Komponenten mit ihrem Quelltext. */
+const components = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+  .filter((file) => file.endsWith('.svelte'))
+  .map((file) => ({ file, source: readFileSync(join(SRC, file), 'utf8') }));
 
 function token(name: string): string {
   const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(css);
@@ -46,6 +52,12 @@ describe('Text auf Grund erreicht AA (4,5:1)', () => {
     }
   }
 
+  it('Marken: Text auf der eigenen Tönung', () => {
+    expect(contrast(token('c-ok'), token('c-ok-soft'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('c-danger'), token('c-danger-soft'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('c-warn'), token('c-warn-soft'))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('weiße Schrift auf dem Akzent', () => {
     expect(contrast(token('c-on-accent'), token('c-accent'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token('c-on-accent'), token('c-accent-strong'))).toBeGreaterThanOrEqual(4.5);
@@ -58,8 +70,26 @@ describe('Gold bleibt Flächen und Linien vorbehalten', () => {
     expect(contrast(token('c-gold'), token('c-bg'))).toBeLessThan(4.5);
   });
 
-  it('wird in keiner Komponente als Textfarbe verwendet', () => {
-    const offenders = (css.match(/(^|[^-])color:\s*var\(--c-gold\)/g) ?? []).length;
-    expect(offenders).toBe(0);
+  it('wird weder im Grundlayout noch in einer Komponente als Textfarbe verwendet', () => {
+    const asText = /(^|[^-])color:\s*var\(--c-gold(-soft)?\)/;
+    expect(asText.test('  color: var(--c-gold);')).toBe(true);
+    expect(asText.test('  border-color: var(--c-gold);')).toBe(false);
+    expect(asText.test(css)).toBe(false);
+    expect(components.filter(({ source }) => asText.test(source)).map(({ file }) => file)).toEqual([]);
+  });
+});
+
+describe('Farben stehen nur in den Tokens', () => {
+  const literal = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\(/;
+
+  it('die Suche erkennt Farbangaben', () => {
+    expect(literal.test('background: #fff;')).toBe(true);
+    expect(literal.test('background: rgb(58 26 20 / 40%);')).toBe(true);
+    expect(literal.test('background: var(--c-surface);')).toBe(false);
+  });
+
+  it('keine Komponente nennt eine Farbe direkt', () => {
+    expect(components.length).toBeGreaterThan(50);
+    expect(components.filter(({ source }) => literal.test(source)).map(({ file }) => file)).toEqual([]);
   });
 });

@@ -304,7 +304,7 @@ test.describe('Tischplan', () => {
 
       await simulateSafeArea(page, 'portrait');
       await expectScreenOk(page);
-      await shoot(page, `${locale}/seating`);
+      await shoot(page, `${locale}/seating-small`);
 
       await view(page).getByRole('button', { name: texts.add }).tap();
       await expect(page.getByRole('dialog')).toBeVisible();

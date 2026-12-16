@@ -131,7 +131,10 @@ describe('Dienstleister: Liste und Formular', () => {
     expect(screen.getAllByRole('button', { name: 'Vergleichen' })).toHaveLength(3);
 
     const photoRow = screen.getByText('Foto Eins').closest('li')!;
-    expect(within(photoRow).getByRole('img', { name: 'Bewertung 4 von 5' }).textContent).toBe('★★★★☆');
+    // Vier kräftige Sterne und ein blasser.
+    const stars = within(photoRow).getByRole('img', { name: 'Bewertung 4 von 5' });
+    expect(stars.querySelector('span:not(.rest)')?.textContent).toBe('★★★★');
+    expect(stars.querySelector('.rest')?.textContent).toBe('★');
     expect(within(photoRow).getByText('Gebucht')).toBeTruthy();
     expect(screen.getByText('Ohne Zuordnung').classList.contains('muted')).toBe(true);
     expect(screen.getByText('Saal Süd').classList.contains('muted')).toBe(false);
