@@ -587,6 +587,8 @@ export interface SeatingPlan {
   tables: TableSeating[];
   /** Gäste ohne Tisch (abgesagte Gäste brauchen keinen Platz). */
   unassigned: GuestRecord[];
+  /** Personen ohne Tisch: die Einträge samt Begleitung – vergleichbar mit den freien Plätzen. */
+  unassignedPersons: number;
   /** Summe der Plätze und der belegten Plätze über alle Tische. */
   seats: number;
   occupied: number;
@@ -620,7 +622,13 @@ export function seatingPlan(
     seating.occupied += partySize(guest);
   }
 
-  const plan: SeatingPlan = { tables: [...byTable.values()], unassigned, seats: 0, occupied: 0 };
+  const plan: SeatingPlan = {
+    tables: [...byTable.values()],
+    unassigned,
+    unassignedPersons: unassigned.reduce((sum, guest) => sum + partySize(guest), 0),
+    seats: 0,
+    occupied: 0,
+  };
   for (const seating of plan.tables) {
     seating.over = seating.occupied > seating.table.seats;
     plan.seats += seating.table.seats;

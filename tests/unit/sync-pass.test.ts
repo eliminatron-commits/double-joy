@@ -513,6 +513,23 @@ describe('Schema und Umschlag', () => {
       expect(await leave(a, 'a')).toEqual({ state: 'left' });
     });
 
+    it('holt vor dem Verlassen alles, auch was hinter dem eigenen Vermerk liegt', async () => {
+      const [a, b] = await pair();
+      let pushes = 0;
+      server.fault = (kind) => (kind === 'push' && (pushes += 1) === 1 ? 'after' : 'none');
+      await expect(leave(a, 'a')).rejects.toThrow();
+      server.fault = () => 'none';
+      // Das andere Gerät sendet noch in den alten Raum, bevor es den Vermerk holt.
+      at(b);
+      tick();
+      await b.store.create('guest', guest('Später Gast'));
+      await pass(b);
+      // Der eigene Vermerk und der späte Gast liegen auf verschiedenen Seiten.
+      server.pageSize = 1;
+      expect(await leave(a, 'a')).toEqual({ state: 'left' });
+      expect(a.store.list('guest').map((entry) => entry.name).sort()).toEqual(['Gast Eins', 'Später Gast']);
+    });
+
     it('meldet eine Uhr, die weit vorgeht, statt den Server als unerreichbar zu behandeln', async () => {
       const [a] = await pair();
       const ahead = trueTime + 3 * 24 * HOUR;

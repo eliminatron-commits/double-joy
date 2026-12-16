@@ -486,6 +486,28 @@ describe('Kopplung', () => {
     expect(sync.status).toBe('current');
   });
 
+  it('bleibt nach einer verlorenen Antwort das erste Gerät, auch wenn das andere inzwischen umziehen wollte', async () => {
+    await sync.start(server);
+    const code = await sync.create();
+    let pushes = 0;
+    server.fault = (kind) => (kind === 'push' && (pushes += 1) === 1 ? 'after' : 'none');
+    expect(await sync.move()).toBe('pending');
+    server.fault = () => 'none';
+
+    // Das andere Gerät versucht denselben Schritt, sieht den Vermerk und bleibt.
+    const { leaveRoom } = await import('../../src/lib/sync/pass');
+    const other = await otherDevice(code);
+    const ctx: PassContext = { store: other.store, server, pairing: await derivePairing(code), schemaVersion: 1, sids: new Map() };
+    expect(await leaveRoom(ctx, 'other', Date.now())).toEqual({ state: 'lost' });
+
+    // Der zweite Versuch behält den Zeitstempel des Vermerks – und damit dessen Platz vor dem anderen.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await sync.now();
+    expect(sync.status).toBe('current');
+    expect(store.meta.moved).toBeUndefined();
+    expect(store.meta.pairing!.code).not.toBe(code);
+  });
+
   it('zieht auch um, wenn die Uhr des Geräts weit vorgeht (der Vermerk bekommt die Zeit des Servers)', async () => {
     await sync.start(server);
     const code = await sync.create();
@@ -538,14 +560,14 @@ class SyncProbe {
   newCode = '';
   constructor(readonly code: string) {}
 
-  async moveAway(): Promise<void> {
+  async moveAway(name = 'Profil Zwei'): Promise<void> {
     const { pushMovedMarker } = await import('../../src/lib/sync/pass');
     const { generateCode } = await import('../../src/lib/sync/code');
     await pushMovedMarker({ server, pairing: await derivePairing(this.code), schemaVersion: 1, sids: new Map() }, 'probe', Date.now());
     this.newCode = generateCode();
     const fresh = new Store();
     await fresh.init({ dbName: `engine-probe-${n}` });
-    await fresh.create('profile', { name: 'Profil Zwei' }, profileId('b'));
+    await fresh.create('profile', { name }, profileId('b'));
     await runPass({ store: fresh, server, pairing: await derivePairing(this.newCode), schemaVersion: 1, sids: new Map() });
   }
 }
@@ -578,8 +600,9 @@ describe('Koppeln im Formular', () => {
     const code = await sync.create();
     await store.update('profile', profileId('a'), { name: 'Profil Hier' });
     await sync.now();
+    // Das andere Gerät hat sich nie benannt: Ohne die Regel fiele der Vorschlag auf sein freies Profil.
     const second = new SyncProbe(code);
-    await second.moveAway();
+    await second.moveAway('');
     await sync.now();
     expect(sync.status).toBe('moved');
 

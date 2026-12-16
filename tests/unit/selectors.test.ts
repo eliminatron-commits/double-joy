@@ -382,6 +382,8 @@ describe('Tischplan', () => {
 
   it('behandelt Sitzplätze an gelöschten Tischen und leere Zuordnungen als nicht zugeordnet', () => {
     const plan = seatingPlan(guests, [seat('a', 'gelöscht'), seat('b', undefined)], tables);
+    // Ohne Tisch sind vier Einträge, mit Begleitung sieben Personen (a 3, b 2, c 1, e 1).
+    expect(plan.unassignedPersons).toBe(7);
     expect(plan.unassigned.map((g) => g.id)).toEqual(['a', 'b', 'c', 'e']);
     expect(tableOfGuest('a', [seat('a', 'gelöscht')], tables)).toBeUndefined();
     expect(tableOfGuest('c', [seat('c', 't2')], tables)?.id).toBe('t2');

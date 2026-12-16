@@ -424,6 +424,49 @@ describe('Scheitert das Schreiben', () => {
     expect(await rawOutbox()).toHaveLength(2);
   });
 
+  it('bleibt eine spätere, gespeicherte Änderung eingereiht, und eine spätere Marke bleibt stehen', async () => {
+    const store = await openStore();
+    const mine = await store.create('guest', guest('Gast Eins'));
+    await store.acknowledge([{ id: mine.id, updatedAt: mine.updatedAt }]);
+    await store.setMeta('cursor', 5);
+    expect(store.isPending(mine.id)).toBe(false);
+
+    const real = Database.prototype.run;
+    const hold = (): { release: () => void; run: ReturnType<typeof vi.spyOn> } => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const run = vi.spyOn(Database.prototype, 'run').mockImplementationOnce(async () => {
+        await held;
+        throw new Error('Speicher voll');
+      });
+      return { release, run };
+    };
+
+    // Zwei eigene Änderungen überschneiden sich: Die erste scheitert, die zweite ist gespeichert.
+    let step = hold();
+    const first = store.update('guest', mine.id, { note: 'erste' });
+    step.run.mockImplementation(real);
+    const second = await store.update('guest', mine.id, { companions: 2 });
+    step.release();
+    await expect(first).rejects.toThrow('Speicher voll');
+    expect(store.get('guest', mine.id)).toEqual(second);
+    expect(store.isPending(mine.id)).toBe(true);
+
+    // Eine Seite scheitert, nachdem eine spätere Marke gespeichert ist.
+    step = hold();
+    const page = store.applyRemote([], 9);
+    step.run.mockImplementation(real);
+    await store.setCursor(12);
+    step.release();
+    await expect(page).rejects.toThrow('Speicher voll');
+    expect(store.meta.cursor).toBe(12);
+
+    step.run.mockRestore();
+    const reopened = await openStore();
+    expect(reopened.isPending(mine.id)).toBe(true);
+    expect(reopened.meta.cursor).toBe(12);
+  });
+
   it('bleibt eine spätere, gespeicherte Änderung desselben Eintrags stehen', async () => {
     const store = await openStore();
     const mine = await store.create('guest', guest('Gast Eins'));

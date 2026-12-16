@@ -1,7 +1,7 @@
 <script lang="ts">
   import { store } from '../../../lib/db/store.svelte';
   import { i18n, INTL_LOCALE, t } from '../../../lib/i18n/index.svelte';
-  import { overBy, partySize, seatingPlan, type SeatingPlan } from '../../../lib/model/selectors';
+  import { overBy, seatingPlan, type SeatingPlan } from '../../../lib/model/selectors';
   import type { Side } from '../../../lib/model/types';
   import { createDrag } from '../../../lib/seating/drag';
   import Button from '../../../lib/ui/Button.svelte';
@@ -22,8 +22,6 @@
   // bräche das Ziehen ab.
   let frozen = $state.raw<SeatingPlan | null>(null);
   const plan = $derived(frozen ?? seatingPlan(store.list('guest'), store.list('seat'), store.list('table'), INTL_LOCALE[i18n.locale]));
-  // Belegte Plätze zählen Personen; „ohne Tisch“ muss dieselbe Einheit zählen (Begleitung eingeschlossen).
-  const unassignedPersons = $derived(plan.unassigned.reduce((sum, guest) => sum + partySize(guest), 0));
   const seatedGroups = $derived(plan.tables.filter((entry) => entry.guests.length > 0));
 
   let selectedId = $state<string | null>(null);
@@ -77,7 +75,7 @@
     </EmptyState>
   {:else}
     <p class="summary">
-      {t('seating.summary', { occupied: plan.occupied, seats: plan.seats, unassigned: unassignedPersons })}
+      {t('seating.summary', { occupied: plan.occupied, seats: plan.seats, unassigned: plan.unassignedPersons })}
     </p>
     <ul class="legend" aria-label={t('seating.legend')}>
       {#each SIDES as side (side)}
