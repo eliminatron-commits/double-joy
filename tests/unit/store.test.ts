@@ -423,4 +423,36 @@ describe('Scheitert das Schreiben', () => {
     expect(store.pendingCount).toBe(2);
     expect(await rawOutbox()).toHaveLength(2);
   });
+
+  it('bleibt eine spätere, gespeicherte Änderung desselben Eintrags stehen', async () => {
+    const store = await openStore();
+    const mine = await store.create('guest', guest('Gast Eins'));
+    await store.acknowledge([{ id: mine.id, updatedAt: mine.updatedAt }]);
+    await store.setMeta('cursor', 5);
+
+    // Die Seite vom Server scheitert erst, nachdem die eigene Änderung gespeichert ist.
+    const real = Database.prototype.run;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const run = vi.spyOn(Database.prototype, 'run').mockImplementationOnce(async () => {
+      await held;
+      throw new Error('Speicher voll');
+    });
+    const remote = store.applyRemote([{ ...mine, updatedAt: mine.updatedAt + 1, note: 'vom Partner' }], 9);
+    run.mockImplementation(real);
+    const saved = await store.update('guest', mine.id, { companions: 2 });
+    release();
+    await expect(remote).rejects.toThrow('Speicher voll');
+
+    expect(store.failed).toBe(true);
+    // Im Arbeitsspeicher steht, was auch in der Datenbank steht: die eigene Änderung, eingereiht.
+    expect(store.get('guest', mine.id)).toEqual(saved);
+    expect(store.isPending(mine.id)).toBe(true);
+    expect(store.meta.cursor).toBe(5);
+    run.mockRestore();
+    const reopened = await openStore();
+    expect(reopened.get('guest', mine.id)).toEqual(saved);
+    expect(reopened.isPending(mine.id)).toBe(true);
+    expect(reopened.meta.cursor).toBe(5);
+  });
 });

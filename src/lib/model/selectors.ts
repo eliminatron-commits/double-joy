@@ -47,6 +47,14 @@ export function matchesSearch(texts: readonly (string | undefined)[], query: str
   return words.every((word) => haystack.includes(word));
 }
 
+/**
+ * Sortierfolge für Namen und Titel: die der App-Sprache (Vietnamesisch ordnet A Ă Â … D Đ), nicht
+ * die des Geräts – sonst stünden dieselben Namen je Modul in anderer Reihenfolge.
+ */
+function collatorFor(locale: string | undefined): Intl.Collator {
+  return new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
+}
+
 export function sortCategories(categories: readonly CategoryRecord[]): CategoryRecord[] {
   return [...categories].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 }
@@ -213,6 +221,7 @@ export function summarizeBudget(
   payments: readonly PaymentRecord[],
   categories: readonly CategoryRecord[],
   rate: number | undefined,
+  locale?: string,
 ): BudgetSummary {
   const groups = new Map<string, BudgetGroup>();
   const order = sortCategories(categories);
@@ -226,9 +235,8 @@ export function summarizeBudget(
     return group;
   };
 
-  const sortedItems = [...items].sort(
-    (a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
-  );
+  const byTitle = collatorFor(locale);
+  const sortedItems = [...items].sort((a, b) => byTitle.compare(a.title, b.title) || a.id.localeCompare(b.id));
   for (const item of sortedItems) {
     const line: BudgetLine = {
       item,
@@ -289,10 +297,11 @@ export function inBoth(amount: number, currency: Currency, rate: number | undefi
 
 // ───────────────────────────── Dienstleister ─────────────────────────────
 
-export function offersOf(vendorId: string, offers: readonly OfferRecord[]): OfferRecord[] {
+export function offersOf(vendorId: string, offers: readonly OfferRecord[], locale?: string): OfferRecord[] {
+  const byTitle = collatorFor(locale);
   return offers
     .filter((offer) => offer.vendorId === vendorId)
-    .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+    .sort((a, b) => byTitle.compare(a.title, b.title) || a.id.localeCompare(b.id));
 }
 
 /** Der mit einem Dienstleister verknüpfte Budgetposten (es gibt höchstens einen). */
@@ -386,7 +395,7 @@ export function compareVendors(
 }
 
 /** Vorschläge für die Namen von Vergleichswerten aus den vorhandenen Angeboten. */
-export function knownOfferLabels(offers: readonly OfferRecord[]): string[] {
+export function knownOfferLabels(offers: readonly OfferRecord[], locale?: string): string[] {
   const seen = new Map<string, string>();
   for (const offer of offers) {
     for (const value of offer.values) {
@@ -394,7 +403,7 @@ export function knownOfferLabels(offers: readonly OfferRecord[]): string[] {
       if (key !== '' && !seen.has(key)) seen.set(key, value.label.trim());
     }
   }
-  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  return [...seen.values()].sort(collatorFor(locale).compare);
 }
 
 /** Karten-Link: der eigene Link, sonst eine Kartensuche nach der Adresse. */
@@ -490,8 +499,8 @@ export function filterGuests(guests: readonly GuestRecord[], filter: GuestFilter
 
 /** Nach Namen in der Sortierung der Sprache. */
 /** Dienstleister nach Namen – eine Ordnung für Liste und Vergleich. */
-export function sortVendors(vendors: readonly VendorRecord[], locale: string): VendorRecord[] {
-  const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
+export function sortVendors(vendors: readonly VendorRecord[], locale?: string): VendorRecord[] {
+  const collator = collatorFor(locale);
   return [...vendors].sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id));
 }
 
@@ -516,19 +525,19 @@ export function groupVendors(
   return groups.filter((group) => group.vendors.length > 0);
 }
 
-export function sortGuests(guests: readonly GuestRecord[], locale: string): GuestRecord[] {
-  const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
+export function sortGuests(guests: readonly GuestRecord[], locale?: string): GuestRecord[] {
+  const collator = collatorFor(locale);
   return [...guests].sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id));
 }
 
 /** Vorhandene Haushalte als Vorschläge. */
-export function knownHouseholds(guests: readonly GuestRecord[]): string[] {
+export function knownHouseholds(guests: readonly GuestRecord[], locale?: string): string[] {
   const seen = new Map<string, string>();
   for (const guest of guests) {
     const key = foldText(guest.household);
     if (key !== '' && !seen.has(key)) seen.set(key, guest.household.trim());
   }
-  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  return [...seen.values()].sort(collatorFor(locale).compare);
 }
 
 // ───────────────────────────── Geschenke ─────────────────────────────
@@ -591,6 +600,7 @@ export function seatingPlan(
   guests: readonly GuestRecord[],
   seats: readonly SeatRecord[],
   tables: readonly TableRecord[],
+  locale?: string,
 ): SeatingPlan {
   const tableOf = new Map(seats.map((seat) => [seat.id, seat.tableId]));
   const byTable = new Map<string, TableSeating>();
@@ -598,8 +608,7 @@ export function seatingPlan(
   for (const table of ordered) byTable.set(table.id, { table, guests: [], occupied: 0, over: false });
 
   const unassigned: GuestRecord[] = [];
-  const byName = [...guests].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  for (const guest of byName) {
+  for (const guest of sortGuests(guests, locale)) {
     if (guest.status === 'no') continue;
     const tableId = tableOf.get(seatId(guest.id));
     const seating = tableId ? byTable.get(tableId) : undefined;

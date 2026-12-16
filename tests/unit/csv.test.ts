@@ -129,7 +129,7 @@ describe('CSV: Bytes', () => {
 describe('CSV: Datei', () => {
   const rows: Row[] = [['Mẫu Ắng']];
 
-  it('heißt double-joy-<Art>-<Tag>.csv und hat den Typ text/csv', async () => {
+  it('heißt double-joy-<Namensteil>-<Tag>.csv und hat den Typ text/csv', async () => {
     const file = csvFile('budget', rows, '2027-06-01');
     expect(file.name).toBe('double-joy-budget-2027-06-01.csv');
     expect(file.type).toBe('text/csv');
@@ -144,6 +144,17 @@ describe('CSV: Datei', () => {
       expect(csvFile('guests', rows).name).toBe('double-joy-guests-2031-02-03.csv');
     } finally {
       clock.today = before;
+    }
+  });
+
+  it.each(['de', 'vi'] as const)('hat Namensteile aus nur a–z und Bindestrich (%s)', (locale) => {
+    try {
+      applyLocale(locale);
+      const parts = (['overview', 'budget', 'guests', 'vendors'] as const).map((key) => t(`exports.files.${key}`));
+      for (const part of parts) expect(part).toMatch(/^[a-z-]+$/);
+      expect(new Set(parts).size).toBe(parts.length);
+    } finally {
+      applyLocale('de');
     }
   });
 });
@@ -310,9 +321,28 @@ describe('CSV: Dienstleister', () => {
 
   it('nennt Kategorie, Status, Bewertung, Kontakt, Kartenlink und gebuchten Posten', () => {
     expect(all[2]).toEqual([
-      'Saal Sued', 'Saal Sued', 'Gebucht', '4', "'+49 000 0000", '0900000000', 'saal@example.invalid', 'Beispielweg 1',
+      'Saal Sued', 'Saal Sued', 'Gebucht', '4', "'+49 000 0000", "'0900000000", 'saal@example.invalid', 'Beispielweg 1',
       'https://maps.example.invalid/saal', 'Ruhig; hell', '2', 'Saalmiete',
     ]);
+  });
+
+  it('hält Telefon und Zalo aus reinen Ziffern als Text, damit Excel die führende Null behält', () => {
+    const rows = vendorsCsv(
+      {
+        vendors: [vendor('Foto Eins', { phone: '0912345678', zalo: '0900000000', address: '0123', notes: '0456', name: '0789' })],
+        offers: [], items: [], categories: [],
+      },
+      env,
+    );
+    const row = cells(rows)[1]!;
+    // Spalten: category, name, status, rating, phone, zalo, … – Telefon und Zalo mit Hochkomma, alles andere unverändert.
+    expect(row.slice(4, 6)).toEqual(["'0912345678", "'0900000000"]);
+    expect([row[1], row[7], row[9]]).toEqual(['0789', '0123', '0456']);
+    // Nummern mit Zeichen bleiben, wie sie sind (außer dem Formelschutz bei führendem Plus).
+    const other = cells(
+      vendorsCsv({ vendors: [vendor('Foto Zwei', { phone: '091 234 5678', zalo: '+84912345678' })], offers: [], items: [], categories: [] }, env),
+    )[1]!;
+    expect(other.slice(4, 6)).toEqual(['091 234 5678', "'+84912345678"]);
   });
 
   it('schreibt die Angebote nach einer Leerzeile mit Vergleichswerten „Bezeichnung: Wert“, getrennt durch „ | “', () => {

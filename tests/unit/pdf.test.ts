@@ -344,7 +344,8 @@ describe('PDF: Datei aus dem Speicher', () => {
 
     applyLocale('vi');
     const file = await pdfFile();
-    expect(file.name).toBe('double-joy-uebersicht-2031-02-03.pdf');
+    // Die Sprache der App ist hier Vietnamesisch; der Namensteil folgt ihr.
+    expect(file.name).toBe('double-joy-tong-quan-2031-02-03.pdf');
     expect(file.type).toBe('application/pdf');
     expect(fetched.map((url) => url.split('/').pop()).sort()).toEqual(['BeVietnamPro-Regular.ttf', 'BeVietnamPro-SemiBold.ttf']);
 

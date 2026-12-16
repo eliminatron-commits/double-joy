@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
 import { store } from '../../src/lib/db/store.svelte';
-import { t } from '../../src/lib/i18n/index.svelte';
+import { createBackup } from '../../src/lib/export/json';
+import { applyLocale, t } from '../../src/lib/i18n/index.svelte';
+import BackupSection from '../../src/screens/settings/BackupSection.svelte';
 import ExportSection from '../../src/screens/settings/ExportSection.svelte';
 
 let n = 0;
@@ -24,6 +26,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** Der Lesezugriff über FileReader, weil nicht jede Umgebung Blob.arrayBuffer kennt. */
@@ -64,7 +67,7 @@ describe('Export: CSV', () => {
     await waitFor(() => expect(shared).toHaveLength(1));
 
     const file = shared[0]!;
-    expect(file.name).toBe(`double-joy-${key}-${clock.today}.csv`);
+    expect(file.name).toBe(`double-joy-${t(`exports.files.${key}`)}-${clock.today}.csv`);
     expect(file.type).toBe('text/csv');
     const bytes = await bytesOf(file);
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
@@ -74,5 +77,65 @@ describe('Export: CSV', () => {
     for (const other of ['Posten Eins', 'Mẫu Ắng', 'Saal Sued'].filter((name) => name !== expected)) {
       expect(text).not.toContain(other);
     }
+  });
+
+  it('benennt die Dateien in der Sprache der App', async () => {
+    try {
+      applyLocale('vi');
+      render(ExportSection);
+      for (const [key, part] of [['budget', 'ngan-sach'], ['guests', 'khach-moi'], ['vendors', 'nha-cung-cap']] as const) {
+        await fireEvent.click(screen.getByRole('button', { name: t(`exports.csv.${key}`) }));
+        await waitFor(() => expect(shared.at(-1)?.name).toBe(`double-joy-${part}-${clock.today}.csv`));
+      }
+    } finally {
+      applyLocale('de');
+    }
+  });
+});
+
+describe('Sicherung einspielen', () => {
+  const backupText = (): string => JSON.stringify(createBackup(store.everything(), store.schemaVersion));
+
+  /** Wählt eine Datei im Dateifeld; die Komponente liest nur `text()`, jsdom kennt das nicht überall. */
+  async function pick(text: string): Promise<void> {
+    const input = screen.getByLabelText(t('exports.backup.import')) as HTMLInputElement;
+    Object.defineProperty(input, 'files', { configurable: true, value: [{ text: async () => text }] });
+    await fireEvent.change(input);
+  }
+
+  beforeEach(() => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+
+  it('meldet ein Speicherproblem nicht als beschädigte Sicherung', async () => {
+    await store.create('guest', {
+      name: 'Gast Eins', side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false,
+    });
+    const text = backupText();
+    vi.spyOn(store, 'restore').mockRejectedValue(new Error('QuotaExceededError'));
+    render(BackupSection);
+    await pick(text);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(t('exports.backup.problems.storage'));
+    expect(alert.textContent).not.toBe(t('exports.backup.problems.invalid-record'));
+  });
+
+  it('meldet eine beschädigte Sicherung weiterhin als beschädigt', async () => {
+    const broken = JSON.stringify({ format: 'double-joy-backup', schemaVersion: 1, exportedAt: '', records: [null] });
+    render(BackupSection);
+    await pick(broken);
+    expect((await screen.findByRole('alert')).textContent).toBe(t('exports.backup.problems.invalid-record'));
+  });
+
+  it('spielt eine gültige Sicherung ein', async () => {
+    const guest = await store.create('guest', {
+      name: 'Gast Eins', side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false,
+    });
+    const text = backupText();
+    await store.remove(guest.id);
+    render(BackupSection);
+    await pick(text);
+    expect((await screen.findByRole('status')).textContent).toBe(t('exports.backup.done'));
+    expect(store.peek(guest.id)?.deleted).toBe(false);
   });
 });

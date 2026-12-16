@@ -34,7 +34,15 @@ export async function startScanner(video: HTMLVideoElement, onText: (text: strin
   // iOS spielt Kamerabilder nur stumm und eingebettet ab.
   video.muted = true;
   video.playsInline = true;
-  await video.play();
+  try {
+    await video.play();
+  } catch (error) {
+    // Wird der Scanner geschlossen, bevor das Bild läuft, bricht das Abspielen ab: Ohne dieses
+    // Aufräumen bliebe die Kamera an (grüner Punkt), bis die App beendet wird.
+    for (const track of stream.getTracks()) track.stop();
+    video.srcObject = null;
+    throw error;
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = SCAN_SIZE;

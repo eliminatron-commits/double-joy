@@ -10,7 +10,7 @@
 
   const makeBudget = (): File =>
     csvFile(
-      'budget',
+      t('exports.files.budget'),
       budgetCsv(
         {
           items: store.list('budgetItem'),
@@ -24,7 +24,7 @@
 
   const makeGuests = (): File =>
     csvFile(
-      'guests',
+      t('exports.files.guests'),
       guestsCsv(
         {
           guests: store.list('guest'),
@@ -38,7 +38,7 @@
 
   const makeVendors = (): File =>
     csvFile(
-      'vendors',
+      t('exports.files.vendors'),
       vendorsCsv(
         {
           vendors: store.list('vendor'),

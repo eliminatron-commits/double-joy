@@ -17,14 +17,16 @@
 
   let { onclose }: Props = $props();
 
-  let name = $state(store.get('profile', profileId('a'))?.name ?? '');
+  // Ein Gerät, das schon ein Profil hat (z. B. nach „Kopplung lösen“), behält es beim Erzeugen.
+  const me = store.meta.myProfile ?? 'a';
+  let name = $state(store.get('profile', profileId(me))?.name ?? '');
   let working = $state(false);
   const code = $derived(store.meta.pairing?.code);
 
   async function create(): Promise<void> {
     working = true;
     try {
-      await setProfileName('a', name);
+      await setProfileName(me, name);
       await sync.create();
     } finally {
       working = false;
@@ -45,7 +47,7 @@
     <TextField
       label={t('sync.create.yourName')}
       hint={t('sync.create.nameHint')}
-      placeholder={profileName('a')}
+      placeholder={profileName(me)}
       bind:value={name}
       maxlength={MAX_LENGTH.name}
     />

@@ -290,7 +290,7 @@ const EXPORTS: ExportCase[] = [
   },
   {
     button: (x) => x.t('exports.csv.guests'),
-    file: 'guests',
+    file: 'gaeste',
     columns: ['name', 'side', 'household', 'status', 'companions', 'persons', 'fromGermany', 'arrival', 'departure', 'lodging', 'table', 'giftsEur', 'giftsVnd', 'note'],
     lines: (x) => [
       `${VI_NAMES.one};${x.t('common.sides.bride')};Haushalt Hà Nội;${x.t('guests.status.yes')};1;2;${x.t('common.no')};;;;;${decimal(0)};2000000;`,
@@ -299,7 +299,7 @@ const EXPORTS: ExportCase[] = [
   },
   {
     button: (x) => x.t('exports.csv.vendors'),
-    file: 'vendors',
+    file: 'dienstleister',
     columns: ['category', 'name', 'status', 'rating', 'phone', 'zalo', 'email', 'address', 'mapLink', 'notes', 'offerCount', 'budgetItem'],
     lines: (x) => [`Kategorie Eins;Studio Ảnh Mẫu;${x.t('vendors.status.offer')};;000 0000001;`],
     names: ['Studio Ảnh Mẫu', 'Notiz: Mẫu Ắng'],

@@ -44,8 +44,11 @@ export interface MetaValues {
   pairing: { code: string };
   /** Das andere Gerät ist in einen neuen Raum umgezogen; der Abgleich ruht bis zum neuen Code. */
   moved: boolean;
-  /** Ein begonnener Umzug in einen neuen Raum: wird abgeschlossen, sobald der Vermerk im alten Raum liegt. */
-  moving: { code: string };
+  /**
+   * Ein begonnener Umzug in einen neuen Raum: wird abgeschlossen, sobald der Vermerk im alten Raum
+   * liegt. `at` ist der Zeitstempel des Vermerks; er bleibt über Wiederholungen gleich.
+   */
+  moving: { code: string; at?: number };
   /** App-Stand, in dem der Abgleich wegen neuerer Daten angehalten hat; er ruht, bis ein anderer Stand läuft. */
   syncLockedBuild: string;
   /** Marke, bis zu der Änderungen vom Server geholt sind. */
@@ -290,13 +293,17 @@ export class Store {
     } catch (error) {
       // Was nicht gespeichert ist, darf auch nicht im Arbeitsspeicher stehen: Sonst zeigte die App
       // Einträge, die ein Neuladen verschwinden ließe, und ein erneuter Versuch legte sie doppelt an.
+      // Ein späterer Schreibvorgang, der sich mit diesem überschnitten hat, kann denselben Datensatz
+      // inzwischen ersetzt (und gespeichert) haben: Sein Stand bleibt stehen.
+      const replaced = new Set<string>();
       for (const [record, previous] of before.records) {
-        if (previous) this.#remember(previous);
+        if (this.peek(record.id) !== record) replaced.add(record.id);
+        else if (previous) this.#remember(previous);
         else this.#forget(record);
       }
-      for (const id of before.enqueued) this.#outbox.delete(id);
+      for (const id of before.enqueued) if (!replaced.has(id)) this.#outbox.delete(id);
       for (const id of before.dequeued) this.#outbox.add(id);
-      if (cursor !== undefined) {
+      if (cursor !== undefined && this.meta.cursor === cursor) {
         const meta = { ...this.meta };
         if (before.cursor === undefined) delete meta.cursor;
         else meta.cursor = before.cursor;

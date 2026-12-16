@@ -8,10 +8,12 @@
     trailing?: Snippet;
     /** Stellt `trailing` unter die Überschrift statt daneben (für mehrzeilige Zwischensummen). */
     stacked?: boolean;
+    /** Ohne eigenen Rahmen: für eine Liste, die schon in einer Karte liegt. */
+    plain?: boolean;
     children: Snippet;
   }
 
-  let { heading, trailing, stacked = false, children }: Props = $props();
+  let { heading, trailing, stacked = false, plain = false, children }: Props = $props();
 </script>
 
 <section class="group">
@@ -21,7 +23,7 @@
       {#if trailing}<div class="trailing">{@render trailing()}</div>{/if}
     </div>
   {/if}
-  <ul class="list">
+  <ul class="list" class:plain>
     {@render children()}
   </ul>
 </section>
@@ -72,6 +74,15 @@
     border: 1px solid var(--c-line);
     border-radius: var(--radius);
     overflow: hidden;
+  }
+
+  /* In einer Karte: nur Trennlinien, die Zeilen stehen auf der linken Kante der Karte. */
+  .list.plain {
+    --row-inset: 0px;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--c-line);
+    border-radius: 0;
   }
 
   .list :global(li + li) {

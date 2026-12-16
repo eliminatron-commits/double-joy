@@ -1,5 +1,5 @@
 import encodeQR from 'qr';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { formatCode, generateCode, parseCode } from '../../src/lib/sync/code';
 import { qrSvg, readQr } from '../../src/lib/sync/qr';
 
@@ -39,5 +39,21 @@ describe('QR-Code', () => {
   it('meldet ein Bild ohne QR-Code als nicht lesbar', () => {
     const blank = { width: 120, height: 120, data: new Uint8ClampedArray(120 * 120 * 4).fill(255) };
     expect(readQr(blank)).toBeUndefined();
+  });
+});
+
+describe('Kamera', () => {
+  it('gibt die Kamera wieder frei, wenn das Bild nicht anläuft', async () => {
+    const { startScanner } = await import('../../src/lib/sync/qr');
+    const stop = vi.fn();
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop }, { stop }] }) } });
+    const video = { play: () => Promise.reject(new Error('abgebrochen')), srcObject: undefined as unknown };
+    try {
+      await expect(startScanner(video as unknown as HTMLVideoElement, () => undefined)).rejects.toThrow('abgebrochen');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(stop).toHaveBeenCalledTimes(2);
+    expect(video.srcObject).toBeNull();
   });
 });

@@ -12,5 +12,5 @@ export const gifts: typeof de = {
   sideColumn: 'Bên',
   total: 'Tổng',
   guest: 'Khách mời',
-  chooseGuest: 'Chọn khách mời …',
+  chooseGuest: 'Chọn khách mời…',
 };

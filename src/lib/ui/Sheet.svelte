@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { onDestroy, untrack, type Snippet } from 'svelte';
   import { t } from '../i18n/index.svelte';
 
   interface Props {
@@ -29,6 +29,9 @@
   }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
+  // Die Aufrufer entfernen das Sheet per {#if}; der modale Dialog wird dabei nie geschlossen und gibt
+  // den Fokus deshalb nicht zurück. Er fiele auf <body>.
+  let opener: Element | null = untrack(() => (open ? document.activeElement : null));
   let busy = $state(false);
 
   async function primary(): Promise<void> {
@@ -45,12 +48,18 @@
     const el = dialog;
     if (!el) return;
     if (open && !el.open) {
+      opener ??= document.activeElement;
       if (typeof el.showModal === 'function') el.showModal();
       else el.setAttribute('open', '');
     } else if (!open && el.open) {
+      opener = null;
       if (typeof el.close === 'function') el.close();
       else el.removeAttribute('open');
     }
+  });
+
+  onDestroy(() => {
+    if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus();
   });
 
   function oncancel(event: Event): void {

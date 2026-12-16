@@ -35,6 +35,8 @@
     return `sync.join.problems.${parsed.problem}`;
   });
   const hasData = $derived(store.everything().some((record) => !record.deleted));
+  // Erneutes Koppeln, nachdem das andere Gerät umgezogen ist: Dieses Gerät bleibt, wer es war.
+  const rejoining = store.meta.moved === true;
 
   async function join(): Promise<void> {
     if (!('code' in parsed) || working) return;
@@ -46,10 +48,12 @@
         failure = `sync.join.problems.${result}`;
         return;
       }
-      // Vorschlag für ein neues Gerät: das Profil, das noch keinen Namen hat (für ein Ersatzgerät änderbar).
       const named = (key: ProfileKey): boolean => (store.get('profile', profileId(key))?.name ?? '') !== '';
-      // Ein Gerät, das schon ein Profil hat (erneutes Koppeln nach einem Umzug), behält es.
-      who = store.meta.myProfile ?? (named('b') && !named('a') ? 'a' : 'b');
+      const mine = store.meta.myProfile;
+      if (rejoining && mine) who = mine;
+      // Vorschlag für ein neues Gerät: das Profil, das noch keinen Namen hat (für ein Ersatzgerät änderbar).
+      else if (named('a') !== named('b')) who = named('a') ? 'b' : 'a';
+      else who = mine ?? 'b';
       name = store.get('profile', profileId(who))?.name ?? '';
       step = 'profile';
     } finally {
@@ -136,7 +140,7 @@
     onclose={() => void finish()}
     closeLabel={t('sync.join.finish')}
   >
-    <p class="note" role="status">{t('sync.join.success')}</p>
+    <p class="note" role="status">{t(sync.failing ? 'sync.join.successPending' : 'sync.join.success')}</p>
     <Segmented
       label={t('sync.join.whoTitle')}
       options={(['a', 'b'] as const).map((key) => ({ value: key, label: profileName(key) }))}

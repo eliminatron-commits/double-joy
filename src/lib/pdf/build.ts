@@ -202,7 +202,7 @@ export async function buildPdf(data: PdfData, env: PdfEnv, fonts: PdfFonts): Pro
   // ───────────── Budget ─────────────
   heading(t('exports.pdf.budget'));
   const rate = data.rate?.rate;
-  const summary = summarizeBudget(live(data.items), live(data.payments), live(data.categories), rate);
+  const summary = summarizeBudget(live(data.items), live(data.payments), live(data.categories), rate, env.locale);
   if (summary.groups.length === 0) {
     paragraph(t('exports.pdf.noItems'), 'normal', MUTED);
   } else {
@@ -253,7 +253,7 @@ export async function buildPdf(data: PdfData, env: PdfEnv, fonts: PdfFonts): Pro
 
   // ───────────── Gäste ─────────────
   const guests = live(data.guests);
-  const plan = seatingPlan(guests, live(data.seats), live(data.tables));
+  const plan = seatingPlan(guests, live(data.seats), live(data.tables), env.locale);
   // Die Tischspalte folgt dem Tischplan, damit beide Abschnitte übereinstimmen (Absagen sitzen nirgends).
   const tableOf = new Map(
     plan.tables.flatMap((seating) => seating.guests.map((guest) => [guest.id, seating.table.name] as const)),

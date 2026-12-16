@@ -29,7 +29,7 @@ export async function setLocale(locale: Locale): Promise<void> {
 }
 
 /** Blendet die Tab-Leiste aus, solange ein Eingabefeld den Fokus hat (iOS-Tastatur). */
-function watchKeyboard(): void {
+export function watchKeyboard(): void {
   const isTextEntry = (target: EventTarget | null): boolean => {
     if (target instanceof HTMLTextAreaElement) return true;
     if (target instanceof HTMLInputElement) {
@@ -41,10 +41,14 @@ function watchKeyboard(): void {
     }
     return false;
   };
-  document.addEventListener('focusin', (event) => {
-    if (isTextEntry(event.target)) document.body.classList.add('keyboard-open');
-  });
-  document.addEventListener('focusout', () => {
-    document.body.classList.remove('keyboard-open');
-  });
+  const show = (open: boolean): void => {
+    document.body.classList.toggle('keyboard-open', open);
+  };
+  document.addEventListener('focusin', (event) => show(isTextEntry(event.target)));
+  document.addEventListener('focusout', () => show(false));
+  // WebKit meldet kein focusout, wenn das fokussierte Feld aus dem Dokument entfernt wird (z. B. Enter
+  // in „Neue Kategorie“). Dann zählt der tatsächliche Fokus bei der nächsten Berührung.
+  const reassess = (): void => show(isTextEntry(document.activeElement));
+  document.addEventListener('pointerdown', reassess, true);
+  document.addEventListener('click', reassess, true);
 }

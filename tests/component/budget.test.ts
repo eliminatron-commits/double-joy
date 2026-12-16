@@ -484,6 +484,20 @@ describe('Budgetposten', () => {
     expect(confirm).toHaveBeenCalledTimes(2);
   });
 
+  it('überschreibt beim Speichern nicht, was der Partner währenddessen am Soll geändert hat', async () => {
+    const item = await seedItem();
+    push('budgetItem', { id: item.id });
+    render(BudgetItemPage, { params: { id: item.id } });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    const current = store.get('budgetItem', item.id)!;
+    await store.applyRemote([{ ...current, plan: 120_000, updatedAt: current.updatedAt + 10 }]);
+    await fireEvent.input(screen.getByLabelText('Notiz'), { target: { value: 'Vier Etagen' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.get('budgetItem', item.id)?.note).toBe('Vier Etagen'));
+    expect(store.get('budgetItem', item.id)?.plan).toBe(120_000);
+  });
+
   it('bearbeitet und löscht den Posten, ohne seine Zahlungen zu löschen', async () => {
     const item = await seedItem();
     await store.create('payment', {

@@ -8,8 +8,8 @@ import { profileId } from '../model/ids';
 import { checkForUpdate } from '../pwa/update.svelte';
 import { httpServer, UnreachableError, type SyncServer } from './client';
 import { generateCode } from './code';
-import { derivePairing, type Pairing } from './crypto';
-import { pushMovedMarker, runPass, type PassContext, type PassOptions } from './pass';
+import { blindId, derivePairing, type Pairing } from './crypto';
+import { leaveRoom, MOVED_ID, runPass, type PassContext, type PassOptions } from './pass';
 
 export type SyncStatus =
   /** Dieser Build kennt keinen Sync-Server. */
@@ -22,8 +22,11 @@ export type SyncStatus =
   | 'moved';
 
 export type JoinResult = 'ok' | 'empty' | 'unreachable';
-/** `pending`: Der Umzug ist vorgemerkt und wird abgeschlossen, sobald der Server erreichbar ist. */
-export type MoveResult = 'moved' | 'pending';
+/**
+ * `pending`: Der Umzug ist vorgemerkt und wird abgeschlossen, sobald der Server erreichbar ist.
+ * `lost`: Das andere Gerät ist zuerst umgezogen; es gilt dessen neuer Code.
+ */
+export type MoveResult = 'moved' | 'pending' | 'lost';
 
 const AFTER_CHANGE_MS = 2000;
 const INTERVAL_MS = 30_000;
@@ -177,7 +180,10 @@ class SyncEngine {
       !this.#paused &&
       !this.locked &&
       !store.meta.moved &&
-      store.ready
+      store.ready &&
+      // Nach einem gescheiterten Schreiben kann der Arbeitsspeicher vom Gespeicherten abweichen:
+      // Bis zum Neuladen geht nichts hinaus.
+      !store.failed
     );
   }
 
@@ -217,7 +223,11 @@ class SyncEngine {
     this.running = true;
     try {
       // Ein vorgemerkter Umzug kommt zuerst: Im alten Raum wird nichts mehr abgeglichen.
-      if (store.meta.moving) await this.#finishMove(store.meta.moving.code);
+      if (store.meta.moving && !(await this.#finishMove(store.meta.moving))) {
+        this.#failures = 0;
+        this.failing = false;
+        return;
+      }
       const outcome = await runPass(this.#context(), { ...options, pullFirst: this.#pullFirst });
       this.#failures = 0;
       this.failing = false;
@@ -226,10 +236,7 @@ class SyncEngine {
       if (outcome.clockRejected) this.clockWarning = true;
       else if (outcome.pushed > 0) this.clockWarning = false;
       if (outcome.state === 'needsUpdate') {
-        this.locked = true;
-        await store.setMeta('syncLockedBuild', this.#build);
-        // Die neuere Version, die das andere Gerät schon hat, soll gleich gefunden werden.
-        void checkForUpdate(true);
+        await this.#lock();
       } else if (this.#pullFirst) {
         this.#pullFirst = false;
         await store.setMeta('syncLockedBuild', undefined);
@@ -254,6 +261,14 @@ class SyncEngine {
     } finally {
       this.running = false;
     }
+  }
+
+  /** Daten einer neueren App gesehen: Der Abgleich ruht, bis diese App aktualisiert ist. */
+  async #lock(): Promise<void> {
+    this.locked = true;
+    await store.setMeta('syncLockedBuild', this.#build);
+    // Die neuere Version, die das andere Gerät schon hat, soll gleich gefunden werden.
+    void checkForUpdate(true);
   }
 
   /** Beim Verlassen der App: ein Sendeversuch, der das Schließen der Seite überlebt. */
@@ -292,32 +307,61 @@ class SyncEngine {
   /**
    * Schließt einen vorgemerkten Umzug ab: Vermerk in den alten Raum, dann mit allen Daten in den
    * neuen. Läuft innerhalb eines Durchgangs; scheitert der Vermerk, bleibt der Umzug vorgemerkt.
+   * Liefert `false`, wenn das Gerät im alten Raum bleibt: Das andere ist zuerst umgezogen, oder
+   * dort liegen Daten einer neueren App.
    */
-  async #finishMove(code: string): Promise<void> {
+  async #finishMove(moving: { code: string; at?: number }): Promise<boolean> {
+    const { code } = moving;
     if (store.meta.pairing?.code === code) {
       // Der Umzug war schon vollzogen, nur der Merker blieb stehen (App während des Umzugs beendet).
       await store.enqueueAll();
       await store.setMeta('moving', undefined);
-      return;
+      return true;
     }
-    await pushMovedMarker(
-      { server: this.#server!, pairing: this.#pairing!, schemaVersion: store.schemaVersion, sids: this.#sids },
-      Date.now(),
-    );
-    await this.#enter(code, await derivePairing(code));
+    const target = await derivePairing(code);
+    // Kürzel dieses Umzugs: mit dem Schlüssel des neuen Raums gebildet, verrät den Code aber nicht.
+    const tag = await blindId(target.keys, MOVED_ID);
+    let at = moving.at;
+    if (at === undefined) {
+      at = Date.now();
+      await store.setMeta('moving', { code, at });
+    }
+    let left = await leaveRoom(this.#context(), tag, at);
+    if (left.state === 'clock') {
+      // Die Uhr dieses Geräts geht weit vor: Der Vermerk bekommt die Zeit des Servers.
+      this.clockWarning = true;
+      at = left.now;
+      await store.setMeta('moving', { code, at });
+      left = await leaveRoom(this.#context(), tag, at);
+      if (left.state === 'clock') throw new UnreachableError('Vermerk nicht gespeichert');
+    }
+    if (left.state === 'needsUpdate') {
+      await this.#lock();
+      return false;
+    }
+    if (left.state === 'lost') {
+      // Das andere Gerät war schneller: Dieses braucht dessen neuen Code.
+      await store.setMeta('moved', true);
+      await store.setMeta('moving', undefined);
+      return false;
+    }
+    await this.#enter(code, target);
     await store.setMeta('moving', undefined);
+    return true;
   }
 
   /**
-   * Erzeugt einen Code und zieht in dessen Raum. Dieses Gerät ist Profil A. Der Code darf erst
-   * gezeigt werden, wenn ein Durchgang den Server erreicht hat (sonst fände das zweite Gerät nichts).
+   * Erzeugt einen Code und zieht in dessen Raum. Ein Gerät ohne Profil ist danach Profil A; eines,
+   * das schon ein Profil hat, behält es. Der Code darf erst gezeigt werden, wenn ein Durchgang den
+   * Server erreicht hat (sonst fände das zweite Gerät nichts).
    */
   async create(): Promise<string> {
     const code = generateCode();
     const pairing = await derivePairing(code);
     await this.#exclusive(async () => {
-      await store.setMeta('myProfile', 'a');
-      if (!store.get('profile', profileId('a'))) await store.create('profile', { name: '' }, profileId('a'));
+      const me = store.meta.myProfile ?? 'a';
+      await store.setMeta('myProfile', me);
+      if (!store.get('profile', profileId(me))) await store.create('profile', { name: '' }, profileId(me));
       await store.setMeta('moving', undefined);
       await this.#enter(code, pairing);
     });
@@ -341,6 +385,15 @@ class SyncEngine {
     }
     await this.#exclusive(async () => {
       await store.setMeta('moving', undefined);
+      // Im Raum des anderen Geräts gelten dessen Profile: Die eigenen zählen nur, wo dort keines
+      // liegt. Sonst überschriebe ein Gerät, das selbst einmal einen Code erzeugt hat (und deshalb
+      // ebenfalls „A“ ist), den Namen des anderen.
+      await store.restamp(
+        (['a', 'b'] as const)
+          .map((key) => store.peek(profileId(key)))
+          .filter((profile) => profile !== undefined)
+          .map((profile) => ({ id: profile.id, updatedAt: 1 })),
+      );
       await this.#enter(code, pairing);
       // Die Daten des anderen Geräts kommen jetzt; das Angebot der Vorlage ist damit entschieden.
       await store.setMeta('onboarded', true);
@@ -356,11 +409,13 @@ class SyncEngine {
    * bis dahin gleicht das Gerät im alten Raum nichts mehr ab.
    */
   async move(): Promise<MoveResult | undefined> {
-    if (!this.#server || !this.#pairing) return undefined;
+    // Ist das andere Gerät schon umgezogen, gilt dessen neuer Code.
+    if (!this.#server || !this.#pairing || store.meta.moved) return undefined;
     await this.#exclusive(async () => {
       if (!store.meta.moving) await store.setMeta('moving', { code: generateCode() });
     });
     await this.now();
+    if (store.meta.moved) return 'lost';
     return store.meta.moving ? 'pending' : 'moved';
   }
 

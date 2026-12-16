@@ -1,5 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
+import { store } from '../../src/lib/db/store.svelte';
+import CategoryField from '../../src/lib/ui/CategoryField.svelte';
+import Sheet from '../../src/lib/ui/Sheet.svelte';
 import AmountHarness from './harness/AmountHarness.svelte';
 import SheetHarness from './harness/SheetHarness.svelte';
 
@@ -33,6 +37,17 @@ describe('Betragsfeld', () => {
   });
 });
 
+describe('Betragsfeld: zu große Beträge', () => {
+  it('meldet einen Betrag jenseits der sicheren ganzen Zahlen als ungültig', async () => {
+    render(AmountHarness);
+    const input = screen.getByLabelText('Betrag') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: '99.999.999.999.999.999' } });
+    await fireEvent.blur(input);
+    expect(screen.getByRole('alert').textContent).toBe('Bitte einen gültigen Betrag eingeben');
+    expect(screen.getByTestId('amount').textContent).toBe('null');
+  });
+});
+
 describe('Sheet', () => {
   it('öffnet, speichert über den Hauptknopf und schließt', async () => {
     render(SheetHarness);
@@ -51,5 +66,48 @@ describe('Sheet', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     expect(screen.getByTestId('saved').textContent).toBe('0');
     expect(screen.queryByText('Inhalt')).toBeNull();
+  });
+});
+
+describe('Sheet: Fokus', () => {
+  const content = createRawSnippet(() => ({ render: () => '<p>Inhalt</p>' }));
+
+  it('gibt den Fokus beim Entfernen an das Element zurück, das ihn beim Öffnen hatte', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const view = render(Sheet, { open: true, title: 'Titel', onclose: () => undefined, children: content });
+    // Im Sheet liegt der Fokus woanders (hier: auf dem Titel).
+    (view.getByRole('heading', { level: 2 }) as HTMLElement).focus();
+    expect(document.activeElement).not.toBe(opener);
+
+    view.unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it('fokussiert nichts, wenn das öffnende Element inzwischen entfernt wurde', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const view = render(Sheet, { open: true, title: 'Titel', onclose: () => undefined, children: content });
+    opener.remove();
+    view.unmount();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('Kategorie-Feld', () => {
+  it('legt den Fokus nach Enter auf die Auswahl, statt ihn mit dem Eingabefeld zu verlieren', async () => {
+    await store.init({ dbName: 'category-field' });
+    const value: string | undefined = undefined;
+    render(CategoryField, { value });
+    await fireEvent.change(screen.getByLabelText('Kategorie'), { target: { value: '\u0000new' } });
+    const input = screen.getByPlaceholderText('Neue Kategorie …') as HTMLInputElement;
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'Saal Süd' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Kategorie')));
+    expect(document.activeElement?.tagName).toBe('SELECT');
   });
 });

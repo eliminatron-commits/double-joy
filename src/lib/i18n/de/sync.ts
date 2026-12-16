@@ -80,5 +80,7 @@ export const sync = {
     yourName: 'Dein Name',
     finish: 'Fertig',
     success: 'Gekoppelt. Beide Geräte zeigen jetzt denselben Stand.',
+    successPending:
+      'Gekoppelt. Der erste Abgleich steht noch aus; er wird nachgeholt, sobald der Server erreichbar ist.',
   },
 };

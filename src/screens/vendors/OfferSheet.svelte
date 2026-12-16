@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
   import { knownOfferLabels } from '../../lib/model/selectors';
   import { MAX_LENGTH, type Currency, type OfferRecord } from '../../lib/model/types';
   import AmountField from '../../lib/ui/AmountField.svelte';
@@ -39,7 +39,7 @@
   let note = $state(offer?.note ?? '');
 
   const listId = $props.id();
-  const labels = $derived(knownOfferLabels(store.list('offer')));
+  const labels = $derived(knownOfferLabels(store.list('offer'), INTL_LOCALE[i18n.locale]));
   /** Ein Wert ohne Bezeichnung ließe sich nicht vergleichen; statt ihn zu verwerfen, wird er angemahnt. */
   const unlabeled = (row: Row): boolean => row.label.trim() === '' && row.value.trim() !== '';
   const canSave = $derived(title.trim() !== '' && price !== null && !rows.some(unlabeled));

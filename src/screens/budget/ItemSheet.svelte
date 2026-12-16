@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
@@ -17,17 +18,16 @@
     onclose: () => void;
   }
 
-  let { item, onclose }: Props = $props();
+  let { item: liveItem, onclose }: Props = $props();
 
-  // svelte-ignore state_referenced_locally
+  // Der Stand beim Öffnen: Die Prop folgt dem Speicher. Verglichen würde sonst gegen eine Änderung
+  // des anderen Geräts, und der alte Formularwert überschriebe sie.
+  const item = untrack(() => liveItem);
+
   let title = $state(item?.title ?? '');
-  // svelte-ignore state_referenced_locally
   let plan = $state<number | null>(item?.plan ?? null);
-  // svelte-ignore state_referenced_locally
   let currency = $state<Currency>(item?.currency ?? 'EUR');
-  // svelte-ignore state_referenced_locally
   let categoryId = $state<string | undefined>(item?.categoryId);
-  // svelte-ignore state_referenced_locally
   let note = $state(item?.note ?? '');
   let saving = false;
 

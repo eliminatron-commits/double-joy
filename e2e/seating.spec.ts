@@ -88,7 +88,8 @@ test.describe('Tischplan', () => {
     await seed(page, SMALL);
     await openSeating(page);
 
-    await expect(page.getByText('Belegt: 1 von 13 Plätzen · Ohne Tisch: 2')).toBeVisible();
+    // Gast Eins bringt eine Begleitung mit: zwei Einträge ohne Tisch sind drei Personen.
+    await expect(page.getByText('Belegt: 1 von 13 Plätzen · Personen ohne Tisch: 3')).toBeVisible();
     await expect(view(page).getByText('Gast Abgesagt')).toHaveCount(0);
 
     await guestButton(page, 'Gast Eins').tap();

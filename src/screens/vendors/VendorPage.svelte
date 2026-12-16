@@ -1,7 +1,7 @@
 <script lang="ts">
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatMoney } from '../../lib/i18n/format';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
   import { budgetIdForVendor } from '../../lib/model/ids';
   import {
     categoryOf,
@@ -28,6 +28,7 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import OfferSheet from './OfferSheet.svelte';
   import Stars from './Stars.svelte';
+  import { STATUS_TONE } from './status';
   import VendorSheet from './VendorSheet.svelte';
 
   interface Props {
@@ -37,7 +38,7 @@
   let { params }: Props = $props();
 
   const vendor = $derived(store.get('vendor', params.id));
-  const offers = $derived(offersOf(params.id, store.list('offer')));
+  const offers = $derived(offersOf(params.id, store.list('offer'), INTL_LOCALE[i18n.locale]));
   const budgetItems = $derived(store.list('budgetItem'));
   const linked = $derived(linkedBudgetItem(params.id, budgetItems));
   const payments = $derived(vendorPayments(params.id, budgetItems, store.list('payment')));
@@ -111,7 +112,7 @@
     {/snippet}
 
     <div class="card">
-      <Badge label={t(`vendors.status.${vendor.status}`)} tone={vendor.status === 'booked' ? 'ok' : 'neutral'} />
+      <Badge label={t(`vendors.status.${vendor.status}`)} tone={STATUS_TONE[vendor.status]} />
       {#if vendor.rating}<Stars rating={vendor.rating} />{/if}
     </div>
 

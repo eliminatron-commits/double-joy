@@ -19,6 +19,7 @@ import { MAX_SOURCE_AGE_DAYS, RATE_RANGE } from '../../src/lib/rates/sources';
 import { refreshRate } from '../../src/lib/rates/rates.svelte';
 import CategoriesPage from '../../src/screens/settings/CategoriesPage.svelte';
 import SettingsScreen from '../../src/screens/settings/SettingsScreen.svelte';
+import TemplateSection from '../../src/screens/settings/TemplateSection.svelte';
 
 let n = 0;
 const utcToday = () => new Date().toISOString().slice(0, 10);
@@ -356,5 +357,21 @@ describe('Einstellungen: Kategorien', () => {
     render(SettingsScreen);
     await fireEvent.click(screen.getByRole('button', { name: 'Kategorien bearbeiten' }));
     expect(nav.stacks[nav.tab].at(-1)?.name).toBe('categories');
+  });
+});
+
+describe('Einstellungen: Vorlage laden', () => {
+  it('sagt beim zweiten Laden, dass nichts Neues angelegt wurde – auch gelöschte Einträge bleiben gelöscht', async () => {
+    render(TemplateSection);
+    await fireEvent.click(screen.getByRole('button', { name: 'Vorlage laden' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Einträge angelegt\.$/));
+
+    await store.remove(store.list('task')[0]!.id);
+    await fireEvent.click(screen.getByRole('button', { name: 'Vorlage laden' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(
+        'Nichts Neues angelegt: Vorhandene und gelöschte Einträge der Vorlage bleiben, wie sie sind.',
+      ),
+    );
   });
 });

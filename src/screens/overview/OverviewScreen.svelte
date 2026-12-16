@@ -3,7 +3,7 @@
   import { categories, taskTitle, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatDue } from '../../lib/i18n/format';
-  import { t, tn } from '../../lib/i18n/index.svelte';
+  import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
   import { diffDays } from '../../lib/model/dates';
   import {
     countGuests,
@@ -29,7 +29,7 @@
   const upcoming = $derived(nextTasks(allTasks, date, 5));
   // Dieselbe Rechnung wie auf dem Budget-Bildschirm, damit die Zahlen übereinstimmen.
   const budget = $derived(
-    summarizeBudget(store.list('budgetItem'), store.list('payment'), categories(), currentRate()),
+    summarizeBudget(store.list('budgetItem'), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
   );
   const guestCounts = $derived(countGuests(store.list('guest')));
 
@@ -79,7 +79,7 @@
       {/if}
     </p>
     {#if upcoming.length > 0}
-      <List>
+      <List plain>
         {#each upcoming as task (task.id)}
           <ListRow
             title={taskTitle(task)}
@@ -169,11 +169,6 @@
     font-size: var(--fs-small);
   }
 
-  .heading {
-    font-size: var(--fs-body);
-    font-weight: 600;
-  }
-
   .head {
     display: flex;
     align-items: center;
@@ -187,6 +182,12 @@
     color: inherit;
     font: inherit;
     text-align: left;
+  }
+
+  /* Nach `.head`, damit dessen `font: inherit` die Stärke nicht zurücksetzt. */
+  .heading {
+    font-size: var(--fs-body);
+    font-weight: 600;
   }
 
   .chevron {

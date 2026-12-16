@@ -7,7 +7,7 @@ import { MAX_LENGTH, type AnyRecord, type GuestRecord } from '../../src/lib/mode
 import { MAX_RECORD_CHARS } from '../../src/lib/sync/client';
 import { generateCode } from '../../src/lib/sync/code';
 import { blindId, derivePairing, open, seal, type Pairing } from '../../src/lib/sync/crypto';
-import { MOVED_ID, pushMovedMarker, runPass, type PassContext } from '../../src/lib/sync/pass';
+import { leaveRoom, movedId, pushMovedMarker, runPass, type PassContext } from '../../src/lib/sync/pass';
 import { FakeServer } from './helpers/fake-server';
 
 const T0 = Date.UTC(2027, 0, 1);
@@ -433,11 +433,92 @@ describe('Schema und Umschlag', () => {
     await a.store.create('guest', guest('Gast Eins'));
     await settle([a, b]);
     tick();
-    await pushMovedMarker({ server, pairing, schemaVersion: 1, sids: new Map() }, trueTime);
+    await pushMovedMarker({ server, pairing, schemaVersion: 1, sids: new Map() }, 'partner', trueTime);
     const outcome = await pass(b);
     expect(outcome.state).toBe('moved');
-    expect(b.store.peek(MOVED_ID)).toBeUndefined();
+    expect(b.store.peek(movedId('partner'))).toBeUndefined();
     expect(b.store.list('guest')).toHaveLength(1);
+  });
+
+  describe('Zwei Geräte ziehen gleichzeitig um', () => {
+    const leave = (dev: Device, tag: string) =>
+      leaveRoom({ ...dev.ctx, server }, tag, trueTime);
+
+    async function pair(): Promise<[Device, Device]> {
+      const a = await device('a');
+      const b = await device('b');
+      at(a);
+      await a.store.create('guest', guest('Gast Eins'));
+      await settle([a, b]);
+      return [a, b];
+    }
+
+    it('nacheinander: das zweite sieht den Vermerk des ersten und bleibt', async () => {
+      const [a, b] = await pair();
+      expect(await leave(a, 'a')).toEqual({ state: 'left' });
+      expect(await leave(b, 'b')).toEqual({ state: 'lost' });
+    });
+
+    it('verschränkt: es zieht genau das Gerät um, dessen Vermerk zuerst gespeichert wurde', async () => {
+      // Beide holen, bevor einer schreibt; dann schreibt erst der eine, danach der andere. Welches
+      // Gerät zuerst schreibt, entscheidet der Zufall der Laufzeit – geprüft wird gegen den Server.
+      for (const first of ['a', 'b'] as const) {
+        for (const overlap of [true, false]) {
+          server = new FakeServer();
+          const [a, b] = await pair();
+          const devices = { a, b };
+          const other = first === 'a' ? 'b' : 'a';
+          // Beide haben schon geholt (und nichts gesehen), bevor einer seinen Vermerk schreibt.
+          let pulls = 0;
+          let bothPulled!: () => void;
+          const ready = new Promise<void>((resolve) => (bothPulled = resolve));
+          let firstStored!: () => void;
+          const stored = new Promise<void>((resolve) => (firstStored = resolve));
+          let pushes = 0;
+          server.gate = async (kind) => {
+            if (kind === 'pull') {
+              pulls += 1;
+              if (pulls === 2) bothPulled();
+              // Das zweite Holen des ersten Geräts liegt wahlweise vor oder nach dem Vermerk des anderen.
+              if (pulls === 3 && !overlap) await new Promise((resolve) => setTimeout(resolve, 5));
+              return;
+            }
+            pushes += 1;
+            if (pushes === 1) {
+              await ready;
+              queueMicrotask(firstStored);
+            } else {
+              await stored;
+            }
+          };
+          const [one, two] = await Promise.all([leave(devices[first], first), leave(devices[other], other)]);
+          const states = { [first]: one.state, [other]: two.state };
+          // Welcher Vermerk zuerst gespeichert wurde, sagt die Marke des Servers.
+          const seqOf = async (tag: string): Promise<number> =>
+            server.rooms.get(pairing.roomId)!.get(await blindId(pairing.keys, movedId(tag)))!.seq;
+          const earlier = (await seqOf('a')) < (await seqOf('b')) ? 'a' : 'b';
+          expect([overlap, states[earlier], states[earlier === 'a' ? 'b' : 'a']]).toEqual([overlap, 'left', 'lost']);
+        }
+      }
+    });
+
+    it('eine verlorene Antwort schiebt den eigenen Vermerk nicht nach hinten', async () => {
+      const [a, b] = await pair();
+      // Der Vermerk von a liegt schon dort, die Antwort ging verloren.
+      let pushes = 0;
+      server.fault = (kind) => (kind === 'push' && (pushes += 1) === 1 ? 'after' : 'none');
+      await expect(leave(a, 'a')).rejects.toThrow();
+      expect(await leave(b, 'b')).toEqual({ state: 'lost' });
+      // a wiederholt mit demselben Zeitstempel und gilt weiter als erstes.
+      expect(await leave(a, 'a')).toEqual({ state: 'left' });
+    });
+
+    it('meldet eine Uhr, die weit vorgeht, statt den Server als unerreichbar zu behandeln', async () => {
+      const [a] = await pair();
+      const ahead = trueTime + 3 * 24 * HOUR;
+      const result = await leaveRoom(a.ctx, 'a', ahead);
+      expect(result).toEqual({ state: 'clock', now: server.now() });
+    });
   });
 });
 

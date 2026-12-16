@@ -33,5 +33,5 @@ export async function pdfFile(): Promise<File> {
   const env: PdfEnv = { t, locale: INTL_LOCALE[i18n.locale], formatMoney, formatDay, formatRate, categoryName };
   const [regular, semibold] = await Promise.all([fontBytes(regularUrl), fontBytes(semiboldUrl)]);
   const bytes = await buildPdf(data, env, { regular, semibold });
-  return new File([bytes], `double-joy-uebersicht-${data.today}.pdf`, { type: 'application/pdf' });
+  return new File([bytes], `double-joy-${t('exports.files.overview')}-${data.today}.pdf`, { type: 'application/pdf' });
 }

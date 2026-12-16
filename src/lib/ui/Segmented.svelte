@@ -68,7 +68,7 @@
     flex: 1 1 auto;
     min-height: var(--tap);
     min-width: 0;
-    padding: 6px 8px;
+    padding: 6px 10px;
     background: none;
     border: 0;
     border-radius: 8px;

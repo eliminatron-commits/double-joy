@@ -17,6 +17,7 @@ import {
   matchesSearch,
   nextTableOrder,
   nextTasks,
+  offersOf,
   NO_GUEST_FILTER,
   overBy,
   phoneLink,
@@ -224,6 +225,23 @@ describe('Dienstleister', () => {
     const comparison = compareVendors(orphan, priced, undefined, RATE, 'de-DE', categories);
     expect(comparison.columns.map((c) => c.vendor.id)).toEqual(['Saal Frei', 'Saal Verwaist']);
     expect(compareVendors(orphan, priced, 'gibt-es-nicht', RATE, 'de-DE', categories).columns).toEqual([]);
+  });
+
+  it('sortiert Titel und Namen nach der App-Sprache, nicht nach der des Geräts', () => {
+    // Vietnamesisch ordnet A < Ă < Â und D < Đ; die deutsche Folge wirft die Buchstaben zusammen.
+    const titles = ['Đèn hoa', 'Dz Test', 'Âm thanh', 'An toàn', 'Ăn hỏi'];
+    const vi = ['An toàn', 'Ăn hỏi', 'Âm thanh', 'Dz Test', 'Đèn hoa'];
+    const items = titles.map((title) => item(title, 100, 'EUR'));
+    expect(summarizeBudget(items, [], [], RATE, 'vi-VN').groups[0]!.lines.map((line) => line.item.title)).toEqual(vi);
+    expect(summarizeBudget(items, [], [], RATE, 'de-DE').groups[0]!.lines.map((line) => line.item.title)).not.toEqual(vi);
+
+    const offers = titles.map((title) => offer(title, 'Saal Süd', 100, 'EUR', [[title, '1']]));
+    expect(offersOf('Saal Süd', offers, 'vi-VN').map((entry) => entry.title)).toEqual(vi);
+    expect(knownOfferLabels(offers, 'vi-VN')).toEqual(vi);
+
+    const guests = titles.map((name) => guest(name, { household: name }));
+    expect(knownHouseholds(guests, 'vi-VN')).toEqual(vi);
+    expect(seatingPlan(guests, [], [], 'vi-VN').unassigned.map((entry) => entry.name)).toEqual(vi);
   });
 
   it('gruppiert die Liste nach Kategorie in deren Reihenfolge, „ohne Kategorie“ zuletzt', () => {

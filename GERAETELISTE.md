@@ -67,6 +67,7 @@ bitte Gerät und Anzahl der Einträge nennen.
 - [ ] Angebotsvergleich: Zwei Angebote einer Kategorie stehen nebeneinander und lassen sich seitlich wischen.
 - [ ] Einstellungen → Export → „Gäste als CSV“, „Budget als CSV“, „Dienstleister als CSV“: Das Teilen-Menü öffnet sich; die Datei lässt sich per AirDrop oder Mail an einen Rechner schicken.
 - [ ] Die CSV-Dateien öffnen in **Excel** per Doppelklick mit richtigen Umlauten und vietnamesischen Zeichen, jede Angabe in ihrer eigenen Spalte, Beträge als Zahlen.
+- [ ] In Excel erscheinen Telefonnummern und Zalo-Nummern mit führender Null vollständig (z. B. 0912345678); ein vorangestellter Apostroph kann sichtbar sein.
 - [ ] Übersicht: Der Countdown stimmt; darunter stehen die nächsten fünf Aufgaben nach Frist.
 - [ ] Vietnamesisch: Zahlen und Beträge sind vietnamesisch formatiert (Punkt als Tausendertrenner, „₫“).
 

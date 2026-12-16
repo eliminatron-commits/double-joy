@@ -15,5 +15,9 @@ export function seatGuest(guestId: string, tableId: string | undefined): void {
   if (!store.get('guest', guestId)) return;
   if (tableId !== undefined && !store.get('table', tableId)) return;
   if (tableOfGuest(guestId, store.list('seat'), store.list('table'))?.id === tableId) return;
-  void store.create('seat', { guestId, tableId }, seatId(guestId));
+  const id = seatId(guestId);
+  // Ein vorhandener Sitzplatz wird nur im Tisch geändert, damit unbekannte Felder (neuere App-Version
+  // auf dem anderen Gerät) erhalten bleiben; `tableId: undefined` leert das Feld.
+  if (store.get('seat', id)) void store.update('seat', id, { tableId });
+  else void store.create('seat', { guestId, tableId }, id);
 }

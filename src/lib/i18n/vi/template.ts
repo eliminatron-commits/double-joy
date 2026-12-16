@@ -4,7 +4,7 @@ import type { template as de } from '../de/template';
 export const template: typeof de = {
   offer: {
     title: 'Dùng bản mẫu',
-    text: 'Khoảng 30 công việc và các hạng mục ngân sách cho đám cưới của hai bạn – mọi thứ đều có thể sửa hoặc xóa.',
+    text: 'Khoảng 30 công việc và các danh mục ngân sách cho đám cưới của hai bạn – mọi thứ đều có thể sửa hoặc xóa.',
     load: 'Dùng bản mẫu',
     skip: 'Bắt đầu mà không dùng bản mẫu',
   },

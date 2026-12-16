@@ -14,9 +14,10 @@
     display: inline-block;
     padding: 2px 8px;
     border-radius: 999px;
+    /* Neutral ist nur ein Umriss: So unterscheidet sich die getönte Marke daneben auf einen Blick. */
     border: 1px solid var(--c-line);
-    background: var(--c-surface-2);
-    color: var(--c-text);
+    background: none;
+    color: var(--c-text-muted);
     font-size: var(--fs-caption);
     font-weight: 600;
     line-height: 1.4;

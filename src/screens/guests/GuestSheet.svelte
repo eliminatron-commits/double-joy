@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
   import { knownHouseholds } from '../../lib/model/selectors';
   import { MAX_LENGTH, type Day, type GuestStatus, type Side } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
@@ -43,7 +43,7 @@
   let nameBox = $state<HTMLElement>();
 
   const canSave = $derived(name.trim() !== '');
-  const households = $derived(knownHouseholds(store.list('guest')));
+  const households = $derived(knownHouseholds(store.list('guest'), INTL_LOCALE[i18n.locale]));
   const sides = $derived(sideOptions());
   const statuses = $derived(statusOptions());
 

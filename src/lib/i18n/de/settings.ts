@@ -37,7 +37,7 @@ export const settings = {
     load: 'Vorlage laden',
     hint: 'Legt die Aufgaben und Budget-Kategorien der Vorlage an. Vorhandenes bleibt unverändert, Gelöschtes kommt nicht zurück.',
     created: { one: '{n} Eintrag angelegt.', other: '{n} Einträge angelegt.' },
-    nothing: 'Alle Einträge der Vorlage sind schon vorhanden.',
+    nothing: 'Nichts Neues angelegt: Vorhandene und gelöschte Einträge der Vorlage bleiben, wie sie sind.',
   },
   categories: {
     heading: 'Kategorien',

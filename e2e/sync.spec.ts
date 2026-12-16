@@ -289,7 +289,12 @@ test('Umzug: Nach einem neuen Code hält das andere Gerät an, bis es den neuen 
   await a.page.getByRole('button', { name: 'Fertig', exact: true }).tap();
 
   await openSettings(b.page);
-  await b.page.getByRole('button', { name: 'Jetzt abgleichen' }).tap();
+  // Der nächste Abgleich meldet den Umzug: auf Tippen – oder schon von selbst (alle 30 s), dann
+  // gibt es den Knopf nicht mehr.
+  await b.page
+    .getByRole('button', { name: 'Jetzt abgleichen' })
+    .tap({ timeout: 3000 })
+    .catch(() => undefined);
   await expect(status(b.page)).toHaveAttribute('data-sync-status', 'moved');
   await expect(b.page.getByText('neuen Code scannen')).toBeVisible();
 

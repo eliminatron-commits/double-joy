@@ -20,7 +20,16 @@ export const exports = {
       'wrong-format': 'Die Datei ist keine Sicherung von Double Joy.',
       newer: 'Die Sicherung stammt aus einer neueren Version. Bitte zuerst die App aktualisieren.',
       'invalid-record': 'Die Sicherung ist beschädigt und wurde nicht eingespielt.',
+      storage:
+        'Die Sicherung konnte nicht gespeichert werden. Der bisherige Stand ist unverändert; bitte Speicherplatz prüfen und es erneut versuchen.',
     },
+  },
+  // Namensteile der Dateien: nur a–z und Bindestrich, damit jedes Zielsystem sie unverändert annimmt.
+  files: {
+    overview: 'uebersicht',
+    budget: 'budget',
+    guests: 'gaeste',
+    vendors: 'dienstleister',
   },
   csv: {
     heading: 'Export',

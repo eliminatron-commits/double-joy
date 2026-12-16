@@ -2,7 +2,7 @@
   import { categories, categoryName } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatMoney, formatRate } from '../../lib/i18n/format';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
   import { summarizeBudget, type BudgetLine } from '../../lib/model/selectors';
   import { ATTRIBUTION } from '../../lib/rates/sources';
   import { currentRate, effectiveRate } from '../../lib/rates/rates.svelte';
@@ -18,7 +18,7 @@
   import ItemSheet from './ItemSheet.svelte';
 
   const summary = $derived(
-    summarizeBudget(store.list('budgetItem'), store.list('payment'), categories(), currentRate()),
+    summarizeBudget(store.list('budgetItem'), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
   );
   const effective = $derived(effectiveRate());
   const attribution = $derived(effective?.source ? ATTRIBUTION[effective.source] : undefined);

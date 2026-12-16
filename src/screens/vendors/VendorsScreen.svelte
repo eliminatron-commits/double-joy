@@ -12,6 +12,7 @@
   import { push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import Stars from './Stars.svelte';
+  import { STATUS_TONE } from './status';
   import VendorSheet from './VendorSheet.svelte';
 
   let adding = $state(false);
@@ -35,7 +36,7 @@
     {#each groups as group (group.category?.id ?? '')}
       <List heading={categoryName(group.category)}>
         {#snippet trailing()}
-          <Button variant="plain" onclick={() => push('vendorCompare', { categoryId: group.category?.id ?? '' })}>
+          <Button variant="plain" small onclick={() => push('vendorCompare', { categoryId: group.category?.id ?? '' })}>
             {t('vendors.compare')}
           </Button>
         {/snippet}
@@ -48,7 +49,7 @@
             {#snippet trailing()}
               <span class="meta">
                 {#if vendor.rating}<Stars rating={vendor.rating} />{/if}
-                <Badge label={t(`vendors.status.${vendor.status}`)} tone={vendor.status === 'booked' ? 'ok' : 'neutral'} />
+                <Badge label={t(`vendors.status.${vendor.status}`)} tone={STATUS_TONE[vendor.status]} />
               </span>
             {/snippet}
           </ListRow>

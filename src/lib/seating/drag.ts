@@ -76,6 +76,8 @@ export function createDrag(options: DragOptions): Drag {
   let pointerId = -1;
   let item: HTMLElement | null = null;
   let itemId = '';
+  /** Ablagefläche, auf der der Griff aufgenommen wurde. */
+  let originDropId: string | undefined;
   let chip: HTMLElement | null = null;
   let chipWidth = 0;
   let chipHeight = 0;
@@ -130,8 +132,11 @@ export function createDrag(options: DragOptions): Drag {
     y = event.clientY;
     const dropId = hitTest()?.dataset.dropId;
     const id = itemId;
+    const origin = originDropId;
     finish();
-    if (dropId !== undefined) options.onDrop(id, dropId);
+    // Zurück auf den Ursprung (oder nur angetippt) ist ein Abbruch: Hätte das andere Gerät den Gast
+    // inzwischen umgesetzt, bräche ein Schreiben dessen Änderung ohne Absicht des Nutzers.
+    if (dropId !== undefined && dropId !== origin) options.onDrop(id, dropId);
     options.onEnd?.();
   }
 
@@ -180,6 +185,7 @@ export function createDrag(options: DragOptions): Drag {
     phase = 'dragging';
     item = row;
     itemId = row.dataset.dragId ?? '';
+    originDropId = row.closest<HTMLElement>(DROP_TARGET)?.dataset.dropId;
     pointerId = event.pointerId;
     startX = x = event.clientX;
     startY = y = event.clientY;

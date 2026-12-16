@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from '../../src/App.svelte';
-import { start } from '../../src/lib/app';
+import { start, watchKeyboard } from '../../src/lib/app';
 import { store } from '../../src/lib/db/store.svelte';
 
 let n = 0;
@@ -58,5 +58,36 @@ describe('App-Gerüst', () => {
     await start();
     await store.init({ dbName: `component-app-${n}` });
     expect(store.meta.locale).toBe('vi');
+  });
+});
+
+describe('Tab-Leiste und Tastatur', () => {
+  // Der Hörer hängt am Dokument und bleibt über Tests hinweg; ein einziger genügt.
+  watchKeyboard();
+
+  it('blendet beim Fokus auf ein Texteingabefeld aus und beim Verlassen wieder ein', () => {
+    const input = document.createElement('input');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    document.body.append(input, box);
+    input.focus();
+    expect(document.body.classList.contains('keyboard-open')).toBe(true);
+    box.focus();
+    expect(document.body.classList.contains('keyboard-open')).toBe(false);
+    input.remove();
+    box.remove();
+  });
+
+  it('blendet wieder ein, wenn das fokussierte Feld entfernt wurde und kein focusout kam', async () => {
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    expect(document.body.classList.contains('keyboard-open')).toBe(true);
+
+    // WebKit meldet beim Entfernen des fokussierten Felds kein focusout; jsdom ebenso.
+    input.remove();
+    expect(document.body.classList.contains('keyboard-open')).toBe(true);
+    await fireEvent.pointerDown(document.body);
+    expect(document.body.classList.contains('keyboard-open')).toBe(false);
   });
 });

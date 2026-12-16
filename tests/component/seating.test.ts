@@ -4,6 +4,7 @@ import { store } from '../../src/lib/db/store.svelte';
 import { applyLocale } from '../../src/lib/i18n/index.svelte';
 import { seatId } from '../../src/lib/model/ids';
 import { MAX_LENGTH, type DataOf, type GuestRecord, type SeatRecord } from '../../src/lib/model/types';
+import { seatGuest } from '../../src/screens/guests/seating/seat';
 import SeatingView from '../../src/screens/guests/seating/SeatingView.svelte';
 
 let n = 0;
@@ -129,6 +130,34 @@ describe('Tischplan: Tische', () => {
     expect(screen.queryByRole('button', { name: /^Tisch 2:/ })).toBeNull();
   });
 
+  it('ändert beim Speichern nur die geänderten Felder und lässt eine Umbenennung des Partners stehen', async () => {
+    await addTable('t1', 'Tisch Eins');
+    render(SeatingView);
+
+    await fireEvent.click(table('Tisch Eins'));
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Tisch bearbeiten' }));
+    const current = store.get('table', 't1')!;
+    await store.applyRemote([{ ...current, name: 'Tisch Mẫu', updatedAt: current.updatedAt + 10 }]);
+    await fireEvent.click(
+      within(within(sheet()).getByRole('group', { name: 'Plätze' })).getByRole('button', { name: 'Weniger' }),
+    );
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.get('table', 't1')).toMatchObject({ name: 'Tisch Mẫu', seats: 9 });
+  });
+
+  it('schreibt beim Speichern ohne Änderung nichts', async () => {
+    await addTable('t1', 'Tisch Eins');
+    const before = store.get('table', 't1')!;
+    render(SeatingView);
+
+    await fireEvent.click(table('Tisch Eins'));
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Tisch bearbeiten' }));
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.get('table', 't1')).toEqual(before);
+  });
+
   it('schlägt nach dem Löschen eines Tisches keinen Namen vor, der schon vergeben ist', async () => {
     await addTable('t1', 'Tisch 1', 10, 1);
     await addTable('t2', 'Tisch 2', 10, 2);
@@ -160,7 +189,7 @@ describe('Tischplan: Belegung', () => {
     // Nicht nur Farbe: ein sichtbarer Text im Kreis.
     expect(within(table('Tisch Eins')).getByText('+1 zu viel')).toBeTruthy();
     expect(within(table('Tisch Zwei')).queryByText(/zu viel/)).toBeNull();
-    expect(screen.getByText('Belegt: 5 von 14 Plätzen · Ohne Tisch: 1')).toBeTruthy();
+    expect(screen.getByText('Belegt: 5 von 14 Plätzen · Personen ohne Tisch: 1')).toBeTruthy();
 
     const unassigned = dropArea('none');
     expect(within(unassigned).getByText('Ohne Tisch (1)')).toBeTruthy();
@@ -195,6 +224,16 @@ describe('Tischplan: Belegung', () => {
     expect(store.peek(seatId(a.id))).toEqual(before);
   });
 
+  it('zählt bei „Personen ohne Tisch“ die Begleitung mit, die Überschrift der Liste zählt Einträge', async () => {
+    await addTable('t1', 'Tisch Eins', 10);
+    await addGuest({ name: 'Gast Eins', companions: 2 });
+    await addGuest({ name: 'Gast Zwei', companions: 0 });
+    render(SeatingView);
+
+    expect(screen.getByText('Belegt: 0 von 10 Plätzen · Personen ohne Tisch: 4')).toBeTruthy();
+    expect(within(dropArea('none')).getByText('Ohne Tisch (2)')).toBeTruthy();
+  });
+
   it('zeigt die Texte auf Vietnamesisch', async () => {
     await addTable('t1', 'Bàn Một', 2);
     const a = await addGuest({ name: 'Mẫu Ắng', companions: 2 });
@@ -203,7 +242,7 @@ describe('Tischplan: Belegung', () => {
     applyLocale('vi');
     render(SeatingView);
     expect(screen.getByText('Chưa có bàn (1)')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Bàn Một: Đã xếp 3/2 chỗ · Quá 1 chỗ' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bàn Một: Đã xếp 3 trên 2 chỗ · Quá 1 chỗ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thêm bàn' })).toBeTruthy();
   });
 });
@@ -325,6 +364,24 @@ describe('Tischplan: Zuweisen per Tippen', () => {
   });
 });
 
+describe('Tischplan: Sitzplatz ändern', () => {
+  it('ändert einen vorhandenen Sitzplatz und lässt unbekannte Felder stehen, auch bei „ohne Tisch“', async () => {
+    await addTable('t1', 'Tisch Eins');
+    await addTable('t2', 'Tisch Zwei', 10, 2);
+    const a = await addGuest({ name: 'Gast Eins' });
+    await store.create('seat', { guestId: a.id, tableId: 't1', fromNewerApp: 'bleibt' } as DataOf<'seat'>, seatId(a.id));
+
+    seatGuest(a.id, 't2');
+    await waitFor(() => expect(store.get('seat', seatId(a.id))?.tableId).toBe('t2'));
+    expect(store.get('seat', seatId(a.id))).toMatchObject({ fromNewerApp: 'bleibt' });
+
+    seatGuest(a.id, undefined);
+    await waitFor(() => expect(store.get('seat', seatId(a.id))?.tableId).toBeUndefined());
+    expect(store.get('seat', seatId(a.id))).toMatchObject({ guestId: a.id, fromNewerApp: 'bleibt' });
+    expect(seats()).toHaveLength(1);
+  });
+});
+
 describe('Tischplan: Ziehen', () => {
   function pointer(type: string, target: Element, x = 10, y = 10): void {
     target.dispatchEvent(
@@ -407,6 +464,33 @@ describe('Tischplan: Ziehen', () => {
     // Das Loslassen löst kein Tippen aus: Die Zeile wird nicht gewählt.
     await fireEvent.click(guestButton('Gast Eins'));
     expect(guestButton('Gast Eins').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('behandelt das Ablegen auf dem Ursprung als Abbruch, auch wenn der Partner den Gast währenddessen umgesetzt hat', async () => {
+    await addTable('t1', 'Tisch Eins');
+    await addTable('t2', 'Tisch Zwei', 10, 2);
+    const a = await addGuest({ name: 'Gast Eins' });
+    await seat(a.id, 't1');
+    const { container } = render(SeatingView);
+    const root = container.querySelector('[data-drag-state]')!;
+    const origin = dropArea('t1');
+    pointAt(() => origin);
+
+    // Nur angetippt: Der Griff wird auf dem Ursprung losgelassen.
+    const before = store.get('seat', seatId(a.id));
+    pointer('pointerdown', handleOf('Gast Eins'));
+    pointer('pointerup', handleOf('Gast Eins'));
+    await waitFor(() => expect(root.getAttribute('data-drag-state')).toBe('idle'));
+    expect(store.get('seat', seatId(a.id))).toEqual(before);
+
+    // Der Partner setzt den Gast während des Ziehens an Tisch Zwei; das Zurücklegen schreibt nichts.
+    pointer('pointerdown', handleOf('Gast Eins'));
+    await waitFor(() => expect(root.getAttribute('data-drag-state')).toBe('dragging'));
+    const current = store.get('seat', seatId(a.id))!;
+    await store.applyRemote([{ ...current, tableId: 't2', updatedAt: current.updatedAt + 10 }]);
+    pointer('pointerup', handleOf('Gast Eins'));
+    await waitFor(() => expect(root.getAttribute('data-drag-state')).toBe('idle'));
+    expect(store.get('seat', seatId(a.id))).toMatchObject({ tableId: 't2', updatedAt: current.updatedAt + 10 });
   });
 
   it('legt nichts ab, wenn der Tisch während des Ziehens auf dem anderen Gerät gelöscht wurde', async () => {

@@ -29,7 +29,7 @@ Der Code ist der Schlüssel zu allen Daten: nur der Person zeigen, mit der gepla
 
 ### Aktualisieren
 
-Die App sucht bei jeder Rückkehr nach einer neuen Version. Liegt eine vor, erscheint oben **Neue Version – Aktualisieren**; ein Tipp genügt. In den Einstellungen steht unten, welche Version läuft, daneben der Knopf **Nach Updates suchen**.
+Die App sucht bei jeder Rückkehr nach einer neuen Version. Liegt eine vor, erscheint unten, direkt über der Tab-Leiste, **Neue Version – Aktualisieren**; ein Tipp genügt. In den Einstellungen steht unten, welche Version läuft, daneben der Knopf **Nach Updates suchen**.
 
 ### Sichern und umziehen
 
@@ -59,7 +59,7 @@ Die App sucht bei jeder Rückkehr nach einer neuen Version. Liegt eine vor, ersc
 3. Chọn **Thêm vào MH chính** (Màn hình chính), giữ bật “Mở dưới dạng ứng dụng web” rồi chạm **Thêm**.
 4. Mở ứng dụng từ Màn hình chính. Ứng dụng chạy toàn màn hình và sau đó dùng được cả khi không có mạng.
 
-Lưu ý: dữ liệu gắn với ứng dụng trên Màn hình chính. Xóa biểu tượng là xóa luôn dữ liệu trên máy đó. Trước khi xóa, hãy xuất bản sao lưu hoặc ghép đôi hai máy.
+Lưu ý: dữ liệu gắn với ứng dụng trên Màn hình chính. Xóa biểu tượng là xóa luôn dữ liệu trên máy đó. Trước khi xóa, hãy xuất tệp sao lưu hoặc ghép đôi hai máy.
 
 ### Ghép đôi hai iPhone
 
@@ -73,11 +73,11 @@ Mã là chìa khóa của toàn bộ dữ liệu: chỉ đưa cho người cùng
 
 ### Cập nhật
 
-Mỗi lần quay lại, ứng dụng tự kiểm tra phiên bản mới. Khi có, phía trên hiện **Có phiên bản mới – Cập nhật**; chỉ cần chạm một lần. Cuối trang Cài đặt có dòng phiên bản đang chạy và nút **Kiểm tra cập nhật**.
+Mỗi lần quay lại, ứng dụng tự kiểm tra phiên bản mới. Khi có, phía dưới, ngay trên thanh tab, hiện **Có phiên bản mới – Cập nhật**; chỉ cần chạm một lần. Cuối trang Cài đặt có dòng phiên bản đang chạy và nút **Kiểm tra cập nhật**.
 
 ### Sao lưu và chuyển máy
 
-- *Cài đặt* → *Sao lưu* → **Xuất bản sao lưu**: lưu một tệp chứa toàn bộ dữ liệu qua trình đơn Chia sẻ (ví dụ vào “Tệp”).
+- *Cài đặt* → *Sao lưu* → **Xuất tệp sao lưu**: lưu một tệp chứa toàn bộ dữ liệu qua trình đơn Chia sẻ (ví dụ vào “Tệp”).
 - **Khôi phục từ bản sao lưu**: đưa dữ liệu trở về đúng như trong tệp.
 - iPhone mới: cài ứng dụng rồi ghép đôi với máy kia. Dữ liệu sẽ tự về; không cần khôi phục từ bản sao lưu.
 

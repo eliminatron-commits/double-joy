@@ -17,19 +17,26 @@
     field.value = '';
     if (!file) return;
     message = undefined;
+    let records: ReturnType<typeof parseBackup>;
     try {
-      const records = parseBackup(await file.text(), store.schemaVersion);
-      const paired = store.meta.pairing !== undefined;
-      const question = t(paired ? 'exports.backup.confirmReplacePaired' : 'exports.backup.confirmReplace', {
-        count: records.filter((record) => !record.deleted).length,
-      });
-      if (!window.confirm(question)) return;
-      // Gekoppelt gewinnt die Sicherung überall; nicht gekoppelt behalten die Datensätze ihre Zeitstempel.
-      await store.restore(records, paired ? 'restamp' : 'keepStamps');
-      message = { text: t('exports.backup.done'), ok: true };
+      records = parseBackup(await file.text(), store.schemaVersion);
     } catch (error) {
       const problem = error instanceof BackupError ? error.problem : 'invalid-record';
       message = { text: t(`exports.backup.problems.${problem}`), ok: false };
+      return;
+    }
+    const paired = store.meta.pairing !== undefined;
+    const question = t(paired ? 'exports.backup.confirmReplacePaired' : 'exports.backup.confirmReplace', {
+      count: records.filter((record) => !record.deleted).length,
+    });
+    if (!window.confirm(question)) return;
+    try {
+      // Gekoppelt gewinnt die Sicherung überall; nicht gekoppelt behalten die Datensätze ihre Zeitstempel.
+      await store.restore(records, paired ? 'restamp' : 'keepStamps');
+      message = { text: t('exports.backup.done'), ok: true };
+    } catch {
+      // Die Sicherung war gültig; der Speicher hat beim Schreiben den Stand davor wiederhergestellt.
+      message = { text: t('exports.backup.problems.storage'), ok: false };
     }
   }
 </script>

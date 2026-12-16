@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { store } from '../../../lib/db/store.svelte';
   import { t } from '../../../lib/i18n/index.svelte';
+  import { changedFields } from '../../../lib/model/changes';
   import { nextTableOrder } from '../../../lib/model/selectors';
   import { DEFAULT_TABLE_SEATS, MAX_LENGTH } from '../../../lib/model/types';
   import Button from '../../../lib/ui/Button.svelte';
@@ -18,6 +19,7 @@
 
   let { tableId, onclose }: Props = $props();
 
+  // Stand beim Öffnen: Gespeichert werden nur die Felder, die hier geändert wurden.
   const table = untrack(() => store.get('table', tableId));
 
   // Ein neuer Tisch bekommt einen Vorschlag, den man nur bestätigen muss – nie den Namen eines
@@ -37,7 +39,7 @@
 
   async function save(): Promise<void> {
     if (!canSave) return;
-    if (table) await store.update('table', table.id, { name: name.trim(), seats });
+    if (table) await store.update('table', table.id, changedFields(table, { name: name.trim(), seats }));
     else await store.create('table', { name: name.trim(), seats, order: nextTableOrder(store.list('table')) });
     onclose();
   }

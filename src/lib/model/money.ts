@@ -62,7 +62,7 @@ export function totalInBoth(native: DualAmount, rate: number): DualAmount {
  * Liest eine Betragseingabe in kleinster Einheit. Akzeptiert deutsche und vietnamesische
  * Schreibweise (Punkt als Tausendertrenner, Komma als Dezimaltrenner) sowie den Punkt als
  * Dezimaltrenner, wenn ihm ein bis zwei Ziffern folgen. Gibt null zurück, wenn die Eingabe
- * keine Zahl ist oder negativ wäre.
+ * keine Zahl ist, negativ wäre oder keine sichere ganze Zahl ergibt.
  */
 export function parseAmount(input: string, currency: Currency): number | null {
   const text = input.replace(/[\s   ₫€đĐ]/g, '');
@@ -75,7 +75,9 @@ export function parseAmount(input: string, currency: Currency): number | null {
 
   const major = Number(`${intPart || '0'}.${fracPart || '0'}`);
   if (!Number.isFinite(major)) return null;
-  return toMinor(major, currency);
+  // Jenseits der sicheren ganzen Zahlen würde der Betrag ungenau gespeichert und vom Partner abgelehnt.
+  const minor = toMinor(major, currency);
+  return Number.isSafeInteger(minor) ? minor : null;
 }
 
 /** Position des Dezimaltrenners oder -1, wenn alle Trennzeichen Tausendertrenner sind. */

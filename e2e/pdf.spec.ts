@@ -41,11 +41,11 @@ async function openExport(page: Page, records: SeedRecord[] = RECORDS): Promise<
 }
 
 /** Lädt das PDF über den Rückfall herunter und liefert seine Bytes. */
-async function downloadPdf(page: Page, label: string): Promise<Buffer> {
+async function downloadPdf(page: Page, label: string, name = FILE_NAME): Promise<Buffer> {
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: label }).tap();
   const file = await download;
-  expect(file.suggestedFilename()).toBe(FILE_NAME);
+  expect(file.suggestedFilename()).toBe(name);
   return readFileSync((await file.path())!);
 }
 
@@ -110,7 +110,8 @@ for (const locale of ['de', 'vi'] as const) {
     await page.locator('.band .icon-button').tap();
     const label = locale === 'de' ? 'Übersicht als PDF' : 'Tổng quan (PDF)';
     await page.getByRole('button', { name: label }).scrollIntoViewIfNeeded();
-    await downloadPdf(page, label);
+    // Der Dateiname folgt der Sprache der App.
+    await downloadPdf(page, label, locale === 'de' ? FILE_NAME : `double-joy-tong-quan-${TODAY}.pdf`);
     await expect(page.getByText(locale === 'de' ? 'Die Datei wurde heruntergeladen.' : 'Đã tải tệp xuống.')).toBeVisible();
     await simulateSafeArea(page, 'portrait');
     await expectScreenOk(page);

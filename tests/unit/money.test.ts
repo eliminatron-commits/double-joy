@@ -83,6 +83,13 @@ describe('Betragseingabe', () => {
     expect(parseAmount(input, 'EUR')).toBeNull();
   });
 
+  it('lehnt Beträge ab, die keine sichere ganze Zahl ergeben', () => {
+    expect(parseAmount('99.999.999.999.999.999', 'VND')).toBeNull();
+    expect(parseAmount('99.999.999.999.999,99', 'EUR')).toBeNull();
+    // Die Grenze selbst gilt noch.
+    expect(parseAmount(String(Number.MAX_SAFE_INTEGER), 'VND')).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
   it('liest einen Kurs', () => {
     expect(parseRate('27.000')).toBe(27_000);
     expect(parseRate('27969,7')).toBe(27_969.7);

@@ -60,6 +60,11 @@ function guardFormula(text: string): string {
   return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 }
 
+/** Reine Ziffernfolge einer Telefonspalte: Das Hochkomma hält Excel davon ab, die führende Null zu verlieren. */
+function keepAsText(text: string): string {
+  return /^\d+$/.test(text) ? `'${text}` : text;
+}
+
 function quote(field: string): string {
   return /[;"\r\n]/.test(field) ? `"${field.replaceAll('"', '""')}"` : field;
 }
@@ -82,7 +87,7 @@ export function encodeCsv(rows: readonly Row[]): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-/** `kind` ist budget, guests oder vendors. */
+/** `kind` ist der Namensteil aus `exports.files.*`, also in der Sprache der App. */
 export function csvFile(kind: string, rows: readonly Row[], day: string = clock.today): File {
   return new File([encodeCsv(rows)], `double-joy-${kind}-${day}.csv`, { type: 'text/csv' });
 }
@@ -114,7 +119,7 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
   const items = live(data.items);
   const vendors = live(data.vendors);
   // Zahlungen ohne bestehenden Posten zählt summarizeBudget nicht.
-  const summary = summarizeBudget(items, live(data.payments), live(data.categories), undefined);
+  const summary = summarizeBudget(items, live(data.payments), live(data.categories), undefined, env.locale);
   const lines = summary.groups.flatMap((group) => group.lines.map((line) => ({ group, line })));
 
   const rows: Row[] = [
@@ -226,14 +231,14 @@ export function vendorsCsv(data: VendorsCsvData, env: CsvEnv): Row[] {
       vendor.name,
       env.t(`vendors.status.${vendor.status}` as const),
       vendor.rating === undefined ? '' : { number: vendor.rating },
-      vendor.phone,
-      vendor.zalo,
+      keepAsText(vendor.phone),
+      keepAsText(vendor.zalo),
       vendor.email,
       vendor.address,
       // Nur der eigene Kartenlink; die aus der Adresse gebaute Suche wäre eine Adresse, die niemand eingegeben hat.
       vendor.mapUrl?.trim() ?? '',
       vendor.notes,
-      { number: offersOf(vendor.id, offers).length },
+      { number: offersOf(vendor.id, offers, env.locale).length },
       linkedBudgetItem(vendor.id, items)?.title ?? '',
     ]);
   }
@@ -241,7 +246,7 @@ export function vendorsCsv(data: VendorsCsvData, env: CsvEnv): Row[] {
   rows.push([]);
   rows.push(header(env, ['vendor', 'offerTitle', 'price', 'currency', 'values']));
   for (const vendor of vendors) {
-    for (const offer of offersOf(vendor.id, offers)) {
+    for (const offer of offersOf(vendor.id, offers, env.locale)) {
       rows.push([
         vendor.name,
         offer.title,

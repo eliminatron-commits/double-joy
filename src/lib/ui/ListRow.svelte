@@ -71,7 +71,7 @@
     display: flex;
     align-items: center;
     gap: var(--gap-small);
-    padding: 10px 14px;
+    padding: 10px var(--row-inset, 14px);
     background: none;
     border: 0;
     text-align: left;
@@ -100,6 +100,8 @@
     font-size: var(--fs-caption);
     color: var(--c-text-muted);
     overflow-wrap: anywhere;
+    /* Bricht der Untertitel um, dann in etwa gleich lange Zeilen statt eines einzelnen Restworts. */
+    text-wrap: balance;
   }
 
   .flag {

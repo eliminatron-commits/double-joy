@@ -9,10 +9,10 @@ export const exports: typeof de = {
   failed: 'Không tạo được tệp.',
   backup: {
     heading: 'Sao lưu',
-    export: 'Xuất bản sao lưu',
+    export: 'Xuất tệp sao lưu',
     import: 'Khôi phục từ bản sao lưu',
     last: 'Lần sao lưu gần nhất: {date}',
-    never: 'Chưa xuất bản sao lưu nào.',
+    never: 'Chưa xuất tệp sao lưu nào.',
     confirmReplace: 'Dữ liệu hiện tại sẽ được thay bằng bản sao lưu ({count} mục). Tiếp tục?',
     confirmReplacePaired:
       'Dữ liệu hiện tại sẽ được thay bằng bản sao lưu ({count} mục) – sau khi đồng bộ, thiết bị kia cũng thay đổi theo. Tiếp tục?',
@@ -22,7 +22,15 @@ export const exports: typeof de = {
       'wrong-format': 'Tệp này không phải bản sao lưu của Double Joy.',
       newer: 'Bản sao lưu thuộc phiên bản mới hơn. Vui lòng cập nhật ứng dụng trước.',
       'invalid-record': 'Bản sao lưu bị hỏng nên chưa được khôi phục.',
+      storage:
+        'Không lưu được bản sao lưu. Dữ liệu hiện tại vẫn giữ nguyên; vui lòng kiểm tra dung lượng trống rồi thử lại.',
     },
+  },
+  files: {
+    overview: 'tong-quan',
+    budget: 'ngan-sach',
+    guests: 'khach-moi',
+    vendors: 'nha-cung-cap',
   },
   csv: {
     heading: 'Xuất dữ liệu',
@@ -89,7 +97,7 @@ export const exports: typeof de = {
     rateMissing: 'Chưa có tỷ giá: tổng theo từng loại tiền, không quy đổi',
     noItems: 'Chưa có khoản mục ngân sách.',
     guests: 'Danh sách khách mời',
-    counters: 'Số người – sẽ đến: {confirmed} · chưa trả lời: {open} · không đến: {declined} · số lượt mời: {guests}',
+    counters: 'Số người – sẽ đến: {confirmed} · chưa trả lời: {open} · không đến: {declined} · số mục: {guests}',
     noGuests: 'Chưa có khách mời.',
     yes: 'có',
     no: 'không',

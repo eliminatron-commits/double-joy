@@ -12,13 +12,22 @@ import {
   MAX_RECORD_CHARS,
   UnreachableError,
   type OutgoingChange,
+  type PushResult,
   type SyncServer,
 } from './client';
 import { blindId, open, seal, UnknownEnvelopeError, type Pairing } from './crypto';
 
-/** Kennung des Vermerks, den ein Gerät beim Umzug in einen neuen Raum im alten hinterlässt. */
+/**
+ * Kennung des Vermerks, den ein Gerät beim Umzug in einen neuen Raum im alten hinterlässt. Jeder
+ * Umzug hat seinen eigenen Vermerk (Kennung mit einem Kürzel des Umzugs): Ziehen beide Geräte
+ * gleichzeitig um, überschreibt keiner den Vermerk des anderen.
+ */
 export const MOVED_ID = 'sync:moved';
 const MOVED_TYPE = 'moved';
+
+export function movedId(tag: string): string {
+  return `${MOVED_ID}:${tag}`;
+}
 
 export interface PassContext {
   store: Store;
@@ -28,6 +37,8 @@ export interface PassContext {
   migrations?: MigrationSteps;
   /** Blinde Kennungen sind je Raum fest; der Zwischenspeicher spart die erneute Berechnung. */
   sids: Map<string, string>;
+  /** Kennung des eigenen Umzugs-Vermerks: Er zählt nicht als Umzug des anderen Geräts. */
+  ownMarker?: string;
 }
 
 export interface PassOptions {
@@ -48,6 +59,12 @@ export interface PassOutcome {
   tooLarge: Set<string>;
   pushed: number;
   pulled: number;
+  /** Gesehene Umzugs-Vermerke mit der Marke des Servers. */
+  markers: { id: string; seq: number }[];
+}
+
+function emptyOutcome(): PassOutcome {
+  return { state: 'ok', clockRejected: false, tooLarge: new Set(), pushed: 0, pulled: 0, markers: [] };
 }
 
 /** Obergrenzen je Durchgang; was übrig bleibt, nimmt der nächste Durchgang. */
@@ -166,7 +183,9 @@ async function pull(ctx: PassContext, outcome: PassOutcome): Promise<boolean> {
         return false;
       }
       if ((payload.r as { type: string }).type === MOVED_TYPE) {
-        moved = true;
+        const id = (payload.r as { id: string }).id;
+        outcome.markers.push({ id, seq: change.seq });
+        if (id !== ctx.ownMarker) moved = true;
         continue;
       }
       const record = migrateRecord(
@@ -202,7 +221,7 @@ async function restoreUnreadable(ctx: PassContext, sids: readonly string[]): Pro
 }
 
 export async function runPass(ctx: PassContext, options: PassOptions = {}): Promise<PassOutcome> {
-  const outcome: PassOutcome = { state: 'ok', clockRejected: false, tooLarge: new Set(), pushed: 0, pulled: 0 };
+  const outcome = emptyOutcome();
   if (options.pullFirst) {
     await pull(ctx, outcome);
     if (outcome.state !== 'ok') return outcome;
@@ -219,15 +238,57 @@ export async function runPass(ctx: PassContext, options: PassOptions = {}): Prom
   return outcome;
 }
 
-/**
- * Schreibt den Umzugs-Vermerk in den (alten) Raum. Liegt dort schon einer (die Antwort eines
- * früheren Versuchs ging verloren), gilt das ebenfalls als geschafft.
- */
-export async function pushMovedMarker(ctx: Omit<PassContext, 'store'>, now: number): Promise<void> {
-  const id = await blindId(ctx.pairing.keys, MOVED_ID);
-  const record = { id: MOVED_ID, type: MOVED_TYPE, updatedAt: now, deleted: false } as unknown as AnyRecord;
+/** Schreibt den Vermerk eines Umzugs in den Raum und liefert die Antwort des Servers dazu. */
+export async function pushMovedMarker(
+  ctx: Omit<PassContext, 'store'>,
+  tag: string,
+  at: number,
+): Promise<{ result: PushResult; now: number }> {
+  const own = movedId(tag);
+  const id = await blindId(ctx.pairing.keys, own);
+  const record = { id: own, type: MOVED_TYPE, updatedAt: at, deleted: false } as unknown as AnyRecord;
   const data = await seal(ctx.pairing, id, { v: ctx.schemaVersion, r: record });
-  const response = await ctx.server.push(ctx.pairing.roomId, [{ id, updatedAt: now, data }]);
-  const status = response.results[0]?.status;
-  if (status !== 'stored' && status !== 'stale') throw new UnreachableError('Vermerk nicht gespeichert');
+  const response = await ctx.server.push(ctx.pairing.roomId, [{ id, updatedAt: at, data }]);
+  const result = response.results[0];
+  if (!result) throw new UnreachableError('Antwort passt nicht zur Anfrage');
+  return { result, now: response.now };
+}
+
+export type LeaveOutcome =
+  | { state: 'left' }
+  /** Das andere Gerät ist zuerst umgezogen: Dieses bleibt und braucht dessen neuen Code. */
+  | { state: 'lost' }
+  | { state: 'needsUpdate' }
+  /** Der Server hat den Zeitstempel als zu weit in der Zukunft abgelehnt; `now` ist seine Zeit. */
+  | { state: 'clock'; now: number };
+
+/**
+ * Verlässt den Raum für einen Umzug: holen, den eigenen Vermerk schreiben, noch einmal holen.
+ * Gesendet wird sonst nichts mehr – der Code dieses Raums gilt als bekannt geworden.
+ *
+ * Ziehen beide Geräte zugleich um, gewinnt der Vermerk mit der kleineren Marke des Servers. Diese
+ * Reihenfolge sehen beide gleich: Wer später schreibt, findet beim zweiten Holen den früheren
+ * Vermerk und bleibt. Der eigene Vermerk behält über Wiederholungen seinen Zeitstempel (`at`),
+ * damit eine verlorene Antwort seine Marke nicht nach hinten schiebt.
+ */
+export async function leaveRoom(ctx: PassContext, tag: string, at: number): Promise<LeaveOutcome> {
+  const own = movedId(tag);
+  const leaving: PassContext = { ...ctx, ownMarker: own };
+  const outcome = emptyOutcome();
+  // `pull` ändert den Zustand; gelesen wird er deshalb jedes Mal frisch.
+  const state = (): PassOutcome['state'] => outcome.state;
+  await pull(leaving, outcome);
+  if (state() === 'needsUpdate') return { state: 'needsUpdate' };
+
+  const { result, now } = await pushMovedMarker(ctx, tag, at);
+  if (result.status === 'rejected') {
+    if (result.reason === 'future') return { state: 'clock', now };
+    throw new UnreachableError('Vermerk nicht gespeichert');
+  }
+  // Was zwischen dem ersten Holen und dem eigenen Vermerk ankam. Nach einem fremden Vermerk ist
+  // schon alles Nötige bekannt.
+  if (state() === 'ok') await pull(leaving, outcome);
+  if (state() === 'needsUpdate') return { state: 'needsUpdate' };
+  const lost = outcome.markers.some((marker) => marker.id !== own && marker.seq < result.seq);
+  return { state: lost ? 'lost' : 'left' };
 }

@@ -13,7 +13,7 @@ export const sync: typeof de = {
   },
   detail: {
     pending: { one: '{n} thay đổi đang chờ đồng bộ.', other: '{n} thay đổi đang chờ đồng bộ.' },
-    running: 'Đang đồng bộ …',
+    running: 'Đang đồng bộ…',
     offline: 'Không kết nối được máy chủ. Các thay đổi vẫn được lưu trên máy này và sẽ được gửi sau.',
     lastSync: 'Đồng bộ lần cuối: {date}',
     needsUpdate: 'Máy kia đang dùng phiên bản mới hơn. Hãy cập nhật ứng dụng này.',
@@ -44,7 +44,7 @@ export const sync: typeof de = {
     yourName: 'Tên của bạn',
     nameHint: 'Hiển thị ở mục “Người phụ trách” và “Người trả”.',
     action: 'Tạo',
-    preparing: 'Đang chuẩn bị mã …',
+    preparing: 'Đang chuẩn bị mã…',
     waiting: 'Mã sẽ hiện ra ngay khi lần gửi đầu tiên thành công.',
     retry: 'Thử lại',
   },
@@ -66,7 +66,7 @@ export const sync: typeof de = {
     cameraFailed: 'Không dùng được camera. Hãy gõ hoặc dán mã.',
     notACode: 'Mã QR này không chứa mã ghép đôi.',
     action: 'Ghép đôi',
-    working: 'Đang kết nối …',
+    working: 'Đang kết nối…',
     mergeHint: 'Dữ liệu của hai máy sẽ được gộp lại. Với mỗi mục, thay đổi sau cùng sẽ được giữ.',
     remaining: { one: 'Còn {n} ký tự', other: 'Còn {n} ký tự' },
     problems: {
@@ -81,5 +81,7 @@ export const sync: typeof de = {
     yourName: 'Tên của bạn',
     finish: 'Xong',
     success: 'Đã ghép đôi. Hai máy hiện hiển thị cùng một dữ liệu.',
+    successPending:
+      'Đã ghép đôi. Lần đồng bộ đầu tiên chưa xong; ứng dụng sẽ tự đồng bộ khi kết nối được máy chủ.',
   },
 };

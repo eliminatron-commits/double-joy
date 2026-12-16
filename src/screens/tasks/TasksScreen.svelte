@@ -128,9 +128,7 @@
   }
 
   .checked .ring {
-    /* Erledigtes tritt zurück: gedämpfter Haken statt der kräftigsten Fläche des Bildschirms. */
-    background: var(--c-surface-2);
-    border-color: var(--c-line);
-    color: var(--c-text-muted);
+    /* Derselbe Ring, gefüllt: klar erledigt, aber gedämpft statt im kräftigen Rot. */
+    background: var(--c-text-muted);
   }
 </style>

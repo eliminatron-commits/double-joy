@@ -5,13 +5,15 @@
   interface Props extends HTMLButtonAttributes {
     variant?: 'primary' | 'secondary' | 'danger' | 'plain';
     block?: boolean;
+    /** Kleinere Schrift für Nebenaktionen, z. B. neben einer Gruppenüberschrift. */
+    small?: boolean;
     children: Snippet;
   }
 
-  let { variant = 'secondary', block = false, children, type = 'button', ...rest }: Props = $props();
+  let { variant = 'secondary', block = false, small = false, children, type = 'button', ...rest }: Props = $props();
 </script>
 
-<button class="button {variant}" class:block {type} {...rest}>
+<button class="button {variant}" class:block class:small {type} {...rest}>
   {@render children()}
 </button>
 
@@ -33,6 +35,10 @@
   .block {
     display: flex;
     width: 100%;
+  }
+
+  .small {
+    font-size: var(--fs-small);
   }
 
   .primary {

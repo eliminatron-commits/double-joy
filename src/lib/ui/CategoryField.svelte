@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { categoryOptions, createCategory } from '../data.svelte';
   import { t } from '../i18n/index.svelte';
   import { newId } from '../model/ids';
@@ -17,6 +18,8 @@
   const NEW = '\u0000new';
   let adding = $state(false);
   let name = $state('');
+
+  let select = $state<HTMLSelectElement>();
 
   const options = $derived(categoryOptions());
 
@@ -44,6 +47,14 @@
     void createCategory(entered, created);
   }
 
+  // Das Eingabefeld verschwindet mit dem Fokus; ohne neues Ziel fiele er auf <body>.
+  async function addByEnter(): Promise<void> {
+    if (name.trim() === '') return;
+    add();
+    await tick();
+    select?.focus();
+  }
+
   function cancel(): void {
     cancelling = false;
     name = '';
@@ -65,7 +76,7 @@
         enterkeyhint="done"
         autofocus
         onkeydown={(event) => {
-          if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) add();
+          if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) void addByEnter();
         }}
         onblur={() => {
           // Wer einen Namen tippt und gleich das Formular speichert, meint die neue Kategorie.
@@ -76,7 +87,7 @@
       <Button variant="plain" onpointerdown={() => (cancelling = true)} onclick={cancel}>{t('common.cancel')}</Button>
     </div>
   {:else}
-    <select class="control" {id} value={value ?? ''} {onchange}>
+    <select class="control" bind:this={select} {id} value={value ?? ''} {onchange}>
       {#each options as option (option.value)}
         <option value={option.value}>{option.label}</option>
       {/each}

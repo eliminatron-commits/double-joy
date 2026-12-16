@@ -37,9 +37,9 @@ export const settings: typeof de = {
   template: {
     heading: 'Bản mẫu',
     load: 'Dùng bản mẫu',
-    hint: 'Tạo các công việc và hạng mục ngân sách của mẫu. Những gì đã có được giữ nguyên, những gì đã xóa sẽ không quay lại.',
+    hint: 'Tạo các công việc và danh mục ngân sách của mẫu. Những gì đã có được giữ nguyên, những gì đã xóa sẽ không quay lại.',
     created: { one: 'Đã tạo {n} mục.', other: 'Đã tạo {n} mục.' },
-    nothing: 'Tất cả các mục của mẫu đã có sẵn.',
+    nothing: 'Không có mục mới: các mục đã có hoặc đã xóa của bản mẫu được giữ nguyên.',
   },
   categories: {
     heading: 'Danh mục',
