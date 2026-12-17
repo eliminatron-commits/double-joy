@@ -15,7 +15,7 @@ Vorab bitte nennen: iPhone-Modell, iOS-Version und ob der Anzeigezoom („Größ
 echte Daten eingegeben werden. Bis dahin nur Probedaten eingeben.
 
 - [ ] In Safari erscheint die Anleitung zum Installieren, nicht die App selbst.
-- [ ] Nach „Zum Home-Bildschirm“ zeigt der Home-Bildschirm das rote Icon mit dem Doppelglück-Zeichen und den Namen „Double Joy“.
+- [ ] Nach „Zum Home-Bildschirm“ zeigt der Home-Bildschirm das rote Icon mit den zwei goldenen Herzen und den Namen „Double Joy“.
 - [ ] Beim Öffnen erscheint das Startbild (kein weißer Bildschirm), danach die Übersicht.
 - [ ] Die App läuft im Vollbild ohne Adressleiste.
 - [ ] Uhr, Akku und Empfang stehen in Weiß auf dem roten Band und sind gut lesbar – auf jedem Tab, in den Einstellungen und in einem geöffneten Formular.

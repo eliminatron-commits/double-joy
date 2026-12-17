@@ -88,7 +88,7 @@
       "text": "Push auf `main` deployt automatisch; die Live-Adresse lädt.",
       "check": "Workflow-Lauf nach Push auf main; Live-Adresse",
       "status": "offen",
-      "evidence": "Workflow geschrieben; wartet auf die Freigabe für den Push auf main und das Einschalten von Pages (PLAN 8.6)"
+      "evidence": "main ist angelegt; Lauf 50162658292: Prüfen grün, Ausliefern scheiterte erwartungsgemäß, weil Pages aus ist. Wartet auf das Einschalten von Pages (PLAN 8.6)"
     },
     {
       "id": "P2-A2",
@@ -456,7 +456,7 @@
       "text": "Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet.",
       "check": "Durchsicht PLAN.md und Änderungslog",
       "status": "offen",
-      "evidence": "63 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
+      "evidence": "64 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
     },
     {
       "id": "P6-A8",

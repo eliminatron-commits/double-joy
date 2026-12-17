@@ -1,35 +1,35 @@
 # PROGRESS
 
 Stand: 17.12.2026 · Arbeitsweise laut PLAN.md Abschnitt 8.1: alle Phasen in einer Sitzung, Push nur auf den
-Sitzungs-Branch `claude/pensive-tesla-o5685p`. Auf `main` liegt nichts, ausgeliefert ist nichts.
+Sitzungs-Branch `claude/pensive-tesla-o5685p`. `main` ist seit 17.12.2026 angelegt; ausgeliefert ist nichts, solange
+Pages aus ist.
 
 ## Kurzfassung
 
 Die App ist gebaut: Aufgaben, Budget in EUR und VND, Dienstleister mit Angebotsvergleich, Gäste mit Reise,
 Geldgeschenke, Tischplan mit Ziehen, PDF- und CSV-Export, Sicherung, Deutsch und Vietnamesisch, Update-Ablauf
-von Hand, verschlüsselter Abgleich zwischen zwei Geräten. Alles, was sich ohne iPhone, ohne `main` und ohne
+von Hand, verschlüsselter Abgleich zwischen zwei Geräten. Alles, was sich ohne iPhone, ohne Pages und ohne
 Cloudflare-Konto prüfen lässt, ist geprüft. Offen ist, was eine Entscheidung oder ein Gerät braucht – die
 Liste steht im nächsten Abschnitt.
 
 ## Wartet auf den Auftraggeber (in dieser Reihenfolge)
 
-1. **Icon und Startbild freigeben** (`public/icons/apple-touch-icon.png`, `public/splash/`). Das Icon steht ab
-   der ersten Installation fest; deshalb vor dem ersten Deploy.
-2. **Push auf `main` freigeben** und danach den Standard-Branch auf `main` stellen (GitHub → Settings →
-   General → Default branch; GitHub hat den Sitzungs-Branch zum Standard gemacht, weil das Repo leer war).
-3. **Pages einschalten:** Settings → Pages → Source „GitHub Actions“.
-4. **iPhone-Modelle, iOS-Versionen und Anzeigezoom nennen** (bestimmt Startbild-Klassen und Gerätelisten).
-5. **Installieren** nach `INSTALL.md` und die **Geräteliste Phase 2** in `GERAETELISTE.md` durchgehen – bevor
+1. **Standard-Branch auf `main` stellen** (GitHub → Settings → General → Default branch; GitHub hat den
+   Sitzungs-Branch zum Standard gemacht, weil das Repo leer war). `main` ist angelegt, Icon und Startbild
+   sind freigegeben.
+2. **Pages einschalten:** Settings → Pages → Source „GitHub Actions“.
+3. **iPhone-Modelle, iOS-Versionen und Anzeigezoom nennen** (bestimmt Startbild-Klassen und Gerätelisten).
+4. **Installieren** nach `INSTALL.md` und die **Geräteliste Phase 2** in `GERAETELISTE.md` durchgehen – bevor
    echte Daten eingegeben werden.
-6. **Cloudflare:** Konto, D1-Datenbank anlegen und ihre Kennung in `worker/wrangler.jsonc` eintragen (dort
+5. **Cloudflare:** Konto, D1-Datenbank anlegen und ihre Kennung in `worker/wrangler.jsonc` eintragen (dort
    steht ein Platzhalter), API-Token; in GitHub die Secrets `CLOUDFLARE_API_TOKEN` und
    `CLOUDFLARE_ACCOUNT_ID` und die Variable `SYNC_URL` anlegen. Ohne `SYNC_URL` blendet der Build die
    Kopplung aus; die App läuft dann nur auf einem Gerät.
-7. **Gerätelisten Phase 3 bis 5** (Koppeln, CSV in Excel, Ziehen, PDF).
-8. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).
-9. **Nutzungsbedingungen von open.er-api.com lesen** (zweite Kursquelle, Quellenhinweis steht in der App).
-10. Optional: Cloud-Umgebung „double-joy“ mit Setup-Skript für Folgesitzungen (Teilschritt 1.13).
-11. **Definition of Done bestätigen.**
+6. **Gerätelisten Phase 3 bis 5** (Koppeln, CSV in Excel, Ziehen, PDF).
+7. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).
+8. **Nutzungsbedingungen von open.er-api.com lesen** (zweite Kursquelle, Quellenhinweis steht in der App).
+9. Optional: Cloud-Umgebung „double-joy“ mit Setup-Skript für Folgesitzungen (Teilschritt 1.13).
+10. **Definition of Done bestätigen.**
 
 ## Abschlussbericht (Phase 6)
 
@@ -169,20 +169,19 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
 **Offen und warum**
 
-- P2-A1: Workflow geschrieben; wartet auf die Freigabe für den Push auf main und das Einschalten von Pages (PLAN 8.6)
+- P2-A1: main ist angelegt; Lauf 50162658292: Prüfen grün, Ausliefern scheiterte erwartungsgemäß, weil Pages aus ist. Wartet auf das Einschalten von Pages (PLAN 8.6)
 - P2-A3: Lokaler Teil erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Offen: dieselbe Prüfung gegen die Live-Adresse nach dem ersten Deploy (Teilschritt 2.9)
 - P3-A10: Workflow-Teil geschrieben (Migrationen, dann Worker, vor der App); wartet auf Cloudflare-Konto, Token, D1-Kennung und die Variable SYNC_URL (PLAN 8.6)
 - P4-A9: Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)
-- P6-A7: 63 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
+- P6-A7: 64 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
 - P6-A11: wartet auf den Auftraggeber
 
 ### Teilschritte
 
-63 von 69 Teilschritten sind erledigt. Offen:
+64 von 69 Teilschritten sind erledigt. Offen:
 
 - **1.13 Umgebung für Folgesitzungen** – braucht die Bestätigung des Auftraggebers (PLAN 8.6); bis dahin stellt `scripts/setup-webkit.sh` WebKit je Sitzung bereit.
-- **2.4 Motiv** – Motiv und Vorschau sind gebaut und gesichtet; die Freigabe des Auftraggebers steht aus (8.6 Nr. 3) und muss vor dem ersten Deploy vorliegen.
-- **2.9 Live-Prüfung** – braucht den Push auf `main` und GitHub Pages (PLAN 8.6). Der Workflow lief auf dem Sitzungs-Branch bis einschließlich Playwright grün.
+- **2.9 Live-Prüfung** – braucht GitHub Pages (PLAN 8.6). `main` ist angelegt; der erste Lauf dort (50162658292) war bis einschließlich Playwright grün, das Ausliefern scheiterte erwartungsgemäß, weil Pages aus ist.
 - **3.8 Deploy** – braucht Cloudflare-Konto, D1-Kennung, Token und die Variable `SYNC_URL` (PLAN 8.6). Der Workflow-Teil ist geschrieben und geprüft (tests/unit/workflow.test.ts).
 - **4.1 Vorlage als Liste** – Als Entwurf eingebaut; das Gegenlesen durch den Auftraggeber steht aus (P4-A9).
 - **6.8 Abschluss** – Der Commit „Phase 6: Abnahme“ liegt auf dem Sitzungs-Branch; die Bestätigung der Definition of Done durch den Auftraggeber steht aus.

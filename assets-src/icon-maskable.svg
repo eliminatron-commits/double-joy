@@ -4,7 +4,18 @@
       <stop offset="0" stop-color="#b3272a"/>
       <stop offset="1" stop-color="#7f1417"/>
     </radialGradient>
+    <mask id="ma" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <clipPath id="ma0"><circle cx="325.48" cy="204.12" r="48.29"/></clipPath>
+      <path d="M297.57 365.84L365.44 293.38A53.03 53.03 0 0 0 297.57 212.84A53.03 53.03 0 0 0 229.7 293.38Z" fill="none" stroke="#000" stroke-width="34.94" stroke-linejoin="round" clip-path="url(#ma0)"/>
+    </mask>
+    <mask id="mb" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <clipPath id="mb0"><circle cx="249.48" cy="314.51" r="48.29"/></clipPath>
+      <path d="M228.94 336.44L308.79 251.2A62.39 62.39 0 0 0 228.94 156.44A62.39 62.39 0 0 0 149.09 251.2Z" fill="none" stroke="#000" stroke-width="34.94" stroke-linejoin="round" clip-path="url(#mb0)"/>
+    </mask>
   </defs>
   <rect width="512" height="512" fill="url(#g)"/>
-  <path d="M141.31 157.7L370.69 157.7 M194.56 135.17L194.56 184.32 M161.79 184.32L227.33 184.32 M161.79 208.9H227.33V243.71H161.79Z M175.1 260.1L182.27 275.46 M214.02 260.1L206.85 275.46 M161.79 311.3H227.33V370.69H161.79Z M317.44 135.17L317.44 184.32 M284.67 184.32L350.21 184.32 M284.67 208.9H350.21V243.71H284.67Z M297.98 260.1L305.15 275.46 M336.9 260.1L329.73 275.46 M284.67 311.3H350.21V370.69H284.67Z M141.31 286.72L370.69 286.72" fill="none" stroke="#e7bf5b" stroke-width="12.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M228.94 336.44L308.79 251.2A62.39 62.39 0 0 0 228.94 156.44A62.39 62.39 0 0 0 149.09 251.2Z" fill="none" stroke="#e7bf5b" stroke-width="18.72" stroke-linejoin="round" mask="url(#ma)"/>
+  <path d="M297.57 365.84L365.44 293.38A53.03 53.03 0 0 0 297.57 212.84A53.03 53.03 0 0 0 229.7 293.38Z" fill="none" stroke="#e7bf5b" stroke-width="18.72" stroke-linejoin="round" mask="url(#mb)"/>
 </svg>

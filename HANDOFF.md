@@ -1,27 +1,28 @@
 # Handoff — Double Joy — 17.12.2026
 
 ## Stand
-Alle sechs Phasen sind gebaut, das dritte Abnahme-Review ist eingearbeitet und bestätigt (Teilschritt 6.7
-abgehakt, P6-A10 erfüllt). Auf dem Code-Stand `671e40b` liefen lokal `npm run check` (0 Fehler), `npm test`
-(628 Tests) und `npm run e2e` (141 Abläufe) grün, ebenso GitHub-Lauf 50149064714; danach nur Protokoll-Commit
-`40c9318`. Arbeitsverzeichnis sauber, alles auf dem Sitzungs-Branch `claude/pensive-tesla-o5685p`. Auf `main`
-liegt nichts, ausgeliefert ist nichts. 56 von 66 Kriterien erfüllt, 4 am iPhone zu prüfen, 6 offen – alle
-offenen warten auf den Auftraggeber (Einzelheiten: `PROGRESS.md`, Abschlussbericht).
+Alle sechs Phasen sind gebaut, das dritte Abnahme-Review ist eingearbeitet und bestätigt. Am 17.12. hat der
+Auftraggeber das Motiv gewechselt: zwei verschränkte goldene Herzen (groß und klein) statt 囍 – neu in
+`assets-src/*.svg`, Icons und Startbilder mit `npm run gen:assets` erzeugt. Auf diesem Stand lokal grün:
+`npm run check`, `npm test` (628), Build und `check-build` (`npm run e2e` lief beim Commit noch). Der Push auf `main` ist freigegeben
+(gilt für Phase 6), `main` ist angelegt; der erste Lauf dort (50162658292) war bis Playwright grün, das
+Ausliefern scheiterte erwartungsgemäß, weil Pages aus ist. Ausgeliefert ist nichts. 56 von 66 Kriterien
+erfüllt, 4 am iPhone zu prüfen, 6 offen (Einzelheiten: `PROGRESS.md`).
 
 ## Offene Punkte (priorisiert)
-1. Offene Frage an den Auftraggeber (noch unbeantwortet): Icon und Startbild freigeben
-   (`public/icons/apple-touch-icon.png`, `public/splash/`) und danach Push von `40c9318` auf `main` erlauben?
-   Ohne beide Antworten nichts auf `main` pushen.
-2. Danach die Liste „Wartet auf den Auftraggeber“ in `PROGRESS.md` der Reihe nach: Standard-Branch auf `main`,
-   Pages einschalten, iPhone-Modelle nennen, Cloudflare (D1-Kennung in `worker/wrangler.jsonc`, Secrets
-   `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`, Variable `SYNC_URL`), Gerätelisten, Vorlage und
-   vietnamesische Texte gegenlesen, Definition of Done bestätigen.
-3. Nach dem ersten Deploy: Teilschritte 2.9 (Live-Prüfung Update) und 3.8 (Sync-Server ausliefern) abschließen,
-   dann P2-A1, P2-A3, P3-A10 in `tests.json` nachziehen (`/tmp/.../crit.mjs` gibt es dann nicht mehr: Status
-   und Beleg direkt in `tests.json`; `PROGRESS.md` von Hand mitziehen).
+1. Der Auftraggeber stellt den Standard-Branch auf `main` (Settings → General → Default branch) und schaltet
+   Pages ein (Settings → Pages → Source „GitHub Actions“). Danach einen neuen Lauf auf `main` anstoßen
+   (Re-run des letzten Laufs in Actions oder der nächste Push) – das ist der erste Deploy.
+2. Nach dem ersten Deploy: Teilschritt 2.9 (Live-Prüfung Update) abschließen, P2-A1 und P2-A3 in `tests.json`
+   nachziehen (Status und Beleg direkt in `tests.json`; `PROGRESS.md` von Hand mitziehen).
+3. Danach die Liste „Wartet auf den Auftraggeber“ in `PROGRESS.md` der Reihe nach (iPhone-Modelle, Installieren
+   und Geräteliste Phase 2, Cloudflare mit D1-Kennung/Secrets/`SYNC_URL` → Teilschritt 3.8 und P3-A10,
+   Gerätelisten, Gegenlesen, Definition of Done).
 
 ## Wichtige Entscheidungen + Begründung
-- Push nur auf den Sitzungs-Branch; `main` und Deploy erst nach ausdrücklicher Freigabe (Vorgabe des Auftraggebers).
+- Push auf `main` ist für Phase 6 freigegeben (Freigabe gilt je Phase); Deploy erst, wenn der Auftraggeber Pages einschaltet.
+- Motiv: Herzen statt 囍 (Auftraggeber: ein chinesisches Schriftzeichen passt nicht zum deutsch-vietnamesischen Paar).
+  Verschlingung als Flechtwerk: Lücken parallel zur oberen Linie (Maske), keine runden Lückenenden.
 - Budget-Stand bleibt (Entscheidung des Auftraggebers 17.12., PLAN 8.6 Nr. 13).
 - Hinweis „In EUR gerechnet: …“ nur bei VND-Führung und nur jenseits der Rundungsgrenze
   (`((plan.rounded ?? 1) + (actual.rounded ?? 1)) / 2` Cent) – so stimmt seine Richtung immer; nicht enger machen
@@ -44,5 +45,5 @@ offenen warten auf den Auftraggeber (Einzelheiten: `PROGRESS.md`, Abschlussberic
 ## Empfehlung für Fortsetzung
 - Modell: Sonnet 5.5
 - Effort: hoch – als Nächstes kommen Auslieferung und Pipeline auf fertiger Architektur
-- Erster Schritt: Den Auftraggeber fragen, ob er Icon und Startbild freigibt und den Push von `40c9318` auf
-  `main` erlaubt; bis zur Antwort nichts pushen
+- Erster Schritt: Den Auftraggeber fragen, ob Standard-Branch und Pages umgestellt sind; dann den Lauf auf
+  `main` anstoßen und die Live-Adresse prüfen
