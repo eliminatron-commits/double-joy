@@ -3,7 +3,7 @@
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatMoney, formatRate } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
-  import { budgetProgress, summarizeBudget, type BudgetLine } from '../../lib/model/selectors';
+  import { budgetProgress, summarizeBudget, type BudgetLine, type BudgetProgress } from '../../lib/model/selectors';
   import { CURRENCIES } from '../../lib/model/types';
   import { ATTRIBUTION } from '../../lib/rates/sources';
   import { currentRate, effectiveRate } from '../../lib/rates/rates.svelte';
@@ -40,11 +40,18 @@
    * Ist eines Postens in der Hauptwährung der Liste (wie die große Zahl rechts daneben); ohne
    * Kurs in der Währung des Postens oder – wenn auch das nicht geht – je Währung wie eingegeben.
    */
-  function actualText(line: BudgetLine): string {
+  function actualText(line: BudgetLine, progress: BudgetProgress | null): string {
     const { total, native } = line.actual;
     // In EUR nur, wenn auch das Soll daneben in EUR dasteht – sonst ließen sich die zwei Zahlen
     // der Zeile nicht vergleichen (eine Zahlung mit fixiertem Kurs hat auch ohne Kurs eine Summe).
-    if (total && line.plan.total) return formatMoney(total.EUR, 'EUR');
+    if (total && line.plan.total) {
+      const eur = formatMoney(total.EUR, 'EUR');
+      // Der Balken misst einen VND-Posten in VND. Sagt EUR wegen fixierter Kurse etwas anderes,
+      // steht das Ist in VND dabei – vergleichbar mit dem Soll in VND darunter rechts.
+      const lead = progress?.rest[0]?.currency;
+      if (progress?.split && lead && lead !== 'EUR') return `${eur} · ${formatMoney(native[lead], lead)}`;
+      return eur;
+    }
     // Ohne geltenden Kurs steht das Soll in der Währung des Postens da; dank fixierter Kurse lässt
     // sich das Ist manchmal trotzdem in genau dieser Währung nennen.
     if (total) return formatMoney(total[line.item.currency], line.item.currency);
@@ -101,7 +108,7 @@
           <!-- In jeder Zeile dieselbe Hauptwährung wie in den Summen: So bleibt die Spalte vergleichbar. -->
           <ListRow
             title={line.item.title}
-            subtitle={t('budget.itemActual', { actual: actualText(line) })}
+            subtitle={t('budget.itemActual', { actual: actualText(line, progress) })}
             onclick={() => push('budgetItem', { id: line.item.id })}
           >
             {#snippet below()}

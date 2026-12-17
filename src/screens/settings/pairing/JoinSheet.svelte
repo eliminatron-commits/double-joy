@@ -75,7 +75,14 @@
   const synced = (): boolean => !sync.running && (sync.status === 'current' || sync.status === 'pending');
 
   $effect(() => {
-    if (step === 'waiting' && synced()) untrack(suggest);
+    if (step !== 'waiting') return;
+    if (synced()) untrack(suggest);
+    // Der nachgeholte Abgleich fand einen Umzugs-Vermerk: Der Code ist veraltet. Wie beim Koppeln
+    // selbst geht es zurück zur Eingabe – dort wird der neue Code gescannt.
+    else if (sync.status === 'moved') {
+      failure = 'sync.join.problems.moved';
+      step = 'code';
+    }
   });
 
   let retrying = $state(false);

@@ -57,6 +57,12 @@ export interface MetaValues {
   foreignMarker: number;
   /** App-Stand, in dem der Abgleich wegen neuerer Daten angehalten hat; er ruht, bis ein anderer Stand läuft. */
   syncLockedBuild: string;
+  /**
+   * Beigetreten, aber noch kein Durchgang gelungen: Der nächste holt zuerst und sendet erst danach –
+   * auch nach einem Neustart. Ist der Code veraltet, ginge der eigene Bestand sonst in den
+   * verlassenen Raum.
+   */
+  pullFirst: boolean;
   /** Marke, bis zu der Änderungen vom Server geholt sind. */
   cursor: number;
   rate: CachedRate;

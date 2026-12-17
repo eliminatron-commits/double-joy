@@ -29,10 +29,7 @@ Liste steht im nächsten Abschnitt.
 8. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).
 9. **Nutzungsbedingungen von open.er-api.com lesen** (zweite Kursquelle, Quellenhinweis steht in der App).
 10. Optional: Cloud-Umgebung „double-joy“ mit Setup-Skript für Folgesitzungen (Teilschritt 1.13).
-11. **Budget-Stand behalten oder entfernen:** Rest, Balken und „x % des Solls bezahlt“ im Budget und in der
-    Übersicht standen als Idee außerhalb des Umfangs und kamen über die Blindvergleiche hinein (Änderungslog
-    17.12.). Wenn nicht gewünscht, ist es eine Komponente weniger.
-12. **Definition of Done bestätigen.**
+11. **Definition of Done bestätigen.**
 
 ## Abschlussbericht (Phase 6)
 
@@ -353,9 +350,15 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
 - Der Sync-Server ist gebaut und lokal gegen `wrangler dev` geprüft, aber nicht ausgeliefert.
 - Kopplung: Haben beide Geräte irrtümlich einen Code erzeugt, gelten nach dem Beitreten die Profile des
   Raums, dem beigetreten wird; der Name des beitretenden Geräts wird im Formular „Wer bist du?“ neu vergeben.
-- Der Budget-Stand vergleicht einen Posten, der in einer Währung geplant und bezahlt ist, in dieser Währung;
-  die Summe über alle Posten in EUR. Mit fixierten Kursen kann die Summe in VND etwas anderes sagen als die in
-  EUR – dann steht nur der EUR-Betrag da.
+- Der Budget-Stand vergleicht in der einen Währung, in der Soll und Ist eingegeben sind – bei einem Posten wie
+  bei der Summe des ganzen Budgets (Budget und Übersicht); sind die Währungen gemischt, in EUR. Entscheidet
+  VND, können die großen Zahlen in EUR mit fixierten Kursen das Gegenteil sagen (in VND noch ein Rest, in EUR
+  schon über dem Soll). Dann steht das ausdrücklich unter dem Stand („In EUR gerechnet: … über dem Soll“),
+  und die Zeile des Postens nennt neben dem Ist in EUR das Ist in VND. Unterschiede, die allein die Rundung
+  erklären kann (jede Zahlung wird einzeln umgerechnet, das Soll als Summe), bekommen keinen Hinweis: Soll
+  und Ist in EUR können dann um wenige Cent auseinanderliegen, obwohl genau das Soll bezahlt ist. Entscheidet
+  EUR, stehen Balken und große Zahlen in derselben Währung; die VND-Zeilen darunter können mit fixierten
+  Kursen etwas anderes sagen.
 - Tippen beide fast gleichzeitig auf „Neuen Code erzeugen“, zieht das Gerät um, dessen Vermerk der Server
   zuerst gespeichert hat; das andere zeigt „Neuer Code nötig“.
 - Antwortet der Speicher des iPhones bei einem sehr großen Schreibvorgang nicht rechtzeitig, meldet die App

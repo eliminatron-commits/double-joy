@@ -175,6 +175,8 @@ describe('Stand des Budgets (Ist gegen Soll)', () => {
         percent: 98,
         over: false,
         rest: [{ amount: 500_000, currency: 'VND' }],
+        // Was EUR sagt, steht getrennt da: Sonst widerspräche der Balken den Beträgen in EUR.
+        split: { over: true, amount: under.actual.total!.EUR - under.plan.total!.EUR, currency: 'EUR' },
       });
     });
 
@@ -186,6 +188,7 @@ describe('Stand des Budgets (Ist gegen Soll)', () => {
         percent: 100,
         over: false,
         rest: [{ amount: 0, currency: 'VND' }],
+        split: { over: true, amount: exact.actual.total!.EUR - exact.plan.total!.EUR, currency: 'EUR' },
       });
       // 500.000 ₫ mehr als geplant, zum Kurs 28.000 in EUR aber weniger als das Soll.
       const more = line(27_500_000, 28_000);
@@ -195,6 +198,7 @@ describe('Stand des Budgets (Ist gegen Soll)', () => {
         percent: 102,
         over: true,
         rest: [{ amount: 500_000, currency: 'VND' }],
+        split: { over: false, amount: more.plan.total!.EUR - more.actual.total!.EUR, currency: 'EUR' },
       });
     });
 
@@ -210,6 +214,107 @@ describe('Stand des Budgets (Ist gegen Soll)', () => {
       const progress = budgetProgress(summary.plan, summary.actual)!;
       expect(progress.over).toBe(true);
       expect(progress.rest).toEqual([{ amount: summary.actual.total!.EUR - summary.plan.total!.EUR, currency: 'EUR' }]);
+      // Entscheidet EUR, stehen Balken und große Zahlen in derselben Währung: kein eigener Hinweis.
+      expect(summary.actual.total!.VND).toBeLessThan(summary.plan.total!.VND);
+      expect(progress.split).toBeUndefined();
+    });
+
+    it('entscheidet auch eine Summe nur in VND in VND und nennt EUR getrennt', () => {
+      // Das ganze Budget in VND (wie Summenkarte und Übersicht es zusammenzählen).
+      const summary = summarizeBudget(
+        [item('a', 27_000_000, 'VND'), item('b', 13_500_000, 'VND')],
+        [payment('p', 'a', 26_500_000, 'VND', { fixedRate: 26_000 }), payment('q', 'b', 13_500_000, 'VND')],
+        [],
+        RATE,
+      );
+      const progress = budgetProgress(summary.plan, summary.actual)!;
+      expect(progress.over).toBe(false);
+      expect(progress.rest).toEqual([{ amount: 500_000, currency: 'VND' }]);
+      expect(progress.split).toEqual({
+        over: true,
+        amount: summary.actual.total!.EUR - summary.plan.total!.EUR,
+        currency: 'EUR',
+      });
+    });
+
+    it('nennt nichts getrennt, wenn beide Währungen dasselbe sagen', () => {
+      // 13.000.000 ₫ zum Kurs 26.000 = 500,00 €: in beiden Währungen ein Rest.
+      const half = line(13_000_000, 26_000);
+      expect(budgetProgress(half.plan, half.actual)!.split).toBeUndefined();
+    });
+
+    it('nennt nichts getrennt, wenn EUR nur durch Rundung abweicht', () => {
+      // Genau das Soll in zwei Raten ohne fixierten Kurs: Jede Rate wird einzeln auf Cent gerundet,
+      // das Soll als Summe – in EUR steht deshalb 1 Cent mehr, obwohl nichts zu viel bezahlt ist.
+      const summary = summarizeBudget(
+        [item('saal', 27_000_000, 'VND')],
+        [payment('p', 'saal', 13_500_135, 'VND'), payment('q', 'saal', 13_499_865, 'VND')],
+        [],
+        RATE,
+      );
+      const exact = summary.groups[0]!.lines[0]!;
+      expect(exact.actual.total!.EUR).not.toBe(exact.plan.total!.EUR);
+      for (const [plan, actual] of [
+        [exact.plan, exact.actual],
+        [summary.plan, summary.actual],
+      ] as const) {
+        expect(budgetProgress(plan, actual)).toEqual({ share: 1, percent: 100, over: false, rest: [{ amount: 0, currency: 'VND' }] });
+      }
+      // Ein fixierter Kurs, der dem geltenden gleicht, ändert daran nichts.
+      const same = line(27_000_000, RATE);
+      expect(budgetProgress(same.plan, same.actual)!.split).toBeUndefined();
+    });
+
+    it('nennt einen echten Widerspruch, sobald er größer ist, als die Rundung erklären kann', () => {
+      // Eine Rate und das Soll: zusammen höchstens 1 Cent Rundung. 26.999.000 ₫ zum Kurs 26.998,5 sind
+      // ungerundet 1.000,0185 € – 2 Cent über dem Soll, in VND fehlen noch 1.000 ₫.
+      const close = line(26_999_000, 26_998.5);
+      const beyond = close.actual.total!.EUR - close.plan.total!.EUR;
+      expect(beyond).toBe(2);
+      expect(budgetProgress(close.plan, close.actual)).toMatchObject({
+        over: false,
+        rest: [{ amount: 1_000, currency: 'VND' }],
+        split: { over: true, amount: beyond, currency: 'EUR' },
+      });
+    });
+
+    it('nennt auch mit fixierten Kursen keinen Unterschied, den die Rundung erklären könnte', () => {
+      const exactly = (rate: number, plan: number, entries: [number, number | undefined][]) => {
+        const summary = summarizeBudget(
+          [item('saal', plan, 'VND')],
+          entries.map(([amount, fixedRate], index) => payment(`p${index}`, 'saal', amount, 'VND', { fixedRate })),
+          [],
+          rate,
+        );
+        const sum = entries.reduce((total, [amount]) => total + amount, 0);
+        expect(sum).toBe(plan);
+        return summary.groups[0]!.lines[0]!;
+      };
+      // Eine kleine Zahlung zu einem abweichenden Kurs: in EUR 1 Cent über dem Soll, ohne Rundung darunter.
+      const small = exactly(27_000, 38_201_000, [
+        [25_171_000, undefined],
+        [13_029_000, undefined],
+        [1_000, 28_000],
+      ]);
+      expect(small.actual.total!.EUR - small.plan.total!.EUR).toBe(1);
+      expect(budgetProgress(small.plan, small.actual)!.split).toBeUndefined();
+      // Der Kurs der Quelle hat Nachkommastellen; fixiert wird der angezeigte, gerundete Kurs.
+      const shown = exactly(30_159.74, 3_039_000, [
+        [1_916_000, 30_160],
+        [1_123_000, undefined],
+      ]);
+      expect(shown.actual.total!.EUR).not.toBe(shown.plan.total!.EUR);
+      expect(budgetProgress(shown.plan, shown.actual)!.split).toBeUndefined();
+      // Vier Raten ohne fixierten Kurs, alle zur selben Seite gerundet: 2 Cent – die Grenze wächst mit
+      // der Zahl der Raten.
+      const many = exactly(27_000, 27_000_000, [
+        [6_750_135, undefined],
+        [6_750_135, undefined],
+        [6_749_865, undefined],
+        [6_749_865, undefined],
+      ]);
+      expect(many.actual.total!.EUR - many.plan.total!.EUR).toBe(2);
+      expect(budgetProgress(many.plan, many.actual)!.split).toBeUndefined();
     });
   });
 
@@ -262,10 +367,13 @@ describe('Budget mit festem Kurs 27.000', () => {
     expect(location!.actual.total).toEqual({ EUR: 50_000, VND: 13_500_000 });
     expect(catering!.plan.total).toEqual({ EUR: 200_000, VND: 54_000_000 });
     // 27.000.000 ₫ zu 27.000 = 1.000 €; 13.000.000 ₫ zu 26.000 = 500 € (und bleiben 13.000.000 ₫).
+    // Die Summe merkt sich, wie viele Zahlungen einzeln umgerechnet (und gerundet) in ihr stecken.
     expect(catering!.actual).toEqual({
       native: { EUR: 0, VND: 40_000_000 },
       total: { EUR: 150_000, VND: 40_000_000 },
+      rounded: 2,
     });
+    expect(location!.actual.rounded).toBe(1);
     expect(none!.plan.total).toEqual({ EUR: 10_000, VND: 2_700_000 });
 
     expect(summary.plan).toEqual({
@@ -275,6 +383,7 @@ describe('Budget mit festem Kurs 27.000', () => {
     expect(summary.actual).toEqual({
       native: { EUR: 50_000, VND: 40_000_000 },
       total: { EUR: 200_000, VND: 53_500_000 },
+      rounded: 3,
     });
   });
 

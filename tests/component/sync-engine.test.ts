@@ -439,6 +439,59 @@ describe('Kopplung', () => {
     expect(store.pendingCount).toBeGreaterThan(0);
   });
 
+  it('sendet auch nach einem Neustart nichts in den verlassenen Raum, wenn der erste Abgleich nach dem Beitreten scheiterte', async () => {
+    const { generateCode } = await import('../../src/lib/sync/code');
+    const { leaveRoom } = await import('../../src/lib/sync/pass');
+    const old = generateCode();
+    const partner = await otherDevice(old);
+    await partner.store.create('profile', { name: 'Profil Dort' }, profileId('a'));
+    await partner.pass();
+    const ctx: PassContext = { store: partner.store, server, pairing: await derivePairing(old), schemaVersion: 1, sids: new Map() };
+    expect(await leaveRoom(ctx, 'partner', Date.now())).toEqual({ state: 'left' });
+    const room = server.rooms.get((await derivePairing(old)).roomId)!;
+    const rows = room.size;
+
+    await sync.start(server);
+    await store.create('guest', guest('Gast Eins'));
+    // Die Raum-Prüfung (erster Abruf) gelingt, danach fällt das Netz aus.
+    let pulls = 0;
+    server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 1 ? 'none' : 'before');
+    expect(await sync.join(old)).toBe('ok');
+    expect(sync.status).toBe('offline');
+
+    // Die App wird beendet und ohne Netzprobleme neu gestartet.
+    sync.stop();
+    await store.init({ dbName: `engine-${n}` });
+    server.fault = () => 'none';
+    await sync.start(server);
+    await sync.now();
+    expect(sync.status).toBe('moved');
+    expect(room.size).toBe(rows);
+    expect(store.pendingCount).toBeGreaterThan(0);
+  });
+
+  it('holt nach einem Neustart zuerst und sendet danach, wenn der erste Abgleich nach dem Beitreten scheiterte', async () => {
+    const partner = await partnerRoom('Profil Dort');
+    await sync.start(server);
+    await store.create('guest', guest('Gast Eins'));
+    let pulls = 0;
+    server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 1 ? 'none' : 'before');
+    expect(await sync.join(partner.code)).toBe('ok');
+    expect(store.meta.pullFirst).toBe(true);
+
+    sync.stop();
+    await store.init({ dbName: `engine-${n}` });
+    server.fault = () => 'none';
+    await sync.start(server);
+    await sync.now();
+    expect(sync.status).toBe('current');
+    // Der Vermerk gilt nur bis zum ersten gelungenen Durchgang.
+    expect(store.meta.pullFirst).toBeUndefined();
+    await partner.pass();
+    expect(partner.store.list('guest').map((entry) => entry.name)).toEqual(['Gast Eins']);
+    expect(store.get('profile', profileId('a'))!.name).toBe('Profil Dort');
+  });
+
   it('meldet beim Beitreten einen nicht erreichbaren Server und bleibt ungekoppelt', async () => {
     await sync.start(server);
     const code = await sync.create();
@@ -795,5 +848,31 @@ describe('Koppeln im Formular', () => {
     await screen.findByText(t('sync.join.problems.moved'));
     expect(screen.queryByText(t('sync.join.success'))).toBeNull();
     expect(screen.getByLabelText(t('sync.join.codeLabel'))).toBeTruthy();
+  });
+
+  it('geht zurück zur Eingabe, wenn der nachgeholte Abgleich zeigt, dass der Code veraltet ist', async () => {
+    const partner = await partnerRoom('Profil Dort');
+    await sync.start(server);
+    let pulls = 0;
+    server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 1 ? 'none' : 'before');
+    render(JoinSheet, { onclose: () => undefined });
+    await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: partner.code } });
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
+    await screen.findByText(t('sync.join.successPending'));
+
+    // Während dieses Gerät wartet, zieht das andere auf einen neuen Code um.
+    server.fault = () => 'none';
+    const moved = await partnerMoves(partner.code);
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.create.retry') }));
+
+    await screen.findByText(t('sync.join.problems.moved'));
+    expect(sync.status).toBe('moved');
+    expect(screen.queryByText(t('sync.join.pairedWaiting'))).toBeNull();
+    expect(screen.queryByText(t('sync.join.whoHint'))).toBeNull();
+    // Mit dem neuen Code im selben Formular weiter bis zur Profilwahl.
+    await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: moved.code } });
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
+    await screen.findByText(t('sync.join.whoHint'));
+    expect(screen.getByRole('radio', { name: 'Profil Dort' })).toBeTruthy();
   });
 });

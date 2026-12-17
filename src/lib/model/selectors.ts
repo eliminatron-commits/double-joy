@@ -149,6 +149,12 @@ export interface Totals {
   native: DualAmount;
   /** Alles zusammen in EUR und in VND; null, wenn ohne Kurs nicht umgerechnet werden kann. */
   total: DualAmount | null;
+  /**
+   * Zahl der Zahlungen, die einzeln umgerechnet und gerundet in `total` stecken (fehlt: höchstens
+   * eine, wie bei Soll-Summen, die je Währung einmal umgerechnet werden). Jede Rundung verschiebt
+   * die Summe um höchstens eine halbe kleinste Einheit.
+   */
+  rounded?: number;
 }
 
 const zero = (): DualAmount => ({ EUR: 0, VND: 0 });
@@ -185,6 +191,7 @@ export function sumPayments(payments: readonly PaymentRecord[], rate: number | u
   const totals = emptyTotals();
   for (const payment of payments) {
     addAmount(totals, payment.amount, payment.currency, payment.fixedRate ?? rate);
+    if (payment.amount !== 0) totals.rounded = (totals.rounded ?? 0) + 1;
   }
   return totals;
 }
@@ -211,6 +218,7 @@ export interface BudgetSummary {
 }
 
 function mergeTotals(target: Totals, source: Totals): void {
+  if (source.rounded) target.rounded = (target.rounded ?? 0) + source.rounded;
   target.native.EUR += source.native.EUR;
   target.native.VND += source.native.VND;
   if (target.total === null || source.total === null) {
@@ -297,6 +305,12 @@ export interface BudgetProgress {
    * entschieden wurde. Die zweite Währung steht nur dabei, wenn sie dasselbe sagt.
    */
   rest: { amount: number; currency: Currency }[];
+  /**
+   * Entscheidet VND, sagt EUR aber wegen fixierter Kurse das Gegenteil (über die Rundung hinaus):
+   * der Abstand in EUR. Die Anzeige nennt ihn ausdrücklich – die großen Zahlen stehen in EUR, und
+   * der Balken widerspräche ihnen sonst ohne Erklärung.
+   */
+  split?: { over: boolean; amount: number; currency: Currency };
 }
 
 /**
@@ -306,7 +320,9 @@ export interface BudgetProgress {
  *
  * Eine Zahlung mit fixiertem Kurs wird zu ihrem eigenen Kurs umgerechnet, das Soll zum geltenden:
  * Die Abstände in EUR und in VND können deshalb verschiedene Vorzeichen haben. Unter „Rest“ steht
- * nie ein Betrag, der in Wahrheit eine Überschreitung ist (und umgekehrt).
+ * nie ein Betrag, der in Wahrheit eine Überschreitung ist (und umgekehrt). Entscheidet VND, steht
+ * ein Widerspruch in EUR getrennt in `split` – nur, wenn er größer ist, als die Rundung erklären
+ * könnte; dann stimmt auch seine Richtung. Das gilt für einen Posten wie für jede Summe.
  */
 export function budgetProgress(plan: Totals, actual: Totals): BudgetProgress | null {
   const single = CURRENCIES.find((currency) => {
@@ -321,12 +337,20 @@ export function budgetProgress(plan: Totals, actual: Totals): BudgetProgress | n
   const lead: Currency = single ?? 'EUR';
   const over = done > planned;
   const rest: BudgetProgress['rest'] = [{ amount: Math.abs(planned - done), currency: lead }];
+  let split: BudgetProgress['split'];
   if (both) {
     const second: Currency = lead === 'EUR' ? 'VND' : 'EUR';
     const difference = both.actual[second] - both.plan[second];
     // Null zählt zu beiden Seiten, solange auch die führende Währung genau am Soll steht.
     const agrees = over ? difference > 0 : difference < 0 || (difference === 0 && done === planned);
     if (agrees) rest.push({ amount: Math.abs(difference), currency: second });
+    // Die VND-Seite ist genau (nicht umgerechnet); die EUR-Summen tragen je umgerechnetem Betrag
+    // höchstens einen halben Cent Rundung. Ein Widerspruch bis zu dieser Grenze ist nicht sicher
+    // von Rundung zu unterscheiden – ohne fixierten Kurs ist er nie mehr als das. Die Grenze ist um
+    // einen halben Cent großzügig: Abstand für Gleitkomma-Fehler genau auf ,5.
+    else if (lead === 'VND' && Math.abs(difference) > ((plan.rounded ?? 1) + (actual.rounded ?? 1)) / 2) {
+      split = { over: difference > 0, amount: Math.abs(difference), currency: second };
+    }
   }
 
   let percent: number | undefined;
@@ -341,6 +365,7 @@ export function budgetProgress(plan: Totals, actual: Totals): BudgetProgress | n
     percent,
     over,
     rest,
+    ...(split && { split }),
   };
 }
 

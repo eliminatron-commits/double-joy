@@ -32,6 +32,17 @@
         {/each}
       </span>
     </span>
+    <!-- Mit fixierten Kursen kann die andere Währung das Gegenteil sagen (etwa Ist über dem Soll
+         in EUR, obwohl in VND noch ein Rest offen ist): Dann steht das ausdrücklich da. -->
+    {#if progress.split}
+      {@const split = progress.split}
+      <span class="split">
+        {t(split.over ? 'budget.splitOver' : 'budget.splitRest', {
+          currency: split.currency,
+          amount: formatMoney(split.amount, split.currency),
+        })}
+      </span>
+    {/if}
   </span>
 {/if}
 
@@ -44,6 +55,11 @@
 
   .share {
     margin-top: -4px;
+    font-size: var(--fs-caption);
+    color: var(--c-text-muted);
+  }
+
+  .split {
     font-size: var(--fs-caption);
     color: var(--c-text-muted);
   }

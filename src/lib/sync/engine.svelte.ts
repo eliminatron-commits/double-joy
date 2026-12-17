@@ -61,7 +61,10 @@ class SyncEngine {
   #again = false;
   /** Die Kopplung wird gerade geändert: Solange läuft kein Durchgang. */
   #paused = false;
-  /** Nach einer Schema-Sperre in einem früheren App-Stand: erst holen und prüfen, dann senden. */
+  /**
+   * Erst holen und prüfen, dann senden: nach einer Schema-Sperre in einem früheren App-Stand und
+   * nach dem Beitreten, bis ein Durchgang gelungen ist.
+   */
   #pullFirst = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #dueAt = Infinity;
@@ -115,7 +118,7 @@ class SyncEngine {
     // Die Sperre übersteht den Neustart: Im selben App-Stand geht weiterhin nichts hinaus.
     const lockedBuild = store.meta.syncLockedBuild;
     this.locked = lockedBuild === build;
-    this.#pullFirst = lockedBuild !== undefined && lockedBuild !== build;
+    this.#pullFirst = (lockedBuild !== undefined && lockedBuild !== build) || store.meta.pullFirst === true;
     if (!this.#server) return;
 
     const code = store.meta.pairing?.code;
@@ -244,6 +247,7 @@ class SyncEngine {
       } else if (this.#pullFirst) {
         this.#pullFirst = false;
         await store.setMeta('syncLockedBuild', undefined);
+        await store.setMeta('pullFirst', undefined);
       }
       // Was der Durchgang nicht geschafft hat (oder währenddessen hinzukam), geht gleich weiter.
       if (outcome.state === 'ok' && store.pendingCount > outcome.tooLarge.size && !options.pushOnly) {
@@ -303,12 +307,13 @@ class SyncEngine {
       moving: undefined,
       foreignMarker: undefined,
       syncLockedBuild: undefined,
+      pullFirst: undefined,
       ...extra,
     });
     this.#pairing = pairing;
     this.#sids.clear();
     this.locked = false;
-    this.#pullFirst = false;
+    this.#pullFirst = store.meta.pullFirst === true;
     this.failing = false;
     this.#failures = 0;
     this.#backoffUntil = 0;
@@ -406,12 +411,12 @@ class SyncEngine {
         );
       }
       // Die Daten des anderen Geräts kommen jetzt; das Angebot der Vorlage ist damit entschieden.
-      await this.#enter(code, pairing, { onboarded: true });
+      // Erst holen, dann senden – vermerkt im selben Schritt wie die Kopplung, damit es auch nach
+      // einem Neustart gilt: Ist der Code veraltet (im Raum liegt ein Umzugs-Vermerk) oder stammen
+      // die Daten dort von einer neueren App, geht vom eigenen Bestand nichts hinein – der alte
+      // Code gilt als in fremde Hände gelangt.
+      await this.#enter(code, pairing, { onboarded: true, pullFirst: true });
     });
-    // Erst holen, dann senden: Ist der Code veraltet (im Raum liegt ein Umzugs-Vermerk) oder
-    // stammen die Daten dort von einer neueren App, geht vom eigenen Bestand nichts hinein – der
-    // alte Code gilt als in fremde Hände gelangt.
-    this.#pullFirst = true;
     await this.now();
     return store.meta.moved ? 'moved' : 'ok';
   }
@@ -449,6 +454,7 @@ class SyncEngine {
       await store.setMeta('moving', undefined);
       await store.setMeta('foreignMarker', undefined);
       await store.setMeta('syncLockedBuild', undefined);
+      await store.setMeta('pullFirst', undefined);
     });
   }
 }

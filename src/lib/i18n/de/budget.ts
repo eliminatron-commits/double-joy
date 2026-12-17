@@ -8,6 +8,8 @@ export const budget = {
   rest: 'Rest',
   over: 'Über dem Soll',
   share: '{percent} % des Solls bezahlt',
+  splitOver: 'In {currency} gerechnet: {amount} über dem Soll',
+  splitRest: 'In {currency} gerechnet: {amount} unter dem Soll',
   rate: {
     daily: '{rate} · Tageskurs vom {date}',
     manual: '{rate} · manueller Kurs',

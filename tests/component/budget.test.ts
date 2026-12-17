@@ -361,6 +361,57 @@ describe('Budget-Übersicht', () => {
     expect(standing.getByText('98 % des Solls bezahlt')).toBeTruthy();
   });
 
+  it('sagt mit Kurs ausdrücklich, wenn EUR wegen eines fixierten Kurses etwas anderes sagt als der Balken', async () => {
+    await seedRate();
+    const hall = await store.create('budgetItem', { title: 'Saal', plan: 27_000_000, currency: 'VND', note: '' });
+    const deposit = await store.create('payment', {
+      budgetItemId: hall.id,
+      amount: 26_500_000,
+      currency: 'VND',
+      date: '2026-03-01',
+      kind: 'deposit',
+      paidBy: 'a',
+      fixedRate: 26_000,
+    });
+    const view = render(BudgetScreen);
+    const sums = expected();
+    // In VND fehlt noch etwas, in EUR liegt das Ist schon über dem Soll.
+    expect(sums.actual.total!.EUR).toBeGreaterThan(sums.plan.total!.EUR);
+    const beyond = formatMoney(sums.actual.total!.EUR - sums.plan.total!.EUR, 'EUR');
+
+    // Die Zeile nennt neben dem Ist in EUR das Ist in VND, an dem der Balken misst.
+    const row = within(screen.getByText('Saal').closest('li')!);
+    expect(row.getByText(`Ist ${formatMoney(sums.actual.total!.EUR, 'EUR')} · ${formatMoney(26_500_000, 'VND')}`)).toBeTruthy();
+    const standing = within(within(summaryOf()).getByTestId('budget-standing'));
+    expect(standing.getByText('Rest')).toBeTruthy();
+    expect(standing.getByText(formatMoney(500_000, 'VND'))).toBeTruthy();
+    expect(standing.getByText(`In EUR gerechnet: ${beyond} über dem Soll`)).toBeTruthy();
+    view.unmount();
+
+    // Ohne fixierten Kurs sagen beide Währungen dasselbe: keine zusätzliche Zeile, Ist nur in EUR.
+    await store.update('payment', deposit.id, { fixedRate: undefined });
+    render(BudgetScreen);
+    const plain = expected();
+    expect(within(screen.getByText('Saal').closest('li')!).getByText(`Ist ${formatMoney(plain.actual.total!.EUR, 'EUR')}`)).toBeTruthy();
+    expect(within(summaryOf()).queryByText(/gerechnet/)).toBeNull();
+  });
+
+  it('zeigt keinen zusätzlichen Hinweis, wenn EUR nur durch Rundung vom Soll abweicht', async () => {
+    await seedRate();
+    const hall = await store.create('budgetItem', { title: 'Saal', plan: 27_000_000, currency: 'VND', note: '' });
+    // Genau das Soll in zwei Raten: Jede wird einzeln auf Cent gerundet, das Soll als Summe.
+    for (const amount of [13_500_135, 13_499_865]) {
+      await store.create('payment', { budgetItemId: hall.id, amount, currency: 'VND', date: '2026-03-01', kind: 'deposit', paidBy: 'a' });
+    }
+    render(BudgetScreen);
+    const sums = expected();
+    expect(sums.actual.total!.EUR).not.toBe(sums.plan.total!.EUR);
+    expect(within(screen.getByText('Saal').closest('li')!).getByText(`Ist ${formatMoney(sums.actual.total!.EUR, 'EUR')}`)).toBeTruthy();
+    const standing = within(within(summaryOf()).getByTestId('budget-standing'));
+    expect(standing.getByText('100 % des Solls bezahlt')).toBeTruthy();
+    expect(standing.queryByText(/gerechnet/)).toBeNull();
+  });
+
   it('zeigt ohne Kurs die Summen je Währung und „Kurs fehlt“', async () => {
     await seedBudget();
     render(BudgetScreen);

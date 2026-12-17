@@ -10,6 +10,8 @@ export const budget: typeof de = {
   rest: 'Còn lại',
   over: 'Vượt dự kiến',
   share: 'Đã trả {percent} % số dự kiến',
+  splitOver: 'Tính bằng {currency}: vượt dự kiến {amount}',
+  splitRest: 'Tính bằng {currency}: thấp hơn dự kiến {amount}',
   rate: {
     daily: '{rate} · tỷ giá ngày {date}',
     manual: '{rate} · tỷ giá nhập tay',

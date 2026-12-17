@@ -361,4 +361,37 @@ for (const locale of ['de', 'vi'] as const) {
     await expect(sheet(page, x.t('budget.item.editTitle'))).toBeVisible();
     await checkScreen(page, locale, 'budget-item-edit');
   });
+
+  test(`Budget-Stand, wenn EUR wegen eines fixierten Kurses etwas anderes sagt (${locale})`, async ({ page }) => {
+    const x = texts(locale);
+    // Soll 27.000.000 ₫ zum geltenden Kurs; bezahlt 26.500.000 ₫ zum fixierten Kurs 26.000:
+    // in VND bleibt ein Rest, in EUR liegt das Ist schon über dem Soll.
+    const plan = 27_000_000;
+    const paid = 26_500_000;
+    const fixedRate = 26_000;
+    const planEur = vndToEur(plan, RATE);
+    const paidEur = vndToEur(paid, fixedRate);
+    expect(paidEur).toBeGreaterThan(planEur);
+    await openFixed(page);
+    await setLanguage(page, locale);
+    await seed(
+      page,
+      [budgetItem('s1', 'Posten Saal', plan, 'VND'), payment('ps', 's1', paid, 'VND', { fixedRate, date: dayPlus(TODAY, -5) })],
+      cachedRate(RATE, TODAY),
+    );
+    const split = x.t('budget.splitOver', { currency: 'EUR', amount: x.money(paidEur - planEur, 'EUR') });
+
+    await tab(page, 'budget');
+    const standing = summaryOf(page, x).getByTestId('budget-standing');
+    await expect(standing).toContainText(seq(x.t('budget.rest'), x.money(plan - paid, 'VND'), split));
+    await expect(rowOf(page, 'Posten Saal')).toContainText(
+      x.t('budget.itemActual', { actual: `${x.money(paidEur, 'EUR')} · ${x.money(paid, 'VND')}` }),
+    );
+    await checkScreen(page, locale, 'budget-split');
+
+    // Die Übersicht zeigt denselben Stand.
+    await tab(page, 'overview');
+    await expect(page.getByTestId('budget-standing')).toContainText(split);
+    await checkScreen(page, locale, 'overview-split');
+  });
 }
