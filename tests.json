@@ -248,7 +248,7 @@
       "text": "Je Modul (Aufgaben, Budget, Dienstleister, Gäste, Geschenke, Übersicht, Vorlage) Vitest und ein Playwright-Ablauf grün.",
       "check": "npm test und npm run e2e (e2e/tasks|budget|vendors|guests|overview|settings.spec.ts)",
       "status": "erfuellt",
-      "evidence": "Je Modul Komponententests (tests/component/tasks, budget, vendors, guests, gifts, overview, settings) und je ein Playwright-Ablauf in WebKit (e2e/tasks, budget, vendors, guests mit Geschenken, overview mit Vorlage, settings); Gesamtlauf 17.12.2026 auf 3a2af83: 618 Vitest-Tests und 139 Abläufe grün"
+      "evidence": "Je Modul Komponententests (tests/component/tasks, budget, vendors, guests, gifts, overview, settings) und je ein Playwright-Ablauf in WebKit (e2e/tasks, budget, vendors, guests mit Geschenken, overview mit Vorlage, settings); Gesamtlauf 17.12.2026 auf 671e40b: 628 Vitest-Tests und 141 Abläufe grün"
     },
     {
       "id": "P4-A2",
@@ -256,7 +256,7 @@
       "text": "Summen und Umrechnungen mit festen Kursen rechnerisch geprüft, einschließlich fixierter Kurse.",
       "check": "tests/unit/selectors.test.ts, tests/unit/money.test.ts, e2e/budget.spec.ts",
       "status": "erfuellt",
-      "evidence": "tests/unit/selectors.test.ts und money.test.ts (Summen je Währung vor der Umrechnung, fixierter Kurs je Zahlung, Rundung); e2e/budget.spec.ts: Soll/Ist in EUR und VND gleich der im Test gerechneten Werte für fünf Kurslagen"
+      "evidence": "tests/unit/selectors.test.ts und money.test.ts (Summen je Währung vor der Umrechnung, fixierter Kurs je Zahlung, Rundung; Budget-Stand mit fixierten Kursen: Hinweis nur jenseits der Rundungsgrenze, in richtiger Richtung); tests/component/budget.test.ts; e2e/budget.spec.ts: Soll/Ist in EUR und VND gleich der im Test gerechneten Werte für fünf Kurslagen, dazu der Stand mit fixiertem Kurs in Budget und Übersicht (de/vi)"
     },
     {
       "id": "P4-A3",
@@ -328,7 +328,7 @@
       "text": "Review durch pruefer ohne offene Mängel.",
       "check": "PROGRESS.md (Abschnitt „Reviews und Fehlersuche“)",
       "status": "erfuellt",
-      "evidence": "Je Modul ein unabhängiges Review mit Korrekturlauf; Fehlersuche Runde 1 (35 Funde, 27 bestätigt und behoben), Runde 2 (37 Funde, 25 bestätigt und behoben) und Runde 3 (18 Funde, 13 bestätigt und behoben), jeweils mit Gegenprüfung durch einen zweiten Agenten – Einzelheiten in PROGRESS.md, Abschnitt „Reviews und Fehlersuche“"
+      "evidence": "Je Modul ein unabhängiges Review mit Korrekturlauf; Fehlersuche Runde 1 (35 Funde, 27 bestätigt und behoben), Runde 2 (37 Funde, 25 bestätigt und behoben), Runde 3 (18 Funde, 13 bestätigt und behoben) und Runde 4 (8 Funde, 6 bestätigt und behoben), jeweils mit Gegenprüfung durch einen zweiten Agenten; dazu drei Abnahme-Reviews – Einzelheiten in PROGRESS.md, Abschnitt „Reviews und Fehlersuche“"
     },
     {
       "id": "P4-A12",
@@ -448,7 +448,7 @@
       "text": "Alle Tests lokal und im Workflow grün.",
       "check": "npm run check && npm test && npm run e2e; Workflow-Lauf",
       "status": "erfuellt",
-      "evidence": "Lokal auf dem Stand 3a2af83 (17.12.2026): npm run check 0 Fehler in 488 Dateien; npm test 618 von 618 Tests; npm run e2e 139 von 139 Abläufen (135 WebKit, 4 Chromium). Workflow-Lauf 50125732545 auf dem Sitzungs-Branch für denselben Stand: Typecheck, Vitest, Build und Playwright grün. Auf main läuft der Workflow erst nach der Freigabe"
+      "evidence": "Lokal auf dem Stand 671e40b (17.12.2026): npm run check 0 Fehler in 488 Dateien; npm test 628 von 628 Tests; npm run e2e 141 von 141 Abläufen (137 WebKit, 4 Chromium). Workflow-Lauf 50149064714 auf dem Sitzungs-Branch für denselben Stand: Typecheck, 628 Vitest-Tests, Build und 140 Playwright-Abläufe (ohne die Messung) grün. Auf main läuft der Workflow erst nach der Freigabe"
     },
     {
       "id": "P6-A7",
@@ -456,7 +456,7 @@
       "text": "Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet.",
       "check": "Durchsicht PLAN.md und Änderungslog",
       "status": "offen",
-      "evidence": "62 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.7 (bestätigendes Review), 6.8 (Bestätigung). Bis auf 6.7 warten alle auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
+      "evidence": "63 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
     },
     {
       "id": "P6-A8",
@@ -479,8 +479,8 @@
       "phase": 6,
       "text": "Review durch pruefer ohne offene Mängel.",
       "check": "PROGRESS.md (Abschnitt „Reviews und Fehlersuche“)",
-      "status": "offen",
-      "evidence": "Zweites Review (pruefer, 17.12.2026): 12 der 14 Punkte des ersten Reviews erledigt, dazu 1 wichtiger und 14 kleine neue Punkte – alle eingearbeitet (PROGRESS.md, Abschnitt „Reviews und Fehlersuche“). Offen: Ein weiteres Review, das die Korrekturen bestätigt, ist nicht mehr gelaufen"
+      "status": "erfuellt",
+      "evidence": "Drittes Review (pruefer, 17.12.2026, Stand 06a7ab7): 17 der 19 Punkte des zweiten Reviews erledigt, die Entscheidung zum Budget-Stand lag beim Auftraggeber (jetzt: behalten). 5 neue Mängel nach Gegenprüfung bestätigt (2 wichtige: Beitreten nach Neustart, Budget-Stand mit fixierten Kursen), 5 widerlegt; alle behoben. Drei Nachprüfungen der Korrekturen (pruefer und zwei Gegenleser, die den neuen Code brechen sollten): ein Folgefehler (Hinweis schon bei Rundung) und danach eine falsche Richtung bei kleiner fixierter Zahlung gefunden und behoben; die Endfassung hielt 4,8 Mio. Zufallsfällen stand. Einzelheiten in PROGRESS.md, Abschnitt „Reviews und Fehlersuche“"
     },
     {
       "id": "P6-A11",

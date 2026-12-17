@@ -1,51 +1,46 @@
 # Handoff — Double Joy — 17.12.2026
 
 ## Stand
-Alle sechs Phasen sind gebaut und auf dem Sitzungs-Branch `claude/pensive-tesla-o5685p` gesichert (letzter
-Commit `80c509f`, Arbeitsverzeichnis sauber). Auf dem geprüften Code-Stand `3a2af83` liefen lokal
-`npm run check` (0 Fehler), `npm test` (618 Tests) und `npm run e2e` (139 Abläufe) grün, ebenso der
-GitHub-Lauf 50125732545; die beiden Commits danach ändern nur `PROGRESS.md` und `tests.json`. Auf `main`
-liegt nichts, ausgeliefert ist nichts. 55 von 66 Kriterien erfüllt, 4 am iPhone zu prüfen, 7 offen –
-Einzelheiten in `PROGRESS.md` (Abschlussbericht) und `tests.json`.
+Alle sechs Phasen sind gebaut, das dritte Abnahme-Review ist eingearbeitet und bestätigt (Teilschritt 6.7
+abgehakt, P6-A10 erfüllt). Auf dem Code-Stand `671e40b` liefen lokal `npm run check` (0 Fehler), `npm test`
+(628 Tests) und `npm run e2e` (141 Abläufe) grün, ebenso der GitHub-Lauf auf dem Sitzungs-Branch
+`claude/pensive-tesla-o5685p` (Einzelheiten in `PROGRESS.md`, Abschlussbericht). Auf `main` liegt nichts,
+ausgeliefert ist nichts. 56 von 66 Kriterien erfüllt, 4 am iPhone zu prüfen, 6 offen – alle offenen warten
+auf den Auftraggeber.
 
 ## Offene Punkte (priorisiert)
-1. Bestätigendes Review: Das zweite Abnahme-Review (pruefer) nannte 1 wichtigen und 14 kleine Punkte; sie
-   sind eingearbeitet, aber nicht nachgeprüft. Subagent `pruefer` darauf ansetzen (Liste in `PROGRESS.md`,
-   Abschnitt „Reviews und Fehlersuche“), Funde beheben, dann Teilschritt 6.7 in `PLAN.md` abhaken und
-   P6-A10 in `tests.json` auf „erfuellt“ setzen.
-2. GitHub-Läufe der letzten beiden Commits (`4084511`, `80c509f`) prüfen; sie standen beim Abschluss aus.
-3. Entscheidung des Auftraggebers einholen: Budget-Stand (Rest, Balken, „x % des Solls bezahlt“) behalten
-   oder entfernen – stand als Idee außerhalb des Umfangs (`PLAN.md` 8.6 Nr. 13).
-4. Alles Weitere wartet auf den Auftraggeber, Reihenfolge in `PROGRESS.md` „Wartet auf den Auftraggeber“:
-   Icon freigeben, Push auf `main`, Pages, Cloudflare (D1-Kennung in `worker/wrangler.jsonc`, Secrets,
-   Variable `SYNC_URL`), Gerätelisten, Vorlage gegenlesen.
+1. Alles Weitere wartet auf den Auftraggeber, Reihenfolge in `PROGRESS.md` „Wartet auf den Auftraggeber“:
+   Icon freigeben, Push auf `main` und Standard-Branch umstellen, Pages einschalten, iPhone-Modelle nennen,
+   Cloudflare (D1-Kennung in `worker/wrangler.jsonc`, Secrets, Variable `SYNC_URL`), Gerätelisten, Vorlage
+   und vietnamesische Texte gegenlesen, Definition of Done bestätigen.
+2. Nach dem ersten Deploy: Teilschritt 2.9 (Live-Prüfung des Update-Ablaufs) und 3.8 (Sync-Server
+   ausliefern) abschließen, dann P2-A1, P2-A3, P3-A10 in `tests.json` nachziehen.
 
 ## Wichtige Entscheidungen + Begründung
 - Push nur auf den Sitzungs-Branch; `main` und Deploy erst nach Freigabe (Vorgabe des Auftraggebers).
-- Umzug auf neuen Code: eigener Vermerk je Umzug, kleinere Marke des Servers gewinnt; ein gesehener fremder
-  Vermerk steht als `foreignMarker` im Speicher, in derselben Transaktion wie die Marke – sonst liefen nach
-  einem Abbruch beide Geräte unbemerkt in getrennten Räumen.
-- Beitreten holt zuerst und sendet dann (veralteter Code darf nichts in den verlassenen Raum schreiben).
-- Budget-Stand: Posten in einer Währung wird in dieser verglichen, sonst entscheidet EUR; zweite Währung
-  nur, wenn sie dasselbe sagt (fixierte Kurse können die Vorzeichen trennen).
-- Budget-Zeilen führen einheitlich EUR, darunter VND – zwei Blindkritiker bemängelten wechselnde Hauptwährung.
+- Budget-Stand bleibt (Entscheidung des Auftraggebers am 17.12., PLAN 8.6 Nr. 13).
+- Budget-Stand: entschieden wird in der einen eingegebenen Währung, sonst in EUR. Sagt EUR bei VND-Führung
+  wegen fixierter Kurse das Gegenteil, steht ein Hinweis da – nur jenseits der Rundungsgrenze (je einzeln
+  umgerechneter Zahlung und für das Soll ein halber Cent), damit seine Richtung sicher stimmt.
+- Beitreten holt zuerst und sendet dann; der Vermerk `pullFirst` steht im Speicher und übersteht einen
+  Neustart (sonst landete bei veraltetem Code der eigene Bestand im verlassenen Raum).
 - Übrige Abweichungen: Änderungslog am Ende von `PLAN.md`.
 
 ## Bekannte Probleme / Blocker
 - Ein übrig gebliebener `vite preview` auf Port 4173 lässt Playwright den falschen Stand prüfen (Kopplung
   fehlt dann). Nach Lighthouse-Messungen den Prozess beenden.
-- Während Subagenten Wegwerf-Tests unter `tests/**/zz-*` anlegen, keine Quelltexte ändern und diese Ordner
-  nicht einchecken.
+- Subagenten dürfen keine Wegwerf-Tests unter `tests/` oder `e2e/` anlegen, während die Hauptsitzung Tests
+  laufen lässt; Hilfsdateien gehören ins Scratchpad.
 
 ## Relevante Pfade
-- `PROGRESS.md` — Abschlussbericht, Review- und Fehlersuche-Ergebnisse, Liste für den Auftraggeber
+- `PROGRESS.md` — Abschlussbericht, Liste „Wartet auf den Auftraggeber“
 - `tests.json` — Status und Beleg je Kriterium (`scripts/check-tests-json.mjs` prüft sie)
-- `PLAN.md` — Teilschritte mit Vermerken (6.7, 6.8), Abschnitt 8.6, Änderungslog
-- `.claude/agents/pruefer.md` — Subagent für das Review
+- `PLAN.md` — Abschnitt 8.6 (wartet auf den Auftraggeber), Teilschritte 2.9 und 3.8, Änderungslog
+- `.github/workflows/deploy.yml`, `worker/wrangler.jsonc` — Auslieferung nach der Freigabe
 - `GERAETELISTE.md`, `INSTALL.md` — Übergabe an den Auftraggeber
 
 ## Empfehlung für Fortsetzung
-- Modell: Opus 5.5
-- Effort: mittel – der nächste Schritt ist ein Review mit kleinen Korrekturen
-- Erster Schritt: `gh api "repos/eliminatron-commits/double-joy/actions/runs?per_page=3"` prüfen, dann den
-  Subagenten `pruefer` die 15 Punkte des zweiten Reviews gegen den Stand `80c509f` nachprüfen lassen
+- Modell: Sonnet 5.5
+- Effort: hoch – als Nächstes kommen Auslieferung und Pipeline auf fertiger Architektur
+- Erster Schritt: Mit dem Auftraggeber die Liste „Wartet auf den Auftraggeber“ in `PROGRESS.md` durchgehen und
+  die Freigabe für Icon und Push auf `main` einholen

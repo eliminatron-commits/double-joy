@@ -633,7 +633,7 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 - [x] **6.4 Gesamtlauf** – Typecheck, Vitest, Playwright lokal und im Workflow grün. Check: Ausgaben und Workflow-Lauf.
 - [x] **6.5 Abschlussbericht** – jeder Punkt der Akzeptanzkriterien aller Phasen und der Qualitätskriterien einzeln: erfüllt, offen oder vom Auftraggeber zu prüfen; alle Teilschritte erledigt oder im Änderungslog begründet. Dateien: `PROGRESS.md`, `tests.json`. Check: `scripts/check-tests-json.mjs`.
 - [x] **6.6 Installationsanleitung** – für beide, Deutsch und Vietnamesisch: Safari öffnen → Teilen → „Zum Home-Bildschirm“ → Koppeln; Hinweise zu „Als Web-App öffnen“, Icon nicht löschen, Sicherung. Check: gegen die tatsächlichen Bildschirme gelesen.
-- [ ] **6.7 Review** – pruefer; Mängel beheben. Check: Bericht ohne offene Mängel. *Offen: Das zweite Review (17.12.) hat Mängel genannt; sie sind eingearbeitet, die Bestätigung durch ein weiteres Review steht in PROGRESS.md.*
+- [x] **6.7 Review** – pruefer; Mängel beheben. Check: Bericht ohne offene Mängel. *Drittes Review (17.12.): Die Korrekturen des zweiten sind bestätigt; 5 neue Mängel behoben und in drei Nachprüfungen bestätigt (PROGRESS.md, „Reviews und Fehlersuche“).*
 - [ ] **6.8 Abschluss** – Commit „Phase 6: Abnahme“; Bestätigung der Definition of Done durch den Auftraggeber. *Der Commit „Phase 6: Abnahme“ liegt auf dem Sitzungs-Branch; die Bestätigung der Definition of Done durch den Auftraggeber steht aus.*
 
 **Akzeptanzkriterien**

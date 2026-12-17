@@ -35,29 +35,31 @@ Liste steht im nächsten Abschnitt.
 
 ### Checks des letzten Laufs
 
-Lokal auf dem Stand `3a2af83` (17.12.2026), in dieser Reihenfolge:
+Lokal auf dem Stand `671e40b` (17.12.2026), in dieser Reihenfolge:
 
 | Check | Ergebnis |
 |---|---|
 | `npm run check` | 488 Dateien, 0 Fehler, 0 Warnungen (svelte-check und alle TypeScript-Projekte) |
-| `npm test` | 34 Testdateien, 618 Tests grün (Logik, Komponenten, Worker gegen lokale D1) |
-| `npm run build` und `scripts/check-build.mjs` | 15 Dateien im Precache, 1.121 KiB; PDF und QR werden nachgeladen |
-| `npm run e2e` | 139 Abläufe grün: 135 in WebKit (iPhone 440×956), 4 in Chromium (zweimal Ziehen mit echter Touch-Eingabe, einmal PDF-Darstellung, einmal die Messung mit 300 Gästen) |
-| `scripts/check-secrets.mjs` | kein Fund in 288 Dateien und der Historie |
+| `npm test` | 34 Testdateien, 628 Tests grün (Logik, Komponenten, Worker gegen lokale D1) |
+| `npm run build` und `scripts/check-build.mjs` | 15 Dateien im Precache, 1.122 KiB; PDF und QR werden nachgeladen |
+| `npm run e2e` | 141 Abläufe grün: 137 in WebKit (iPhone 440×956), 4 in Chromium (zweimal Ziehen mit echter Touch-Eingabe, einmal PDF-Darstellung, einmal die Messung mit 300 Gästen) |
+| `scripts/check-secrets.mjs` | kein Fund in 289 Dateien und der Historie |
 | `scripts/check-agents.mjs` | fünf Subagenten in Ordnung |
 | `scripts/check-tests-json.mjs` | 66 Kriterien, jede genannte Datei vorhanden |
-| Lighthouse (mobil, gebauter Stand) | Leistung 96–98, Barrierefreiheit 100, Best Practices 100 |
+| Lighthouse (mobil, gebauter Stand) | Leistung 96–98, Barrierefreiheit 100, Best Practices 100 (gemessen vor den Korrekturen aus dem dritten Review) |
 
-Im Workflow (GitHub Actions, Sitzungs-Branch; ohne die Messung, also ein Ablauf weniger) liefen Prüfen, Bauen
-und Playwright für jeden Phasen-Stand grün, zuletzt für den geprüften Stand `3a2af83` (Lauf 50125732545). Rot
-waren zwei Zwischenstände, deren Browser-Abläufe noch nicht nachgezogen waren (`8ab263e`, `a9e1273`).
+Im Workflow (GitHub Actions, Sitzungs-Branch; ohne die Messung, also ein Ablauf weniger) lief jeder gepushte
+Stand, seit es den Workflow gibt (ab „Phase 2“). Die Commits „Phase 2“ (`8e1258c`) und „Phase 4: Listenmodule“
+(`405a717`) gingen jeweils zusammen mit dem nächsten Commit hinaus und bekamen keinen eigenen Lauf; geprüft und
+grün war dort der Folgestand (`ef9e921`, `2c94c51`). Rot waren zwei Zwischenstände, deren Browser-Abläufe noch
+nicht nachgezogen waren (`8ab263e`, `a9e1273`). Zuletzt grün: der geprüfte Stand `671e40b` (Lauf 50149064714: 628 Vitest-Tests und 140 Abläufe).
 Ausgeliefert wird vom Sitzungs-Branch nichts (nur von `main`).
 
 ### Akzeptanzkriterien
 
 Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
-66 Kriterien: 55 erfüllt, 7 offen, 4 vom Auftraggeber zu prüfen.
+66 Kriterien: 56 erfüllt, 6 offen, 4 vom Auftraggeber zu prüfen.
 
 **Phase 0**
 
@@ -152,7 +154,7 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 | P6-A7 | Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet. | offen |
 | P6-A8 | Abschlussbericht weist jeden Punkt einzeln aus. | erfüllt |
 | P6-A9 | Installationsanleitung übergeben. | erfüllt |
-| P6-A10 | Review durch pruefer ohne offene Mängel. | offen |
+| P6-A10 | Review durch pruefer ohne offene Mängel. | erfüllt |
 | P6-A11 | Definition of Done vom Auftraggeber bestätigt. | offen |
 
 **Qualitätskriterien**
@@ -171,20 +173,18 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 - P2-A3: Lokaler Teil erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Offen: dieselbe Prüfung gegen die Live-Adresse nach dem ersten Deploy (Teilschritt 2.9)
 - P3-A10: Workflow-Teil geschrieben (Migrationen, dann Worker, vor der App); wartet auf Cloudflare-Konto, Token, D1-Kennung und die Variable SYNC_URL (PLAN 8.6)
 - P4-A9: Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)
-- P6-A7: 62 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.7 (bestätigendes Review), 6.8 (Bestätigung). Bis auf 6.7 warten alle auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
-- P6-A10: Zweites Review (pruefer, 17.12.2026): 12 der 14 Punkte des ersten Reviews erledigt, dazu 1 wichtiger und 14 kleine neue Punkte – alle eingearbeitet (PROGRESS.md, Abschnitt „Reviews und Fehlersuche“). Offen: Ein weiteres Review, das die Korrekturen bestätigt, ist nicht mehr gelaufen
+- P6-A7: 63 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
 - P6-A11: wartet auf den Auftraggeber
 
 ### Teilschritte
 
-62 von 69 Teilschritten sind erledigt. Offen:
+63 von 69 Teilschritten sind erledigt. Offen:
 
 - **1.13 Umgebung für Folgesitzungen** – braucht die Bestätigung des Auftraggebers (PLAN 8.6); bis dahin stellt `scripts/setup-webkit.sh` WebKit je Sitzung bereit.
 - **2.4 Motiv** – Motiv und Vorschau sind gebaut und gesichtet; die Freigabe des Auftraggebers steht aus (8.6 Nr. 3) und muss vor dem ersten Deploy vorliegen.
 - **2.9 Live-Prüfung** – braucht den Push auf `main` und GitHub Pages (PLAN 8.6). Der Workflow lief auf dem Sitzungs-Branch bis einschließlich Playwright grün.
 - **3.8 Deploy** – braucht Cloudflare-Konto, D1-Kennung, Token und die Variable `SYNC_URL` (PLAN 8.6). Der Workflow-Teil ist geschrieben und geprüft (tests/unit/workflow.test.ts).
 - **4.1 Vorlage als Liste** – Als Entwurf eingebaut; das Gegenlesen durch den Auftraggeber steht aus (P4-A9).
-- **6.7 Review** – Das zweite Review (17.12.) hat Mängel genannt; sie sind eingearbeitet, die Bestätigung durch ein weiteres Review steht in PROGRESS.md.
 - **6.8 Abschluss** – Der Commit „Phase 6: Abnahme“ liegt auf dem Sitzungs-Branch; die Bestätigung der Definition of Done durch den Auftraggeber steht aus.
 
 ### Bildschirme und ihre Prüfung
@@ -196,7 +196,7 @@ Vietnamesisch bei 440×956. Die Fotos liegen nach einem Lauf unter `test-results
 | Bereich | Stationen | Spec |
 |---|---|---|
 | Übersicht, Aufgaben | Übersicht, Aufgabenliste, neue Aufgabe, Aufgabe bearbeiten | `e2e/screens.spec.ts`, `e2e/tasks.spec.ts`, `e2e/overview.spec.ts` |
-| Budget | Liste, neuer Posten, Posten mit Zahlungen, neue Zahlung, Posten bearbeiten | `e2e/screens.spec.ts`, `e2e/budget.spec.ts` |
+| Budget | Liste, neuer Posten, Posten mit Zahlungen, neue Zahlung, Posten bearbeiten; Budget und Übersicht, wenn EUR wegen eines fixierten Kurses etwas anderes sagt | `e2e/screens.spec.ts`, `e2e/budget.spec.ts` |
 | Dienstleister | Liste, neuer Dienstleister, Angebotsvergleich, Dienstleister, neues Angebot, bearbeiten | `e2e/screens.spec.ts`, `e2e/vendors.spec.ts` |
 | Gäste | Liste, Schnellformular, Gast bearbeiten, Geschenke, neues Geschenk | `e2e/screens.spec.ts`, `e2e/guests.spec.ts` |
 | Tischplan | Plan, Tisch anlegen, Tisch mit Gästen, Tisch bearbeiten, 300 Gäste | `e2e/screens.spec.ts`, `e2e/seating.spec.ts` |
@@ -240,11 +240,27 @@ Vietnamesisch bei 440×956. Die Fotos liegen nach einem Lauf unter `test-results
   (wichtig) und 14 kleine Punkte – falsche oder ungenaue Aussagen in diesem Bericht, INSTALL.md ohne den
   neuen Ablauf beim Koppeln und ohne den Status „Angehalten“, ein neuer Formularzustand ohne Browser-Ablauf,
   zwei fast gleich beschriftete Zahlen im Tischplan, ein missverständlicher Text, toter Code. Alle behoben.
-- **Noch offen:** Ein drittes Review, das die Korrekturen aus dem zweiten bestätigt, ist nicht mehr gelaufen;
-  P6-A10 und Teilschritt 6.7 bleiben deshalb offen.
+- **Drittes Abnahme-Review (pruefer, 17.12., Stand `06a7ab7`):** Ein Prüfer ging die 19 Punkte des zweiten
+  Reviews einzeln durch, ein zweiter las die Änderungen seit dem zweiten Review ohne diese Liste; jeder Fund
+  wurde gegengeprüft. 17 Punkte waren erledigt, beim Budget-Stand fehlte nur die Entscheidung des
+  Auftraggebers (inzwischen: behalten), und eine Aussage in diesem Bericht stimmte noch nicht. Neu und
+  bestätigt: 2 wichtige Mängel – ein beitretendes Gerät, dessen erster Abgleich scheiterte, sendete nach einem
+  Neustart zuerst und bei veraltetem Code damit in den verlassenen Raum; bei einem VND-Posten mit fixiertem
+  Kurs zeigten die großen Zahlen in EUR eine Überschreitung, Balken und Text einen Rest – und 3 kleine
+  (Formular im Wartezustand bei veraltetem Code, zwei falsche Aussagen in diesem Bericht). 5 weitere Funde
+  wurden widerlegt. Alle behoben.
+- **Nachprüfung der Korrekturen (17.12.):** drei Durchgänge mit frischen Prüfern, zwei davon mit dem Auftrag,
+  den neuen Code zu brechen. Alle Korrekturen sind bestätigt. Gefunden wurden zwei Folgefehler im neuen
+  Hinweis zur zweiten Währung: Er erschien schon bei 1 Cent Rundung, danach bei einer kleinen fixierten
+  Zahlung auch in falscher Richtung. Seither gilt eine Rundungsgrenze; die Endfassung hielt 4,8 Millionen
+  Zufallsfällen stand (kein Hinweis ohne fixierten Kurs, keiner in falscher Richtung), und die Tests legen die
+  Grenze fest. Damit ist P6-A10 erfüllt und Teilschritt 6.7 abgehakt.
 - **Mutationsproben:** 49 gezielte Verfälschungen der in Runde 2 bis 4 geänderten Regeln (Umzug, Profile,
   Rollback, Formulare, Export, Budget-Stand). Anfangs blieben 6 unerkannt; nach ergänzten Tests werden alle
-  erkannt.
+  erkannt. Für die Korrekturen aus dem dritten Review 14 weitere (Beitreten nach Neustart, Formular bei
+  veraltetem Code, Hinweis zur zweiten Währung samt Rundungsgrenze): 13 lassen einen Test scheitern. Unerkannt
+  bleibt die Grenze ohne den halben Cent des Solls – sie wäre in exakter Rechnung ebenfalls richtungssicher;
+  der halbe Cent ist Abstand für Gleitkomma-Fehler.
 
 
 ## Gauntlet-Läufe
