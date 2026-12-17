@@ -23,7 +23,7 @@ export const exports: typeof de = {
       newer: 'Bản sao lưu thuộc phiên bản mới hơn. Vui lòng cập nhật ứng dụng trước.',
       'invalid-record': 'Bản sao lưu bị hỏng nên chưa được khôi phục.',
       storage:
-        'Không lưu được bản sao lưu. Dữ liệu hiện tại vẫn giữ nguyên; vui lòng kiểm tra dung lượng trống rồi thử lại.',
+        'Lưu bản sao lưu không thành công. Hãy tải lại ứng dụng và kiểm tra xem bản sao lưu đã được khôi phục chưa. Nếu chưa: kiểm tra dung lượng trống rồi khôi phục lại.',
     },
   },
   files: {

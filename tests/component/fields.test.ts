@@ -98,7 +98,7 @@ describe('Sheet: Fokus', () => {
 });
 
 describe('Kategorie-Feld', () => {
-  it('legt den Fokus nach Enter auf die Auswahl, statt ihn mit dem Eingabefeld zu verlieren', async () => {
+  it('legt mit Enter an, mit dem bloßen Verlassen des Felds aber nichts', async () => {
     await store.init({ dbName: 'category-field' });
     const value: string | undefined = undefined;
     render(CategoryField, { value });
@@ -106,8 +106,13 @@ describe('Kategorie-Feld', () => {
     const input = screen.getByPlaceholderText('Neue Kategorie …') as HTMLInputElement;
     input.focus();
     await fireEvent.input(input, { target: { value: 'Saal Süd' } });
+    await fireEvent.blur(input);
+    expect(store.list('category')).toEqual([]);
+    // Das Feld bleibt mit dem getippten Namen stehen.
+    expect((screen.getByPlaceholderText('Neue Kategorie …') as HTMLInputElement).value).toBe('Saal Süd');
+
     await fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Kategorie')));
-    expect(document.activeElement?.tagName).toBe('SELECT');
+    await waitFor(() => expect(store.list('category').map((category) => category.name)).toEqual(['Saal Süd']));
+    expect(screen.queryByPlaceholderText('Neue Kategorie …')).toBeNull();
   });
 });

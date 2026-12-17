@@ -444,9 +444,12 @@ describe('Schema und Umschlag', () => {
     const leave = (dev: Device, tag: string) =>
       leaveRoom({ ...dev.ctx, server }, tag, trueTime);
 
+    // Je Aufruf frische Geräte: Ein Test mit mehreren Durchläufen darf keinen Speicher wiederverwenden.
+    let pairs = 0;
     async function pair(): Promise<[Device, Device]> {
-      const a = await device('a');
-      const b = await device('b');
+      pairs += 1;
+      const a = await device(`a${pairs}`);
+      const b = await device(`b${pairs}`);
       at(a);
       await a.store.create('guest', guest('Gast Eins'));
       await settle([a, b]);
@@ -498,6 +501,9 @@ describe('Schema und Umschlag', () => {
             server.rooms.get(pairing.roomId)!.get(await blindId(pairing.keys, movedId(tag)))!.seq;
           const earlier = (await seqOf('a')) < (await seqOf('b')) ? 'a' : 'b';
           expect([overlap, states[earlier], states[earlier === 'a' ? 'b' : 'a']]).toEqual([overlap, 'left', 'lost']);
+          // Wer zuerst war, gilt auch dann nicht als „das andere ist umgezogen“, wenn er den späteren
+          // Vermerk noch gesehen hat – sonst stünde er nach einem Abbruch vor dem Einzug für immer.
+          expect(devices[earlier].store.meta.moved).toBeUndefined();
         }
       }
     });
@@ -528,6 +534,52 @@ describe('Schema und Umschlag', () => {
       server.pageSize = 1;
       expect(await leave(a, 'a')).toEqual({ state: 'left' });
       expect(a.store.list('guest').map((entry) => entry.name).sort()).toEqual(['Gast Eins', 'Später Gast']);
+    });
+
+    describe('der Vermerk des anderen bleibt gesehen, auch wenn der eigene Versuch danach scheitert', () => {
+      it('die eigene Sendung scheitert, der nächste Versuch gelingt', async () => {
+        const [a, b] = await pair();
+        expect(await leave(b, 'b')).toEqual({ state: 'left' });
+        server.fault = (kind) => (kind === 'push' ? 'before' : 'none');
+        await expect(leave(a, 'a')).rejects.toThrow();
+        server.fault = () => 'none';
+        expect(await leave(a, 'a')).toEqual({ state: 'lost' });
+      });
+
+      it('die Antwort auf den eigenen Vermerk geht verloren', async () => {
+        const [a, b] = await pair();
+        expect(await leave(b, 'b')).toEqual({ state: 'left' });
+        let pushes = 0;
+        server.fault = (kind) => (kind === 'push' && (pushes += 1) === 1 ? 'after' : 'none');
+        await expect(leave(a, 'a')).rejects.toThrow();
+        expect(await leave(a, 'a')).toEqual({ state: 'lost' });
+      });
+
+      it('die Uhr geht vor, und der zweite Versuch nimmt die Zeit des Servers', async () => {
+        const [a, b] = await pair();
+        expect(await leave(b, 'b')).toEqual({ state: 'left' });
+        const first = await leaveRoom(a.ctx, 'a', trueTime + 3 * 24 * HOUR);
+        expect(first.state).toBe('clock');
+        expect(await leave(a, 'a')).toEqual({ state: 'lost' });
+      });
+
+      it('die App wird beendet, bevor die Entscheidung gespeichert ist', async () => {
+        const [a, b] = await pair();
+        expect(await leave(b, 'b')).toEqual({ state: 'left' });
+        expect(await leave(a, 'a')).toEqual({ state: 'lost' });
+        await restart(a);
+        expect(await leave(a, 'a')).toEqual({ state: 'lost' });
+      });
+
+      it('im gewöhnlichen Durchgang steht „umgezogen“ im Speicher, sobald die Marke über den Vermerk hinaus ist', async () => {
+        const [a, b] = await pair();
+        expect(await leave(b, 'b')).toEqual({ state: 'left' });
+        expect((await pass(a)).state).toBe('moved');
+        // Auch nach einem Neustart: Die Marke und der Vermerk wurden zusammen gespeichert.
+        await restart(a);
+        expect(a.store.meta.moved).toBe(true);
+        expect(a.store.meta.foreignMarker).toBeGreaterThan(0);
+      });
     });
 
     it('meldet eine Uhr, die weit vorgeht, statt den Server als unerreichbar zu behandeln', async () => {

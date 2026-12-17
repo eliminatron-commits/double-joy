@@ -1,5 +1,6 @@
 <script lang="ts">
   // Zweites Gerät: Code scannen, einfügen oder tippen; danach das eigene Profil wählen.
+  import { untrack } from 'svelte';
   import { profileName, setProfileName } from '../../../lib/data.svelte';
   import { store } from '../../../lib/db/store.svelte';
   import { t, tn, type TextKey } from '../../../lib/i18n/index.svelte';
@@ -18,7 +19,8 @@
 
   let { onclose }: Props = $props();
 
-  let step = $state<'code' | 'profile'>('code');
+  /** `waiting`: gekoppelt, aber der erste Abgleich steht noch aus. */
+  let step = $state<'code' | 'waiting' | 'profile'>('code');
   let input = $state('');
   let working = $state(false);
   let scanning = $state(false);
@@ -48,16 +50,37 @@
         failure = `sync.join.problems.${result}`;
         return;
       }
-      const named = (key: ProfileKey): boolean => (store.get('profile', profileId(key))?.name ?? '') !== '';
-      const mine = store.meta.myProfile;
-      if (rejoining && mine) who = mine;
-      // Vorschlag für ein neues Gerät: das Profil, das noch keinen Namen hat (für ein Ersatzgerät änderbar).
-      else if (named('a') !== named('b')) who = named('a') ? 'b' : 'a';
-      else who = mine ?? 'b';
-      name = store.get('profile', profileId(who))?.name ?? '';
-      step = 'profile';
+      // Die Profile des anderen Geräts kommen mit dem ersten Abgleich. Vorher stünde unter „A“ noch
+      // ein eigener, alter Name – und die Wahl fiele leicht auf das Profil des anderen.
+      if (sync.failing) step = 'waiting';
+      else suggest();
     } finally {
       working = false;
+    }
+  }
+
+  function suggest(): void {
+    const named = (key: ProfileKey): boolean => (store.get('profile', profileId(key))?.name ?? '') !== '';
+    const mine = store.meta.myProfile;
+    if (rejoining && mine) who = mine;
+    // Vorschlag für ein neues Gerät: das Profil, das noch keinen Namen hat (für ein Ersatzgerät änderbar).
+    else if (named('a') !== named('b')) who = named('a') ? 'b' : 'a';
+    else who = mine ?? 'b';
+    name = store.get('profile', profileId(who))?.name ?? '';
+    step = 'profile';
+  }
+
+  $effect(() => {
+    if (step === 'waiting' && !sync.failing && !sync.running) untrack(suggest);
+  });
+
+  let retrying = $state(false);
+  async function retry(): Promise<void> {
+    retrying = true;
+    try {
+      await sync.now();
+    } finally {
+      retrying = false;
     }
   }
 
@@ -133,6 +156,11 @@
     {#if working}<p class="note" role="status">{t('sync.join.working')}</p>{/if}
     {#if failure}<p class="note error" role="alert">{t(failure)}</p>{/if}
   </Sheet>
+{:else if step === 'waiting'}
+  <Sheet open title={t('sync.join.title')} {onclose} closeLabel={t('common.done')}>
+    <p class="note" role="status">{t('sync.join.successPending')}</p>
+    <Button block disabled={retrying || sync.running} onclick={() => void retry()}>{t('sync.create.retry')}</Button>
+  </Sheet>
 {:else}
   <Sheet
     open
@@ -140,7 +168,7 @@
     onclose={() => void finish()}
     closeLabel={t('sync.join.finish')}
   >
-    <p class="note" role="status">{t(sync.failing ? 'sync.join.successPending' : 'sync.join.success')}</p>
+    <p class="note" role="status">{t('sync.join.success')}</p>
     <Segmented
       label={t('sync.join.whoTitle')}
       options={(['a', 'b'] as const).map((key) => ({ value: key, label: profileName(key) }))}

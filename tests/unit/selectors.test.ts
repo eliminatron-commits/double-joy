@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { budgetIdForVendor, seatId } from '../../src/lib/model/ids';
 import {
+  budgetProgress,
   compareVendors,
   countGuests,
   countTasks,
@@ -123,6 +124,46 @@ describe('Aufgaben', () => {
   });
 });
 
+describe('Stand des Budgets (Ist gegen Soll)', () => {
+  const totals = (eur: number, vnd: number, rate: number | undefined) => totalsFromNative({ EUR: eur, VND: vnd }, rate);
+
+  it('nennt mit Kurs Anteil und Rest in beiden Währungen', () => {
+    // Soll 1.000,00 € + 27.000.000 ₫ = 2.000,00 €; Ist 500,00 €.
+    const progress = budgetProgress(totals(100_000, 27_000_000, RATE), totals(50_000, 0, RATE));
+    expect(progress).toEqual({
+      share: 0.25,
+      over: false,
+      rest: [
+        { amount: 150_000, currency: 'EUR' },
+        { amount: 40_500_000, currency: 'VND' },
+      ],
+    });
+  });
+
+  it('meldet eine Überschreitung mit ihrem Betrag und begrenzt den Anteil auf das Ganze', () => {
+    const progress = budgetProgress(totals(100_000, 0, RATE), totals(130_000, 0, RATE))!;
+    expect(progress.over).toBe(true);
+    expect(progress.share).toBe(1);
+    expect(progress.rest[0]).toEqual({ amount: 30_000, currency: 'EUR' });
+  });
+
+  it('gilt genau am Soll nicht als überschritten, und ohne Soll zählt jede Zahlung als darüber', () => {
+    expect(budgetProgress(totals(100_000, 0, RATE), totals(100_000, 0, RATE))).toMatchObject({ share: 1, over: false });
+    expect(budgetProgress(totals(0, 0, RATE), totals(0, 0, RATE))).toMatchObject({ share: 0, over: false });
+    expect(budgetProgress(totals(0, 0, RATE), totals(1, 0, RATE))).toMatchObject({ share: 1, over: true });
+  });
+
+  it('vergleicht ohne Kurs nur innerhalb einer Währung', () => {
+    expect(budgetProgress(totals(0, 10_000_000, undefined), totals(0, 4_000_000, undefined))).toEqual({
+      share: 0.4,
+      over: false,
+      rest: [{ amount: 6_000_000, currency: 'VND' }],
+    });
+    // Soll in EUR, Zahlung in VND: Ohne Kurs lässt sich nichts sagen.
+    expect(budgetProgress(totals(100_000, 0, undefined), totals(0, 4_000_000, undefined))).toBeNull();
+  });
+});
+
 describe('Budget mit festem Kurs 27.000', () => {
   const categories = [category('catering', 2), category('location', 1)];
   const items = [
@@ -237,6 +278,9 @@ describe('Dienstleister', () => {
 
     const offers = titles.map((title) => offer(title, 'Saal Süd', 100, 'EUR', [[title, '1']]));
     expect(offersOf('Saal Süd', offers, 'vi-VN').map((entry) => entry.title)).toEqual(vi);
+    // Auch der Vergleich ordnet die Angebote eines Dienstleisters in dieser Folge.
+    const compared = compareVendors([vendor('Saal Süd', { status: 'offer' })], offers, undefined, RATE, 'vi-VN', []);
+    expect(compared.columns.map((column) => column.offer.title)).toEqual(vi);
     expect(knownOfferLabels(offers, 'vi-VN')).toEqual(vi);
 
     const guests = titles.map((name) => guest(name, { household: name }));
@@ -333,6 +377,17 @@ describe('Gäste', () => {
 
   it('schlägt vorhandene Haushalte einmal vor', () => {
     expect(knownHouseholds(guests)).toEqual(['Haus Eins']);
+  });
+
+  it('hält bei Haushalten Tonzeichen auseinander und führt nur Groß/Klein zusammen', () => {
+    const list = [
+      guest('1', { household: 'Nhà Bà Lan' }),
+      guest('2', { household: 'Nhà Ba Lan' }),
+      guest('3', { household: ' nhà bà lan ' }),
+      // Zerlegt geschrieben (NFD) ist es derselbe Name.
+      guest('4', { household: 'Nhà Bà Lan'.normalize('NFD') }),
+    ];
+    expect(knownHouseholds(list, 'vi-VN')).toEqual(['Nhà Ba Lan', 'Nhà Bà Lan']);
   });
 });
 

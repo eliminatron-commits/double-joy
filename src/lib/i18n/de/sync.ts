@@ -8,6 +8,7 @@ export const sync = {
     offline: 'Offline',
     needsUpdate: 'Update nötig',
     moved: 'Neuer Code nötig',
+    stopped: 'Angehalten',
   },
   detail: {
     pending: { one: '{n} Änderung wartet auf den Abgleich.', other: '{n} Änderungen warten auf den Abgleich.' },
@@ -16,6 +17,7 @@ export const sync = {
     lastSync: 'Zuletzt abgeglichen: {date}',
     needsUpdate: 'Das andere Gerät nutzt eine neuere Version. Bitte diese App aktualisieren.',
     moved: 'Das andere Gerät ist umgezogen – neuen Code scannen.',
+    stopped: 'Speichern ist fehlgeschlagen. Der Abgleich ruht, bis die App neu geladen ist.',
     clock: 'Bitte die Uhrzeit dieses Geräts prüfen: Sie weicht stark ab.',
     tooLarge: {
       one: '{n} Eintrag ist zu groß für den Abgleich. Bitte die Notiz kürzen.',
@@ -81,6 +83,6 @@ export const sync = {
     finish: 'Fertig',
     success: 'Gekoppelt. Beide Geräte zeigen jetzt denselben Stand.',
     successPending:
-      'Gekoppelt. Der erste Abgleich steht noch aus; er wird nachgeholt, sobald der Server erreichbar ist.',
+      'Gekoppelt. Der erste Abgleich steht noch aus; er wird nachgeholt, sobald der Server erreichbar ist. Danach wählst du hier dein Profil – oder später in den Einstellungen unter „Profile“.',
   },
 };

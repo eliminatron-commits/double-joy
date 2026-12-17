@@ -10,7 +10,7 @@ Die Adresse der App lautet `https://<github-name>.github.io/double-joy/` – `<g
 
 ### Installieren
 
-1. Auf dem iPhone **Safari** öffnen und die Adresse der App aufrufen. (Andere Browser können die App nicht auf den Home-Bildschirm legen.)
+1. Auf dem iPhone **Safari** öffnen und die Adresse der App aufrufen. (In Browsern, die in anderen Apps stecken – etwa wenn der Link aus Zalo oder Messenger heraus geöffnet wird – fehlt „Zum Home-Bildschirm“.)
 2. Auf **Teilen** tippen (Quadrat mit Pfeil nach oben – je nach iOS-Version unten, oben oder im Menü „…“).
 3. **Zum Home-Bildschirm** wählen, „Als Web-App öffnen“ eingeschaltet lassen und mit **Hinzufügen** bestätigen.
 4. Die App vom Home-Bildschirm aus öffnen. Sie startet im Vollbild und funktioniert danach auch ohne Netz.
@@ -41,7 +41,7 @@ Die App sucht bei jeder Rückkehr nach einer neuen Version. Liegt eine vor, ersc
 
 | Beobachtung | Abhilfe |
 |---|---|
-| „Zum Home-Bildschirm“ fehlt | Die Seite ist nicht in Safari geöffnet. |
+| „Zum Home-Bildschirm“ fehlt | Die Seite ist in einer anderen App geöffnet (z. B. aus Zalo oder Messenger heraus). Die Adresse in Safari öffnen. |
 | Status „Offline“ | Kein Netz oder Server nicht erreichbar. Die Änderungen bleiben auf dem Gerät und werden nachgeholt. |
 | Status „Update nötig“ | Das andere Gerät hat eine neuere Version. In den Einstellungen **Nach Updates suchen**. |
 | Status „Neuer Code nötig“ | Das andere Gerät hat einen neuen Code erzeugt. Dort **Code anzeigen** und hier scannen. |
@@ -54,7 +54,7 @@ Die App sucht bei jeder Rückkehr nach einer neuen Version. Liegt eine vor, ersc
 
 ### Cài đặt
 
-1. Trên iPhone, mở **Safari** và vào địa chỉ của ứng dụng. (Các trình duyệt khác không đưa được ứng dụng ra Màn hình chính.)
+1. Trên iPhone, mở **Safari** và vào địa chỉ của ứng dụng. (Trong trình duyệt nằm bên trong ứng dụng khác – ví dụ khi mở liên kết từ Zalo hoặc Messenger – không có mục “Thêm vào MH chính”.)
 2. Chạm vào **Chia sẻ** (ô vuông có mũi tên hướng lên – tùy phiên bản iOS nằm ở dưới, ở trên hoặc trong trình đơn “…”).
 3. Chọn **Thêm vào MH chính** (Màn hình chính), giữ bật “Mở dưới dạng ứng dụng web” rồi chạm **Thêm**.
 4. Mở ứng dụng từ Màn hình chính. Ứng dụng chạy toàn màn hình và sau đó dùng được cả khi không có mạng.
@@ -85,7 +85,7 @@ Mỗi lần quay lại, ứng dụng tự kiểm tra phiên bản mới. Khi có
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| Không thấy “Thêm vào MH chính” | Trang chưa được mở bằng Safari. |
+| Không thấy “Thêm vào MH chính” | Trang đang mở trong một ứng dụng khác (ví dụ từ Zalo hoặc Messenger). Hãy mở địa chỉ bằng Safari. |
 | Trạng thái “Ngoại tuyến” | Không có mạng hoặc không kết nối được máy chủ. Thay đổi vẫn nằm trên máy và sẽ được gửi sau. |
 | Trạng thái “Cần cập nhật ứng dụng” | Máy kia đang dùng phiên bản mới hơn. Vào Cài đặt và chạm **Kiểm tra cập nhật**. |
 | Trạng thái “Cần mã mới” | Máy kia đã tạo mã mới. Trên máy đó chọn **Hiện mã** rồi quét ở máy này. |

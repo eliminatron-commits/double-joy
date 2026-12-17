@@ -35,7 +35,9 @@
       await store.restore(records, paired ? 'restamp' : 'keepStamps');
       message = { text: t('exports.backup.done'), ok: true };
     } catch {
-      // Die Sicherung war gültig; der Speicher hat beim Schreiben den Stand davor wiederhergestellt.
+      // Die Sicherung war gültig, das Schreiben ist gescheitert – oder hat nur nicht rechtzeitig
+      // geantwortet und ist doch angekommen. Was gilt, zeigt erst das Neuladen; dazu rät auch die
+      // Meldung über der Tab-Leiste.
       message = { text: t('exports.backup.problems.storage'), ok: false };
     }
   }

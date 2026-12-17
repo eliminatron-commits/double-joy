@@ -98,6 +98,53 @@ describe('Budget-Übersicht', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Saal Süd' })).toBeTruthy());
   });
 
+  describe('neue Kategorie im Formular', () => {
+    async function typeCategory(name: string): Promise<HTMLInputElement> {
+      render(BudgetScreen);
+      await fireEvent.click(screen.getByRole('button', { name: 'Posten hinzufügen' }));
+      await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Dekoration' } });
+      await fireEvent.input(screen.getByLabelText('Geplanter Betrag (Soll)'), { target: { value: '120' } });
+      await fireEvent.change(screen.getByLabelText('Kategorie'), { target: { value: '\u0000new' } });
+      const input = screen.getByPlaceholderText('Neue Kategorie …') as HTMLInputElement;
+      input.focus();
+      await fireEvent.input(input, { target: { value: name } });
+      return input;
+    }
+    const dialogButton = (name: string) => within(screen.getByRole('dialog')).getAllByRole('button', { name })[0]!;
+
+    it('entsteht mit dem Speichern des Formulars, auch ohne Enter', async () => {
+      const input = await typeCategory('Blumen');
+      // Wie am iPhone: Der Tipp auf „Speichern“ nimmt dem Feld erst den Fokus.
+      input.blur();
+      expect(store.list('category')).toEqual([]);
+      await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(store.list('budgetItem')).toHaveLength(1));
+      expect(store.list('category').map((category) => category.name)).toEqual(['Blumen']);
+      expect(store.list('budgetItem')[0]!.categoryId).toBe(store.list('category')[0]!.id);
+    });
+
+    it('entsteht nicht, wenn das Formular abgebrochen wird', async () => {
+      const input = await typeCategory('Blumen');
+      input.blur();
+      // Der erste „Abbrechen“-Knopf im Dialog ist der des Formulars (Kopfzeile).
+      await fireEvent.click(dialogButton('Abbrechen'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(store.list('category')).toEqual([]);
+      expect(store.list('budgetItem')).toEqual([]);
+    });
+
+    it('entsteht sofort mit Enter oder „Hinzufügen“ und ist danach gewählt', async () => {
+      const input = await typeCategory('Blumen');
+      await fireEvent.keyDown(input, { key: 'Enter' });
+      await waitFor(() => expect(store.list('category').map((category) => category.name)).toEqual(['Blumen']));
+      expect((screen.getByLabelText('Kategorie') as HTMLSelectElement).value).toBe(store.list('category')[0]!.id);
+      // Ein zweites Speichern legt nichts doppelt an.
+      await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(store.list('budgetItem')).toHaveLength(1));
+      expect(store.list('category')).toHaveLength(1);
+    });
+  });
+
   it('legt einen Posten über das Blatt an', async () => {
     render(BudgetScreen);
     expect(screen.getByText('Noch keine Budgetposten')).toBeTruthy();

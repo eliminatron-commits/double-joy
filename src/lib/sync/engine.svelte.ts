@@ -3,7 +3,7 @@
 // Auslöser: 2 s nach jeder Änderung, beim Start, bei Rückkehr in die App, alle 30 s solange
 // sichtbar, bei „online“ – und beim Verlassen der App ein sofortiger Sendeversuch.
 
-import { store } from '../db/store.svelte';
+import { store, type MetaPatch } from '../db/store.svelte';
 import { profileId } from '../model/ids';
 import { checkForUpdate } from '../pwa/update.svelte';
 import { httpServer, UnreachableError, type SyncServer } from './client';
@@ -19,7 +19,9 @@ export type SyncStatus =
   | 'pending'
   | 'offline'
   | 'needsUpdate'
-  | 'moved';
+  | 'moved'
+  /** Ein Schreiben in den Speicher ist gescheitert: Der Abgleich ruht, bis die App neu geladen ist. */
+  | 'stopped';
 
 export type JoinResult = 'ok' | 'empty' | 'unreachable';
 /**
@@ -81,6 +83,7 @@ class SyncEngine {
   get status(): SyncStatus {
     if (!this.available) return 'off';
     if (!this.paired) return 'unpaired';
+    if (store.failed) return 'stopped';
     if (this.locked) return 'needsUpdate';
     if (store.meta.moved) return 'moved';
     if (this.failing) return 'offline';
@@ -241,7 +244,6 @@ class SyncEngine {
         this.#pullFirst = false;
         await store.setMeta('syncLockedBuild', undefined);
       }
-      if (outcome.state === 'moved') await store.setMeta('moved', true);
       // Was der Durchgang nicht geschafft hat (oder währenddessen hinzukam), geht gleich weiter.
       if (outcome.state === 'ok' && store.pendingCount > outcome.tooLarge.size && !options.pushOnly) {
         this.#request(AFTER_CHANGE_MS);
@@ -288,7 +290,20 @@ class SyncEngine {
     }
   }
 
-  async #enter(code: string, pairing: Pairing): Promise<void> {
+  /**
+   * Zieht in einen Raum ein. Kopplung, Marke 0 und der ganze Bestand in der Warteschlange gehen in
+   * einem Schritt in den Speicher: Nach einem Abbruch dazwischen holte das Gerät sonst im neuen Raum
+   * ab der Marke des alten.
+   */
+  async #enter(code: string, pairing: Pairing, extra: MetaPatch = {}): Promise<void> {
+    await store.enqueueAll({
+      pairing: { code },
+      moved: undefined,
+      moving: undefined,
+      foreignMarker: undefined,
+      syncLockedBuild: undefined,
+      ...extra,
+    });
     this.#pairing = pairing;
     this.#sids.clear();
     this.locked = false;
@@ -297,11 +312,6 @@ class SyncEngine {
     this.#failures = 0;
     this.#backoffUntil = 0;
     this.#rateLimitedUntil = 0;
-    await store.setMeta('pairing', { code });
-    await store.setMeta('moved', undefined);
-    await store.setMeta('syncLockedBuild', undefined);
-    // Alles geht in den neuen Raum; geholt wird von vorn.
-    await store.enqueueAll();
   }
 
   /**
@@ -346,7 +356,6 @@ class SyncEngine {
       return false;
     }
     await this.#enter(code, target);
-    await store.setMeta('moving', undefined);
     return true;
   }
 
@@ -362,7 +371,6 @@ class SyncEngine {
       const me = store.meta.myProfile ?? 'a';
       await store.setMeta('myProfile', me);
       if (!store.get('profile', profileId(me))) await store.create('profile', { name: '' }, profileId(me));
-      await store.setMeta('moving', undefined);
       await this.#enter(code, pairing);
     });
     await this.now();
@@ -384,19 +392,20 @@ class SyncEngine {
       throw error;
     }
     await this.#exclusive(async () => {
-      await store.setMeta('moving', undefined);
-      // Im Raum des anderen Geräts gelten dessen Profile: Die eigenen zählen nur, wo dort keines
+      // Im Raum eines anderen Geräts gelten dessen Profile: Die eigenen zählen nur, wo dort keines
       // liegt. Sonst überschriebe ein Gerät, das selbst einmal einen Code erzeugt hat (und deshalb
-      // ebenfalls „A“ ist), den Namen des anderen.
-      await store.restamp(
-        (['a', 'b'] as const)
-          .map((key) => store.peek(profileId(key)))
-          .filter((profile) => profile !== undefined)
-          .map((profile) => ({ id: profile.id, updatedAt: 1 })),
-      );
-      await this.#enter(code, pairing);
+      // ebenfalls „A“ ist), den Namen des anderen. Folgt das Gerät dagegen nur dem Umzug des
+      // anderen, ist es dasselbe Paar: Dann gilt wie überall die letzte Änderung.
+      if (!store.meta.moved) {
+        await store.restamp(
+          (['a', 'b'] as const)
+            .map((key) => store.peek(profileId(key)))
+            .filter((profile) => profile !== undefined)
+            .map((profile) => ({ id: profile.id, updatedAt: 1 })),
+        );
+      }
       // Die Daten des anderen Geräts kommen jetzt; das Angebot der Vorlage ist damit entschieden.
-      await store.setMeta('onboarded', true);
+      await this.#enter(code, pairing, { onboarded: true });
     });
     await this.now();
     return 'ok';
@@ -433,6 +442,7 @@ class SyncEngine {
       await store.setMeta('cursor', undefined);
       await store.setMeta('moved', undefined);
       await store.setMeta('moving', undefined);
+      await store.setMeta('foreignMarker', undefined);
       await store.setMeta('syncLockedBuild', undefined);
     });
   }

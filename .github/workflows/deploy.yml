@@ -94,9 +94,10 @@ jobs:
     name: App ausliefern
     needs: [check, worker]
     # Läuft nur von main, nur nach grüner Prüfung und nur, wenn der Sync-Server ausgeliefert oder
-    # (ohne SYNC_URL) übersprungen wurde.
+    # (ohne SYNC_URL) übersprungen wurde. „!cancelled()“ statt „always()“: Ein abgebrochener Lauf
+    # liefert nicht mehr aus.
     if: >-
-      always() && github.ref == 'refs/heads/main' && needs.check.result == 'success' &&
+      !cancelled() && github.ref == 'refs/heads/main' && needs.check.result == 'success' &&
       (needs.worker.result == 'success' || needs.worker.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -8,6 +8,7 @@
 import { budgetIdForVendor, seatId } from './ids';
 import { compareDue, effectiveDay, isOverdue } from './dates';
 import { convert, isValidRate, type DualAmount } from './money';
+import { CURRENCIES } from './types';
 import type {
   Assignee,
   BudgetItemRecord,
@@ -53,6 +54,15 @@ export function matchesSearch(texts: readonly (string | undefined)[], query: str
  */
 function collatorFor(locale: string | undefined): Intl.Collator {
   return new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
+}
+
+/**
+ * Schlüssel für Namensvorschläge: Groß/Klein ist egal, Tonzeichen nicht. Die Suche darf „Ba“ und
+ * „Bà“ gleich behandeln; ein Vorschlag aber soll den Namen so zurückgeben, wie er geschrieben
+ * wurde – und „Nhà Bà Lan“ ist ein anderer Haushalt als „Nhà Ba Lan“.
+ */
+function suggestionKey(text: string): string {
+  return text.normalize('NFC').trim().toLowerCase();
 }
 
 export function sortCategories(categories: readonly CategoryRecord[]): CategoryRecord[] {
@@ -271,6 +281,43 @@ export function summarizeBudget(
   return summary;
 }
 
+export interface BudgetProgress {
+  /** Anteil des Ist am Soll, 0 bis 1 (über dem Soll: 1). */
+  share: number;
+  /** Das Ist liegt über dem Soll. */
+  over: boolean;
+  /** Abstand zum Soll (Rest oder Überschreitung) je anzeigbarer Währung, immer positiv. */
+  rest: { amount: number; currency: Currency }[];
+}
+
+/**
+ * Wie das Ist zum Soll steht. Mit Kurs in beiden Währungen; ohne Kurs nur, wenn Soll und Ist in
+ * derselben einen Währung eingegeben sind – sonst lässt sich nichts vergleichen (`null`).
+ */
+export function budgetProgress(plan: Totals, actual: Totals): BudgetProgress | null {
+  const build = (planned: number, done: number, rest: BudgetProgress['rest']): BudgetProgress => ({
+    share: planned > 0 ? Math.min(1, done / planned) : done > 0 ? 1 : 0,
+    over: done > planned,
+    rest,
+  });
+  if (plan.total && actual.total) {
+    return build(
+      plan.total.EUR,
+      actual.total.EUR,
+      CURRENCIES.map((currency) => ({ amount: Math.abs(plan.total![currency] - actual.total![currency]), currency })),
+    );
+  }
+  for (const currency of CURRENCIES) {
+    const other: Currency = currency === 'EUR' ? 'VND' : 'EUR';
+    if (plan.native[other] === 0 && actual.native[other] === 0) {
+      const planned = plan.native[currency];
+      const done = actual.native[currency];
+      return build(planned, done, [{ amount: Math.abs(planned - done), currency }]);
+    }
+  }
+  return null;
+}
+
 /** Aus Summen je Währung die Gesamtsumme in beiden Währungen. */
 export function totalsFromNative(native: DualAmount, rate: number | undefined): Totals {
   if (!isValidRate(rate)) {
@@ -363,7 +410,7 @@ export function compareVendors(
   );
   const labels: string[] = [];
   const keys: string[] = [];
-  const perVendor = inCategory.map((vendor) => ({ vendor, offers: offersOf(vendor.id, offers) }));
+  const perVendor = inCategory.map((vendor) => ({ vendor, offers: offersOf(vendor.id, offers, locale) }));
   for (const { offers: list } of perVendor) {
     for (const offer of list) {
       for (const value of offer.values) {
@@ -399,6 +446,7 @@ export function knownOfferLabels(offers: readonly OfferRecord[], locale?: string
   const seen = new Map<string, string>();
   for (const offer of offers) {
     for (const value of offer.values) {
+      // Wie im Vergleich selbst zählen „Kapazität“ und „kapazitat“ als dieselbe Zeile.
       const key = foldText(value.label);
       if (key !== '' && !seen.has(key)) seen.set(key, value.label.trim());
     }
@@ -534,10 +582,13 @@ export function sortGuests(guests: readonly GuestRecord[], locale?: string): Gue
 export function knownHouseholds(guests: readonly GuestRecord[], locale?: string): string[] {
   const seen = new Map<string, string>();
   for (const guest of guests) {
-    const key = foldText(guest.household);
-    if (key !== '' && !seen.has(key)) seen.set(key, guest.household.trim());
+    const key = suggestionKey(guest.household);
+    if (key !== '' && !seen.has(key)) seen.set(key, guest.household.trim().normalize('NFC'));
   }
-  return [...seen.values()].sort(collatorFor(locale).compare);
+  // Namen, die sich nur im Tonzeichen unterscheiden, gelten der Sortierfolge als gleich: Damit die
+  // Reihenfolge trotzdem feststeht, entscheidet dann der Zeichenwert.
+  const collator = collatorFor(locale);
+  return [...seen.values()].sort((a, b) => collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0));
 }
 
 // ───────────────────────────── Geschenke ─────────────────────────────

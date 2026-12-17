@@ -59,12 +59,10 @@ export interface PassOutcome {
   tooLarge: Set<string>;
   pushed: number;
   pulled: number;
-  /** Gesehene Umzugs-Vermerke mit der Marke des Servers. */
-  markers: { id: string; seq: number }[];
 }
 
 function emptyOutcome(): PassOutcome {
-  return { state: 'ok', clockRejected: false, tooLarge: new Set(), pushed: 0, pulled: 0, markers: [] };
+  return { state: 'ok', clockRejected: false, tooLarge: new Set(), pushed: 0, pulled: 0 };
 }
 
 /** Obergrenzen je Durchgang; was übrig bleibt, nimmt der nächste Durchgang. */
@@ -164,7 +162,8 @@ async function pull(ctx: PassContext, outcome: PassOutcome): Promise<boolean> {
 
     const records: AnyRecord[] = [];
     const unreadable: string[] = [];
-    let moved = false;
+    /** Kleinste Marke eines fremden Umzugs-Vermerks auf dieser Seite. */
+    let foreign: number | undefined;
     for (const change of page.changes) {
       let payload;
       try {
@@ -183,9 +182,7 @@ async function pull(ctx: PassContext, outcome: PassOutcome): Promise<boolean> {
         return false;
       }
       if ((payload.r as { type: string }).type === MOVED_TYPE) {
-        const id = (payload.r as { id: string }).id;
-        outcome.markers.push({ id, seq: change.seq });
-        if (id !== ctx.ownMarker) moved = true;
+        if ((payload.r as { id: string }).id !== ctx.ownMarker) foreign = Math.min(foreign ?? Infinity, change.seq);
         continue;
       }
       const record = migrateRecord(
@@ -198,10 +195,21 @@ async function pull(ctx: PassContext, outcome: PassOutcome): Promise<boolean> {
       else unreadable.push(change.id);
     }
 
-    if (records.length > 0 || page.seq !== cursor) await store.applyRemote(records, page.seq);
+    if (foreign !== undefined) {
+      // Der Vermerk wird in derselben Transaktion festgehalten wie die Marke, die über ihn hinausgeht:
+      // Nach einem Abbruch dazwischen käme er sonst nie wieder vor, und beide Geräte liefen
+      // unbemerkt in getrennten Räumen weiter. Wer selbst gerade umzieht, entscheidet erst nach dem
+      // eigenen Vermerk, wer zuerst war – bis dahin gilt das andere Gerät nicht als umgezogen.
+      await store.applyRemote(records, page.seq, {
+        foreignMarker: Math.min(store.meta.foreignMarker ?? Infinity, foreign),
+        ...(ctx.ownMarker === undefined ? { moved: true } : {}),
+      });
+    } else if (records.length > 0 || page.seq !== cursor) {
+      await store.applyRemote(records, page.seq);
+    }
     outcome.pulled += records.length;
     if (unreadable.length > 0) await restoreUnreadable(ctx, unreadable);
-    if (moved) {
+    if (foreign !== undefined) {
       outcome.state = 'moved';
       return false;
     }
@@ -269,7 +277,8 @@ export type LeaveOutcome =
  * Ziehen beide Geräte zugleich um, gewinnt der Vermerk mit der kleineren Marke des Servers. Diese
  * Reihenfolge sehen beide gleich: Wer später schreibt, findet beim zweiten Holen den früheren
  * Vermerk und bleibt. Der eigene Vermerk behält über Wiederholungen seinen Zeitstempel (`at`),
- * damit eine verlorene Antwort seine Marke nicht nach hinten schiebt.
+ * damit eine verlorene Antwort seine Marke nicht nach hinten schiebt; ein gesehener fremder
+ * Vermerk steht im Speicher (`foreignMarker`) und zählt auch nach einem gescheiterten Versuch.
  */
 export async function leaveRoom(ctx: PassContext, tag: string, at: number): Promise<LeaveOutcome> {
   const own = movedId(tag);
@@ -289,6 +298,8 @@ export async function leaveRoom(ctx: PassContext, tag: string, at: number): Prom
   // schon alles Nötige bekannt.
   if (state() === 'ok') await pull(leaving, outcome);
   if (state() === 'needsUpdate') return { state: 'needsUpdate' };
-  const lost = outcome.markers.some((marker) => marker.id !== own && marker.seq < result.seq);
-  return { state: lost ? 'lost' : 'left' };
+  // Gezählt wird der gespeicherte Vermerk, nicht nur der aus diesem Aufruf: Ein früherer Versuch
+  // kann ihn gesehen haben, bevor er scheiterte.
+  const foreign = ctx.store.meta.foreignMarker;
+  return { state: foreign !== undefined && foreign < result.seq ? 'lost' : 'left' };
 }

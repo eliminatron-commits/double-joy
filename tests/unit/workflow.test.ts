@@ -37,6 +37,12 @@ describe('Workflow', () => {
     expect(job('worker')).toContain('needs: check');
   });
 
+  it('liefert nach einem abgebrochenen Lauf nicht mehr aus', () => {
+    // always() liefe auch nach „Cancel run“ weiter; !cancelled() lässt den Job trotz übersprungenem
+    // Sync-Server laufen und achtet den Abbruch.
+    expect(job('deploy')).toMatch(/\n {4}if: >-\n\s+!cancelled\(\) && github\.ref == 'refs\/heads\/main'/);
+  });
+
   it('wendet beim Sync-Server zuerst die Migrationen an und liefert dann den Worker aus', () => {
     const worker = job('worker');
     expect(worker.indexOf('d1 migrations apply')).toBeGreaterThan(-1);

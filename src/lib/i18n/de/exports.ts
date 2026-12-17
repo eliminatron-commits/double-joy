@@ -21,7 +21,7 @@ export const exports = {
       newer: 'Die Sicherung stammt aus einer neueren Version. Bitte zuerst die App aktualisieren.',
       'invalid-record': 'Die Sicherung ist beschädigt und wurde nicht eingespielt.',
       storage:
-        'Die Sicherung konnte nicht gespeichert werden. Der bisherige Stand ist unverändert; bitte Speicherplatz prüfen und es erneut versuchen.',
+        'Das Speichern der Sicherung ist gescheitert. Bitte die App neu laden und prüfen, ob die Sicherung eingespielt ist. Wenn nicht: Speicherplatz prüfen und erneut einspielen.',
     },
   },
   // Namensteile der Dateien: nur a–z und Bindestrich, damit jedes Zielsystem sie unverändert annimmt.

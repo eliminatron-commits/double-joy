@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { getContext, onDestroy } from 'svelte';
   import { categoryOptions, createCategory } from '../data.svelte';
   import { t } from '../i18n/index.svelte';
   import { newId } from '../model/ids';
   import { MAX_LENGTH } from '../model/types';
   import Button from './Button.svelte';
   import Field from './Field.svelte';
+  import { SHEET, type SheetContext } from './sheet-context';
 
   interface Props {
     /** Kennung der Kategorie oder undefined für „ohne Kategorie“. */
@@ -19,8 +20,6 @@
   let adding = $state(false);
   let name = $state('');
 
-  let select = $state<HTMLSelectElement>();
-
   const options = $derived(categoryOptions());
 
   function onchange(event: Event): void {
@@ -31,9 +30,6 @@
     }
     value = selected === '' ? undefined : selected;
   }
-
-  /** „Abbrechen“ wird gerade angetippt: Das Verlassen des Felds legt dann nichts an. */
-  let cancelling = false;
 
   function add(): void {
     const entered = name.trim();
@@ -47,16 +43,13 @@
     void createCategory(entered, created);
   }
 
-  // Das Eingabefeld verschwindet mit dem Fokus; ohne neues Ziel fiele er auf <body>.
-  async function addByEnter(): Promise<void> {
-    if (name.trim() === '') return;
-    add();
-    await tick();
-    select?.focus();
-  }
+  // Wer einen Namen tippt und gleich das Formular speichert, meint die neue Kategorie: Sie entsteht
+  // mit dem Speichern. Das bloße Verlassen des Felds legt nichts an – sonst bliebe sie zurück, wenn
+  // das Formular danach abgebrochen oder der Eintrag gelöscht wird.
+  const sheet = getContext<SheetContext | undefined>(SHEET);
+  onDestroy(sheet?.beforePrimary(add) ?? (() => undefined));
 
   function cancel(): void {
-    cancelling = false;
     name = '';
     adding = false;
   }
@@ -76,18 +69,14 @@
         enterkeyhint="done"
         autofocus
         onkeydown={(event) => {
-          if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) void addByEnter();
-        }}
-        onblur={() => {
-          // Wer einen Namen tippt und gleich das Formular speichert, meint die neue Kategorie.
-          if (!cancelling) add();
+          if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) add();
         }}
       />
       <Button variant="primary" onclick={add} disabled={name.trim() === ''}>{t('common.add')}</Button>
-      <Button variant="plain" onpointerdown={() => (cancelling = true)} onclick={cancel}>{t('common.cancel')}</Button>
+      <Button variant="plain" onclick={cancel}>{t('common.cancel')}</Button>
     </div>
   {:else}
-    <select class="control" bind:this={select} {id} value={value ?? ''} {onchange}>
+    <select class="control" {id} value={value ?? ''} {onchange}>
       {#each options as option (option.value)}
         <option value={option.value}>{option.label}</option>
       {/each}

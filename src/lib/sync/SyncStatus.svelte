@@ -18,6 +18,8 @@
         return t('sync.detail.needsUpdate');
       case 'moved':
         return t('sync.detail.moved');
+      case 'stopped':
+        return t('sync.detail.stopped');
       case 'current':
         return sync.lastSyncAt ? t('sync.detail.lastSync', { date: formatDateTime(sync.lastSyncAt) }) : '';
       default:
@@ -68,7 +70,8 @@
 
   .dot.offline,
   .dot.needsUpdate,
-  .dot.moved {
+  .dot.moved,
+  .dot.stopped {
     background: var(--c-danger);
   }
 

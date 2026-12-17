@@ -49,6 +49,12 @@ export interface MetaValues {
    * liegt. `at` ist der Zeitstempel des Vermerks; er bleibt über Wiederholungen gleich.
    */
   moving: { code: string; at?: number };
+  /**
+   * Kleinste Marke eines fremden Umzugs-Vermerks, der in diesem Raum gesehen wurde. Sie wird zusammen
+   * mit der Marke gespeichert, die über den Vermerk hinausgeht – sonst wäre er nach einem Abbruch
+   * für immer übersehen.
+   */
+  foreignMarker: number;
   /** App-Stand, in dem der Abgleich wegen neuerer Daten angehalten hat; er ruht, bis ein anderer Stand läuft. */
   syncLockedBuild: string;
   /** Marke, bis zu der Änderungen vom Server geholt sind. */
@@ -100,11 +106,16 @@ function tombstone(record: AnyRecord, updatedAt: number): AnyRecord {
   return { id: record.id, type: record.type, updatedAt, deleted: true } as AnyRecord;
 }
 
+/** Gerätewerte, die zusammen mit Datensätzen geschrieben werden; `undefined` löscht den Wert. */
+export type MetaPatch = { [K in keyof MetaValues]?: MetaValues[K] | undefined };
+
 interface Batch {
   puts: AnyRecord[];
   enqueue: string[];
   dequeue: string[];
   cursor?: number;
+  /** In derselben Transaktion: Was zusammengehört, übersteht einen Abbruch nur gemeinsam. */
+  meta?: MetaPatch;
 }
 
 export class Store {
@@ -268,26 +279,41 @@ export class Store {
   /** Ändert den Arbeitsspeicher sofort und schreibt alles in einer Transaktion. */
   async #commit(batch: Batch, source: ChangeSource): Promise<void> {
     const { puts, enqueue, dequeue, cursor } = batch;
-    if (puts.length === 0 && enqueue.length === 0 && dequeue.length === 0 && cursor === undefined) return;
+    // Die Marke ist auch nur ein Gerätewert: Sie läuft mit den übrigen durch dieselbe Stelle.
+    const patch = Object.entries({ ...batch.meta, ...(cursor === undefined ? {} : { cursor }) }) as [
+      keyof MetaValues,
+      MetaValues[keyof MetaValues] | undefined,
+    ][];
+    if (puts.length === 0 && enqueue.length === 0 && dequeue.length === 0 && patch.length === 0) return;
     const queuedAt = Date.now();
     // Für den Fall, dass das Schreiben scheitert: der Stand davor.
     const before = {
       records: puts.map((record) => [record, this.peek(record.id)] as const),
       enqueued: enqueue.filter((id) => !this.#outbox.has(id)),
       dequeued: dequeue.filter((id) => this.#outbox.has(id)),
-      cursor: this.meta.cursor,
+      meta: patch.map(([key]) => [key, this.meta[key]] as const),
     };
     for (const record of puts) this.#remember(record);
     for (const id of enqueue) this.#outbox.add(id);
     for (const id of dequeue) this.#outbox.delete(id);
-    if (cursor !== undefined) this.meta = { ...this.meta, cursor };
+    if (patch.length > 0) {
+      const meta: Record<string, unknown> = { ...this.meta };
+      for (const [key, value] of patch) {
+        if (value === undefined) delete meta[key];
+        else meta[key] = value;
+      }
+      this.meta = meta as Partial<MetaValues>;
+    }
     try {
       await this.#db.run(async (db) => {
         const tx = db.transaction(['records', 'outbox', 'meta'], 'readwrite');
         for (const record of puts) void tx.objectStore('records').put(record as unknown as StoredRecord);
         for (const id of enqueue) void tx.objectStore('outbox').put({ id, queuedAt });
         for (const id of dequeue) void tx.objectStore('outbox').delete(id);
-        if (cursor !== undefined) void tx.objectStore('meta').put(cursor, 'cursor');
+        for (const [key, value] of patch) {
+          if (value === undefined) void tx.objectStore('meta').delete(key);
+          else void tx.objectStore('meta').put(value, key);
+        }
         await tx.done;
       });
     } catch (error) {
@@ -303,11 +329,16 @@ export class Store {
       }
       for (const id of before.enqueued) if (!replaced.has(id)) this.#outbox.delete(id);
       for (const id of before.dequeued) this.#outbox.add(id);
-      if (cursor !== undefined && this.meta.cursor === cursor) {
-        const meta = { ...this.meta };
-        if (before.cursor === undefined) delete meta.cursor;
-        else meta.cursor = before.cursor;
-        this.meta = meta;
+      if (patch.length > 0) {
+        const meta: Record<string, unknown> = { ...this.meta };
+        patch.forEach(([key, value], index) => {
+          // Nur was noch so dasteht, wie dieser Vorgang es gesetzt hat.
+          if (meta[key] !== value) return;
+          const previous = before.meta[index]![1];
+          if (previous === undefined) delete meta[key];
+          else meta[key] = previous;
+        });
+        this.meta = meta as Partial<MetaValues>;
       }
       this.failed = true;
       throw error;
@@ -401,9 +432,9 @@ export class Store {
    *   um eins höher gestempelt und gewinnt beim nächsten Senden;
    * – lokal neuer: behalten; wartet er nicht auf den Versand, wird er erneut eingereiht.
    */
-  async applyRemote(remote: readonly AnyRecord[], cursor?: number): Promise<ApplyResult> {
+  async applyRemote(remote: readonly AnyRecord[], cursor?: number, meta?: MetaPatch): Promise<ApplyResult> {
     const result: ApplyResult = { applied: 0, restamped: 0, requeued: 0, kept: 0 };
-    const batch: Batch = { puts: [], enqueue: [], dequeue: [], cursor };
+    const batch: Batch = { puts: [], enqueue: [], dequeue: [], cursor, meta };
     for (const incoming of remote) {
       const local = this.peek(incoming.id);
       const pending = this.#outbox.has(incoming.id);
@@ -454,10 +485,14 @@ export class Store {
     await this.#commit({ puts: [], enqueue: list, dequeue: [] }, 'local');
   }
 
-  /** Reiht den gesamten Bestand ein und setzt die Marke zurück (Koppeln, Umzug in einen neuen Raum). */
-  async enqueueAll(): Promise<void> {
+  /**
+   * Reiht den gesamten Bestand ein und setzt die Marke zurück (Koppeln, Umzug in einen neuen Raum).
+   * Die Gerätewerte des neuen Raums gehen in derselben Transaktion mit: Stünde die Kopplung schon,
+   * die Marke aber noch nicht, holte das Gerät nach einem Abbruch im neuen Raum ab der alten Marke.
+   */
+  async enqueueAll(meta?: MetaPatch): Promise<void> {
     const ids = this.everything().map((record) => record.id);
-    await this.#commit({ puts: [], enqueue: ids, dequeue: [], cursor: 0 }, 'local');
+    await this.#commit({ puts: [], enqueue: ids, dequeue: [], cursor: 0, meta }, 'local');
   }
 
   /**

@@ -86,3 +86,27 @@ test('Gegenprobe: die Überdeckungsprüfung schlägt bei fehlender Safe Area an'
   });
   await expect(expectNothingCovered(page)).rejects.toThrow();
 });
+
+test('Start-Rückfall: erscheint, wenn die App nicht rechtzeitig startet, und verschwindet, sobald sie läuft', async ({ page }) => {
+  await page.clock.install();
+  // Das Programm der App kommt erst an, wenn der Test es freigibt (sehr langsames Netz beim ersten Öffnen).
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/assets/index-*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('./', { waitUntil: 'commit' });
+  const fallback = page.locator('#boot-fallback');
+  await expect(fallback).toBeHidden();
+  await page.clock.fastForward(13_000);
+  await expect(fallback).toBeVisible();
+  await expect(fallback).toContainText('Double Joy konnte nicht starten.');
+
+  release();
+  await expect(page.locator('[data-tab="overview"]')).toBeVisible();
+  // Die App läuft: Der Rückfall darf nicht deckend darüber liegen bleiben.
+  await expect(fallback).toBeHidden();
+  await page.locator('[data-tab="tasks"]').tap();
+  await expect(page.locator('[data-tab="tasks"]')).toHaveAttribute('aria-current', 'page');
+});

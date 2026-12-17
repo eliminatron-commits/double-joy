@@ -53,6 +53,21 @@ async function partnerRoom(name: string): Promise<{ code: string; store: Store; 
   return { code, ...partner };
 }
 
+/** Das andere Gerät zieht mit seinem ganzen Bestand in einen neuen Raum (wie die App es tut). */
+async function partnerMoves(code: string): Promise<{ code: string; store: Store; pass: () => ReturnType<typeof runPass> }> {
+  const { generateCode } = await import('../../src/lib/sync/code');
+  const { leaveRoom } = await import('../../src/lib/sync/pass');
+  const other = await otherDevice(code);
+  await other.pass();
+  const old: PassContext = { store: other.store, server, pairing: await derivePairing(code), schemaVersion: 1, sids: new Map() };
+  expect(await leaveRoom(old, 'partner', Date.now())).toEqual({ state: 'left' });
+  const fresh = generateCode();
+  await other.store.enqueueAll();
+  const ctx: PassContext = { store: other.store, server, pairing: await derivePairing(fresh), schemaVersion: 1, sids: new Map() };
+  await runPass(ctx);
+  return { code: fresh, store: other.store, pass: () => runPass(ctx) };
+}
+
 describe('Status', () => {
   it('ist aus, wenn der Build keinen Sync-Server kennt, und sonst „nicht gekoppelt“', async () => {
     await sync.start();
@@ -352,6 +367,54 @@ describe('Kopplung', () => {
     expect(partner.store.get('profile', profileId('b'))!.name).toBe('Nur lokal');
   });
 
+  it('folgt das Gerät dem Umzug des anderen, gewinnt beim Profil weiter die letzte Änderung', async () => {
+    await sync.start(server);
+    const code = await sync.create();
+    await store.update('profile', profileId('a'), { name: 'Alter Name' });
+    await sync.now();
+    const partner = await partnerMoves(code);
+    // Die Korrektur entsteht, nachdem das andere Gerät zuletzt geholt hat – sie liegt nur hier.
+    await store.update('profile', profileId('a'), { name: 'Neuer Name' });
+    await sync.now();
+    expect(sync.status).toBe('moved');
+
+    expect(await sync.join(partner.code)).toBe('ok');
+    expect(store.get('profile', profileId('a'))!.name).toBe('Neuer Name');
+    await partner.pass();
+    expect(partner.store.get('profile', profileId('a'))!.name).toBe('Neuer Name');
+  });
+
+  it('zieht in einem Schritt in den neuen Raum: scheitert das Schreiben, bleibt alles beim Alten', async () => {
+    await sync.start(server);
+    const code = await sync.create();
+    await store.create('guest', guest('Gast Eins'));
+    await sync.now();
+    const partner = await partnerMoves(code);
+    await sync.now();
+    expect(sync.status).toBe('moved');
+    const cursor = store.meta.cursor;
+    expect(cursor).toBeGreaterThan(0);
+
+    const { Database } = await import('../../src/lib/db/idb');
+    const failing = vi.spyOn(Database.prototype, 'run').mockRejectedValueOnce(new Error('Speicher voll'));
+    await expect(sync.join(partner.code)).rejects.toThrow('Speicher voll');
+    failing.mockRestore();
+    // Weder halb gekoppelt noch die Marke des alten Raums im neuen.
+    expect(store.meta.pairing).toEqual({ code });
+    expect(store.meta.moved).toBe(true);
+    expect(store.meta.cursor).toBe(cursor);
+
+    // Nach dem Neuladen gelingt derselbe Schritt, und nichts aus dem neuen Raum fehlt.
+    sync.stop();
+    await store.init({ dbName: `engine-${n}` });
+    await sync.start(server);
+    expect(await sync.join(partner.code)).toBe('ok');
+    expect(store.meta.cursor).toBeGreaterThan(0);
+    expect(store.meta.foreignMarker).toBeUndefined();
+    expect(sync.status).toBe('current');
+    expect(store.list('guest')).toHaveLength(1);
+  });
+
   it('meldet beim Beitreten einen nicht erreichbaren Server und bleibt ungekoppelt', async () => {
     await sync.start(server);
     const code = await sync.create();
@@ -538,6 +601,8 @@ describe('Kopplung', () => {
     const calls = server.pulls + server.pushes;
     await sync.now();
     expect(server.pulls + server.pushes).toBe(calls);
+    // Der Status sagt es, statt „Aktuell“ oder „Ausstehend“ stehen zu lassen.
+    expect(sync.status).toBe('stopped');
   });
 
   it('übersteht einen Neustart: Der Code bleibt, Raum und Schlüssel werden neu abgeleitet', async () => {
@@ -612,14 +677,33 @@ describe('Koppeln im Formular', () => {
     await vi.waitFor(() => expect(store.meta.myProfile).toBe('a'));
   });
 
-  it('sagt ehrlich, dass der erste Abgleich noch aussteht, wenn er scheitert', async () => {
+  it('fragt erst nach dem Profil, wenn der erste Abgleich die Profile des anderen gebracht hat', async () => {
+    // Dieses Gerät war selbst schon „A“ und trägt unter A noch seinen eigenen Namen.
     const partner = await partnerRoom('Profil Dort');
     await sync.start(server);
+    await sync.create();
+    await store.update('profile', profileId('a'), { name: 'Profil Hier' });
+    await sync.unpair();
     // Die Raum-Prüfung (erster Abruf) gelingt, danach fällt das Netz aus.
     let pulls = 0;
     server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 1 ? 'none' : 'before');
-    await enter(partner.code);
-    expect(screen.getByText(t('sync.join.successPending'))).toBeTruthy();
+    render(JoinSheet, { onclose: () => undefined });
+    await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: partner.code } });
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
+
+    await screen.findByText(t('sync.join.successPending'));
     expect(screen.queryByText(t('sync.join.success'))).toBeNull();
+    // Keine Profilwahl mit dem eigenen, alten Namen unter „A“.
+    expect(screen.queryByText(t('sync.join.whoHint'))).toBeNull();
+    expect(screen.queryByText('Profil Hier')).toBeNull();
+
+    server.fault = () => 'none';
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.create.retry') }));
+    await screen.findByText(t('sync.join.whoHint'));
+    expect(screen.getByText(t('sync.join.success'))).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Profil Dort' })).toBeTruthy();
+    expect((screen.getByLabelText(t('sync.join.yourName')) as HTMLInputElement).value).toBe('');
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.finish') }));
+    await vi.waitFor(() => expect(store.meta.myProfile).toBe('b'));
   });
 });

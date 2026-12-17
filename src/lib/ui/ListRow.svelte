@@ -15,12 +15,14 @@
     leading?: Snippet;
     /** Rechts, z. B. ein Betrag. */
     trailing?: Snippet;
+    /** Unter der Unterzeile, z. B. ein Fortschrittsbalken. */
+    below?: Snippet;
     /** Durchgestrichen und gedämpft (erledigt, abgesagt). */
     muted?: boolean;
     chevron?: boolean;
   }
 
-  let { title, subtitle, flag, onclick, href, leading, trailing, muted = false, chevron = true }: Props = $props();
+  let { title, subtitle, flag, onclick, href, leading, trailing, below, muted = false, chevron = true }: Props = $props();
 
   // Der Trenner bleibt am Zeilenende: Bricht die Unterzeile um, beginnt die neue Zeile nie mit „·“.
   const SEPARATOR = '\u00a0· ';
@@ -35,6 +37,7 @@
         {#if flag}<span class="flag danger">{flag}</span>{#if subtitle}<span aria-hidden="true">{SEPARATOR}</span>{/if}{/if}{subline}
       </span>
     {/if}
+    {#if below}<span class="below">{@render below()}</span>{/if}
   </span>
   {#if trailing}<span class="trailing">{@render trailing()}</span>{/if}
 {/snippet}
@@ -111,6 +114,11 @@
   .flag {
     font-weight: 600;
     color: var(--c-danger);
+  }
+
+  .below {
+    display: block;
+    margin-top: 4px;
   }
 
   .trailing {

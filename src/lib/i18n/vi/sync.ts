@@ -10,6 +10,7 @@ export const sync: typeof de = {
     offline: 'Ngoại tuyến',
     needsUpdate: 'Cần cập nhật ứng dụng',
     moved: 'Cần mã mới',
+    stopped: 'Tạm dừng',
   },
   detail: {
     pending: { one: '{n} thay đổi đang chờ đồng bộ.', other: '{n} thay đổi đang chờ đồng bộ.' },
@@ -18,6 +19,7 @@ export const sync: typeof de = {
     lastSync: 'Đồng bộ lần cuối: {date}',
     needsUpdate: 'Máy kia đang dùng phiên bản mới hơn. Hãy cập nhật ứng dụng này.',
     moved: 'Máy kia đã chuyển sang mã mới – hãy quét mã mới.',
+    stopped: 'Lưu không thành công. Việc đồng bộ tạm dừng cho đến khi tải lại ứng dụng.',
     clock: 'Hãy kiểm tra giờ của máy này: giờ đang lệch nhiều.',
     tooLarge: {
       one: '{n} mục quá lớn nên không đồng bộ được. Hãy rút ngắn ghi chú.',
@@ -82,6 +84,6 @@ export const sync: typeof de = {
     finish: 'Xong',
     success: 'Đã ghép đôi. Hai máy hiện hiển thị cùng một dữ liệu.',
     successPending:
-      'Đã ghép đôi. Lần đồng bộ đầu tiên chưa xong; ứng dụng sẽ tự đồng bộ khi kết nối được máy chủ.',
+      'Đã ghép đôi. Lần đồng bộ đầu tiên chưa xong; ứng dụng sẽ tự đồng bộ khi kết nối được máy chủ. Sau đó bạn chọn hồ sơ của mình tại đây – hoặc sau này trong Cài đặt, mục “Hồ sơ”.',
   },
 };

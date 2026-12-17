@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onDestroy, untrack, type Snippet } from 'svelte';
+  import { onDestroy, setContext, untrack, type Snippet } from 'svelte';
   import { t } from '../i18n/index.svelte';
+  import { SHEET, type SheetContext } from './sheet-context';
 
   interface Props {
     open: boolean;
@@ -34,10 +35,21 @@
   let opener: Element | null = untrack(() => (open ? document.activeElement : null));
   let busy = $state(false);
 
+  // Was ein Feld erst mit dem Speichern festschreiben will (z. B. eine getippte neue Kategorie):
+  // Beim Abbrechen oder Löschen des Formulars entsteht davon nichts.
+  const steps = new Set<() => void>();
+  setContext<SheetContext>(SHEET, {
+    beforePrimary(step) {
+      steps.add(step);
+      return () => steps.delete(step);
+    },
+  });
+
   async function primary(): Promise<void> {
     if (busy) return;
     busy = true;
     try {
+      for (const step of steps) step();
       await onprimary?.();
     } finally {
       busy = false;

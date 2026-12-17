@@ -37,7 +37,12 @@
 
 {#if !roomReady}
   <div class="code-view">
-    <p class="hint" role="status">{retrying || sync.running ? t('sync.create.preparing') : t('sync.create.waiting')}</p>
+    {#if sync.status === 'stopped'}
+      <!-- Ohne Speicher gibt es keinen Abgleich; den Grund und den Ausweg nennt die Meldung über der Tab-Leiste. -->
+      <p class="hint error" role="alert">{t('sync.detail.stopped')}</p>
+    {:else}
+      <p class="hint" role="status">{retrying || sync.running ? t('sync.create.preparing') : t('sync.create.waiting')}</p>
+    {/if}
     {#if sync.failing && !retrying}
       <p class="hint error" role="alert">{t('sync.join.problems.unreachable')}</p>
       <Button onclick={() => void retry()}>{t('sync.create.retry')}</Button>
