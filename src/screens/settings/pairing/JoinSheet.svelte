@@ -8,6 +8,7 @@
   import { MAX_LENGTH, type ProfileKey } from '../../../lib/model/types';
   import { CODE_LENGTH, parseCode } from '../../../lib/sync/code';
   import { sync } from '../../../lib/sync/engine.svelte';
+  import SyncStatus from '../../../lib/sync/SyncStatus.svelte';
   import Button from '../../../lib/ui/Button.svelte';
   import Segmented from '../../../lib/ui/Segmented.svelte';
   import Sheet from '../../../lib/ui/Sheet.svelte';
@@ -52,8 +53,8 @@
       }
       // Die Profile des anderen Geräts kommen mit dem ersten Abgleich. Vorher stünde unter „A“ noch
       // ein eigener, alter Name – und die Wahl fiele leicht auf das Profil des anderen.
-      if (sync.failing) step = 'waiting';
-      else suggest();
+      if (synced()) suggest();
+      else step = 'waiting';
     } finally {
       working = false;
     }
@@ -70,8 +71,11 @@
     step = 'profile';
   }
 
+  /** Ein Abgleich ist durchgelaufen: nicht offline, nicht angehalten, kein „Update nötig“. */
+  const synced = (): boolean => !sync.running && (sync.status === 'current' || sync.status === 'pending');
+
   $effect(() => {
-    if (step === 'waiting' && !sync.failing && !sync.running) untrack(suggest);
+    if (step === 'waiting' && synced()) untrack(suggest);
   });
 
   let retrying = $state(false);
@@ -79,6 +83,8 @@
     retrying = true;
     try {
       await sync.now();
+    } catch {
+      // Was schiefging, zeigt der Status im Formular.
     } finally {
       retrying = false;
     }
@@ -158,8 +164,14 @@
   </Sheet>
 {:else if step === 'waiting'}
   <Sheet open title={t('sync.join.title')} {onclose} closeLabel={t('common.done')}>
-    <p class="note" role="status">{t('sync.join.successPending')}</p>
-    <Button block disabled={retrying || sync.running} onclick={() => void retry()}>{t('sync.create.retry')}</Button>
+    <!-- Warum noch nicht abgeglichen ist, sagt der Status: offline, Update nötig oder angehalten. -->
+    <SyncStatus />
+    {#if sync.status === 'offline'}
+      <p class="note">{t('sync.join.successPending')}</p>
+      <Button block disabled={retrying || sync.running} onclick={() => void retry()}>{t('sync.create.retry')}</Button>
+    {:else}
+      <p class="note">{t('sync.join.pairedWaiting')}</p>
+    {/if}
   </Sheet>
 {:else}
   <Sheet

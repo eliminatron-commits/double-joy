@@ -192,7 +192,7 @@ describe('Tischplan: Belegung', () => {
     expect(screen.getByText('Belegt: 5 von 14 Plätzen · Personen ohne Tisch: 1')).toBeTruthy();
 
     const unassigned = dropArea('none');
-    expect(within(unassigned).getByText('Ohne Tisch (1)')).toBeTruthy();
+    expect(within(unassigned).getByText('Ohne Tisch · Einträge: 1')).toBeTruthy();
     expect(guestButton('Gast Drei', unassigned).textContent).toContain('Gemeinsam');
     // Die Gäste am Tisch stehen gruppiert unter dem Tisch, mit Seite und Begleitung.
     const group = dropArea('t1');
@@ -231,7 +231,7 @@ describe('Tischplan: Belegung', () => {
     render(SeatingView);
 
     expect(screen.getByText('Belegt: 0 von 10 Plätzen · Personen ohne Tisch: 4')).toBeTruthy();
-    expect(within(dropArea('none')).getByText('Ohne Tisch (2)')).toBeTruthy();
+    expect(within(dropArea('none')).getByText('Ohne Tisch · Einträge: 2')).toBeTruthy();
   });
 
   it('zeigt die Texte auf Vietnamesisch', async () => {
@@ -241,7 +241,7 @@ describe('Tischplan: Belegung', () => {
     await seat(a.id, 't1');
     applyLocale('vi');
     render(SeatingView);
-    expect(screen.getByText('Chưa có bàn (1)')).toBeTruthy();
+    expect(screen.getByText('Chưa có bàn · số mục: 1')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Bàn Một: Đã xếp 3 trên 2 chỗ · Quá 1 chỗ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thêm bàn' })).toBeTruthy();
   });

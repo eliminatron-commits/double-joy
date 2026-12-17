@@ -156,6 +156,73 @@ describe('Stand des Budgets (Ist gegen Soll)', () => {
     expect(budgetProgress(totals(0, 0, RATE), totals(1, 0, RATE))).toMatchObject({ share: 1, over: true, percent: undefined });
   });
 
+  describe('mit fixiertem Kurs einer Zahlung', () => {
+    // Posten 27.000.000 ₫ Soll beim geltenden Kurs 27.000; die Zahlung trägt ihren eigenen Kurs.
+    const line = (paid: number, fixedRate: number) =>
+      summarizeBudget(
+        [item('saal', 27_000_000, 'VND')],
+        [payment('p', 'saal', paid, 'VND', { fixedRate })],
+        [],
+        RATE,
+      ).groups[0]!.lines[0]!;
+
+    it('entscheidet ein Posten in einer Währung in dieser Währung, ohne Umrechnung', () => {
+      // 26.500.000 ₫ zum Kurs 26.000 wären in EUR mehr als das Soll – in VND fehlen 500.000 ₫.
+      const under = line(26_500_000, 26_000);
+      expect(under.actual.total!.EUR).toBeGreaterThan(under.plan.total!.EUR);
+      expect(budgetProgress(under.plan, under.actual)).toEqual({
+        share: 26_500_000 / 27_000_000,
+        percent: 98,
+        over: false,
+        rest: [{ amount: 500_000, currency: 'VND' }],
+      });
+    });
+
+    it('nennt unter „Rest“ nie eine Überschreitung und unter „Über dem Soll“ nie eine Null', () => {
+      // Genau das Soll bezahlt: weder Rest noch Überschreitung, auch wenn die EUR-Summen abweichen.
+      const exact = line(27_000_000, 26_000);
+      expect(budgetProgress(exact.plan, exact.actual)).toEqual({
+        share: 1,
+        percent: 100,
+        over: false,
+        rest: [{ amount: 0, currency: 'VND' }],
+      });
+      // 500.000 ₫ mehr als geplant, zum Kurs 28.000 in EUR aber weniger als das Soll.
+      const more = line(27_500_000, 28_000);
+      expect(more.actual.total!.EUR).toBeLessThan(more.plan.total!.EUR);
+      expect(budgetProgress(more.plan, more.actual)).toEqual({
+        share: 1,
+        percent: 102,
+        over: true,
+        rest: [{ amount: 500_000, currency: 'VND' }],
+      });
+    });
+
+    it('nennt bei gemischten Währungen die zweite nur, wenn sie dasselbe sagt', () => {
+      // Soll 1.000,00 € und 27.000.000 ₫ (= 2.000,00 €); bezahlt 53.000.000 ₫ zum Kurs 26.000:
+      // in EUR 2.038,46 € (darüber), in VND 53.000.000 von 54.000.000 (darunter).
+      const summary = summarizeBudget(
+        [item('a', 100_000, 'EUR'), item('b', 27_000_000, 'VND')],
+        [payment('p', 'b', 53_000_000, 'VND', { fixedRate: 26_000 })],
+        [],
+        RATE,
+      );
+      const progress = budgetProgress(summary.plan, summary.actual)!;
+      expect(progress.over).toBe(true);
+      expect(progress.rest).toEqual([{ amount: summary.actual.total!.EUR - summary.plan.total!.EUR, currency: 'EUR' }]);
+    });
+  });
+
+  it('rundet den Anteil nie gegen den Rest: 100 % nur am Soll, darunter höchstens 99, darüber mindestens 101', () => {
+    const at = (paid: number) => budgetProgress(totals(100_000, 0, RATE), totals(paid, 0, RATE))!.percent;
+    expect(at(99_600)).toBe(99);
+    expect(at(100_000)).toBe(100);
+    expect(at(100_400)).toBe(101);
+    expect(at(400)).toBe(1);
+    expect(at(0)).toBe(0);
+    expect(at(50_000)).toBe(50);
+  });
+
   it('vergleicht ohne Kurs nur innerhalb einer Währung', () => {
     expect(budgetProgress(totals(0, 10_000_000, undefined), totals(0, 4_000_000, undefined))).toEqual({
       share: 0.4,

@@ -253,7 +253,7 @@ test.describe('Tischplan', () => {
     }
     // Drei Spalten auf 440 Punkten Breite.
     expect(new Set(boxes.map((box) => Math.round(box.left))).size).toBe(3);
-    await expect(area(page, 'none').getByRole('heading', { name: 'Ohne Tisch (50)' })).toBeAttached();
+    await expect(area(page, 'none').getByRole('heading', { name: 'Ohne Tisch · Einträge: 50' })).toBeAttached();
 
     await simulateSafeArea(page, 'portrait');
     await expectScreenOk(page);

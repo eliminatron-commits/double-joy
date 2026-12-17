@@ -1,6 +1,6 @@
 # PROGRESS
 
-Stand: 16.12.2026 · Arbeitsweise laut PLAN.md Abschnitt 8.1: alle Phasen in einer Sitzung, Push nur auf den
+Stand: 17.12.2026 · Arbeitsweise laut PLAN.md Abschnitt 8.1: alle Phasen in einer Sitzung, Push nur auf den
 Sitzungs-Branch `claude/pensive-tesla-o5685p`. Auf `main` liegt nichts, ausgeliefert ist nichts.
 
 ## Kurzfassung
@@ -35,13 +35,27 @@ Liste steht im nächsten Abschnitt.
 
 ### Checks des letzten Laufs
 
-(wird nach dem letzten Lauf eingetragen)
+Lokal auf dem Stand `2d1c5b6` (17.12.2026), in dieser Reihenfolge:
+
+| Check | Ergebnis |
+|---|---|
+| `npm run check` | 488 Dateien, 0 Fehler, 0 Warnungen (svelte-check und alle TypeScript-Projekte) |
+| `npm test` | 34 Testdateien, 609 Tests grün (Logik, Komponenten, Worker gegen lokale D1) |
+| `npm run build` und `scripts/check-build.mjs` | 15 Dateien im Precache, 1.120 KiB; Programm 87 kB, PDF 141 kB und QR 21 kB (gzip), die beiden letzten nachgeladen |
+| `npm run e2e` | 137 Abläufe grün: 133 in WebKit (iPhone 440×956), 4 in Chromium mit echter Touch-Eingabe |
+| `scripts/check-secrets.mjs` | kein Fund in 288 Dateien und der Historie |
+| `scripts/check-agents.mjs` | fünf Subagenten in Ordnung |
+| `scripts/check-tests-json.mjs` | 66 Kriterien, jede genannte Datei vorhanden |
+| Lighthouse (mobil, gebauter Stand) | Leistung 96–98, Barrierefreiheit 100, Best Practices 100 |
+
+Im Workflow (GitHub Actions, Sitzungs-Branch): Prüfen, Bauen und Playwright sind für jeden Stand seit
+„Phase 3: Sync“ grün, zuletzt für `2d1c5b6`; ausgeliefert wird von dort nichts (nur von `main`).
 
 ### Akzeptanzkriterien
 
 Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
-66 Kriterien: 50 erfüllt, 12 offen, 4 vom Auftraggeber zu prüfen.
+66 Kriterien: 55 erfüllt, 7 offen, 4 vom Auftraggeber zu prüfen.
 
 **Phase 0**
 
@@ -131,10 +145,10 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 | P6-A2 | Tap-Ziele ≥ 44 px auf allen Bildschirmen. | erfüllt |
 | P6-A3 | Kontrast AA auf allen Bildschirmen. | erfüllt |
 | P6-A4 | Reduzierte Bewegung wird berücksichtigt. | erfüllt |
-| P6-A5 | Screenshots aller Bildschirme in beiden Sprachen ohne Abschneiden und ohne verdeckte Inhalte. | offen |
-| P6-A6 | Alle Tests lokal und im Workflow grün. | offen |
+| P6-A5 | Screenshots aller Bildschirme in beiden Sprachen ohne Abschneiden und ohne verdeckte Inhalte. | erfüllt |
+| P6-A6 | Alle Tests lokal und im Workflow grün. | erfüllt |
 | P6-A7 | Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet. | offen |
-| P6-A8 | Abschlussbericht weist jeden Punkt einzeln aus. | offen |
+| P6-A8 | Abschlussbericht weist jeden Punkt einzeln aus. | erfüllt |
 | P6-A9 | Installationsanleitung übergeben. | erfüllt |
 | P6-A10 | Review durch pruefer ohne offene Mängel. | offen |
 | P6-A11 | Definition of Done vom Auftraggeber bestätigt. | offen |
@@ -143,8 +157,8 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
 | Kennung | Kriterium | Status |
 |---|---|---|
-| Q1 | Typecheck, Vitest und Playwright (WebKit) lokal und im Workflow grün. | offen |
-| Q2 | Jeder Bildschirm per Screenshot bei 440×956 geprüft; nichts unter Uhr, Dynamic Island oder Home-Indikator; in beiden Sprachen kein abgeschnittener Text. | offen |
+| Q1 | Typecheck, Vitest und Playwright (WebKit) lokal und im Workflow grün. | erfüllt |
+| Q2 | Jeder Bildschirm per Screenshot bei 440×956 geprüft; nichts unter Uhr, Dynamic Island oder Home-Indikator; in beiden Sprachen kein abgeschnittener Text. | erfüllt |
 | Q3 | Der Server enthält zu keinem Zeitpunkt lesbare Nutzdaten. | erfüllt |
 | Q4 | Summen und Umrechnungen durch Tests mit festen Kursen belegt. | erfüllt |
 | Q5 | Was nur am echten iPhone prüfbar ist, ist als „vom Auftraggeber zu prüfen“ ausgewiesen. | erfüllt |
@@ -155,14 +169,9 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 - P2-A3: Lokaler Teil erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Offen: dieselbe Prüfung gegen die Live-Adresse nach dem ersten Deploy (Teilschritt 2.9)
 - P3-A10: Workflow-Teil geschrieben (Migrationen, dann Worker, vor der App); wartet auf Cloudflare-Konto, Token, D1-Kennung und die Variable SYNC_URL (PLAN 8.6)
 - P4-A9: Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)
-- P6-A5: wartet auf den Auftraggeber
-- P6-A6: wartet auf den Auftraggeber
 - P6-A7: 63 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
-- P6-A8: wartet auf den Auftraggeber
 - P6-A10: wartet auf den Auftraggeber
 - P6-A11: wartet auf den Auftraggeber
-- Q1: wartet auf den Auftraggeber
-- Q2: wartet auf den Auftraggeber
 
 ### Teilschritte
 
@@ -211,12 +220,23 @@ Vietnamesisch bei 440×956. Die Fotos liegen nach einem Lauf unter `test-results
   gesetzte Haken, fehlender Speicherstatus in den Einstellungen, drei Farbangaben außerhalb der Tokens, eine
   Gruppierung in einer Komponente. Alle behoben; `scripts/check-tests-json.mjs` lehnt seither Verweise auf
   Dateien ab, die es nicht gibt.
-- **Fehlersuche Runde 3:** läuft.
+- **Fehlersuche Runde 3** (neue Umzugs- und Profilregeln, Server und Auslieferung, Folgefehler der letzten
+  Korrekturen, Sicherung und Datenhaltung): 18 Funde – 13 bestätigt und behoben, 4 widerlegt (geplantes
+  Verhalten laut PLAN.md), 1 nur am Gerät klärbar und vorsorglich behoben. Schwerster Fund: Sah ein Gerät
+  beim eigenen Code-Wechsel den Vermerk des anderen und scheiterte danach an der Sendung, an einer falsch
+  gehenden Uhr oder an einem Abbruch der App, war der Vermerk beim nächsten Versuch nicht mehr sichtbar –
+  beide Geräte liefen unbemerkt in getrennten Räumen weiter. Seither steht ein gesehener Vermerk im Speicher,
+  in derselben Transaktion wie die Marke, die über ihn hinausgeht.
+- **Mutationsproben:** 40 gezielte Verfälschungen der in Runde 2 und 3 geänderten Regeln (Umzug, Profile,
+  Rollback, Formulare, Export). Anfangs blieben 6 unerkannt; nach ergänzten Tests werden alle erkannt.
+
 
 ## Gauntlet-Läufe
 
-Latte: die veröffentlichte iPhone-App PomPadDo (Aufgabenplaner, quelloffen; Bildschirmfotos aus ihrem Repo,
-auf 440 px Breite gebracht). Verfahren: frischer Kritiker ohne Vorwissen, zwei Bilder ohne Beschriftung in
+Latten: für Listen und Übersicht die veröffentlichte iPhone-App PomPadDo (Aufgabenplaner, quelloffen;
+Bildschirmfotos aus ihrem Repo, auf 440 px Breite gebracht); ab Runde 3 für die Geld-Bildschirme zusätzlich
+SplitPro (quelloffene, mobil gestaltete Ausgaben-App; echtes iPhone-Bildschirmfoto „Balances“ aus ihrem
+Repo) – die härtere Latte. Verfahren: frischer Kritiker ohne Vorwissen, zwei Bilder ohne Beschriftung in
 zufälliger Reihenfolge, erzwungene Wahl und Benennung der Schwächen beider Seiten. Messbare Latte daneben:
 Lighthouse und axe-core.
 
@@ -227,9 +247,24 @@ Lighthouse und axe-core.
 | 2 | Aufgabenliste | unsere | klar |
 | 2 | gruppierte Liste (Dienstleister) | unsere | klar |
 | 2 | Übersicht | unsere | klar |
+| 3 | Budget (gegen SplitPro) | Vergleichs-App | klar |
+| 3 | Geschenke (gegen SplitPro) | Vergleichs-App | klar |
+| 4 | Budget, überarbeitet | unsere | knapp |
+| 4 | Geschenke, überarbeitet | unsere | klar |
+| 5 | Budget (Bestätigung, anderer Kritiker) | unsere | knapp |
+| 6 | Budget, nachgeschärft | unsere | klar |
 
 
-Eingearbeitet aus den Schwächen, die die Kritiker an unserer Seite nannten: „überfällig“ als erstes Wort des
+Runde 3 ging verloren: Die Kritiker sahen im Budget „doppelte Zahlen ohne Antwort auf die Frage, ob das
+Budget hält“ und bei den Geschenken „ein Raster voller Nullen“. Daraufhin umgebaut: Rest oder Überschreitung
+zum Soll mit Balken (Budget und Übersicht), in jeder Postenzeile links das Ist und rechts das Soll in der
+eingegebenen Währung, Kategoriesummen erst ab zwei Posten; bei den Geschenken ein Strich statt der Null,
+die Gesamtzeile als Überschrift der Tabelle, jede Zeile mit der Seite des Gasts. Danach gewannen beide –
+das Budget zunächst knapp. Zwei Kritiker nannten unabhängig dieselbe Restschwäche (die Hauptwährung
+wechselte von Zeile zu Zeile); nach einer Hauptwährung für alle Zeilen, gleich breiten Balken und der Angabe
+„x % des Solls bezahlt“ fiel die Wahl in Runde 6 klar aus.
+
+Vorher eingearbeitet aus den Schwächen, die die Kritiker an unserer Seite nannten: „überfällig“ als erstes Wort des
 Untertitels statt als Marke am Rand; helle statt tiefrote Auswahl im Umschalter; Sterne mit blassem Rest und
 Status in einer Zeile; kräftigere Gruppen- und Abschnittsüberschriften auf der Kante der Zeilen; getönte
 Marken, neutrale als Umriss; Übersicht ohne Karte in der Karte; klar gefüllter Erledigt-Haken; Untertitel
@@ -299,6 +334,11 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
 - Der Sync-Server ist gebaut und lokal gegen `wrangler dev` geprüft, aber nicht ausgeliefert.
 - Kopplung: Haben beide Geräte irrtümlich einen Code erzeugt, gelten nach dem Beitreten die Profile des
   Raums, dem beigetreten wird; der Name des beitretenden Geräts wird im Formular „Wer bist du?“ neu vergeben.
+- Tippen beide fast gleichzeitig auf „Neuen Code erzeugen“, zieht das Gerät um, dessen Vermerk der Server
+  zuerst gespeichert hat; das andere zeigt „Neuer Code nötig“.
+- Antwortet der Speicher des iPhones bei einem sehr großen Schreibvorgang nicht rechtzeitig, meldet die App
+  „Speichern fehlgeschlagen. Bitte die App neu laden.“ – ob der Vorgang doch angekommen ist, zeigt erst das
+  Neuladen (der Abgleich ruht bis dahin).
 - Der Server sieht Größe, Zeitpunkt und Zahl der verschlüsselten Zeilen, nicht deren Inhalt (PLAN 8.3,
   Bedrohungsmodell).
 
@@ -308,4 +348,4 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
 - Zweite Playwright-Breite (375 px), sobald die Gerätemodelle bekannt sind.
 - Kursmodus „immer manuell“ als Schalter.
 - Zweite Zeile in der Dienstleister-Liste (Zahl der Angebote oder günstigster Preis).
-- Fortschrittsanzeige im Budget (Rest je Kategorie als Balken).
+- Rest je Kategorie als eigener Balken in der Gruppenüberschrift (gesamt und je Posten gibt es ihn).

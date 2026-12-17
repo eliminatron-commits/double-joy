@@ -4,6 +4,7 @@
   import { formatDay, formatMoney, formatRate } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
   import { budgetProgress, summarizeBudget, type BudgetLine } from '../../lib/model/selectors';
+  import { CURRENCIES } from '../../lib/model/types';
   import { ATTRIBUTION } from '../../lib/rates/sources';
   import { currentRate, effectiveRate } from '../../lib/rates/rates.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -37,15 +38,19 @@
 
   /**
    * Ist eines Postens in der Hauptwährung der Liste (wie die große Zahl rechts daneben); ohne
-   * Gesamtsumme (kein Kurs) die Beträge je Währung wie eingegeben.
+   * Kurs in der Währung des Postens oder – wenn auch das nicht geht – je Währung wie eingegeben.
    */
   function actualText(line: BudgetLine): string {
-    const currency = line.item.currency;
     const { total, native } = line.actual;
-    if (total) return formatMoney(total.EUR, 'EUR');
-    const other = currency === 'EUR' ? 'VND' : 'EUR';
-    if (native[other] === 0) return formatMoney(native[currency], currency);
-    return `${formatMoney(native.EUR, 'EUR')} + ${formatMoney(native.VND, 'VND')}`;
+    // In EUR nur, wenn auch das Soll daneben in EUR dasteht – sonst ließen sich die zwei Zahlen
+    // der Zeile nicht vergleichen (eine Zahlung mit fixiertem Kurs hat auch ohne Kurs eine Summe).
+    if (total && line.plan.total) return formatMoney(total.EUR, 'EUR');
+    // Ohne geltenden Kurs steht das Soll in der Währung des Postens da; dank fixierter Kurse lässt
+    // sich das Ist manchmal trotzdem in genau dieser Währung nennen.
+    if (total) return formatMoney(total[line.item.currency], line.item.currency);
+    const paid = CURRENCIES.filter((currency) => native[currency] !== 0);
+    if (paid.length === 0) return formatMoney(0, line.item.currency);
+    return paid.map((currency) => formatMoney(native[currency], currency)).join(' + ');
   }
 </script>
 

@@ -76,12 +76,16 @@ export const sync = {
       checksum: 'Der Code enthält einen Tippfehler. Bitte Zeichen für Zeichen prüfen.',
       empty: 'Unter diesem Code liegt nichts. Bitte den Code auf dem ersten Gerät prüfen.',
       unreachable: 'Server nicht erreichbar. Bitte die Verbindung prüfen und es erneut versuchen.',
+      moved:
+        'Dieser Code gilt nicht mehr: Das andere Gerät ist auf einen neuen Code umgezogen. Dort „Code anzeigen“ antippen und den neuen Code scannen.',
     },
     whoTitle: 'Wer bist du?',
     whoHint: 'Wähle dein Profil. Auf einem Ersatzgerät wählst du dein bisheriges Profil.',
     yourName: 'Dein Name',
     finish: 'Fertig',
     success: 'Gekoppelt. Beide Geräte zeigen jetzt denselben Stand.',
+    pairedWaiting:
+      'Gekoppelt, aber der Abgleich ruht noch – warum, steht oben. Dein Profil wählst du danach hier oder in den Einstellungen unter „Profile“.',
     successPending:
       'Gekoppelt. Der erste Abgleich steht noch aus; er wird nachgeholt, sobald der Server erreichbar ist. Danach wählst du hier dein Profil – oder später in den Einstellungen unter „Profile“.',
   },

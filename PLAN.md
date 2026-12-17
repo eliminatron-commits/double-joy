@@ -369,6 +369,8 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 | 9 | Nutzungsbedingungen von open.er-api.com lesen | Browser | Zweite Kursquelle mit Quellenhinweis |
 | 10 | Gerätelisten Phase 4 und 5 (CSV in Excel, Ziehen, PDF teilen) | iPhone, Excel | Abnahme |
 | 11 | Definition of Done bestätigen | Antwort im Gespräch | Abschluss |
+| 12 | Optional: Cloud-Umgebung „double-joy“ mit Setup-Skript bestätigen (Teilschritt 1.13) | Bestätigungskarte in der Sitzung | Folgesitzungen starten mit WebKit, ohne es je Sitzung einzurichten |
+| 13 | Budget-Stand (Rest, Balken, Anteil) behalten oder entfernen | Antwort im Gespräch | Er stand als Idee außerhalb des Umfangs und kam über die Blindvergleiche hinein (Änderungslog 17.12.) |
 
 ### 8.7 Bewusst zurückgestellt
 
@@ -631,8 +633,8 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 - [x] **6.4 Gesamtlauf** – Typecheck, Vitest, Playwright lokal und im Workflow grün. Check: Ausgaben und Workflow-Lauf.
 - [x] **6.5 Abschlussbericht** – jeder Punkt der Akzeptanzkriterien aller Phasen und der Qualitätskriterien einzeln: erfüllt, offen oder vom Auftraggeber zu prüfen; alle Teilschritte erledigt oder im Änderungslog begründet. Dateien: `PROGRESS.md`, `tests.json`. Check: `scripts/check-tests-json.mjs`.
 - [x] **6.6 Installationsanleitung** – für beide, Deutsch und Vietnamesisch: Safari öffnen → Teilen → „Zum Home-Bildschirm“ → Koppeln; Hinweise zu „Als Web-App öffnen“, Icon nicht löschen, Sicherung. Check: gegen die tatsächlichen Bildschirme gelesen.
-- [x] **6.7 Review** – pruefer; Mängel beheben. Check: Bericht ohne offene Mängel.
-- [ ] **6.8 Abschluss** – Commit „Phase 6: Abnahme“; Bestätigung der Definition of Done durch den Auftraggeber. *Commit erfolgt; die Bestätigung der Definition of Done durch den Auftraggeber steht aus.*
+- [ ] **6.7 Review** – pruefer; Mängel beheben. Check: Bericht ohne offene Mängel. *Offen: Das zweite Review (17.12.) hat Mängel genannt; sie sind eingearbeitet, die Bestätigung durch ein weiteres Review steht in PROGRESS.md.*
+- [ ] **6.8 Abschluss** – Commit „Phase 6: Abnahme“; Bestätigung der Definition of Done durch den Auftraggeber. *Der Commit „Phase 6: Abnahme“ liegt auf dem Sitzungs-Branch; die Bestätigung der Definition of Done durch den Auftraggeber steht aus.*
 
 **Akzeptanzkriterien**
 
@@ -687,4 +689,7 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 | 2026-12-17 | Profile beim Koppeln (präzisiert): Folgt ein Gerät nur dem Umzug des anderen, gewinnt wie überall die letzte Änderung; die Regel „es gelten die Profile des Raums“ greift nur beim Beitreten in einen fremden Raum. Die Profilwahl erscheint erst nach dem ersten gelungenen Abgleich | Fehlersuche Runde 3 |
 | 2026-12-17 | Neuer Status „Angehalten“, solange nach einem gescheiterten Schreiben nicht abgeglichen wird; eine im Formular getippte neue Kategorie entsteht mit Enter, „Hinzufügen“ oder dem Speichern des Formulars – nicht mehr beim bloßen Verlassen des Felds | Fehlersuche Runde 3 |
 | 2026-12-17 | Workflow: Die Auslieferung der App achtet einen abgebrochenen Lauf (`!cancelled()` statt `always()`) | Fehlersuche Runde 3 |
-| 2026-12-17 | Budget und Übersicht zeigen zum Soll und Ist den Rest (oder „Über dem Soll“) mit einem Balken; die Zeile eines Postens zeigt links das Ist und rechts das Soll – groß in EUR wie die Summen, darunter in VND – mit einem Balken über die Zeilenbreite; die Summen einer Kategorie erscheinen erst ab zwei Posten. Geschenke: Nullen gedämpft, Gesamtzeile hervorgehoben, jede Zeile nennt die Seite des Gasts | Blindvergleich Runde 3 bis 5 gegen eine veröffentlichte Ausgaben-App: In Runde 3 unterlagen beide Geld-Bildschirme klar (doppelte Zahlen, keine Antwort auf „liegen wir im Budget?“) |
+| 2026-12-17 | Budget und Übersicht zeigen zum Soll und Ist den Rest (oder „Über dem Soll“) mit einem Balken; die Zeile eines Postens zeigt links das Ist und rechts das Soll – groß in EUR wie die Summen, darunter in VND – mit einem Balken über die Zeilenbreite; die Summen einer Kategorie erscheinen erst ab zwei Posten. Unter dem Balken steht, was er misst („x % des Solls bezahlt“). Geschenke: Strich statt Null in leeren Feldern, hervorgehobene Schlusszeile „Gesamt“, jede Zeile nennt die Seite des Gasts | Blindvergleich Runde 3 bis 5 gegen eine veröffentlichte Ausgaben-App: In Runde 3 unterlagen beide Geld-Bildschirme klar (doppelte Zahlen, keine Antwort auf „liegen wir im Budget?“) |
+| 2026-12-17 | Beitreten holt zuerst und sendet dann: Liegt unter dem Code ein verlassener Raum (Umzugs-Vermerk), geht nichts vom eigenen Bestand hinein, und das Formular meldet den veralteten Code. Die Profilwahl erscheint nur nach einem durchgelaufenen Abgleich (nicht bei „Offline“, „Update nötig“ oder „Angehalten“) | Fehlersuche Runde 4 |
+| 2026-12-17 | Budget-Stand: Ein Posten in einer einzigen Währung wird in dieser Währung verglichen (ohne Umrechnung); sonst entscheidet die Summe in EUR, und die zweite Währung steht nur dabei, wenn sie dasselbe sagt. Der Anteil zeigt 100 % nur genau am Soll | Fehlersuche Runde 4 und zweites Abnahme-Review: Mit fixierten Kursen stand unter „Über dem Soll“ ein Betrag, der in VND ein Rest war |
+| 2026-12-17 | Tischplan: Die Liste nennt ihre Zahl als „Einträge“, die Zusammenfassung zählt Personen | Zweites Abnahme-Review: zwei verschiedene Zahlen mit fast gleicher Beschriftung |

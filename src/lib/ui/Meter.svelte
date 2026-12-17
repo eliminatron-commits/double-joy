@@ -7,7 +7,8 @@
   }
 
   let { value, over = false }: Props = $props();
-  const percent = $derived(Math.round(Math.max(0, Math.min(1, value)) * 100));
+  // Voll erst am Ziel, leer nur ohne jeden Anteil: Der Balken widerspricht dem Text daneben nicht.
+  const percent = $derived(value >= 1 ? 100 : value <= 0 ? 0 : Math.min(99, Math.max(1, Math.round(value * 100))));
 </script>
 
 <!-- Rein bildlich: Rest oder Überschreitung stehen als Text beim Balken. -->

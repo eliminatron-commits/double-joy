@@ -21,7 +21,7 @@ export const exports = {
       newer: 'Die Sicherung stammt aus einer neueren Version. Bitte zuerst die App aktualisieren.',
       'invalid-record': 'Die Sicherung ist beschädigt und wurde nicht eingespielt.',
       storage:
-        'Das Speichern der Sicherung ist gescheitert. Bitte die App neu laden und prüfen, ob die Sicherung eingespielt ist. Wenn nicht: Speicherplatz prüfen und erneut einspielen.',
+        'Das Einspielen ist gescheitert: Die Sicherung ließ sich nicht auf dem Gerät speichern. Bitte die App neu laden und prüfen, ob sie eingespielt ist. Wenn nicht: Speicherplatz prüfen und erneut einspielen.',
     },
   },
   // Namensteile der Dateien: nur a–z und Bindestrich, damit jedes Zielsystem sie unverändert annimmt.
@@ -105,7 +105,7 @@ export const exports = {
     over: '{occupied} von {seats} Plätzen – überbelegt',
     noTables: 'Keine Tische.',
     nobodySeated: 'niemand',
-    unassigned: 'Ohne Tisch ({n})',
+    unassigned: 'Ohne Tisch – Einträge: {n}',
     allSeated: 'Alle Gäste haben einen Tisch.',
     withCompanions: '{name} (+{n})',
     columns: {

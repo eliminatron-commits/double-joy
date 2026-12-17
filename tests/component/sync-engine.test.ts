@@ -415,6 +415,30 @@ describe('Kopplung', () => {
     expect(store.list('guest')).toHaveLength(1);
   });
 
+  it('sendet beim Beitreten mit einem veralteten Code nichts in den verlassenen Raum', async () => {
+    // Das andere Gerät ist umgezogen; im alten Raum liegt sein Vermerk. Dieses Gerät hat eigene
+    // Daten und scannt noch einmal den alten Code (etwa von einem Bildschirmfoto).
+    const { generateCode } = await import('../../src/lib/sync/code');
+    const { leaveRoom } = await import('../../src/lib/sync/pass');
+    const old = generateCode();
+    const partner = await otherDevice(old);
+    await partner.store.create('profile', { name: 'Profil Dort' }, profileId('a'));
+    await partner.pass();
+    const ctx: PassContext = { store: partner.store, server, pairing: await derivePairing(old), schemaVersion: 1, sids: new Map() };
+    expect(await leaveRoom(ctx, 'partner', Date.now())).toEqual({ state: 'left' });
+    const room = server.rooms.get((await derivePairing(old)).roomId)!;
+    const rows = room.size;
+
+    await sync.start(server);
+    await store.create('guest', guest('Gast Eins'));
+    await store.create('guest', guest('Gast Zwei'));
+    expect(await sync.join(old)).toBe('moved');
+    // Der alte Code gilt als bekannt geworden: Vom eigenen Bestand ist nichts dort angekommen.
+    expect(room.size).toBe(rows);
+    expect(sync.status).toBe('moved');
+    expect(store.pendingCount).toBeGreaterThan(0);
+  });
+
   it('meldet beim Beitreten einen nicht erreichbaren Server und bleibt ungekoppelt', async () => {
     await sync.start(server);
     const code = await sync.create();
@@ -705,5 +729,71 @@ describe('Koppeln im Formular', () => {
     expect((screen.getByLabelText(t('sync.join.yourName')) as HTMLInputElement).value).toBe('');
     await fireEvent.click(screen.getByRole('button', { name: t('sync.join.finish') }));
     await vi.waitFor(() => expect(store.meta.myProfile).toBe('b'));
+  });
+
+  it('fragt nicht nach dem Profil, solange der Abgleich wegen einer neueren App ruht', async () => {
+    const partner = await partnerRoom('Profil Dort');
+    // Im Raum liegen Daten einer neueren App: Dieses Gerät holt nichts, bis es aktualisiert ist.
+    const newer = new Store();
+    await newer.init({ dbName: `engine-newer-join-${n}`, schemaVersion: 2 });
+    await newer.create('guest', guest('Gast aus der neuen App'));
+    await runPass({ store: newer, server, pairing: await derivePairing(partner.code), schemaVersion: 2, sids: new Map() });
+
+    await sync.start(server);
+    await sync.create();
+    await store.update('profile', profileId('a'), { name: 'Profil Hier' });
+    await sync.unpair();
+    render(JoinSheet, { onclose: () => undefined });
+    await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: partner.code } });
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
+
+    await screen.findByText(t('sync.join.pairedWaiting'));
+    expect(sync.status).toBe('needsUpdate');
+    expect(screen.getByText(t('sync.detail.needsUpdate'))).toBeTruthy();
+    expect(screen.queryByText(t('sync.join.success'))).toBeNull();
+    expect(screen.queryByText(t('sync.join.whoHint'))).toBeNull();
+    // Kein „Erneut versuchen“: Das hülfe hier nicht.
+    expect(screen.queryByRole('button', { name: t('sync.create.retry') })).toBeNull();
+  });
+
+  it('sagt beim Warten, wenn der Abgleich angehalten ist, statt weiter auf den Server zu verweisen', async () => {
+    const partner = await partnerRoom('Profil Dort');
+    await sync.start(server);
+    let pulls = 0;
+    server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 1 ? 'none' : 'before');
+    render(JoinSheet, { onclose: () => undefined });
+    await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: partner.code } });
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
+    await screen.findByText(t('sync.join.successPending'));
+
+    // Ein Schreiben in den Speicher scheitert: Bis zum Neuladen wird nicht abgeglichen.
+    const { Database } = await import('../../src/lib/db/idb');
+    const failing = vi.spyOn(Database.prototype, 'run').mockRejectedValueOnce(new Error('Speicher voll'));
+    await expect(store.create('guest', guest('Gast Eins'))).rejects.toThrow();
+    failing.mockRestore();
+
+    await screen.findByText(t('sync.join.pairedWaiting'));
+    expect(screen.getByText(t('sync.detail.stopped'))).toBeTruthy();
+    expect(screen.queryByText(t('sync.join.successPending'))).toBeNull();
+    expect(screen.queryByRole('button', { name: t('sync.create.retry') })).toBeNull();
+  });
+
+  it('meldet einen veralteten Code und bleibt bei der Eingabe', async () => {
+    const { generateCode } = await import('../../src/lib/sync/code');
+    const { leaveRoom } = await import('../../src/lib/sync/pass');
+    const old = generateCode();
+    const partner = await otherDevice(old);
+    await partner.store.create('profile', { name: 'Profil Dort' }, profileId('a'));
+    await partner.pass();
+    const ctx: PassContext = { store: partner.store, server, pairing: await derivePairing(old), schemaVersion: 1, sids: new Map() };
+    await leaveRoom(ctx, 'partner', Date.now());
+
+    await sync.start(server);
+    render(JoinSheet, { onclose: () => undefined });
+    await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: old } });
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
+    await screen.findByText(t('sync.join.problems.moved'));
+    expect(screen.queryByText(t('sync.join.success'))).toBeNull();
+    expect(screen.getByLabelText(t('sync.join.codeLabel'))).toBeTruthy();
   });
 });

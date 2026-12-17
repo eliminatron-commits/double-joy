@@ -23,7 +23,8 @@ export type SyncStatus =
   /** Ein Schreiben in den Speicher ist gescheitert: Der Abgleich ruht, bis die App neu geladen ist. */
   | 'stopped';
 
-export type JoinResult = 'ok' | 'empty' | 'unreachable';
+/** `moved`: Unter dem Code liegt ein verlassener Raum – das andere Gerät ist auf einen neuen Code umgezogen. */
+export type JoinResult = 'ok' | 'empty' | 'unreachable' | 'moved';
 /**
  * `pending`: Der Umzug ist vorgemerkt und wird abgeschlossen, sobald der Server erreichbar ist.
  * `lost`: Das andere Gerät ist zuerst umgezogen; es gilt dessen neuer Code.
@@ -407,8 +408,12 @@ class SyncEngine {
       // Die Daten des anderen Geräts kommen jetzt; das Angebot der Vorlage ist damit entschieden.
       await this.#enter(code, pairing, { onboarded: true });
     });
+    // Erst holen, dann senden: Ist der Code veraltet (im Raum liegt ein Umzugs-Vermerk) oder
+    // stammen die Daten dort von einer neueren App, geht vom eigenen Bestand nichts hinein – der
+    // alte Code gilt als in fremde Hände gelangt.
+    this.#pullFirst = true;
     await this.now();
-    return 'ok';
+    return store.meta.moved ? 'moved' : 'ok';
   }
 
   /**

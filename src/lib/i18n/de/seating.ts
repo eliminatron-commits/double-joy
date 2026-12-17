@@ -11,7 +11,7 @@ export const seating = {
   legend: 'Zeichen der Seiten',
   tables: 'Tische',
   overBy: '+{n} zu viel',
-  unassigned: 'Ohne Tisch ({n})',
+  unassigned: 'Ohne Tisch · Einträge: {n}',
   allSeated: 'Alle Gäste haben einen Tisch.',
   seated: 'An den Tischen',
   hint: 'Gast antippen, dann Tisch antippen – oder am Griff ziehen.',

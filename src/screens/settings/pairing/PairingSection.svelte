@@ -11,7 +11,6 @@
   import JoinSheet from './JoinSheet.svelte';
 
   let sheet = $state<'create' | 'join' | 'code'>();
-  let message = $state<string>();
   let working = $state(false);
 
   const code = $derived(store.meta.pairing?.code);
@@ -27,7 +26,6 @@
 
   async function newCode(): Promise<void> {
     if (!window.confirm(t('sync.confirmNewCode'))) return;
-    message = undefined;
     working = true;
     try {
       // Ohne Verbindung bleibt der Umzug vorgemerkt; der Hinweis dazu steht im Abschnitt.
@@ -39,7 +37,6 @@
 
   async function unpair(): Promise<void> {
     if (!window.confirm(t('sync.confirmUnpair'))) return;
-    message = undefined;
     await sync.unpair();
   }
 </script>
@@ -74,7 +71,6 @@
         </div>
       {/if}
       <Button block variant="danger" onclick={() => void unpair()}>{t('sync.unpair')}</Button>
-      {#if message}<p class="note error" role="alert">{message}</p>{/if}
     {/if}
   </section>
 
@@ -115,7 +111,4 @@
     color: var(--c-text-muted);
   }
 
-  .note.error {
-    color: var(--c-danger);
-  }
 </style>

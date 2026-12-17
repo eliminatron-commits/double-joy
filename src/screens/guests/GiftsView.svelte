@@ -150,7 +150,7 @@
     color: var(--c-text-muted);
   }
 
-  /* Die Gesamtzeile ist die Überschrift der Tabelle: größer und kräftiger als die Zeilen darüber. */
+  /* Die Schlusszeile trägt das Ergebnis: größer und kräftiger als die Zeilen darüber. */
   .total th,
   .total td {
     font-size: var(--fs-body);

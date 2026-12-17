@@ -284,41 +284,64 @@ export function summarizeBudget(
 export interface BudgetProgress {
   /** Anteil des Ist am Soll, 0 bis 1 (über dem Soll: 1). */
   share: number;
-  /** Derselbe Anteil in ganzen Prozent, nicht begrenzt; ohne Soll gibt es keinen. */
+  /**
+   * Derselbe Anteil in ganzen Prozent, nicht begrenzt; ohne Soll gibt es keinen. Er widerspricht
+   * dem Rest nie: 100 nur, wenn genau das Soll bezahlt ist, darunter höchstens 99, darüber
+   * mindestens 101, und mindestens 1, sobald überhaupt etwas bezahlt ist.
+   */
   percent: number | undefined;
   /** Das Ist liegt über dem Soll. */
   over: boolean;
-  /** Abstand zum Soll (Rest oder Überschreitung) je anzeigbarer Währung, immer positiv. */
+  /**
+   * Abstand zum Soll (Rest oder Überschreitung), immer positiv; zuerst die Währung, in der
+   * entschieden wurde. Die zweite Währung steht nur dabei, wenn sie dasselbe sagt.
+   */
   rest: { amount: number; currency: Currency }[];
 }
 
 /**
- * Wie das Ist zum Soll steht. Mit Kurs in beiden Währungen; ohne Kurs nur, wenn Soll und Ist in
- * derselben einen Währung eingegeben sind – sonst lässt sich nichts vergleichen (`null`).
+ * Wie das Ist zum Soll steht. Sind Soll und Ist in derselben einen Währung eingegeben, entscheidet
+ * diese Währung – genau, ohne Umrechnung. Sonst entscheidet die Summe in EUR; ohne Kurs lässt sich
+ * Gemischtes nicht vergleichen (`null`).
+ *
+ * Eine Zahlung mit fixiertem Kurs wird zu ihrem eigenen Kurs umgerechnet, das Soll zum geltenden:
+ * Die Abstände in EUR und in VND können deshalb verschiedene Vorzeichen haben. Unter „Rest“ steht
+ * nie ein Betrag, der in Wahrheit eine Überschreitung ist (und umgekehrt).
  */
 export function budgetProgress(plan: Totals, actual: Totals): BudgetProgress | null {
-  const build = (planned: number, done: number, rest: BudgetProgress['rest']): BudgetProgress => ({
-    share: planned > 0 ? Math.min(1, done / planned) : done > 0 ? 1 : 0,
-    percent: planned > 0 ? Math.round((done / planned) * 100) : undefined,
-    over: done > planned,
-    rest,
-  });
-  if (plan.total && actual.total) {
-    return build(
-      plan.total.EUR,
-      actual.total.EUR,
-      CURRENCIES.map((currency) => ({ amount: Math.abs(plan.total![currency] - actual.total![currency]), currency })),
-    );
-  }
-  for (const currency of CURRENCIES) {
+  const single = CURRENCIES.find((currency) => {
     const other: Currency = currency === 'EUR' ? 'VND' : 'EUR';
-    if (plan.native[other] === 0 && actual.native[other] === 0) {
-      const planned = plan.native[currency];
-      const done = actual.native[currency];
-      return build(planned, done, [{ amount: Math.abs(planned - done), currency }]);
-    }
+    return plan.native[other] === 0 && actual.native[other] === 0;
+  });
+  const both = plan.total && actual.total ? { plan: plan.total, actual: actual.total } : undefined;
+  if (!single && !both) return null;
+
+  const planned = single ? plan.native[single] : both!.plan.EUR;
+  const done = single ? actual.native[single] : both!.actual.EUR;
+  const lead: Currency = single ?? 'EUR';
+  const over = done > planned;
+  const rest: BudgetProgress['rest'] = [{ amount: Math.abs(planned - done), currency: lead }];
+  if (both) {
+    const second: Currency = lead === 'EUR' ? 'VND' : 'EUR';
+    const difference = both.actual[second] - both.plan[second];
+    // Null zählt zu beiden Seiten, solange auch die führende Währung genau am Soll steht.
+    const agrees = over ? difference > 0 : difference < 0 || (difference === 0 && done === planned);
+    if (agrees) rest.push({ amount: Math.abs(difference), currency: second });
   }
-  return null;
+
+  let percent: number | undefined;
+  if (planned > 0) {
+    const exact = (done / planned) * 100;
+    if (done === planned) percent = 100;
+    else if (done < planned) percent = Math.min(99, Math.max(done > 0 ? 1 : 0, Math.floor(exact)));
+    else percent = Math.max(101, Math.ceil(exact));
+  }
+  return {
+    share: planned > 0 ? Math.min(1, done / planned) : done > 0 ? 1 : 0,
+    percent,
+    over,
+    rest,
+  };
 }
 
 /** Aus Summen je Währung die Gesamtsumme in beiden Währungen. */

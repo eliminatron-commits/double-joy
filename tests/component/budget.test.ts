@@ -239,7 +239,7 @@ describe('Budget-Übersicht', () => {
     const standing = within(within(summaryOf()).getByTestId('budget-standing'));
     expect(standing.getByText('Rest')).toBeTruthy();
     // Was der Balken misst, steht darunter.
-    const percent = Math.round((sums.actual.total!.EUR / sums.plan.total!.EUR) * 100);
+    const percent = Math.floor((sums.actual.total!.EUR / sums.plan.total!.EUR) * 100);
     expect(standing.getByText(`${percent} % des Solls bezahlt`)).toBeTruthy();
     expect(standing.getByText(formatMoney(sums.plan.total!.EUR - sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
     expect(standing.getByText(formatMoney(sums.plan.total!.VND - sums.actual.total!.VND, 'VND'))).toBeTruthy();
@@ -332,10 +332,33 @@ describe('Budget-Übersicht', () => {
     });
     render(BudgetScreen);
 
-    // Nicht „Ist 0,00 €“: die Zahlung in der anderen Währung darf nicht verschwinden.
-    expect(screen.getByText(`Ist ${formatMoney(0, 'EUR')} + ${formatMoney(5_000_000, 'VND')}`)).toBeTruthy();
+    // Nicht „Ist 0,00 €“: die Zahlung in der anderen Währung darf nicht verschwinden – und eine
+    // leere Währung steht nicht als „+ 0“ daneben.
+    expect(within(screen.getByText('Torte Mẫu').closest('li')!).getByText(`Ist ${formatMoney(5_000_000, 'VND')}`)).toBeTruthy();
     expect(screen.getByText(`Ist ${formatMoney(10_000, 'EUR')}`)).toBeTruthy();
-    expect(screen.getByText(`Ist ${formatMoney(20_000, 'EUR')}`)).toBeTruthy();
+    // Mit fixiertem Kurs lässt sich das Ist in der Währung des Postens nennen, neben dessen Soll.
+    expect(within(screen.getByText('Kuchen').closest('li')!).getByText(`Ist ${formatMoney(20_000, 'EUR')}`)).toBeTruthy();
+  });
+
+  it('nennt ohne Kurs das Ist eines VND-Postens mit fixiertem Kurs in VND, nicht in EUR', async () => {
+    const hall = await store.create('budgetItem', { title: 'Saal', plan: 27_000_000, currency: 'VND', note: '' });
+    await store.create('payment', {
+      budgetItemId: hall.id,
+      amount: 26_500_000,
+      currency: 'VND',
+      date: '2026-03-01',
+      kind: 'deposit',
+      paidBy: 'a',
+      fixedRate: 26_000,
+    });
+    render(BudgetScreen);
+    const row = within(screen.getByText('Saal').closest('li')!);
+    expect(row.getByText(`Ist ${formatMoney(26_500_000, 'VND')}`)).toBeTruthy();
+    // Verglichen wird in der einen Währung des Postens: Es bleibt ein Rest, keine Überschreitung.
+    const standing = within(within(summaryOf()).getByTestId('budget-standing'));
+    expect(standing.getByText('Rest')).toBeTruthy();
+    expect(standing.getByText(formatMoney(500_000, 'VND'))).toBeTruthy();
+    expect(standing.getByText('98 % des Solls bezahlt')).toBeTruthy();
   });
 
   it('zeigt ohne Kurs die Summen je Währung und „Kurs fehlt“', async () => {

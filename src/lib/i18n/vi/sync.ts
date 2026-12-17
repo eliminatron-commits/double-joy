@@ -77,12 +77,16 @@ export const sync: typeof de = {
       checksum: 'Mã bị gõ nhầm. Hãy kiểm tra lại từng ký tự.',
       empty: 'Không có dữ liệu nào dưới mã này. Hãy kiểm tra mã trên máy thứ nhất.',
       unreachable: 'Không kết nối được máy chủ. Hãy kiểm tra kết nối rồi thử lại.',
+      moved:
+        'Mã này không còn dùng được: máy kia đã chuyển sang mã mới. Trên máy đó chọn “Hiện mã” rồi quét mã mới.',
     },
     whoTitle: 'Bạn là ai?',
     whoHint: 'Hãy chọn hồ sơ của bạn. Nếu đây là máy thay thế, hãy chọn hồ sơ bạn đã dùng.',
     yourName: 'Tên của bạn',
     finish: 'Xong',
     success: 'Đã ghép đôi. Hai máy hiện hiển thị cùng một dữ liệu.',
+    pairedWaiting:
+      'Đã ghép đôi, nhưng việc đồng bộ chưa chạy – lý do ghi ở trên. Sau đó bạn chọn hồ sơ của mình tại đây hoặc trong Cài đặt, mục “Hồ sơ”.',
     successPending:
       'Đã ghép đôi. Lần đồng bộ đầu tiên chưa xong; ứng dụng sẽ tự đồng bộ khi kết nối được máy chủ. Sau đó bạn chọn hồ sơ của mình tại đây – hoặc sau này trong Cài đặt, mục “Hồ sơ”.',
   },

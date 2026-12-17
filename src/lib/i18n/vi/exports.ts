@@ -23,7 +23,7 @@ export const exports: typeof de = {
       newer: 'Bản sao lưu thuộc phiên bản mới hơn. Vui lòng cập nhật ứng dụng trước.',
       'invalid-record': 'Bản sao lưu bị hỏng nên chưa được khôi phục.',
       storage:
-        'Lưu bản sao lưu không thành công. Hãy tải lại ứng dụng và kiểm tra xem bản sao lưu đã được khôi phục chưa. Nếu chưa: kiểm tra dung lượng trống rồi khôi phục lại.',
+        'Khôi phục không thành công: không lưu được bản sao lưu vào máy. Hãy tải lại ứng dụng và kiểm tra xem dữ liệu đã được khôi phục chưa. Nếu chưa: kiểm tra dung lượng trống rồi khôi phục lại.',
     },
   },
   files: {
@@ -106,7 +106,7 @@ export const exports: typeof de = {
     over: '{occupied}/{seats} chỗ – quá số chỗ',
     noTables: 'Chưa có bàn.',
     nobodySeated: 'chưa có ai',
-    unassigned: 'Chưa xếp bàn ({n})',
+    unassigned: 'Chưa xếp bàn – số mục: {n}',
     allSeated: 'Tất cả khách đều đã có bàn.',
     withCompanions: '{name} (+{n})',
     columns: {

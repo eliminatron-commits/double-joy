@@ -338,6 +338,40 @@ for (const locale of ['de', 'vi'] as const) {
   });
 }
 
+for (const locale of ['de', 'vi'] as const) {
+  test(`Koppeln ohne ersten Abgleich: das Formular wartet und fragt erst danach nach dem Profil (${locale})`, async ({ browser }) => {
+    const a = await newPhone(browser);
+    const code = await createCode(a.page, 'Profil Eins');
+    const b = await newPhone(browser);
+    await setLanguage(b.page, locale);
+    const label = (de: string, vi: string): string => (locale === 'de' ? de : vi);
+
+    // Die Raum-Prüfung (erste Anfrage) kommt durch, danach ist der Server nicht mehr erreichbar.
+    let requests = 0;
+    await b.context.route(`${SYNC_ORIGIN}/**`, (route) => ((requests += 1) === 1 ? route.continue() : route.abort()));
+    await b.page.getByRole('button', { name: label('Einstellungen öffnen', 'Mở cài đặt') }).tap();
+    await b.page.getByRole('button', { name: label('Code scannen oder eingeben', 'Quét hoặc nhập mã') }).tap();
+    await b.page.getByLabel(label('Paar-Code', 'Mã ghép đôi')).fill(code);
+    await b.page.getByRole('button', { name: label('Koppeln', 'Ghép đôi'), exact: true }).tap();
+
+    const sheet = b.page.getByRole('dialog');
+    await expect(sheet.getByText(label('Der erste Abgleich steht noch aus', 'Lần đồng bộ đầu tiên chưa xong'), { exact: false })).toBeVisible();
+    await expect(sheet.locator('[data-sync-status]')).toHaveAttribute('data-sync-status', 'offline');
+    // Noch keine Profilwahl: Die Profile des anderen Geräts sind nicht angekommen.
+    await expect(sheet.getByRole('radio')).toHaveCount(0);
+    await simulateSafeArea(b.page, 'portrait');
+    await expectScreenOk(b.page);
+    await shoot(b.page, `${locale}/sync-join-waiting`);
+
+    await b.context.unroute(`${SYNC_ORIGIN}/**`);
+    await sheet.getByRole('button', { name: label('Erneut versuchen', 'Thử lại'), exact: true }).tap();
+    await expect(sheet.getByRole('radio', { name: 'Profil Eins' })).toBeVisible();
+    await simulateSafeArea(b.page, 'portrait');
+    await expectScreenOk(b.page);
+    await shoot(b.page, `${locale}/sync-join-profile`);
+  });
+}
+
 test('der Sync-Server antwortet nur der App: fremde Herkunft wird abgewiesen', async () => {
   const url = `${SYNC_ORIGIN}/v1/rooms/${'a'.repeat(64)}/changes`;
   expect((await fetch(url, { headers: { Origin: 'https://example.org' } })).status).toBe(403);

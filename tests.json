@@ -1,6 +1,6 @@
 {
   "hinweis": "Status: offen | erfuellt | vom-auftraggeber-zu-pruefen. check nennt den Befehl oder die Spec, evidence den Beleg des letzten Laufs.",
-  "aktualisiert": "2026-12-15",
+  "aktualisiert": "2026-12-17",
   "kriterien": [
     {
       "id": "P0-A1",
@@ -328,7 +328,7 @@
       "text": "Review durch pruefer ohne offene Mängel.",
       "check": "PROGRESS.md (Abschnitt „Reviews und Fehlersuche“)",
       "status": "erfuellt",
-      "evidence": "Je Modul ein unabhängiges Review mit Korrekturlauf; Fehlersuche Runde 1 (35 Funde, 27 bestätigt und behoben) und Runde 2 (37 Funde, 25 bestätigt und behoben), jeweils mit Gegenprüfung durch einen zweiten Agenten – Einzelheiten in PROGRESS.md, Abschnitt „Reviews und Fehlersuche“"
+      "evidence": "Je Modul ein unabhängiges Review mit Korrekturlauf; Fehlersuche Runde 1 (35 Funde, 27 bestätigt und behoben), Runde 2 (37 Funde, 25 bestätigt und behoben) und Runde 3 (18 Funde, 13 bestätigt und behoben), jeweils mit Gegenprüfung durch einen zweiten Agenten – Einzelheiten in PROGRESS.md, Abschnitt „Reviews und Fehlersuche“"
     },
     {
       "id": "P4-A12",
@@ -447,8 +447,8 @@
       "phase": 6,
       "text": "Alle Tests lokal und im Workflow grün.",
       "check": "npm run check && npm test && npm run e2e; Workflow-Lauf",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "Lokal auf dem Stand 2d1c5b6 (17.12.2026): npm run check 0 Fehler in 488 Dateien; npm test 609 von 609 Tests; npm run e2e 137 von 137 Abläufen (133 WebKit, 4 Chromium mit echter Touch-Eingabe). Workflow-Lauf 50120023650 auf dem Sitzungs-Branch für denselben Stand: Prüfen, Bauen und Playwright grün; auf main läuft er erst nach der Freigabe"
     },
     {
       "id": "P6-A7",
@@ -463,8 +463,8 @@
       "phase": 6,
       "text": "Abschlussbericht weist jeden Punkt einzeln aus.",
       "check": "PROGRESS.md (Abschlussbericht) und npm run check:tests-json",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "PROGRESS.md, Abschnitt „Abschlussbericht (Phase 6)“: jedes der 66 Kriterien einzeln mit Status, die offenen mit Grund, die Teilschritte mit ihren Vermerken; npm run check:tests-json grün"
     },
     {
       "id": "P6-A9",
@@ -495,8 +495,8 @@
       "phase": 6,
       "text": "Typecheck, Vitest und Playwright (WebKit) lokal und im Workflow grün.",
       "check": "npm run check && npm test && npm run e2e; Workflow-Lauf",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "Wie P6-A6: Typecheck, Vitest (609) und Playwright (137, davon 133 in WebKit) lokal grün auf 2d1c5b6; derselbe Stand im Workflow grün (Lauf 50120023650, Sitzungs-Branch)"
     },
     {
       "id": "Q2",
