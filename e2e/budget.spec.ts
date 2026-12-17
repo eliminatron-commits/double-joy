@@ -134,14 +134,19 @@ function shown(x: Texts, sums: Sums): string[] {
   return [`${x.money(sums.native.EUR, 'EUR')} + ${x.money(sums.native.VND, 'VND')}`, x.t('common.rateMissing')];
 }
 
-/** „Ist …“ in der Zeile eines Postens: mit Kurs in EUR wie die Summen, sonst wie eingegeben. */
+/**
+ * „Ist …“ in der Zeile eines Postens: mit Kurs in EUR wie die Summen; ohne Kurs in der Währung des
+ * Postens, wenn fixierte Kurse das erlauben, sonst je Währung, in der gezahlt wurde.
+ */
 function itemSubtitle(x: Texts, item: ItemSpec, rate: number | undefined): string {
   const actual = actualOf([item.id], rate);
-  const other: Currency = item.currency === 'EUR' ? 'VND' : 'EUR';
   let text: string;
-  if (actual.total) text = x.money(actual.total.EUR, 'EUR');
-  else if (actual.native[other] === 0) text = x.money(actual.native[item.currency], item.currency);
-  else text = `${x.money(actual.native.EUR, 'EUR')} + ${x.money(actual.native.VND, 'VND')}`;
+  if (actual.total && rate !== undefined) text = x.money(actual.total.EUR, 'EUR');
+  else if (actual.total) text = x.money(actual.total[item.currency], item.currency);
+  else {
+    const paid = (['EUR', 'VND'] as const).filter((currency) => actual.native[currency] !== 0);
+    text = paid.length === 0 ? x.money(0, item.currency) : paid.map((currency) => x.money(actual.native[currency], currency)).join(' + ');
+  }
   return x.t('budget.itemActual', { actual: text });
 }
 
