@@ -87,8 +87,8 @@
       "phase": 2,
       "text": "Push auf `main` deployt automatisch; die Live-Adresse lädt.",
       "check": "Workflow-Lauf nach Push auf main; Live-Adresse",
-      "status": "offen",
-      "evidence": "main ist angelegt; Lauf 50162658292: Prüfen grün, Ausliefern scheiterte erwartungsgemäß, weil Pages aus ist. Wartet auf das Einschalten von Pages (PLAN 8.6)"
+      "status": "erfuellt",
+      "evidence": "Push von 669f025 auf main lieferte automatisch aus (Lauf 50174600758: Typecheck, Tests, Build, Playwright grün, Sync-Server übersprungen ohne SYNC_URL, App ausgeliefert); die Live-Adresse lädt in WebKit (App, Service Worker aktiv und steuernd, Icon byte-gleich mit dem Repo, keine Fehler). Erster Deploy: 45c3a35 (Lauf 50171323853, Ausliefern nach dem Einschalten von Pages neu gestartet)"
     },
     {
       "id": "P2-A2",
@@ -104,7 +104,7 @@
       "text": "Ein zweiter Deploy löst nach Rückkehr in die App den Hinweis aus; Tippen aktualisiert; die Versionszeile zeigt den neuen Stand (Playwright lokal mit zwei Builds; live nach 2.9).",
       "check": "e2e/update.spec.ts (zwei Builds); live nach erstem Deploy",
       "status": "offen",
-      "evidence": "Lokaler Teil erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Offen: dieselbe Prüfung gegen die Live-Adresse nach dem ersten Deploy (Teilschritt 2.9)"
+      "evidence": "Lokal erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Live (17.12.2026, Teilschritt 2.9): zweiter Deploy 669f025 gegen offenes Fenster auf 45c3a35 – „Nach Updates suchen“ fand ihn nach 3 s, Tippen lud genau einmal neu, Versionszeile 669f025. Offen: die Rückkehr in die App (visibilitychange) live mit dem nächsten Deploy"
     },
     {
       "id": "P2-A4",
@@ -456,7 +456,7 @@
       "text": "Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet.",
       "check": "Durchsicht PLAN.md und Änderungslog",
       "status": "offen",
-      "evidence": "64 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
+      "evidence": "65 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
     },
     {
       "id": "P6-A8",

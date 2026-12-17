@@ -55,11 +55,14 @@ grün war dort der Folgestand (`ef9e921`, `2c94c51`). Rot waren zwei Zwischenst�
 nicht nachgezogen waren (`8ab263e`, `a9e1273`). Zuletzt grün: der geprüfte Stand `671e40b` (Lauf 50149064714: 628 Vitest-Tests und 140 Abläufe).
 Ausgeliefert wird vom Sitzungs-Branch nichts (nur von `main`).
 
+Auf `main` (seit 17.12.2026): Lauf 50171323853 für `45c3a35` (erster Deploy, Ausliefern nach dem Einschalten von
+Pages neu gestartet) und Lauf 50174600758 für `669f025` (automatisch ausgeliefert). Live-Prüfung am 17.12.2026 in WebKit (iPhone 440×956) mit offenem Fenster auf `45c3a35`: siehe Teilschritt 2.9 in `PLAN.md`.
+
 ### Akzeptanzkriterien
 
 Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
-66 Kriterien: 56 erfüllt, 6 offen, 4 vom Auftraggeber zu prüfen.
+66 Kriterien: 57 erfüllt, 5 offen, 4 vom Auftraggeber zu prüfen.
 
 **Phase 0**
 
@@ -85,7 +88,7 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
 | Kennung | Kriterium | Status |
 |---|---|---|
-| P2-A1 | Push auf `main` deployt automatisch; die Live-Adresse lädt. | offen |
+| P2-A1 | Push auf `main` deployt automatisch; die Live-Adresse lädt. | erfüllt |
 | P2-A2 | Schlägt Typecheck, Test oder Build fehl, wird nicht deployt. | erfüllt |
 | P2-A3 | Ein zweiter Deploy löst nach Rückkehr in die App den Hinweis aus; Tippen aktualisiert; die Versionszeile zeigt den neuen Stand (Playwright lokal mit zwei Builds; live nach 2.9). | offen |
 | P2-A4 | „Nach Updates suchen“ meldet aktuell, neue Version oder Prüfung nicht möglich. | erfüllt |
@@ -169,19 +172,17 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
 **Offen und warum**
 
-- P2-A1: main ist angelegt; Lauf 50162658292: Prüfen grün, Ausliefern scheiterte erwartungsgemäß, weil Pages aus ist. Wartet auf das Einschalten von Pages (PLAN 8.6)
-- P2-A3: Lokaler Teil erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Offen: dieselbe Prüfung gegen die Live-Adresse nach dem ersten Deploy (Teilschritt 2.9)
+- P2-A3: Lokal erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Live (17.12.2026, Teilschritt 2.9): zweiter Deploy 669f025 gegen offenes Fenster auf 45c3a35 – „Nach Updates suchen“ fand ihn nach 3 s, Tippen lud genau einmal neu, Versionszeile 669f025. Offen: die Rückkehr in die App (visibilitychange) live mit dem nächsten Deploy
 - P3-A10: Workflow-Teil geschrieben (Migrationen, dann Worker, vor der App); wartet auf Cloudflare-Konto, Token, D1-Kennung und die Variable SYNC_URL (PLAN 8.6)
 - P4-A9: Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)
-- P6-A7: 64 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
+- P6-A7: 65 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
 - P6-A11: wartet auf den Auftraggeber
 
 ### Teilschritte
 
-64 von 69 Teilschritten sind erledigt. Offen:
+65 von 69 Teilschritten sind erledigt. Offen:
 
 - **1.13 Umgebung für Folgesitzungen** – braucht die Bestätigung des Auftraggebers (PLAN 8.6); bis dahin stellt `scripts/setup-webkit.sh` WebKit je Sitzung bereit.
-- **2.9 Live-Prüfung** – braucht GitHub Pages (PLAN 8.6). `main` ist angelegt; der erste Lauf dort (50162658292) war bis einschließlich Playwright grün, das Ausliefern scheiterte erwartungsgemäß, weil Pages aus ist.
 - **3.8 Deploy** – braucht Cloudflare-Konto, D1-Kennung, Token und die Variable `SYNC_URL` (PLAN 8.6). Der Workflow-Teil ist geschrieben und geprüft (tests/unit/workflow.test.ts).
 - **4.1 Vorlage als Liste** – Als Entwurf eingebaut; das Gegenlesen durch den Auftraggeber steht aus (P4-A9).
 - **6.8 Abschluss** – Der Commit „Phase 6: Abnahme“ liegt auf dem Sitzungs-Branch; die Bestätigung der Definition of Done durch den Auftraggeber steht aus.
