@@ -248,7 +248,7 @@
       "text": "Je Modul (Aufgaben, Budget, Dienstleister, Gäste, Geschenke, Übersicht, Vorlage) Vitest und ein Playwright-Ablauf grün.",
       "check": "npm test und npm run e2e (e2e/tasks|budget|vendors|guests|overview|settings.spec.ts)",
       "status": "erfuellt",
-      "evidence": "Je Modul Komponententests (tests/component/tasks, budget, vendors, guests, gifts, overview, settings) und je ein Playwright-Ablauf in WebKit (e2e/tasks, budget, vendors, guests mit Geschenken, overview mit Vorlage, settings); Gesamtlauf 16.12.2026: 545 Vitest-Tests und 131 Abläufe grün"
+      "evidence": "Je Modul Komponententests (tests/component/tasks, budget, vendors, guests, gifts, overview, settings) und je ein Playwright-Ablauf in WebKit (e2e/tasks, budget, vendors, guests mit Geschenken, overview mit Vorlage, settings); Gesamtlauf 17.12.2026 auf 3a2af83: 618 Vitest-Tests und 139 Abläufe grün"
     },
     {
       "id": "P4-A2",
@@ -416,7 +416,7 @@
       "text": "Tap-Ziele ≥ 44 px auf allen Bildschirmen.",
       "check": "e2e/screens.spec.ts (expectScreenOk)",
       "status": "erfuellt",
-      "evidence": "e2e/screens.spec.ts und die Abläufe je Modul: expectScreenOk misst an jeder Station (34 mit Bestand, 6 leere, dazu die Abläufe) je Sprache jedes Bedienelement (mindestens 44 px) – alle Tabs, Unterseiten, Formulare, Kopplung, Tischplan, Querformat"
+      "evidence": "expectScreenOk misst je Sprache an jeder Station jedes Bedienelement (mindestens 44 px): 25 Stationen in e2e/screens.spec.ts, dazu Tischplan (e2e/seating.spec.ts), Kopplung samt Wartezustand (e2e/sync.spec.ts), Installationshinweis, Export, die leeren Tabs und das Querformat (e2e/shell.spec.ts) sowie die Abläufe je Modul"
     },
     {
       "id": "P6-A3",
@@ -440,7 +440,7 @@
       "text": "Screenshots aller Bildschirme in beiden Sprachen ohne Abschneiden und ohne verdeckte Inhalte.",
       "check": "e2e/screens.spec.ts",
       "status": "erfuellt",
-      "evidence": "e2e/screens.spec.ts und die Abläufe je Modul legen je Sprache 81 Fotos am ruhenden Bild ab (34 Stationen mit festem, erfundenem Bestand und fester Uhr, 6 leere Ansichten, dazu Abläufe und Querformat). Jede Station ist automatisch auf Überdeckung und abgeschnittenen Text geprüft; die Fotos der Stationen und leeren Ansichten beider Sprachen wurden am 16.12.2026 als Kontaktbögen gesichtet – ohne Abschneiden, ohne Überdeckung"
+      "evidence": "Je Sprache 83 Fotos am ruhenden Bild unter test-results/screens (36 Stationen mit festem, erfundenem Bestand und fester Uhr – 25 aus e2e/screens.spec.ts, 11 aus Tischplan, Kopplung, Installation und Export –, 6 leere Ansichten, 36 aus den Abläufen, 5 im Querformat). Jede Station ist automatisch auf Überdeckung und abgeschnittenen Text geprüft. Gesichtet als Kontaktbögen: am 16.12.2026 alle Stationen und leeren Ansichten beider Sprachen, am 17.12.2026 erneut die seither geänderten (Budget, Posten, Geschenke, Übersicht, Tischplan, Koppeln mit Wartezustand und Profilwahl) – ohne Abschneiden, ohne Überdeckung"
     },
     {
       "id": "P6-A6",
@@ -448,7 +448,7 @@
       "text": "Alle Tests lokal und im Workflow grün.",
       "check": "npm run check && npm test && npm run e2e; Workflow-Lauf",
       "status": "erfuellt",
-      "evidence": "Lokal auf dem Stand 2d1c5b6 (17.12.2026): npm run check 0 Fehler in 488 Dateien; npm test 609 von 609 Tests; npm run e2e 137 von 137 Abläufen (133 WebKit, 4 Chromium mit echter Touch-Eingabe). Workflow-Lauf 50120023650 auf dem Sitzungs-Branch für denselben Stand: Prüfen, Bauen und Playwright grün; auf main läuft er erst nach der Freigabe"
+      "evidence": "Lokal auf dem Stand 3a2af83 (17.12.2026): npm run check 0 Fehler in 488 Dateien; npm test 618 von 618 Tests; npm run e2e 139 von 139 Abläufen (135 WebKit, 4 Chromium). Im Workflow (Sitzungs-Branch) grün: Lauf 50120023650 für 2d1c5b6 mit Typecheck, Vitest, Build und Playwright; der Lauf 50125732545 für 3a2af83 war beim Abschluss des Berichts noch nicht fertig. Auf main läuft der Workflow erst nach der Freigabe"
     },
     {
       "id": "P6-A7",
@@ -456,7 +456,7 @@
       "text": "Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet.",
       "check": "Durchsicht PLAN.md und Änderungslog",
       "status": "offen",
-      "evidence": "63 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
+      "evidence": "62 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.7 (bestätigendes Review), 6.8 (Bestätigung). Bis auf 6.7 warten alle auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
     },
     {
       "id": "P6-A8",
@@ -478,9 +478,9 @@
       "id": "P6-A10",
       "phase": 6,
       "text": "Review durch pruefer ohne offene Mängel.",
-      "check": "Review-Bericht in PROGRESS.md",
+      "check": "PROGRESS.md (Abschnitt „Reviews und Fehlersuche“)",
       "status": "offen",
-      "evidence": ""
+      "evidence": "Zweites Review (pruefer, 17.12.2026): 12 der 14 Punkte des ersten Reviews erledigt, dazu 1 wichtiger und 14 kleine neue Punkte – alle eingearbeitet (PROGRESS.md, Abschnitt „Reviews und Fehlersuche“). Offen: Ein weiteres Review, das die Korrekturen bestätigt, ist nicht mehr gelaufen"
     },
     {
       "id": "P6-A11",
@@ -496,7 +496,7 @@
       "text": "Typecheck, Vitest und Playwright (WebKit) lokal und im Workflow grün.",
       "check": "npm run check && npm test && npm run e2e; Workflow-Lauf",
       "status": "erfuellt",
-      "evidence": "Wie P6-A6: Typecheck, Vitest (609) und Playwright (137, davon 133 in WebKit) lokal grün auf 2d1c5b6; derselbe Stand im Workflow grün (Lauf 50120023650, Sitzungs-Branch)"
+      "evidence": "Wie P6-A6: Typecheck, Vitest (618) und Playwright (139, davon 135 in WebKit) lokal grün auf 3a2af83; im Workflow zuletzt grün für 2d1c5b6 (Lauf 50120023650, Sitzungs-Branch)"
     },
     {
       "id": "Q2",
@@ -504,7 +504,7 @@
       "text": "Jeder Bildschirm per Screenshot bei 440×956 geprüft; nichts unter Uhr, Dynamic Island oder Home-Indikator; in beiden Sprachen kein abgeschnittener Text.",
       "check": "e2e/screens.spec.ts",
       "status": "erfuellt",
-      "evidence": "e2e/screens.spec.ts bei 440×956 mit nachgebildeter Safe Area: expectScreenOk an jeder Station in Deutsch und Vietnamesisch (nichts unter Dynamic Island oder Home-Indikator, rotes Band hinter der Uhr, kein abgeschnittener Text); dazu Querformat 956×440 für die fünf Bereiche; Sichtprüfung der Fotos wie bei P6-A5"
+      "evidence": "e2e/screens.spec.ts bei 440×956 mit nachgebildeter Safe Area: expectScreenOk an jeder Station in Deutsch und Vietnamesisch (nichts unter Dynamic Island oder Home-Indikator, rotes Band hinter der Uhr, kein abgeschnittener Text); dazu Querformat 956×440 für die fünf Bereiche; Sichtprüfung der Fotos wie bei P6-A5 (16. und 17.12.2026)"
     },
     {
       "id": "Q3",

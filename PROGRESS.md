@@ -29,27 +29,33 @@ Liste steht im nächsten Abschnitt.
 8. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).
 9. **Nutzungsbedingungen von open.er-api.com lesen** (zweite Kursquelle, Quellenhinweis steht in der App).
 10. Optional: Cloud-Umgebung „double-joy“ mit Setup-Skript für Folgesitzungen (Teilschritt 1.13).
-11. **Definition of Done bestätigen.**
+11. **Budget-Stand behalten oder entfernen:** Rest, Balken und „x % des Solls bezahlt“ im Budget und in der
+    Übersicht standen als Idee außerhalb des Umfangs und kamen über die Blindvergleiche hinein (Änderungslog
+    17.12.). Wenn nicht gewünscht, ist es eine Komponente weniger.
+12. **Definition of Done bestätigen.**
 
 ## Abschlussbericht (Phase 6)
 
 ### Checks des letzten Laufs
 
-Lokal auf dem Stand `2d1c5b6` (17.12.2026), in dieser Reihenfolge:
+Lokal auf dem Stand `3a2af83` (17.12.2026), in dieser Reihenfolge:
 
 | Check | Ergebnis |
 |---|---|
 | `npm run check` | 488 Dateien, 0 Fehler, 0 Warnungen (svelte-check und alle TypeScript-Projekte) |
-| `npm test` | 34 Testdateien, 609 Tests grün (Logik, Komponenten, Worker gegen lokale D1) |
-| `npm run build` und `scripts/check-build.mjs` | 15 Dateien im Precache, 1.120 KiB; Programm 87 kB, PDF 141 kB und QR 21 kB (gzip), die beiden letzten nachgeladen |
-| `npm run e2e` | 137 Abläufe grün: 133 in WebKit (iPhone 440×956), 4 in Chromium mit echter Touch-Eingabe |
+| `npm test` | 34 Testdateien, 618 Tests grün (Logik, Komponenten, Worker gegen lokale D1) |
+| `npm run build` und `scripts/check-build.mjs` | 15 Dateien im Precache, 1.121 KiB; PDF und QR werden nachgeladen |
+| `npm run e2e` | 139 Abläufe grün: 135 in WebKit (iPhone 440×956), 4 in Chromium (zweimal Ziehen mit echter Touch-Eingabe, einmal PDF-Darstellung, einmal die Messung mit 300 Gästen) |
 | `scripts/check-secrets.mjs` | kein Fund in 288 Dateien und der Historie |
 | `scripts/check-agents.mjs` | fünf Subagenten in Ordnung |
 | `scripts/check-tests-json.mjs` | 66 Kriterien, jede genannte Datei vorhanden |
 | Lighthouse (mobil, gebauter Stand) | Leistung 96–98, Barrierefreiheit 100, Best Practices 100 |
 
-Im Workflow (GitHub Actions, Sitzungs-Branch): Prüfen, Bauen und Playwright sind für jeden Stand seit
-„Phase 3: Sync“ grün, zuletzt für `2d1c5b6`; ausgeliefert wird von dort nichts (nur von `main`).
+Im Workflow (GitHub Actions, Sitzungs-Branch; ohne die Messung, also ein Ablauf weniger) liefen Prüfen, Bauen
+und Playwright für jeden Phasen-Stand grün, zuletzt für `2d1c5b6`. Rot waren zwei Zwischenstände, deren
+Browser-Abläufe noch nicht nachgezogen waren (`8ab263e`, `a9e1273`); der Lauf für den letzten Stand `3a2af83`
+war beim Schreiben dieses Berichts noch nicht fertig. Ausgeliefert wird vom Sitzungs-Branch nichts (nur von
+`main`).
 
 ### Akzeptanzkriterien
 
@@ -169,20 +175,21 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 - P2-A3: Lokaler Teil erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Offen: dieselbe Prüfung gegen die Live-Adresse nach dem ersten Deploy (Teilschritt 2.9)
 - P3-A10: Workflow-Teil geschrieben (Migrationen, dann Worker, vor der App); wartet auf Cloudflare-Konto, Token, D1-Kennung und die Variable SYNC_URL (PLAN 8.6)
 - P4-A9: Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)
-- P6-A7: 63 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
-- P6-A10: wartet auf den Auftraggeber
+- P6-A7: 62 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 2.4 (Freigabe des Motivs), 2.9 (Live-Prüfung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.7 (bestätigendes Review), 6.8 (Bestätigung). Bis auf 6.7 warten alle auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
+- P6-A10: Zweites Review (pruefer, 17.12.2026): 12 der 14 Punkte des ersten Reviews erledigt, dazu 1 wichtiger und 14 kleine neue Punkte – alle eingearbeitet (PROGRESS.md, Abschnitt „Reviews und Fehlersuche“). Offen: Ein weiteres Review, das die Korrekturen bestätigt, ist nicht mehr gelaufen
 - P6-A11: wartet auf den Auftraggeber
 
 ### Teilschritte
 
-63 von 69 Teilschritten sind erledigt. Offen:
+62 von 69 Teilschritten sind erledigt. Offen:
 
 - **1.13 Umgebung für Folgesitzungen** – braucht die Bestätigung des Auftraggebers (PLAN 8.6); bis dahin stellt `scripts/setup-webkit.sh` WebKit je Sitzung bereit.
 - **2.4 Motiv** – Motiv und Vorschau sind gebaut und gesichtet; die Freigabe des Auftraggebers steht aus (8.6 Nr. 3) und muss vor dem ersten Deploy vorliegen.
 - **2.9 Live-Prüfung** – braucht den Push auf `main` und GitHub Pages (PLAN 8.6). Der Workflow lief auf dem Sitzungs-Branch bis einschließlich Playwright grün.
 - **3.8 Deploy** – braucht Cloudflare-Konto, D1-Kennung, Token und die Variable `SYNC_URL` (PLAN 8.6). Der Workflow-Teil ist geschrieben und geprüft (tests/unit/workflow.test.ts).
 - **4.1 Vorlage als Liste** – Als Entwurf eingebaut; das Gegenlesen durch den Auftraggeber steht aus (P4-A9).
-- **6.8 Abschluss** – Commit erfolgt; die Bestätigung der Definition of Done durch den Auftraggeber steht aus.
+- **6.7 Review** – Das zweite Review (17.12.) hat Mängel genannt; sie sind eingearbeitet, die Bestätigung durch ein weiteres Review steht in PROGRESS.md.
+- **6.8 Abschluss** – Der Commit „Phase 6: Abnahme“ liegt auf dem Sitzungs-Branch; die Bestätigung der Definition of Done durch den Auftraggeber steht aus.
 
 ### Bildschirme und ihre Prüfung
 
@@ -227,8 +234,21 @@ Vietnamesisch bei 440×956. Die Fotos liegen nach einem Lauf unter `test-results
   gehenden Uhr oder an einem Abbruch der App, war der Vermerk beim nächsten Versuch nicht mehr sichtbar –
   beide Geräte liefen unbemerkt in getrennten Räumen weiter. Seither steht ein gesehener Vermerk im Speicher,
   in derselben Transaktion wie die Marke, die über ihn hinausgeht.
-- **Mutationsproben:** 40 gezielte Verfälschungen der in Runde 2 und 3 geänderten Regeln (Umzug, Profile,
-  Rollback, Formulare, Export). Anfangs blieben 6 unerkannt; nach ergänzten Tests werden alle erkannt.
+- **Fehlersuche Runde 4** (nur der nach Runde 3 geänderte Code): 8 Funde – 6 bestätigt und behoben, 2
+  widerlegt. Schwerste Funde: Wer mit einem veralteten Code beitrat (das andere Gerät war inzwischen
+  umgezogen), sendete seinen Bestand in den verlassenen Raum, bevor der Vermerk gesehen wurde – seither holt
+  das Beitreten zuerst. Und der neue Budget-Stand konnte mit fixierten Kursen „Über dem Soll“ melden, obwohl
+  in der eingegebenen Währung noch ein Rest blieb.
+- **Zweites Abnahme-Review (pruefer, 17.12.):** Von den 14 Punkten des ersten Reviews waren 12 erledigt; offen
+  waren ein zu früher Haken (6.7) und veraltete Zahlen in Belegen. Neu: derselbe Fehler im Budget-Stand
+  (wichtig) und 14 kleine Punkte – falsche oder ungenaue Aussagen in diesem Bericht, INSTALL.md ohne den
+  neuen Ablauf beim Koppeln und ohne den Status „Angehalten“, ein neuer Formularzustand ohne Browser-Ablauf,
+  zwei fast gleich beschriftete Zahlen im Tischplan, ein missverständlicher Text, toter Code. Alle behoben.
+- **Noch offen:** Ein drittes Review, das die Korrekturen aus dem zweiten bestätigt, ist nicht mehr gelaufen;
+  P6-A10 und Teilschritt 6.7 bleiben deshalb offen.
+- **Mutationsproben:** 49 gezielte Verfälschungen der in Runde 2 bis 4 geänderten Regeln (Umzug, Profile,
+  Rollback, Formulare, Export, Budget-Stand). Anfangs blieben 6 unerkannt; nach ergänzten Tests werden alle
+  erkannt.
 
 
 ## Gauntlet-Läufe
@@ -259,7 +279,7 @@ Runde 3 ging verloren: Die Kritiker sahen im Budget „doppelte Zahlen ohne Antw
 Budget hält“ und bei den Geschenken „ein Raster voller Nullen“. Daraufhin umgebaut: Rest oder Überschreitung
 zum Soll mit Balken (Budget und Übersicht), in jeder Postenzeile links das Ist und rechts das Soll in der
 eingegebenen Währung, Kategoriesummen erst ab zwei Posten; bei den Geschenken ein Strich statt der Null,
-die Gesamtzeile als Überschrift der Tabelle, jede Zeile mit der Seite des Gasts. Danach gewannen beide –
+eine hervorgehobene Schlusszeile „Gesamt“, jede Zeile mit der Seite des Gasts. Danach gewannen beide –
 das Budget zunächst knapp. Zwei Kritiker nannten unabhängig dieselbe Restschwäche (die Hauptwährung
 wechselte von Zeile zu Zeile); nach einer Hauptwährung für alle Zeilen, gleich breiten Balken und der Angabe
 „x % des Solls bezahlt“ fiel die Wahl in Runde 6 klar aus.
@@ -270,7 +290,7 @@ Status in einer Zeile; kräftigere Gruppen- und Abschnittsüberschriften auf der
 Marken, neutrale als Umriss; Übersicht ohne Karte in der Karte; klar gefüllter Erledigt-Haken; Untertitel
 ohne einzelnes Restwort.
 
-Messwerte (Chromium, mobile Emulation, gebauter Stand): Lighthouse Leistung 97–98, Barrierefreiheit 100
+Messwerte (Chromium, mobile Emulation, gebauter Stand): Lighthouse Leistung 96–98, Barrierefreiheit 100
 (vorher 98: fehlende Hauptregion), Best Practices 100. axe-core: kein Verstoß an allen Stationen. 300 Gäste:
 Aufbau der Liste 53–59 ms, Bildabstand p95 16,8 ms bei 4-facher CPU-Drosselung.
 
@@ -334,6 +354,9 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
 - Der Sync-Server ist gebaut und lokal gegen `wrangler dev` geprüft, aber nicht ausgeliefert.
 - Kopplung: Haben beide Geräte irrtümlich einen Code erzeugt, gelten nach dem Beitreten die Profile des
   Raums, dem beigetreten wird; der Name des beitretenden Geräts wird im Formular „Wer bist du?“ neu vergeben.
+- Der Budget-Stand vergleicht einen Posten, der in einer Währung geplant und bezahlt ist, in dieser Währung;
+  die Summe über alle Posten in EUR. Mit fixierten Kursen kann die Summe in VND etwas anderes sagen als die in
+  EUR – dann steht nur der EUR-Betrag da.
 - Tippen beide fast gleichzeitig auf „Neuen Code erzeugen“, zieht das Gerät um, dessen Vermerk der Server
   zuerst gespeichert hat; das andere zeigt „Neuer Code nötig“.
 - Antwortet der Speicher des iPhones bei einem sehr großen Schreibvorgang nicht rechtzeitig, meldet die App
