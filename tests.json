@@ -103,8 +103,8 @@
       "phase": 2,
       "text": "Ein zweiter Deploy löst nach Rückkehr in die App den Hinweis aus; Tippen aktualisiert; die Versionszeile zeigt den neuen Stand (Playwright lokal mit zwei Builds; live nach 2.9).",
       "check": "e2e/update.spec.ts (zwei Builds); live nach erstem Deploy",
-      "status": "offen",
-      "evidence": "Lokal erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Live (17.12.2026, Teilschritt 2.9): zweiter Deploy 669f025 gegen offenes Fenster auf 45c3a35 – „Nach Updates suchen“ fand ihn nach 3 s, Tippen lud genau einmal neu, Versionszeile 669f025. Offen: die Rückkehr in die App (visibilitychange) live mit dem nächsten Deploy"
+      "status": "erfuellt",
+      "evidence": "Lokal erfüllt: e2e/update.spec.ts in WebKit mit zwei gebauten Ständen (Hinweis nach Rückkehr, Tippen, genau ein Neuladen, neue Versionszeile). Live (17.12.2026, Teilschritt 2.9): zweiter Deploy 669f025 gegen offenes Fenster auf 45c3a35 – „Nach Updates suchen“ fand ihn nach 3 s, Tippen lud genau einmal neu, Versionszeile 669f025. Rückkehr in die App live (17.12.2026): Fenster offen auf 669f025, Push von 373717b auf main lieferte automatisch aus (Lauf 50176102248); ein visibilitychange ohne Knopf brachte den Hinweis „Neue Version“ nach 1 s, ohne Tippen lief der alte Stand weiter, Tippen lud genau einmal neu, Versionszeile 373717b, keine Fehler."
     },
     {
       "id": "P2-A4",
