@@ -358,8 +358,8 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 
 | Nr. | Was | Wo | Wofür |
 |---|---|---|---|
-| 1 | Push auf `main` freigeben; danach Standard-Branch auf `main` stellen – **Push freigegeben am 17.12.2026, `main` angelegt**; offen: Standard-Branch | github.com → Repo → Settings → General → Default branch | Neue Sitzungen und der Deploy brauchen `main` |
-| 2 | Pages einschalten | Settings → Pages → Source „GitHub Actions“ | Auslieferung |
+| 1 | Push auf `main` freigeben; danach Standard-Branch auf `main` stellen – **erledigt am 17.12.2026** | github.com → Repo → Settings → General → Default branch | Neue Sitzungen und der Deploy brauchen `main` |
+| 2 | Pages einschalten – **erledigt am 17.12.2026, erster Deploy am selben Tag** | Settings → Pages → Source „GitHub Actions“ | Auslieferung |
 | 3 | Icon- und Startbild-Vorschau freigeben – **entschieden am 17.12.2026: zwei verschränkte Herzen statt Doppelglück** | Datei im Repo, wird gezeigt | Das Icon steht ab der Installation fest |
 | 4 | iPhone-Modelle, iOS-Versionen, Anzeigezoom nennen | Antwort im Gespräch | Startbild-Klassen, Gerätelisten |
 | 5 | Installieren und Geräteliste Phase 2 | Live-Adresse in Safari | Statusleiste, Höhe, Start im Flugmodus, Update-Hinweis |
@@ -394,7 +394,7 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 - [x] **0.2 Machbarkeit** – acht Proben unter `spikes/` plus Gegenprüfung in WebKit. Check: Abschnitt 4; `spikes/` gelöscht.
 - [x] **0.3 Abwägen und Klären** – drei Entscheidungsrunden (17 Entscheidungen); der Auftraggeber hat für alle die Empfehlung übernommen. Check: kein Eintrag „Vorschlag“ mehr im Register.
 - [x] **0.4 Festhalten** – PLAN.md vollständig; Gegenprüfung durch vier unabhängige Prüfer mit je einem Gegenprüfer, Korrekturen in Abschnitt 8. Check: jede Phase hat Teilschritte mit Check; bestätigte Mängel eingearbeitet oder in Abschnitt 8 mit Begründung zurückgestellt.
-- [x] **0.5 Freigabe** – durch die Anweisung „arbeite durch“ ersetzt (siehe Status und Änderungslog); Commit „Phase 0: Detailplan“ auf dem Sitzungs-Branch. Der Push auf `main` ist seit 17.12.2026 freigegeben; das Umstellen des Standard-Branches wartet auf den Auftraggeber.
+- [x] **0.5 Freigabe** – durch die Anweisung „arbeite durch“ ersetzt (siehe Status und Änderungslog); Commit „Phase 0: Detailplan“ auf dem Sitzungs-Branch. Push auf `main` und Standard-Branch `main` seit 17.12.2026.
 
 **Akzeptanzkriterien**
 

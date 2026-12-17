@@ -1,8 +1,8 @@
 # PROGRESS
 
 Stand: 17.12.2026 · Arbeitsweise laut PLAN.md Abschnitt 8.1: alle Phasen in einer Sitzung, Push nur auf den
-Sitzungs-Branch `claude/pensive-tesla-o5685p`. `main` ist seit 17.12.2026 angelegt; ausgeliefert ist nichts, solange
-Pages aus ist.
+Sitzungs-Branch `claude/pensive-tesla-o5685p`, von dort auf `main` (Standard-Branch). Seit 17.12.2026 ist die App auf
+GitHub Pages ausgeliefert (erster Deploy: Stand `45c3a35`).
 
 ## Kurzfassung
 
@@ -14,22 +14,19 @@ Liste steht im nächsten Abschnitt.
 
 ## Wartet auf den Auftraggeber (in dieser Reihenfolge)
 
-1. **Standard-Branch auf `main` stellen** (GitHub → Settings → General → Default branch; GitHub hat den
-   Sitzungs-Branch zum Standard gemacht, weil das Repo leer war). `main` ist angelegt, Icon und Startbild
-   sind freigegeben.
-2. **Pages einschalten:** Settings → Pages → Source „GitHub Actions“.
-3. **iPhone-Modelle, iOS-Versionen und Anzeigezoom nennen** (bestimmt Startbild-Klassen und Gerätelisten).
-4. **Installieren** nach `INSTALL.md` und die **Geräteliste Phase 2** in `GERAETELISTE.md` durchgehen – bevor
+1. **iPhone-Modelle, iOS-Versionen und Anzeigezoom nennen** (bestimmt Startbild-Klassen und Gerätelisten).
+2. **Installieren** nach `INSTALL.md` und die **Geräteliste Phase 2** in `GERAETELISTE.md` durchgehen – bevor
    echte Daten eingegeben werden.
-5. **Cloudflare:** Konto, D1-Datenbank anlegen und ihre Kennung in `worker/wrangler.jsonc` eintragen (dort
+3. **Cloudflare:** Konto, D1-Datenbank anlegen und ihre Kennung in `worker/wrangler.jsonc` eintragen (dort
    steht ein Platzhalter), API-Token; in GitHub die Secrets `CLOUDFLARE_API_TOKEN` und
    `CLOUDFLARE_ACCOUNT_ID` und die Variable `SYNC_URL` anlegen. Ohne `SYNC_URL` blendet der Build die
    Kopplung aus; die App läuft dann nur auf einem Gerät.
-6. **Gerätelisten Phase 3 bis 5** (Koppeln, CSV in Excel, Ziehen, PDF).
-7. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).
-8. **Nutzungsbedingungen von open.er-api.com lesen** (zweite Kursquelle, Quellenhinweis steht in der App).
-9. Optional: Cloud-Umgebung „double-joy“ mit Setup-Skript für Folgesitzungen (Teilschritt 1.13).
-10. **Definition of Done bestätigen.**
+4. **Gerätelisten Phase 3 bis 5** (Koppeln, CSV in Excel, Ziehen, PDF).
+5. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).
+6. **Nutzungsbedingungen von open.er-api.com lesen** (zweite Kursquelle, Quellenhinweis steht in der App).
+7. Optional: Setup-Skript für die Cloud-Umgebung „double-joy“ (Teilschritt 1.13). Die Umgebung selbst besteht seit
+   17.12.2026 (eigene Netzfreigabe für die Live-Adresse), noch ohne Setup-Skript.
+8. **Definition of Done bestätigen.**
 
 ## Abschlussbericht (Phase 6)
 
