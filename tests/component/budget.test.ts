@@ -209,20 +209,52 @@ describe('Budget-Übersicht', () => {
     const section = screen.getByRole('heading', { name: 'Saal Süd' }).closest('section')!;
     expect(within(section).getByText('Saalmiete')).toBeTruthy();
     expect(within(section).queryByText('Blumen')).toBeNull();
-    // Je Gruppe stehen deren Soll und Ist.
-    expect(within(section).getAllByText(formatMoney(hallGroup.plan.total!.EUR, 'EUR')).length).toBeGreaterThan(0);
-    expect(within(section).getAllByText(formatMoney(hallGroup.actual.total!.EUR, 'EUR')).length).toBeGreaterThan(0);
-    // Untertitel: Ist und Soll in der eigenen Währung des Postens.
+    // Eine Kategorie mit nur einem Posten wiederholt dessen Zahlen nicht als eigene Summe.
+    const head = within(screen.getByRole('heading', { name: 'Saal Süd' }).parentElement!);
+    expect(head.queryByText('Soll')).toBeNull();
+    expect(head.queryByText('Ist')).toBeNull();
+    // Zeile: links das Ist, rechts das Soll – beides in der Währung, in der der Posten eingegeben ist.
     const line = hallGroup.lines[0]!;
-    expect(
-      within(section).getByText(
-        `Ist ${formatMoney(line.actual.total!.EUR, 'EUR')} von ${formatMoney(rooms.plan, 'EUR')}`,
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText(`Ist ${formatMoney(3_000_000, 'VND')} von ${formatMoney(flowers.plan, 'VND')}`)).toBeTruthy();
+    const row = within(within(section).getByText('Saalmiete').closest('li')!);
+    expect(row.getByText(`Ist ${formatMoney(line.actual.total!.EUR, 'EUR')}`)).toBeTruthy();
+    expect(row.getByText(formatMoney(rooms.plan, 'EUR')).classList.contains('main')).toBe(true);
+    expect(row.getByText(formatMoney(line.plan.total!.VND, 'VND')).classList.contains('sub')).toBe(true);
+    // Ein Posten in VND zeigt VND groß und den umgerechneten Betrag klein.
+    const flowerRow = within(screen.getByText('Blumen').closest('li')!);
+    expect(flowerRow.getByText(`Ist ${formatMoney(3_000_000, 'VND')}`)).toBeTruthy();
+    expect(flowerRow.getByText(formatMoney(flowers.plan, 'VND')).classList.contains('main')).toBe(true);
+    expect(flowerRow.getByText(formatMoney(sums.groups[1]!.lines[0]!.plan.total!.EUR, 'EUR')).classList.contains('sub')).toBe(true);
 
     await fireEvent.click(screen.getByRole('button', { name: /Blumen/ }));
     expect(nav.stacks[nav.tab].at(-1)).toEqual({ name: 'budgetItem', params: { id: flowers.id } });
+  });
+
+  it('nennt den Rest zum Soll und – wenn mehr bezahlt als geplant ist – die Überschreitung in Worten', async () => {
+    await seedRate();
+    const { rooms } = await seedBudget();
+    const view = render(BudgetScreen);
+    const sums = expected();
+    const standing = within(within(summaryOf()).getByTestId('budget-standing'));
+    expect(standing.getByText('Rest')).toBeTruthy();
+    expect(standing.getByText(formatMoney(sums.plan.total!.EUR - sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
+    expect(standing.getByText(formatMoney(sums.plan.total!.VND - sums.actual.total!.VND, 'VND'))).toBeTruthy();
+    view.unmount();
+
+    // Eine Zahlung, die das ganze Soll übersteigt.
+    await store.create('payment', {
+      budgetItemId: rooms.id,
+      amount: sums.plan.total!.EUR + 12_345,
+      currency: 'EUR',
+      date: '2026-04-01',
+      kind: 'rest',
+      paidBy: 'a',
+    });
+    render(BudgetScreen);
+    const after = expected();
+    const over = within(within(summaryOf()).getByTestId('budget-standing'));
+    expect(over.queryByText('Rest')).toBeNull();
+    expect(over.getByText('Über dem Soll')).toBeTruthy();
+    expect(over.getByText(formatMoney(after.actual.total!.EUR - after.plan.total!.EUR, 'EUR'))).toBeTruthy();
   });
 
   it('zeigt in der Kopfzeile jeder Gruppe deren Soll und Ist', async () => {
@@ -296,11 +328,9 @@ describe('Budget-Übersicht', () => {
     render(BudgetScreen);
 
     // Nicht „Ist 0,00 €“: die Zahlung in der anderen Währung darf nicht verschwinden.
-    expect(
-      screen.getByText(`Ist ${formatMoney(0, 'EUR')} + ${formatMoney(5_000_000, 'VND')} von ${formatMoney(80_000, 'EUR')}`),
-    ).toBeTruthy();
-    expect(screen.getByText(`Ist ${formatMoney(10_000, 'EUR')} von ${formatMoney(30_000, 'EUR')}`)).toBeTruthy();
-    expect(screen.getByText(`Ist ${formatMoney(20_000, 'EUR')} von ${formatMoney(20_000, 'EUR')}`)).toBeTruthy();
+    expect(screen.getByText(`Ist ${formatMoney(0, 'EUR')} + ${formatMoney(5_000_000, 'VND')}`)).toBeTruthy();
+    expect(screen.getByText(`Ist ${formatMoney(10_000, 'EUR')}`)).toBeTruthy();
+    expect(screen.getByText(`Ist ${formatMoney(20_000, 'EUR')}`)).toBeTruthy();
   });
 
   it('zeigt ohne Kurs die Summen je Währung und „Kurs fehlt“', async () => {

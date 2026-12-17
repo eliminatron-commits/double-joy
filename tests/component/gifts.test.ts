@@ -102,7 +102,8 @@ describe('Geschenke', () => {
     });
     expect(first.id).not.toBe(second.id);
     expect(giftRows()).toEqual([
-      { title: 'Mẫu Ắng', subtitle: 'Umschlag Süd', amount: formatMoney(30_000_000, 'VND') },
+      // Jede Zeile nennt die Seite des Gasts, dann die Notiz.
+      { title: 'Mẫu Ắng', subtitle: 'Bräutigam\u00a0· Umschlag Süd', amount: formatMoney(30_000_000, 'VND') },
     ]);
   });
 
@@ -182,7 +183,7 @@ describe('Geschenke', () => {
 
     expect(store.list('gift')).toHaveLength(1);
     expect(store.get('gift', gift.id)).toMatchObject({ guestId: second.id, amount: 7_550, currency: 'EUR', note: 'neu' });
-    expect(giftRows()).toEqual([{ title: 'Gast Zwei', subtitle: 'neu', amount: formatMoney(7_550, 'EUR') }]);
+    expect(giftRows()).toEqual([{ title: 'Gast Zwei', subtitle: 'Bräutigam\u00a0· neu', amount: formatMoney(7_550, 'EUR') }]);
     expect(summaryRows()[1]).toEqual(['Bräutigam', formatMoney(7_550, 'EUR'), formatMoney(0, 'VND')]);
   });
 

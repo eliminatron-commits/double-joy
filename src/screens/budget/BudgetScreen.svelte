@@ -3,7 +3,7 @@
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatMoney, formatRate } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
-  import { summarizeBudget, type BudgetLine } from '../../lib/model/selectors';
+  import { budgetProgress, summarizeBudget, type BudgetLine } from '../../lib/model/selectors';
   import { ATTRIBUTION } from '../../lib/rates/sources';
   import { currentRate, effectiveRate } from '../../lib/rates/rates.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -12,10 +12,12 @@
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
+  import Meter from '../../lib/ui/Meter.svelte';
   import { push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
   import ItemSheet from './ItemSheet.svelte';
+  import Standing from './Standing.svelte';
 
   const summary = $derived(
     summarizeBudget(store.list('budgetItem'), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
@@ -66,6 +68,7 @@
         <span class="label">{t('budget.actual')}</span>
         <DualMoney totals={summary.actual} strong />
       </div>
+      <Standing plan={summary.plan} actual={summary.actual} />
       <p class="rate">
         <span>{rateText}</span>
         {#if attribution}
@@ -75,27 +78,29 @@
     </div>
 
     {#each summary.groups as group (group.category?.id ?? '')}
-      <List heading={categoryName(group.category)} stacked>
-        {#snippet trailing()}
-          <span class="group-totals">
-            <span>{t('budget.plan')}</span>
-            <DualMoney totals={group.plan} inline />
-            <span>{t('budget.actual')}</span>
-            <DualMoney totals={group.actual} inline />
-          </span>
-        {/snippet}
+      {#snippet groupTotals()}
+        <span class="group-totals">
+          <span>{t('budget.plan')}</span>
+          <DualMoney totals={group.plan} inline />
+          <span>{t('budget.actual')}</span>
+          <DualMoney totals={group.actual} inline />
+        </span>
+      {/snippet}
+      <!-- Die Summen der Kategorie nur, wenn sie mehr sagen als der eine Posten darunter. -->
+      <List heading={categoryName(group.category)} stacked trailing={group.lines.length > 1 ? groupTotals : undefined}>
         {#each group.lines as line (line.item.id)}
-          {@const currency = line.item.currency}
+          {@const progress = budgetProgress(line.plan, line.actual)}
+          <!-- Rechts das Soll in der Währung, in der der Posten eingegeben ist; darunter umgerechnet. -->
           <ListRow
             title={line.item.title}
-            subtitle={t('budget.itemSubtitle', {
-              actual: actualText(line),
-              plan: formatMoney(line.item.plan, currency),
-            })}
+            subtitle={t('budget.itemActual', { actual: actualText(line) })}
             onclick={() => push('budgetItem', { id: line.item.id })}
           >
+            {#snippet below()}
+              {#if progress}<Meter value={progress.share} over={progress.over} />{/if}
+            {/snippet}
             {#snippet trailing()}
-              <DualMoney totals={line.plan} />
+              <DualMoney totals={line.plan} primary={line.item.currency} />
             {/snippet}
           </ListRow>
         {/each}

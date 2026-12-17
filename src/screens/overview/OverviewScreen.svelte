@@ -14,6 +14,7 @@
   } from '../../lib/model/selectors';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import SyncStatus from '../../lib/sync/SyncStatus.svelte';
+  import Standing from '../budget/Standing.svelte';
   import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
   import DualMoney from '../../lib/ui/DualMoney.svelte';
@@ -107,6 +108,7 @@
       <span class="label">{t('budget.actual')}</span>
       <DualMoney totals={budget.actual} strong />
     </span>
+    <Standing plan={budget.plan} actual={budget.actual} />
   </button>
 
   <button type="button" class="card tap" onclick={() => selectTab('guests')}>

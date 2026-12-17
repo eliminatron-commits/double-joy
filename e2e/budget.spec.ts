@@ -134,7 +134,7 @@ function shown(x: Texts, sums: Sums): string[] {
   return [`${x.money(sums.native.EUR, 'EUR')} + ${x.money(sums.native.VND, 'VND')}`, x.t('common.rateMissing')];
 }
 
-/** „Ist … von …“ in der Zeile eines Postens, in dessen Währung. */
+/** „Ist …“ in der Zeile eines Postens, in dessen Währung; das Soll steht rechts daneben. */
 function itemSubtitle(x: Texts, item: ItemSpec, rate: number | undefined): string {
   const actual = actualOf([item.id], rate);
   const other: Currency = item.currency === 'EUR' ? 'VND' : 'EUR';
@@ -142,7 +142,7 @@ function itemSubtitle(x: Texts, item: ItemSpec, rate: number | undefined): strin
   if (actual.total) text = x.money(actual.total[item.currency], item.currency);
   else if (actual.native[other] === 0) text = x.money(actual.native[item.currency], item.currency);
   else text = `${x.money(actual.native.EUR, 'EUR')} + ${x.money(actual.native.VND, 'VND')}`;
-  return x.t('budget.itemSubtitle', { actual: text, plan: x.money(item.plan, item.currency) });
+  return x.t('budget.itemActual', { actual: text });
 }
 
 const summaryOf = (page: Page, x: Texts): Locator => page.getByRole('group', { name: x.t('budget.summary'), exact: true });
@@ -162,9 +162,15 @@ async function expectBudgetScreen(page: Page, x: Texts, rate: number | undefined
     ['Kategorie Zwei', ['i3']],
   ] as const) {
     const group = groupOf(page, name);
-    await expectSummary(group, x, planOf([...ids], rate), actualOf([...ids], rate));
+    // Die Summen der Kategorie stehen nur da, wenn sie mehr sagen als der eine Posten darunter.
+    const head = group.getByRole('heading', { name, exact: true, level: 2 }).locator('..');
+    if (ids.length > 1) await expectSummary(head, x, planOf([...ids], rate), actualOf([...ids], rate));
+    else await expect(head).not.toContainText(x.t('budget.plan'));
     for (const item of ITEMS.filter((entry) => ids.some((id) => id === entry.id))) {
-      await expect(group.getByRole('listitem').filter({ hasText: item.title })).toContainText(itemSubtitle(x, item, rate));
+      const row = group.getByRole('listitem').filter({ hasText: item.title });
+      await expect(row).toContainText(itemSubtitle(x, item, rate));
+      // Rechts das Soll des Postens in der Währung, in der er eingegeben ist.
+      await expect(row).toContainText(x.money(item.plan, item.currency));
     }
   }
 }

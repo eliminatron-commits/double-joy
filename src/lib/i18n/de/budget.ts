@@ -5,13 +5,15 @@ export const budget = {
   summary: 'Zusammenfassung',
   plan: 'Soll',
   actual: 'Ist',
+  rest: 'Rest',
+  over: 'Über dem Soll',
   rate: {
     daily: '{rate} · Tageskurs vom {date}',
     manual: '{rate} · manueller Kurs',
     stale: '{rate} · älterer Tageskurs vom {date}',
     missing: 'Kurs fehlt – in den Einstellungen eintragen',
   },
-  itemSubtitle: 'Ist {actual} von {plan}',
+  itemActual: 'Ist {actual}',
   item: {
     newTitle: 'Neuer Posten',
     editTitle: 'Posten bearbeiten',

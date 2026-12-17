@@ -24,7 +24,12 @@
     const gifts = store.list('gift');
     return sortGuests(guests, INTL_LOCALE[i18n.locale]).flatMap((guest) => giftsOf(guest.id, gifts));
   });
-  const names = $derived(new Map(guests.map((guest) => [guest.id, guest.name])));
+  const byId = $derived(new Map(guests.map((guest) => [guest.id, guest])));
+  /** Jede Zeile nennt die Seite des Gasts, dazu die Notiz – so sind alle Zeilen gleich aufgebaut. */
+  function subtitle(guestId: string, note: string): string {
+    const guest = byId.get(guestId);
+    return [guest ? sideLabel(guest.side) : '', note.trim()].filter((part) => part !== '').join(' · ');
+  }
   const sides: Side[] = ['bride', 'groom', 'both'];
 </script>
 
@@ -54,7 +59,9 @@
             <tr>
               <th scope="row">{sideLabel(side)}</th>
               {#each CURRENCIES as currency (currency)}
-                <td class="num">{formatMoney(sums.bySide[side][currency], currency)}</td>
+                {@const sum = sums.bySide[side][currency]}
+                <!-- Nullen treten zurück: Das Auge soll auf den Beträgen landen, die es gibt. -->
+                <td class="num" class:zero={sum === 0}>{formatMoney(sum, currency)}</td>
               {/each}
             </tr>
           {/each}
@@ -71,9 +78,13 @@
 
   <List>
     {#each rows as gift (gift.id)}
-      <ListRow title={names.get(gift.guestId) ?? ''} subtitle={gift.note} onclick={() => onedit(gift.id)}>
+      <ListRow
+        title={byId.get(gift.guestId)?.name ?? ''}
+        subtitle={subtitle(gift.guestId, gift.note)}
+        onclick={() => onedit(gift.id)}
+      >
         {#snippet trailing()}
-          {formatMoney(gift.amount, gift.currency)}
+          <span class="amount">{formatMoney(gift.amount, gift.currency)}</span>
         {/snippet}
       </ListRow>
     {/each}
@@ -100,7 +111,7 @@
 
   caption {
     text-align: left;
-    font-size: var(--fs-caption);
+    font-size: var(--fs-small);
     color: var(--c-text-muted);
     padding-bottom: 6px;
   }
@@ -128,9 +139,23 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .zero {
+    color: var(--c-text-muted);
+  }
+
+  /* Die Gesamtzeile ist die Überschrift der Tabelle: größer und kräftiger als die Zeilen darüber. */
   .total th,
   .total td {
+    font-size: var(--fs-body);
     font-weight: 700;
+    color: var(--c-text);
     border-top: 2px solid var(--c-gold);
+  }
+
+  .amount {
+    font-size: var(--fs-body);
+    font-weight: 600;
+    color: var(--c-text);
+    font-variant-numeric: tabular-nums;
   }
 </style>

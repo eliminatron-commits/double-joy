@@ -7,13 +7,15 @@ export const budget: typeof de = {
   summary: 'Tổng hợp',
   plan: 'Dự kiến',
   actual: 'Thực tế',
+  rest: 'Còn lại',
+  over: 'Vượt dự kiến',
   rate: {
     daily: '{rate} · tỷ giá ngày {date}',
     manual: '{rate} · tỷ giá nhập tay',
     stale: '{rate} · tỷ giá cũ hơn, ngày {date}',
     missing: 'Chưa có tỷ giá – hãy nhập trong phần Cài đặt',
   },
-  itemSubtitle: 'Thực tế {actual} / dự kiến {plan}',
+  itemActual: 'Thực tế {actual}',
   item: {
     newTitle: 'Khoản mới',
     editTitle: 'Sửa khoản',
