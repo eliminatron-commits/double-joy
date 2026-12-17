@@ -48,6 +48,9 @@ Lokal auf dem Stand `671e40b` (17.12.2026), in dieser Reihenfolge:
 | `scripts/check-tests-json.mjs` | 66 Kriterien, jede genannte Datei vorhanden |
 | Lighthouse (mobil, gebauter Stand) | Leistung 96–98, Barrierefreiheit 100, Best Practices 100 (gemessen vor den Korrekturen aus dem dritten Review) |
 
+Nach dem Motivwechsel (`1f5efb3`, neue Icons und Startbilder) lokal erneut: `npm run check` 0 Fehler, `npm test`
+628 grün, Build 15 Dateien im Precache (1.137 KiB), `npm run e2e` 141 grün, `check-secrets` ohne Fund.
+
 Im Workflow (GitHub Actions, Sitzungs-Branch; ohne die Messung, also ein Ablauf weniger) lief jeder gepushte
 Stand, seit es den Workflow gibt (ab „Phase 2“). Die Commits „Phase 2“ (`8e1258c`) und „Phase 4: Listenmodule“
 (`405a717`) gingen jeweils zusammen mit dem nächsten Commit hinaus und bekamen keinen eigenen Lauf; geprüft und

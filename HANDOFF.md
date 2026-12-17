@@ -4,7 +4,7 @@
 Alle sechs Phasen sind gebaut, das dritte Abnahme-Review ist eingearbeitet und bestätigt. Am 17.12. hat der
 Auftraggeber das Motiv gewechselt: zwei verschränkte goldene Herzen (groß und klein) statt 囍 – neu in
 `assets-src/*.svg`, Icons und Startbilder mit `npm run gen:assets` erzeugt. Auf diesem Stand lokal grün:
-`npm run check`, `npm test` (628), Build und `check-build` (`npm run e2e` lief beim Commit noch). Der Push auf `main` ist freigegeben
+`npm run check`, `npm test` (628), Build und `check-build`, `npm run e2e` (141). Der Push auf `main` ist freigegeben
 (gilt für Phase 6), `main` ist angelegt; der erste Lauf dort (50162658292) war bis Playwright grün, das
 Ausliefern scheiterte erwartungsgemäß, weil Pages aus ist. Ausgeliefert ist nichts. 56 von 66 Kriterien
 erfüllt, 4 am iPhone zu prüfen, 6 offen (Einzelheiten: `PROGRESS.md`).
