@@ -15,7 +15,7 @@
 
   // Gleiche Formulierung wie die Kurszeile im Budget.
   const rateText = $derived.by(() => {
-    if (!effective) return t('budget.rate.missing');
+    if (!effective) return t('settings.rate.missing');
     const rate = formatRate(effective.rate);
     if (effective.kind === 'manual' || !effective.sourceDate) return t('budget.rate.manual', { rate });
     const date = formatDay(effective.sourceDate);

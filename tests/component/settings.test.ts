@@ -214,9 +214,10 @@ describe('Einstellungen: Wechselkurs', () => {
     expect(screen.getByText(flat(line))).toBeTruthy();
   });
 
-  it('zeigt den Hinweis „Kurs fehlt“, wenn es keinen Kurs gibt', () => {
+  it('sagt, wo der Kurs einzutragen ist, wenn es keinen gibt', () => {
     render(SettingsScreen);
-    expect(screen.getByText(flat(t('budget.rate.missing')))).toBeTruthy();
+    expect(screen.getByText(flat(t('settings.rate.missing')))).toBeTruthy();
+    expect(screen.queryByText(flat(t('budget.rate.missing')))).toBeNull();
   });
 
   const oldRate = () => ({

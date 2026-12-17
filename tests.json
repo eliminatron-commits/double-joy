@@ -416,7 +416,7 @@
       "text": "Tap-Ziele ≥ 44 px auf allen Bildschirmen.",
       "check": "e2e/screens.spec.ts (expectScreenOk)",
       "status": "erfuellt",
-      "evidence": "e2e/screens.spec.ts und die Abläufe je Modul: expectScreenOk misst an 45 Stationen je Sprache jedes Bedienelement (mindestens 44 px) – alle Tabs, Unterseiten, Formulare, Kopplung, Tischplan, Querformat"
+      "evidence": "e2e/screens.spec.ts und die Abläufe je Modul: expectScreenOk misst an jeder Station (34 mit Bestand, 6 leere, dazu die Abläufe) je Sprache jedes Bedienelement (mindestens 44 px) – alle Tabs, Unterseiten, Formulare, Kopplung, Tischplan, Querformat"
     },
     {
       "id": "P6-A3",
@@ -439,8 +439,8 @@
       "phase": 6,
       "text": "Screenshots aller Bildschirme in beiden Sprachen ohne Abschneiden und ohne verdeckte Inhalte.",
       "check": "e2e/screens.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/screens.spec.ts und die Abläufe je Modul legen je Sprache 81 Fotos am ruhenden Bild ab (34 Stationen mit festem, erfundenem Bestand und fester Uhr, 6 leere Ansichten, dazu Abläufe und Querformat). Jede Station ist automatisch auf Überdeckung und abgeschnittenen Text geprüft; die Fotos der Stationen und leeren Ansichten beider Sprachen wurden am 16.12.2026 als Kontaktbögen gesichtet – ohne Abschneiden, ohne Überdeckung"
     },
     {
       "id": "P6-A6",
@@ -503,8 +503,8 @@
       "phase": 6,
       "text": "Jeder Bildschirm per Screenshot bei 440×956 geprüft; nichts unter Uhr, Dynamic Island oder Home-Indikator; in beiden Sprachen kein abgeschnittener Text.",
       "check": "e2e/screens.spec.ts",
-      "status": "offen",
-      "evidence": ""
+      "status": "erfuellt",
+      "evidence": "e2e/screens.spec.ts bei 440×956 mit nachgebildeter Safe Area: expectScreenOk an jeder Station in Deutsch und Vietnamesisch (nichts unter Dynamic Island oder Home-Indikator, rotes Band hinter der Uhr, kein abgeschnittener Text); dazu Querformat 956×440 für die fünf Bereiche; Sichtprüfung der Fotos wie bei P6-A5"
     },
     {
       "id": "Q3",

@@ -81,3 +81,18 @@ test('Hinweis auf eine gescheiterte Speicherung und Statusmeldungen werden anges
   // Die Bestätigung steht in einer Live-Region.
   await expect(page.getByRole('dialog').locator('p[role="status"]')).toHaveText('Gespeichert: Gast Neu');
 });
+
+test('nach dem Schließen eines Formulars steht der Fokus wieder auf dem Element, das es geöffnet hat', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-tab="tasks"]').tap();
+  // Mit der Tastatur (so arbeitet auch VoiceOver): Fokus auf „Hinzufügen“, Eingabetaste öffnet das Formular.
+  const add = page.getByRole('button', { name: 'Aufgabe hinzufügen' });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  await settled(page);
+  await sheet.getByRole('button', { name: 'Abbrechen', exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(add).toBeFocused();
+});

@@ -136,7 +136,8 @@ test('manueller Kurs: gültig, ungültig mit Fehler, geleert – und die Wirkung
   await openSettings(page, x);
   const section = sectionOf(page, x.t('settings.rate.heading'));
   const field = page.getByLabel(x.t('settings.rate.manual'), { exact: true });
-  await expect(section).toContainText(x.t('budget.rate.missing'));
+  // In den Einstellungen selbst verweist der Hinweis nicht auf die Einstellungen.
+  await expect(section).toContainText(x.t('settings.rate.missing'));
 
   // Ein Tippfehler außerhalb des plausiblen Bereichs wird nicht gespeichert.
   const message = x.t('settings.rate.invalid', { min: x.number(RATE_RANGE.min), max: x.number(RATE_RANGE.max) });
@@ -178,7 +179,7 @@ test('manueller Kurs: gültig, ungültig mit Fehler, geleert – und die Wirkung
   await field.fill('');
   await field.blur();
   await expectNoField(page, 'setting:rate', 'manual');
-  await expect(section).toContainText(x.t('budget.rate.missing'));
+  await expect(section).toContainText(x.t('settings.rate.missing'));
   await budgetRateLine();
   await expect(summary).toContainText(x.t('budget.rate.missing'));
   // Nur beim Soll: Ohne Zahlungen ist das Ist null, und null braucht keinen Kurs.
