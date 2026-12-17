@@ -1,7 +1,7 @@
 <script lang="ts">
   // Wie das Ist zum Soll steht: Balken und Rest (oder Überschreitung) – für die Summenkarte im
   // Budget und in der Übersicht.
-  import { formatMoney } from '../../lib/i18n/format';
+  import { formatMoney, formatNumber } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { budgetProgress, type Totals } from '../../lib/model/selectors';
   import Meter from '../../lib/ui/Meter.svelte';
@@ -18,8 +18,13 @@
 {#if progress}
   <span class="standing" class:over={progress.over} data-testid="budget-standing">
     <Meter value={progress.share} over={progress.over} />
+    <!-- Was der Balken misst, steht darunter. -->
+    {#if progress.percent !== undefined}
+      <span class="share">{t('budget.share', { percent: formatNumber(progress.percent) })}</span>
+    {/if}
+    <!-- Derselbe Aufbau wie Soll und Ist darüber: Beschriftung links, Betrag rechts, die zweite
+         Währung darunter. Die Aussage steht als Wort da, nicht nur als Farbe. -->
     <span class="line">
-      <!-- Die Aussage steht als Wort da, nicht nur als Farbe. -->
       <span class="label">{t(progress.over ? 'budget.over' : 'budget.rest')}</span>
       <span class="amounts">
         {#each progress.rest as part, index (part.currency)}
@@ -34,7 +39,13 @@
   .standing {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--gap-small);
+  }
+
+  .share {
+    margin-top: -4px;
+    font-size: var(--fs-caption);
+    color: var(--c-text-muted);
   }
 
   .line {
@@ -52,14 +63,16 @@
 
   .amounts {
     display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: flex-end;
-    column-gap: 8px;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
     font-variant-numeric: tabular-nums;
+    line-height: 1.25;
   }
 
+  /* Wie die große Zahl bei Soll und Ist (DualMoney, strong). */
   .main {
+    font-size: var(--fs-title);
     font-weight: 600;
     color: var(--c-text);
   }

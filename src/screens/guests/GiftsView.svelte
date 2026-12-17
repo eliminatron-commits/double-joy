@@ -60,8 +60,14 @@
               <th scope="row">{sideLabel(side)}</th>
               {#each CURRENCIES as currency (currency)}
                 {@const sum = sums.bySide[side][currency]}
-                <!-- Nullen treten zurück: Das Auge soll auf den Beträgen landen, die es gibt. -->
-                <td class="num" class:zero={sum === 0}>{formatMoney(sum, currency)}</td>
+                <!-- Leere Felder zeigen einen Strich: Das Auge soll auf den Beträgen landen, die es gibt. -->
+                <td class="num" class:zero={sum === 0}>
+                  {#if sum === 0}
+                    <span aria-hidden="true">–</span><span class="visually-hidden">{formatMoney(0, currency)}</span>
+                  {:else}
+                    {formatMoney(sum, currency)}
+                  {/if}
+                </td>
               {/each}
             </tr>
           {/each}
@@ -112,7 +118,8 @@
   caption {
     text-align: left;
     font-size: var(--fs-small);
-    color: var(--c-text-muted);
+    font-weight: 600;
+    color: var(--c-text);
     padding-bottom: 6px;
   }
 

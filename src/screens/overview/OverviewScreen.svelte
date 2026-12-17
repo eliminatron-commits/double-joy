@@ -213,7 +213,8 @@
   .total {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    /* Die Beschriftung steht auf der Grundlinie der großen Zahl, nicht an deren Oberkante. */
+    align-items: baseline;
     justify-content: space-between;
     gap: var(--gap-small);
   }

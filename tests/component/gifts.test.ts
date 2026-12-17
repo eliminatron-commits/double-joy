@@ -40,9 +40,14 @@ async function openGifts(): Promise<void> {
 }
 
 /** Zellen der Summentabelle als Zeilen: Seite, EUR, VND. */
+/** Die Tabelle, wie sie vorgelesen wird: Ein leeres Feld zeigt einen Strich, genannt wird die Null. */
 function summaryRows(): string[][] {
   return [...document.querySelectorAll('table tbody tr')].map((row) =>
-    [...row.querySelectorAll('th, td')].map((cell) => cell.textContent?.trim() ?? ''),
+    [...row.querySelectorAll('th, td')].map((cell) => {
+      const copy = cell.cloneNode(true) as Element;
+      for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+      return copy.textContent?.trim() ?? '';
+    }),
   );
 }
 
@@ -138,6 +143,9 @@ describe('Geschenke', () => {
       ['Gemeinsam', ...cells(sums.bySide.both)],
       ['Gesamt', ...cells(sums.total)],
     ]);
+    // Zu sehen ist in leeren Feldern ein Strich; in der Gesamtzeile steht immer der Betrag.
+    const dashes = [...document.querySelectorAll('table tbody tr')].map((row) => row.querySelectorAll('td.zero [aria-hidden="true"]').length);
+    expect(dashes).toEqual([0, 1, 1, 0]);
     // Gegenprobe der Rechnung selbst: je Währung getrennt, ohne Umrechnung.
     expect(sums.bySide.bride).toEqual({ EUR: 15_050, VND: 2_000_000 });
     expect(sums.total).toEqual({ EUR: 22_550, VND: 5_000_000 });

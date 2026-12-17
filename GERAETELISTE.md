@@ -50,6 +50,7 @@ eine Sicherung exportiert.
 - [ ] Beide Geräte im Flugmodus denselben Eintrag verschieden ändern, dann beide online: Beide zeigen danach denselben Stand (die spätere Änderung).
 - [ ] App auf Gerät 2 löschen, neu installieren und mit demselben Code koppeln, dabei das bisherige Profil wählen: Der ganze Stand ist wieder da.
 - [ ] „Neuen Code erzeugen“ auf Gerät 1: Gerät 2 zeigt „Neuer Code nötig“ und gleicht nach dem Scannen des neuen Codes wieder ab.
+- [ ] Beide Geräte tippen kurz nacheinander auf „Neuen Code erzeugen“: Eines zeigt den neuen Code, das andere „Neuer Code nötig“ – nach dem Scannen gleichen beide wieder ab.
 - [ ] Die Uhrzeit beider Geräte steht auf „Automatisch einstellen“.
 
 ## Phase 4 – Listen, Kurs, CSV

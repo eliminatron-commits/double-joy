@@ -35,11 +35,14 @@
 
   let creating = $state(false);
 
-  /** Ist eines Postens in dessen Währung; ohne Gesamtsumme (kein Kurs) die Beträge je Währung wie eingegeben. */
+  /**
+   * Ist eines Postens in der Hauptwährung der Liste (wie die große Zahl rechts daneben); ohne
+   * Gesamtsumme (kein Kurs) die Beträge je Währung wie eingegeben.
+   */
   function actualText(line: BudgetLine): string {
     const currency = line.item.currency;
     const { total, native } = line.actual;
-    if (total) return formatMoney(total[currency], currency);
+    if (total) return formatMoney(total.EUR, 'EUR');
     const other = currency === 'EUR' ? 'VND' : 'EUR';
     if (native[other] === 0) return formatMoney(native[currency], currency);
     return `${formatMoney(native.EUR, 'EUR')} + ${formatMoney(native.VND, 'VND')}`;
@@ -90,7 +93,7 @@
       <List heading={categoryName(group.category)} stacked trailing={group.lines.length > 1 ? groupTotals : undefined}>
         {#each group.lines as line (line.item.id)}
           {@const progress = budgetProgress(line.plan, line.actual)}
-          <!-- Rechts das Soll in der Währung, in der der Posten eingegeben ist; darunter umgerechnet. -->
+          <!-- In jeder Zeile dieselbe Hauptwährung wie in den Summen: So bleibt die Spalte vergleichbar. -->
           <ListRow
             title={line.item.title}
             subtitle={t('budget.itemActual', { actual: actualText(line) })}
@@ -100,7 +103,7 @@
               {#if progress}<Meter value={progress.share} over={progress.over} />{/if}
             {/snippet}
             {#snippet trailing()}
-              <DualMoney totals={line.plan} primary={line.item.currency} />
+              <DualMoney totals={line.plan} />
             {/snippet}
           </ListRow>
         {/each}
@@ -131,7 +134,8 @@
   .total {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    /* Die Beschriftung steht auf der Grundlinie der großen Zahl, nicht an deren Oberkante. */
+    align-items: baseline;
     justify-content: space-between;
     gap: var(--gap-small);
   }

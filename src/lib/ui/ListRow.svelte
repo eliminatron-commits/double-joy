@@ -15,7 +15,7 @@
     leading?: Snippet;
     /** Rechts, z. B. ein Betrag. */
     trailing?: Snippet;
-    /** Unter der Unterzeile, z. B. ein Fortschrittsbalken. */
+    /** Unter Text und Betrag über die ganze Zeilenbreite, z. B. ein Fortschrittsbalken. */
     below?: Snippet;
     /** Durchgestrichen und gedämpft (erledigt, abgesagt). */
     muted?: boolean;
@@ -37,9 +37,9 @@
         {#if flag}<span class="flag danger">{flag}</span>{#if subtitle}<span aria-hidden="true">{SEPARATOR}</span>{/if}{/if}{subline}
       </span>
     {/if}
-    {#if below}<span class="below">{@render below()}</span>{/if}
   </span>
   {#if trailing}<span class="trailing">{@render trailing()}</span>{/if}
+  {#if below}<span class="below">{@render below()}</span>{/if}
 {/snippet}
 
 <li class="row">
@@ -77,6 +77,7 @@
     min-width: 0;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--gap-small);
     padding: 10px var(--row-inset, 14px);
     background: none;
@@ -116,9 +117,10 @@
     color: var(--c-danger);
   }
 
+  /* Eigene Zeile unter Text, Betrag und Pfeil: Alle Balken einer Liste sind gleich breit. */
   .below {
-    display: block;
-    margin-top: 4px;
+    order: 1;
+    flex: 0 0 100%;
   }
 
   .trailing {

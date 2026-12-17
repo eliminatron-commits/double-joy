@@ -132,6 +132,7 @@ describe('Stand des Budgets (Ist gegen Soll)', () => {
     const progress = budgetProgress(totals(100_000, 27_000_000, RATE), totals(50_000, 0, RATE));
     expect(progress).toEqual({
       share: 0.25,
+      percent: 25,
       over: false,
       rest: [
         { amount: 150_000, currency: 'EUR' },
@@ -143,19 +144,22 @@ describe('Stand des Budgets (Ist gegen Soll)', () => {
   it('meldet eine Überschreitung mit ihrem Betrag und begrenzt den Anteil auf das Ganze', () => {
     const progress = budgetProgress(totals(100_000, 0, RATE), totals(130_000, 0, RATE))!;
     expect(progress.over).toBe(true);
+    // Der Balken ist voll, die Prozentzahl sagt, um wie viel es darüber liegt.
     expect(progress.share).toBe(1);
+    expect(progress.percent).toBe(130);
     expect(progress.rest[0]).toEqual({ amount: 30_000, currency: 'EUR' });
   });
 
   it('gilt genau am Soll nicht als überschritten, und ohne Soll zählt jede Zahlung als darüber', () => {
     expect(budgetProgress(totals(100_000, 0, RATE), totals(100_000, 0, RATE))).toMatchObject({ share: 1, over: false });
     expect(budgetProgress(totals(0, 0, RATE), totals(0, 0, RATE))).toMatchObject({ share: 0, over: false });
-    expect(budgetProgress(totals(0, 0, RATE), totals(1, 0, RATE))).toMatchObject({ share: 1, over: true });
+    expect(budgetProgress(totals(0, 0, RATE), totals(1, 0, RATE))).toMatchObject({ share: 1, over: true, percent: undefined });
   });
 
   it('vergleicht ohne Kurs nur innerhalb einer Währung', () => {
     expect(budgetProgress(totals(0, 10_000_000, undefined), totals(0, 4_000_000, undefined))).toEqual({
       share: 0.4,
+      percent: 40,
       over: false,
       rest: [{ amount: 6_000_000, currency: 'VND' }],
     });

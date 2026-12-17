@@ -213,17 +213,19 @@ describe('Budget-Übersicht', () => {
     const head = within(screen.getByRole('heading', { name: 'Saal Süd' }).parentElement!);
     expect(head.queryByText('Soll')).toBeNull();
     expect(head.queryByText('Ist')).toBeNull();
-    // Zeile: links das Ist, rechts das Soll – beides in der Währung, in der der Posten eingegeben ist.
+    // Zeile: links das Ist, rechts das Soll – groß in derselben Hauptwährung wie die Summen oben,
+    // darunter umgerechnet. So bleibt die Spalte der großen Zahlen vergleichbar.
     const line = hallGroup.lines[0]!;
     const row = within(within(section).getByText('Saalmiete').closest('li')!);
     expect(row.getByText(`Ist ${formatMoney(line.actual.total!.EUR, 'EUR')}`)).toBeTruthy();
     expect(row.getByText(formatMoney(rooms.plan, 'EUR')).classList.contains('main')).toBe(true);
     expect(row.getByText(formatMoney(line.plan.total!.VND, 'VND')).classList.contains('sub')).toBe(true);
-    // Ein Posten in VND zeigt VND groß und den umgerechneten Betrag klein.
+    // Auch ein Posten, der in VND eingegeben ist: der eingegebene Betrag steht als zweite Zeile da.
+    const flowerLine = sums.groups[1]!.lines[0]!;
     const flowerRow = within(screen.getByText('Blumen').closest('li')!);
-    expect(flowerRow.getByText(`Ist ${formatMoney(3_000_000, 'VND')}`)).toBeTruthy();
-    expect(flowerRow.getByText(formatMoney(flowers.plan, 'VND')).classList.contains('main')).toBe(true);
-    expect(flowerRow.getByText(formatMoney(sums.groups[1]!.lines[0]!.plan.total!.EUR, 'EUR')).classList.contains('sub')).toBe(true);
+    expect(flowerRow.getByText(`Ist ${formatMoney(flowerLine.actual.total!.EUR, 'EUR')}`)).toBeTruthy();
+    expect(flowerRow.getByText(formatMoney(flowerLine.plan.total!.EUR, 'EUR')).classList.contains('main')).toBe(true);
+    expect(flowerRow.getByText(formatMoney(flowers.plan, 'VND')).classList.contains('sub')).toBe(true);
 
     await fireEvent.click(screen.getByRole('button', { name: /Blumen/ }));
     expect(nav.stacks[nav.tab].at(-1)).toEqual({ name: 'budgetItem', params: { id: flowers.id } });
@@ -236,6 +238,9 @@ describe('Budget-Übersicht', () => {
     const sums = expected();
     const standing = within(within(summaryOf()).getByTestId('budget-standing'));
     expect(standing.getByText('Rest')).toBeTruthy();
+    // Was der Balken misst, steht darunter.
+    const percent = Math.round((sums.actual.total!.EUR / sums.plan.total!.EUR) * 100);
+    expect(standing.getByText(`${percent} % des Solls bezahlt`)).toBeTruthy();
     expect(standing.getByText(formatMoney(sums.plan.total!.EUR - sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
     expect(standing.getByText(formatMoney(sums.plan.total!.VND - sums.actual.total!.VND, 'VND'))).toBeTruthy();
     view.unmount();

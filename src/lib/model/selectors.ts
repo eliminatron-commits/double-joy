@@ -284,6 +284,8 @@ export function summarizeBudget(
 export interface BudgetProgress {
   /** Anteil des Ist am Soll, 0 bis 1 (über dem Soll: 1). */
   share: number;
+  /** Derselbe Anteil in ganzen Prozent, nicht begrenzt; ohne Soll gibt es keinen. */
+  percent: number | undefined;
   /** Das Ist liegt über dem Soll. */
   over: boolean;
   /** Abstand zum Soll (Rest oder Überschreitung) je anzeigbarer Währung, immer positiv. */
@@ -297,6 +299,7 @@ export interface BudgetProgress {
 export function budgetProgress(plan: Totals, actual: Totals): BudgetProgress | null {
   const build = (planned: number, done: number, rest: BudgetProgress['rest']): BudgetProgress => ({
     share: planned > 0 ? Math.min(1, done / planned) : done > 0 ? 1 : 0,
+    percent: planned > 0 ? Math.round((done / planned) * 100) : undefined,
     over: done > planned,
     rest,
   });

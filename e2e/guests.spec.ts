@@ -368,7 +368,11 @@ test('Geschenke: Summen je Währung und Seite, ein gelöschter Gast nimmt sein G
     await expect(table.getByRole('columnheader')).toHaveText([x.t('gifts.sideColumn'), 'EUR', 'VND']);
     for (const [label, sum] of rows) {
       const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: label, exact: true }) });
-      await expect(row).toHaveText(seq(label, x.money(sum.EUR, 'EUR'), x.money(sum.VND, 'VND')));
+      // Ein leeres Feld einer Seite zeigt einen Strich (der Betrag 0 steht für Vorleseprogramme dahinter);
+      // die Gesamtzeile nennt immer den Betrag.
+      const cell = (currency: 'EUR' | 'VND'): string =>
+        sum[currency] === 0 && label !== x.t('gifts.total') ? `–${x.money(0, currency)}` : x.money(sum[currency], currency);
+      await expect(row).toHaveText(seq(label, cell('EUR'), cell('VND')));
     }
   };
   await expectSums(['gb', 'gg', 'gt']);

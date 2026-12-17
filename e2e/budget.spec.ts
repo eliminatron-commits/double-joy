@@ -134,12 +134,12 @@ function shown(x: Texts, sums: Sums): string[] {
   return [`${x.money(sums.native.EUR, 'EUR')} + ${x.money(sums.native.VND, 'VND')}`, x.t('common.rateMissing')];
 }
 
-/** „Ist …“ in der Zeile eines Postens, in dessen Währung; das Soll steht rechts daneben. */
+/** „Ist …“ in der Zeile eines Postens: mit Kurs in EUR wie die Summen, sonst wie eingegeben. */
 function itemSubtitle(x: Texts, item: ItemSpec, rate: number | undefined): string {
   const actual = actualOf([item.id], rate);
   const other: Currency = item.currency === 'EUR' ? 'VND' : 'EUR';
   let text: string;
-  if (actual.total) text = x.money(actual.total[item.currency], item.currency);
+  if (actual.total) text = x.money(actual.total.EUR, 'EUR');
   else if (actual.native[other] === 0) text = x.money(actual.native[item.currency], item.currency);
   else text = `${x.money(actual.native.EUR, 'EUR')} + ${x.money(actual.native.VND, 'VND')}`;
   return x.t('budget.itemActual', { actual: text });
@@ -169,8 +169,8 @@ async function expectBudgetScreen(page: Page, x: Texts, rate: number | undefined
     for (const item of ITEMS.filter((entry) => ids.some((id) => id === entry.id))) {
       const row = group.getByRole('listitem').filter({ hasText: item.title });
       await expect(row).toContainText(itemSubtitle(x, item, rate));
-      // Rechts das Soll des Postens in der Währung, in der er eingegeben ist.
-      await expect(row).toContainText(x.money(item.plan, item.currency));
+      // Rechts das Soll des Postens: groß in EUR, darunter in VND (ohne Kurs wie eingegeben).
+      await expect(row).toContainText(seq(...shown(x, planOf([item.id], rate))));
     }
   }
 }
