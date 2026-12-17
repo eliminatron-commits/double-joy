@@ -448,7 +448,7 @@
       "text": "Alle Tests lokal und im Workflow grün.",
       "check": "npm run check && npm test && npm run e2e; Workflow-Lauf",
       "status": "erfuellt",
-      "evidence": "Lokal auf dem Stand 3a2af83 (17.12.2026): npm run check 0 Fehler in 488 Dateien; npm test 618 von 618 Tests; npm run e2e 139 von 139 Abläufen (135 WebKit, 4 Chromium). Im Workflow (Sitzungs-Branch) grün: Lauf 50120023650 für 2d1c5b6 mit Typecheck, Vitest, Build und Playwright; der Lauf 50125732545 für 3a2af83 war beim Abschluss des Berichts noch nicht fertig. Auf main läuft der Workflow erst nach der Freigabe"
+      "evidence": "Lokal auf dem Stand 3a2af83 (17.12.2026): npm run check 0 Fehler in 488 Dateien; npm test 618 von 618 Tests; npm run e2e 139 von 139 Abläufen (135 WebKit, 4 Chromium). Workflow-Lauf 50125732545 auf dem Sitzungs-Branch für denselben Stand: Typecheck, Vitest, Build und Playwright grün. Auf main läuft der Workflow erst nach der Freigabe"
     },
     {
       "id": "P6-A7",
@@ -496,7 +496,7 @@
       "text": "Typecheck, Vitest und Playwright (WebKit) lokal und im Workflow grün.",
       "check": "npm run check && npm test && npm run e2e; Workflow-Lauf",
       "status": "erfuellt",
-      "evidence": "Wie P6-A6: Typecheck, Vitest (618) und Playwright (139, davon 135 in WebKit) lokal grün auf 3a2af83; im Workflow zuletzt grün für 2d1c5b6 (Lauf 50120023650, Sitzungs-Branch)"
+      "evidence": "Wie P6-A6: Typecheck, Vitest (618) und Playwright (139, davon 135 in WebKit) lokal grün auf 3a2af83; derselbe Stand im Workflow grün (Lauf 50125732545, Sitzungs-Branch)"
     },
     {
       "id": "Q2",

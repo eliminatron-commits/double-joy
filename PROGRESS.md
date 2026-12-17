@@ -52,10 +52,9 @@ Lokal auf dem Stand `3a2af83` (17.12.2026), in dieser Reihenfolge:
 | Lighthouse (mobil, gebauter Stand) | Leistung 96–98, Barrierefreiheit 100, Best Practices 100 |
 
 Im Workflow (GitHub Actions, Sitzungs-Branch; ohne die Messung, also ein Ablauf weniger) liefen Prüfen, Bauen
-und Playwright für jeden Phasen-Stand grün, zuletzt für `2d1c5b6`. Rot waren zwei Zwischenstände, deren
-Browser-Abläufe noch nicht nachgezogen waren (`8ab263e`, `a9e1273`); der Lauf für den letzten Stand `3a2af83`
-war beim Schreiben dieses Berichts noch nicht fertig. Ausgeliefert wird vom Sitzungs-Branch nichts (nur von
-`main`).
+und Playwright für jeden Phasen-Stand grün, zuletzt für den geprüften Stand `3a2af83` (Lauf 50125732545). Rot
+waren zwei Zwischenstände, deren Browser-Abläufe noch nicht nachgezogen waren (`8ab263e`, `a9e1273`).
+Ausgeliefert wird vom Sitzungs-Branch nichts (nur von `main`).
 
 ### Akzeptanzkriterien
 
