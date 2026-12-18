@@ -28,9 +28,8 @@ auf `main` liefert automatisch aus (zuletzt `373717b`, Lauf 50176102248). Teilsc
 - Übrige Abweichungen: Änderungslog am Ende von `PLAN.md`.
 
 ## Bekannte Probleme / Blocker
-- Am iPhone (18.12.) gemeldet: roter Streifen unter der Tab-Leiste und unscharfer Titel. Korrektur ausgeliefert
-  (Änderungslog 18.12.), Bestätigung am Gerät steht aus. Wirkt sie nicht: nächster Hebel für den Streifen ist
-  `--safe-bottom` bei gekürzter Webansicht; für den Titel mehr Abstand unter der Statusleiste (kostet Höhe).
+- iPhone (iOS 26.2, 18.12.): Streifen unter der Tab-Leiste ist weg. Titel bleibt leicht unscharf – vom Auftraggeber
+  so belassen (Alternativen: +32 pt Band oder Statusleiste „default“ mit Neuinstallation; PLAN-Änderungslog 18.12.).
 - Ein übrig gebliebener `vite preview` auf Port 4173 lässt Playwright den falschen Stand prüfen. Nach
   Lighthouse-Messungen den Prozess beenden.
 - Subagenten keine Wegwerf-Tests unter `tests/` oder `e2e/` anlegen lassen, während Tests laufen.

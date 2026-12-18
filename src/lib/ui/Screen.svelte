@@ -49,9 +49,11 @@
   }
 
   /* Tiefrotes Kopfband hinter Uhr und Dynamic Island. „sticky“ ändert hier nichts am Layout (nichts scrollt
-     das Band), macht es aber für iOS 26 zum Farbgeber der oberen Kante: Findet WebKit dort einen fixed- oder
-     sticky-Kasten mit fester Farbe, färbt es die Statusleiste damit, statt Uhr und Titel weichzuzeichnen.
-     Der Freiraum hinter der Uhr ist ein eigenes Kind, damit der Treffer an der Kante im Band liegt. */
+     das Band), macht es aber zum Farbgeber der oberen Kante nach WebKits Regel (fixed- oder sticky-Kasten mit
+     fester Farbe). Die Kantenunschärfe von iOS 26 unter der Statusleiste nimmt das in der installierten App mit
+     black-translucent nicht weg (iOS 26.2, Gerät, 18.12.2026); berichtet wird das erst mit Statusleiste
+     „default“, die hier eingefroren ist. Der Freiraum hinter der Uhr ist ein eigenes Kind, damit der Treffer
+     an der Kante im Band liegt. */
   .band {
     position: sticky;
     top: 0;

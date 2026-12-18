@@ -144,7 +144,8 @@ export async function expectBandBehindStatusBar(page: Page): Promise<void> {
  * außer WebKit findet dort einen Farbgeber: Vom Treffer 4 px unter der Mitte der Kante aufwärts ein
  * fixed- oder sticky-Vorfahr, mindestens 90 % so breit und höchstens 5 % höher als das Fenster; die erste
  * feste Hintergrundfarbe auf dem Weg (Kasten über 10 px) gibt die Farbe, ein backdrop-filter macht Glas.
- * Hier muss das das Rot des Bands sein – sonst wird der Titel unscharf.
+ * Hier muss das das Rot des Bands sein. Mit black-translucent bleibt die Unschärfe auf iOS 26.2 trotzdem
+ * (Gerät, 18.12.2026, so belassen); die Prüfung hält die Voraussetzung für eine Statusleiste „default“ fest.
  */
 export async function expectSolidTopEdge(page: Page): Promise<void> {
   const edge = await page.evaluate(() => {
