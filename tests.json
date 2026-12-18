@@ -208,7 +208,7 @@
       "text": "Kein Secret im Repo.",
       "check": "node scripts/check-secrets.mjs",
       "status": "erfuellt",
-      "evidence": "node scripts/check-secrets.mjs: kein Fund in Arbeitsstand und Historie (15.12.2026); wrangler.jsonc enthält nur einen Platzhalter für die D1-Kennung"
+      "evidence": "node scripts/check-secrets.mjs: kein Fund in Arbeitsstand und Historie (15.12.2026); wrangler.jsonc enthält als einzige Cloudflare-Angabe die D1-Kennung (V27, seit 18.12.2026)"
     },
     {
       "id": "P3-A9",

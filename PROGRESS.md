@@ -17,9 +17,9 @@ Liste steht im nächsten Abschnitt.
 1. **iPhone-Modelle, iOS-Versionen und Anzeigezoom nennen** (bestimmt Startbild-Klassen und Gerätelisten).
 2. **Installieren** nach `INSTALL.md` und die **Geräteliste Phase 2** in `GERAETELISTE.md` durchgehen – bevor
    echte Daten eingegeben werden.
-3. **Cloudflare:** Konto, D1-Datenbank anlegen und ihre Kennung in `worker/wrangler.jsonc` eintragen (dort
-   steht ein Platzhalter), API-Token; in GitHub die Secrets `CLOUDFLARE_API_TOKEN` und
-   `CLOUDFLARE_ACCOUNT_ID` und die Variable `SYNC_URL` anlegen. Ohne `SYNC_URL` blendet der Build die
+3. **Cloudflare:** Die D1-Datenbank `double-joy-sync` besteht seit 18.12.2026 (Westeuropa), ihre Kennung steht in
+   `worker/wrangler.jsonc`. Es fehlen: API-Token; in GitHub die Secrets `CLOUDFLARE_API_TOKEN` und
+   `CLOUDFLARE_ACCOUNT_ID` und die Variable `SYNC_URL`. Ohne `SYNC_URL` blendet der Build die
    Kopplung aus; die App läuft dann nur auf einem Gerät.
 4. **Gerätelisten Phase 3 bis 5** (Koppeln, CSV in Excel, Ziehen, PDF).
 5. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).

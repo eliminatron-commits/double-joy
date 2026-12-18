@@ -13,8 +13,8 @@
     {
       "binding": "DB",
       "database_name": "double-joy-sync",
-      // Platzhalter, bis der Auftraggeber die Datenbank angelegt hat (Phase 3.8).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Die D1-Kennung ist keine Konto-Kennung und darf ins Repo (V27); ohne Token ist sie nutzlos.
+      "database_id": "4be4d73c-df2f-41fb-99a5-da184862a3a3",
       "migrations_dir": "migrations"
     }
   ],
