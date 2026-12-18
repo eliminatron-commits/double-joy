@@ -19,6 +19,7 @@ echte Daten eingegeben werden. Bis dahin nur Probedaten eingeben.
 - [ ] Beim Öffnen erscheint das Startbild (kein weißer Bildschirm), danach die Übersicht.
 - [ ] Die App läuft im Vollbild ohne Adressleiste.
 - [ ] Uhr, Akku und Empfang stehen in Weiß auf dem roten Band und sind gut lesbar – auf jedem Tab, in den Einstellungen und in einem geöffneten Formular.
+- [ ] Der Titel im roten Band ist scharf, nicht weichgezeichnet – auf jedem Tab, in den Einstellungen und in einem geöffneten Formular.
 - [ ] Nichts Bedienbares liegt unter der Dynamic Island oder unter dem Home-Indikator; die Tab-Leiste steht vollständig über dem Home-Indikator.
 - [ ] Der Inhalt füllt die ganze Höhe; es gibt keinen leeren Streifen unten und die Seite federt nicht als Ganzes.
 - [ ] Querformat (falls das iPhone dreht): Die App bleibt bedienbar, nichts ist abgeschnitten.

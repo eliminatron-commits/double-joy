@@ -12,7 +12,7 @@
 
 <!-- Im Safari-Tab auf dem iPhone: Daten hier landen nicht in der installierten App. -->
 <section class="install">
-  <div class="band"></div>
+  <div class="band"><div class="status-area"></div></div>
   <main class="content" data-scroll>
     <img src="{import.meta.env.BASE_URL}icons/icon-192.png" alt="" width="96" height="96" />
     <h1>{t('install.title')}</h1>
@@ -36,11 +36,18 @@
     flex-direction: column;
   }
 
+  /* Farbgeber der oberen Kante wie das Kopfband der Bildschirme (Screen.svelte): sticky, feste Farbe. */
   .band {
-    height: var(--safe-top);
+    position: sticky;
+    top: 0;
+    z-index: 1;
     background: var(--c-accent);
     border-bottom: 2px solid var(--c-gold);
     flex-shrink: 0;
+  }
+
+  .status-area {
+    height: var(--safe-top);
   }
 
   .content {

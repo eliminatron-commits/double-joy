@@ -17,6 +17,7 @@
 
 <section class="screen">
   <header class="band">
+    <div class="status-area"></div>
     <div class="bar">
       <div class="side">
         {#if onback}
@@ -47,14 +48,23 @@
     flex-direction: column;
   }
 
-  /* Tiefrotes Kopfband hinter Uhr und Dynamic Island. */
+  /* Tiefrotes Kopfband hinter Uhr und Dynamic Island. „sticky“ ändert hier nichts am Layout (nichts scrollt
+     das Band), macht es aber für iOS 26 zum Farbgeber der oberen Kante: Findet WebKit dort einen fixed- oder
+     sticky-Kasten mit fester Farbe, färbt es die Statusleiste damit, statt Uhr und Titel weichzuzeichnen.
+     Der Freiraum hinter der Uhr ist ein eigenes Kind, damit der Treffer an der Kante im Band liegt. */
   .band {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     background: var(--c-accent);
     color: var(--c-on-accent);
-    padding-top: var(--safe-top);
     padding-left: var(--safe-left);
     padding-right: var(--safe-right);
     border-bottom: 2px solid var(--c-gold);
+  }
+
+  .status-area {
+    height: var(--safe-top);
   }
 
   .bar {

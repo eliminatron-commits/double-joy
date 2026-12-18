@@ -360,6 +360,11 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
 
 ## Offene Punkte und bekannte Grenzen
 
+- Installierte App ab iOS 26: Zwei Eigenheiten zeigte erst das iPhone – ein roter Streifen unter der Tab-Leiste
+  (so hoch wie die obere Safe Area) und ein weichgezeichneter Titel unter der Statusleiste. Korrigiert über
+  die volle Bildschirmhöhe der Wurzel und ein sticky Kopfband mit fester Farbe (Änderungslog 18.12.). Beides
+  lässt sich in Playwright-WebKit unter Linux nicht nachstellen; ob es auf dem Gerät wirkt, zeigt die
+  Geräteliste Phase 2. Kürzt iOS die Webansicht selbst, bleibt unten ein Streifen in der Farbe der Tab-Leiste.
 - Geprüft wurde in Playwright-WebKit 26.6 unter Linux. Statusleiste, Tastatur, Teilen, Kamera, Ziehen mit dem
   Finger und Startbild zeigt nur das Gerät (`GERAETELISTE.md`).
 - Der Sync-Server ist gebaut und lokal gegen `wrangler dev` geprüft, aber nicht ausgeliefert.

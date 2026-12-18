@@ -139,6 +139,38 @@ export async function expectBandBehindStatusBar(page: Page): Promise<void> {
   expect(colors).toEqual(['rgb(156, 28, 31)', 'rgb(156, 28, 31)', 'rgb(156, 28, 31)']);
 }
 
+/**
+ * iOS 26 zeichnet in der installierten App die obere Kante (Statusleiste und etwa 40 pt darunter) weich,
+ * außer WebKit findet dort einen Farbgeber: Vom Treffer 4 px unter der Mitte der Kante aufwärts ein
+ * fixed- oder sticky-Vorfahr, mindestens 90 % so breit und höchstens 5 % höher als das Fenster; die erste
+ * feste Hintergrundfarbe auf dem Weg (Kasten über 10 px) gibt die Farbe, ein backdrop-filter macht Glas.
+ * Hier muss das das Rot des Bands sein – sonst wird der Titel unscharf.
+ */
+export async function expectSolidTopEdge(page: Page): Promise<void> {
+  const edge = await page.evaluate(() => {
+    const hit = document.elementsFromPoint(window.innerWidth / 2, 4).find((e) => !e.closest('#safe-area-sim'));
+    let color: string | undefined;
+    // Streng oberhalb des Treffers: ob WebKit das getroffene Element selbst mitzählt, ist nicht belegt.
+    for (let node = hit ?? null; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      if (style.backdropFilter && style.backdropFilter !== 'none') return { color: 'glass', container: false };
+      const bg = style.backgroundColor;
+      if (!color && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent' && rect.width > 10 && rect.height > 10) color = bg;
+      if (
+        node !== hit &&
+        (style.position === 'fixed' || style.position === 'sticky') &&
+        rect.width >= window.innerWidth * 0.9 &&
+        rect.height <= window.innerHeight * 1.05
+      ) {
+        return { color: color ?? 'none', container: true };
+      }
+    }
+    return { color: color ?? 'none', container: false };
+  });
+  expect(edge).toEqual({ color: 'rgb(156, 28, 31)', container: true });
+}
+
 /** Wartet, bis laufende Übergänge (z. B. das Einblenden eines Sheets) beendet sind. */
 export async function settled(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -154,6 +186,7 @@ export async function expectScreenOk(page: Page): Promise<void> {
   await settled(page);
   await expectNothingCovered(page);
   await expectBandBehindStatusBar(page);
+  await expectSolidTopEdge(page);
   await expectTapTargets(page);
   await expectNoClippedText(page);
   await expectInputFontSizes(page);

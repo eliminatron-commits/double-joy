@@ -41,7 +41,7 @@
 
 {#if store.needsUpdate || !store.ready}
   <!-- Auch hier liegt hinter der Uhr das rote Band. -->
-  <div class="band"></div>
+  <div class="band"><div class="status-area"></div></div>
   {#if store.needsUpdate}
     <div class="status" role="alert">{t('common.needsUpdate')}</div>
   {:else}
@@ -67,11 +67,18 @@
 {/if}
 
 <style>
+  /* Farbgeber der oberen Kante wie das Kopfband der Bildschirme (Screen.svelte): sticky, feste Farbe. */
   .band {
     flex: none;
-    height: var(--safe-top);
+    position: sticky;
+    top: 0;
+    z-index: 1;
     background: var(--c-accent);
     border-bottom: 2px solid var(--c-gold);
+  }
+
+  .status-area {
+    height: var(--safe-top);
   }
 
   .status {
