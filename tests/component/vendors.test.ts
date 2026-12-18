@@ -523,7 +523,6 @@ describe('Dienstleister: Budgetposten', () => {
       currency: 'EUR',
       date: '2026-03-01',
       kind: 'deposit',
-      paidBy: 'a',
     });
     await store.create('payment', {
       budgetItemId: item.id,
@@ -531,7 +530,6 @@ describe('Dienstleister: Budgetposten', () => {
       currency: 'VND',
       date: '2026-05-01',
       kind: 'rest',
-      paidBy: 'b',
     });
     // Zahlung eines fremden Postens zählt hier nicht.
     await store.create('payment', {
@@ -540,7 +538,6 @@ describe('Dienstleister: Budgetposten', () => {
       currency: 'EUR',
       date: '2026-05-01',
       kind: 'rest',
-      paidBy: 'b',
     });
     render(VendorPage, { params: { id: created.id } });
 

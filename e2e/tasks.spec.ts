@@ -11,7 +11,6 @@ import {
   liveRecords,
   nfc,
   openFixed,
-  profile,
   recordById,
   rowOf,
   saveSheet,
@@ -24,36 +23,30 @@ import {
   WEDDING,
 } from './helpers/data';
 
-const NAME_A = 'Profil Eins';
-const NAME_B = nfc('Hồ sơ Hai');
-const PROFILES = [profile('a', NAME_A), profile('b', NAME_B)];
-
 type Due = { date: string } | { offsetDays: number };
 
 interface Sample {
   id: string;
   title: string;
-  assignee: 'a' | 'b' | 'both';
   due?: Due;
   done?: boolean;
 }
 
 // Alle Tage leiten sich von der festen Uhr ab.
 const SAMPLES: Sample[] = [
-  { id: 't1', title: 'Aufgabe Eins', assignee: 'a', due: { date: dayPlus(TODAY, -14) } },
-  { id: 't2', title: 'Aufgabe Zwei', assignee: 'both', due: { date: dayPlus(TODAY, -5) } },
-  { id: 't3', title: 'Aufgabe Drei', assignee: 'b', due: { date: TODAY } },
-  { id: 't4', title: 'Aufgabe Vier', assignee: 'a', due: { date: dayPlus(TODAY, 30) } },
-  { id: 't5', title: 'Aufgabe Fünf', assignee: 'b', due: { offsetDays: -100 } },
-  { id: 't6', title: 'Aufgabe Sechs', assignee: 'both' },
-  { id: 't7', title: 'Aufgabe Sieben', assignee: 'a', due: { date: dayPlus(TODAY, -30) }, done: true },
+  { id: 't1', title: 'Aufgabe Eins', due: { date: dayPlus(TODAY, -14) } },
+  { id: 't2', title: 'Aufgabe Zwei', due: { date: dayPlus(TODAY, -5) } },
+  { id: 't3', title: 'Aufgabe Drei', due: { date: TODAY } },
+  { id: 't4', title: 'Aufgabe Vier', due: { date: dayPlus(TODAY, 30) } },
+  { id: 't5', title: 'Aufgabe Fünf', due: { offsetDays: -100 } },
+  { id: 't6', title: 'Aufgabe Sechs' },
+  { id: 't7', title: 'Aufgabe Sieben', due: { date: dayPlus(TODAY, -30) }, done: true },
 ];
 
 const seedRecords = (): SeedRecord[] => [
-  ...PROFILES,
   wedding(WEDDING),
   ...SAMPLES.map((sample) =>
-    task(sample.id, sample.title, { assignee: sample.assignee, due: sample.due, done: sample.done ?? false }),
+    task(sample.id, sample.title, { due: sample.due, done: sample.done ?? false }),
   ),
 ];
 
@@ -85,9 +78,9 @@ const isOverdue = (sample: Sample): boolean => {
   return !sample.done && day !== undefined && day < TODAY;
 };
 
-test('Aufgabe über das Formular anlegen: Titel, Frist, Zuständigkeit, neue Kategorie, Notiz', async ({ page }) => {
+test('Aufgabe über das Formular anlegen: Titel, Frist, neue Kategorie, Notiz', async ({ page }) => {
   const x = texts('de');
-  await openFixed(page, PROFILES);
+  await openFixed(page);
   await tab(page, 'tasks');
   await expect(page.getByRole('heading', { name: x.t('tasks.emptyTitle') })).toBeVisible();
 
@@ -102,7 +95,6 @@ test('Aufgabe über das Formular anlegen: Titel, Frist, Zuständigkeit, neue Kat
   await expect(saveButton).toBeEnabled();
   await form.getByLabel(x.t('tasks.due'), { exact: true }).fill(day);
   await expect(form.getByText(x.day(day, 'long'))).toBeVisible();
-  await form.getByRole('radiogroup', { name: x.t('tasks.assignee') }).getByRole('radio', { name: NAME_B }).tap();
 
   // Die Kategorie entsteht gleich im Formular.
   const select = form.getByLabel(x.t('common.category'), { exact: true });
@@ -115,10 +107,10 @@ test('Aufgabe über das Formular anlegen: Titel, Frist, Zuständigkeit, neue Kat
   await form.getByLabel(x.t('common.note'), { exact: true }).fill(nfc(note));
   await saveSheet(form, x);
 
-  // Ein Eintrag, überfällig unter der festen Uhr, mit Frist, Kategorie und Zuständigem in der Zeile.
+  // Ein Eintrag, überfällig unter der festen Uhr, mit Frist und Kategorie in der Zeile.
   const row = rowOf(page, title);
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText(`${x.day(day)} · Kategorie Eins · ${NAME_B}`);
+  await expect(row).toContainText(`${x.day(day)} · Kategorie Eins`);
   await expect(row).toContainText(x.t('tasks.overdue'));
 
   const categories = await liveRecords(page, 'category');
@@ -129,14 +121,13 @@ test('Aufgabe über das Formular anlegen: Titel, Frist, Zuständigkeit, neue Kat
   expect(tasks[0]).toMatchObject({
     title,
     due: { date: day },
-    assignee: 'b',
     categoryId: categories[0]!.id,
     note: nfc(note),
     done: false,
   });
 });
 
-test('offene Aufgaben nach Frist, Überfälliges oben mit Marke, Filter nach Zuständigkeit', async ({ page }) => {
+test('offene Aufgaben nach Frist, Überfälliges oben mit Marke', async ({ page }) => {
   const x = texts('de');
   await openFixed(page, seedRecords());
   await tab(page, 'tasks');
@@ -155,24 +146,6 @@ test('offene Aufgaben nach Frist, Überfälliges oben mit Marke, Filter nach Zus
   // Eine relative Frist zeigt den Tag, der sich aus dem Hochzeitsdatum ergibt.
   await expect(rowOf(page, 'Aufgabe Fünf')).toContainText(x.day(dayOf(SAMPLES[4]!)!));
   await expect(page.getByRole('heading', { name: x.t('tasks.doneHeading', { n: done.length }), level: 2 })).toBeVisible();
-
-  const filter = page.getByRole('radiogroup', { name: x.t('tasks.filter') });
-  const options: { label: string; keep: (sample: Sample) => boolean }[] = [
-    // Ein Profil sieht auch die gemeinsamen Aufgaben, „Beide“ nur die gemeinsamen.
-    { label: NAME_A, keep: (sample) => sample.assignee === 'a' || sample.assignee === 'both' },
-    { label: NAME_B, keep: (sample) => sample.assignee === 'b' || sample.assignee === 'both' },
-    { label: x.t('common.profiles.both'), keep: (sample) => sample.assignee === 'both' },
-    { label: x.t('common.all'), keep: () => true },
-  ];
-  for (const option of options) {
-    await filter.getByRole('radio', { name: option.label, exact: true }).tap();
-    await expect(filter.getByRole('radio', { name: option.label, exact: true })).toBeChecked();
-    const shown = expectedOrder(SAMPLES.filter(option.keep));
-    await expect(rows).toContainText([...shown.open, ...shown.done].map((sample) => sample.title));
-    const doneHeading = page.getByRole('heading', { name: x.t('tasks.doneHeading', { n: shown.done.length }), level: 2 });
-    if (shown.done.length > 0) await expect(doneHeading).toBeVisible();
-    else await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
-  }
 });
 
 test('Erledigen verschiebt in die Liste „Erledigt“, hebt die Überfällig-Marke auf und übersteht ein Neuladen', async ({ page }) => {

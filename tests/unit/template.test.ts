@@ -66,7 +66,7 @@ describe('Vorlage anwenden', () => {
     const tasks = store.list('task');
     expect(tasks).toHaveLength(TEMPLATE_TASKS.length);
     for (const task of tasks) {
-      expect(task).toMatchObject({ title: '', assignee: 'both', done: false, updatedAt: 1 });
+      expect(task).toMatchObject({ title: '', done: false, updatedAt: 1 });
       expect(task.tpl).toBeTruthy();
       const { offsetDays } = TEMPLATE_TASKS.find((entry) => entry.key === task.tpl)!;
       expect(task.due).toEqual(offsetDays === undefined ? undefined : { offsetDays });

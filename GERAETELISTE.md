@@ -44,12 +44,12 @@ eine Sicherung exportiert.
 - [ ] Gerät 2: Einstellungen → Abgleich → „Code scannen oder eingeben“ → „QR-Code scannen“: iOS fragt nach der Kamera; nach dem Erlauben wird der Code erkannt.
 - [ ] Rückfall: Auf Gerät 1 „Code kopieren“ und sich selbst schicken; auf Gerät 2 in das Feld einfügen – der Code wird angenommen (Trennstriche und Kleinschreibung stören nicht).
 - [ ] Ein Tippfehler im Code wird gemeldet („Der Code enthält einen Tippfehler …“), ohne dass etwas passiert.
-- [ ] Auf Gerät 2 „Wer bist du?“: das andere Profil wählen, Namen eingeben, „Fertig“. Beide Namen erscheinen danach auf beiden Geräten bei „zuständig“.
+- [ ] Nach dem Koppeln zeigt Gerät 2 den Stand von Gerät 1 (z. B. dieselben Aufgaben), ohne weitere Frage.
 - [ ] Änderung auf Gerät 1 (z. B. Aufgabe abhaken) erscheint auf Gerät 2 nach spätestens einer halben Minute oder sofort nach „Jetzt abgleichen“ – und umgekehrt.
 - [ ] Übersicht und Einstellungen zeigen den Status „Aktuell“ mit „Zuletzt abgeglichen: …“.
 - [ ] Gerät 2 in den Flugmodus: Status „Offline“; zwei Änderungen eingeben; Flugmodus aus – die Änderungen kommen auf Gerät 1 an, der Status wird wieder „Aktuell“.
 - [ ] Beide Geräte im Flugmodus denselben Eintrag verschieden ändern, dann beide online: Beide zeigen danach denselben Stand (die spätere Änderung).
-- [ ] App auf Gerät 2 löschen, neu installieren und mit demselben Code koppeln, dabei das bisherige Profil wählen: Der ganze Stand ist wieder da.
+- [ ] App auf Gerät 2 löschen, neu installieren und mit demselben Code koppeln: Der ganze Stand ist wieder da.
 - [ ] „Neuen Code erzeugen“ auf Gerät 1: Gerät 2 zeigt „Neuer Code nötig“ und gleicht nach dem Scannen des neuen Codes wieder ab.
 - [ ] Beide Geräte tippen kurz nacheinander auf „Neuen Code erzeugen“: Eines zeigt den neuen Code, das andere „Neuer Code nötig“ – nach dem Scannen gleichen beide wieder ab.
 - [ ] Die Uhrzeit beider Geräte steht auf „Automatisch einstellen“.

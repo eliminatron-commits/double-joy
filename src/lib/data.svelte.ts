@@ -1,18 +1,11 @@
-// Lesender und schreibender Zugriff auf die Einzelstücke (Hochzeitsdatum, manueller Kurs, Profile)
+// Lesender und schreibender Zugriff auf die Einzelstücke (Hochzeitsdatum, manueller Kurs)
 // und Beschriftungen, die von Daten und Sprache zugleich abhängen.
 
 import { store } from './db/store.svelte';
 import { t, type TextKey } from './i18n/index.svelte';
-import { profileId, RATE_ID, WEDDING_ID } from './model/ids';
+import { RATE_ID, WEDDING_ID } from './model/ids';
 import { sortCategories } from './model/selectors';
-import type {
-  Assignee,
-  CategoryRecord,
-  DataOf,
-  Day,
-  ProfileKey,
-  TaskRecord,
-} from './model/types';
+import type { CategoryRecord, DataOf, Day, TaskRecord } from './model/types';
 
 /** Das Hochzeitsdatum oder undefined, solange keines gesetzt ist. */
 export function weddingDate(): Day | undefined {
@@ -23,7 +16,7 @@ export function weddingDate(): Day | undefined {
  * Einzelstücke entstehen mit der ersten Eingabe; danach wird nur das geänderte Feld geschrieben,
  * damit Felder erhalten bleiben, die erst eine neuere App-Version kennt.
  */
-async function put<T extends 'wedding' | 'rate' | 'profile'>(type: T, id: string, data: DataOf<T>): Promise<void> {
+async function put<T extends 'wedding' | 'rate'>(type: T, id: string, data: DataOf<T>): Promise<void> {
   if (store.get(type, id)) await store.update(type, id, data);
   else await store.create(type, data, id);
 }
@@ -39,30 +32,6 @@ export function manualRate(): number | undefined {
 
 export async function setManualRate(manual: number | undefined): Promise<void> {
   await put('rate', RATE_ID, { manual });
-}
-
-/** Anzeigename eines Profils; ohne eigenen Namen „Profil A“ bzw. „Profil B“. */
-export function profileName(key: ProfileKey): string {
-  const name = store.get('profile', profileId(key))?.name.trim();
-  return name ? name : t(`common.profiles.${key}`);
-}
-
-export async function setProfileName(key: ProfileKey, name: string): Promise<void> {
-  await put('profile', profileId(key), { name: name.trim() });
-}
-
-/** Beschriftung für „zuständig“ und „bezahlt von“. */
-export function assigneeLabel(assignee: Assignee): string {
-  return assignee === 'both' ? t('common.profiles.both') : profileName(assignee);
-}
-
-export function assigneeOptions(): { value: Assignee; label: string }[] {
-  return (['a', 'b', 'both'] as const).map((value) => ({ value, label: assigneeLabel(value) }));
-}
-
-/** Das Profil dieses Geräts; ein nicht gekoppeltes Gerät ist Profil A. */
-export function myProfile(): ProfileKey {
-  return store.meta.myProfile ?? 'a';
 }
 
 export function categories(): CategoryRecord[] {

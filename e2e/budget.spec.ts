@@ -13,7 +13,6 @@ import {
   manualRate,
   openFixed,
   payment,
-  profile,
   RATE,
   rowOf,
   saveSheet,
@@ -236,7 +235,6 @@ test('Posten und Zahlungen anlegen: Soll und Ist in EUR und VND entsprechen der 
       const row = page.getByRole('listitem').filter({ hasText: x.money(entry.amount, entry.currency) });
       await expect(row).toContainText(x.day(entry.date));
       await expect(row).toContainText(x.t(`budget.kind.${entry.kind}`));
-      await expect(row).toContainText(x.t('budget.payment.paidByLine', { name: x.t('common.profiles.a') }));
       if (entry.fixedRate) {
         await expect(row).toContainText(x.t('budget.payment.fixedRateLine', { rate: x.rate(entry.fixedRate) }));
       } else {
@@ -254,7 +252,7 @@ test('Posten und Zahlungen anlegen: Soll und Ist in EUR und VND entsprechen der 
     // Die Posten sind über die Oberfläche entstanden und tragen zufällige Kennungen: Zuordnung über den Titel.
     const title = ITEMS.find((item) => item.id === entry.itemId)!.title;
     const itemId = items.find((record) => record.title === title)!.id;
-    expect(stored).toMatchObject({ budgetItemId: itemId, kind: entry.kind, date: entry.date, paidBy: 'a' });
+    expect(stored).toMatchObject({ budgetItemId: itemId, kind: entry.kind, date: entry.date });
     if (entry.fixedRate) expect(stored).toMatchObject({ fixedRate: entry.fixedRate });
     else expect(stored?.fixedRate).toBeUndefined();
   }
@@ -338,7 +336,7 @@ for (const locale of ['de', 'vi'] as const) {
     await expect(summaryOf(page, x)).toBeVisible();
     await checkScreen(page, locale, 'budget-no-rate');
 
-    await seed(page, [profile('a', 'Profil Eins')], cachedRate(RATE, TODAY));
+    await seed(page, [], cachedRate(RATE, TODAY));
     await tab(page, 'budget');
     await expect(summaryOf(page, x)).toContainText(x.t('budget.rate.daily', { rate: x.rate(RATE), date: x.day(TODAY) }));
     await checkScreen(page, locale, 'budget');

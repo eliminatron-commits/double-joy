@@ -1,8 +1,6 @@
 // Kennungen. Zufällige Kennungen für frei angelegte Datensätze; abgeleitete Kennungen überall dort,
 // wo es einen Datensatz höchstens einmal geben darf – auch wenn beide Geräte gleichzeitig tippen.
 
-import type { ProfileKey } from './types';
-
 export function newId(): string {
   return crypto.randomUUID();
 }
@@ -10,10 +8,6 @@ export function newId(): string {
 /** Einzelstücke der Einstellungen, die abgeglichen werden. */
 export const WEDDING_ID = 'setting:wedding';
 export const RATE_ID = 'setting:rate';
-
-export function profileId(key: ProfileKey): string {
-  return `profile:${key}`;
-}
 
 /** Höchstens ein Sitzplatz je Gast. */
 export function seatId(guestId: string): string {

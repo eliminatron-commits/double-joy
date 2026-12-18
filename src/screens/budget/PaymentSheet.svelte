@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { assigneeOptions, myProfile } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
   import { clock } from '../../lib/clock.svelte';
@@ -9,7 +8,6 @@
   import { RATE_RANGE } from '../../lib/rates/sources';
   import {
     MAX_LENGTH,
-    type Assignee,
     type BudgetItemRecord,
     type Currency,
     type Day,
@@ -42,8 +40,6 @@
   // svelte-ignore state_referenced_locally
   let kind = $state<PaymentKind>(payment?.kind ?? 'deposit');
   // svelte-ignore state_referenced_locally
-  let paidBy = $state<Assignee>(payment?.paidBy ?? myProfile());
-  // svelte-ignore state_referenced_locally
   let rateText = $state(payment?.fixedRate === undefined ? '' : formatNumber(payment.fixedRate, 2));
   let saving = false;
 
@@ -63,7 +59,7 @@
     if (saving || !valid || amount === null || date === undefined) return;
     saving = true;
     try {
-      const data = { budgetItemId: item.id, amount, currency, date, kind, paidBy, fixedRate };
+      const data = { budgetItemId: item.id, amount, currency, date, kind, fixedRate };
       if (payment) await store.update('payment', payment.id, changedFields(payment, data));
       else await store.create('payment', data);
       onclose();
@@ -90,7 +86,6 @@
   <AmountField label={t('common.amount')} bind:amount bind:currency />
   <DateField label={t('common.date')} bind:value={date} />
   <Segmented label={t('budget.payment.kind')} showLabel options={kindOptions} bind:value={kind} />
-  <Segmented label={t('budget.payment.paidBy')} showLabel options={assigneeOptions()} bind:value={paidBy} />
   <TextField
     label={t('budget.payment.fixedRate')}
     bind:value={rateText}

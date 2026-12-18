@@ -1,17 +1,16 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { assigneeOptions, taskTitle } from '../../lib/data.svelte';
+  import { taskTitle } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
   import { formatOffset } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { isRelativeDue } from '../../lib/model/dates';
-  import { MAX_LENGTH, type Assignee, type Day, type Due, type TaskRecord } from '../../lib/model/types';
+  import { MAX_LENGTH, type Day, type Due, type TaskRecord } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryField from '../../lib/ui/CategoryField.svelte';
   import { confirmDelete } from '../../lib/ui/confirm';
   import DateField from '../../lib/ui/DateField.svelte';
-  import Segmented from '../../lib/ui/Segmented.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
@@ -33,12 +32,10 @@
   // Eine relative Frist erscheint nur als Hinweis; das Datumsfeld bleibt leer.
   let date = $state<Day | undefined>(originalDue && 'date' in originalDue ? originalDue.date : undefined);
   let dueRemoved = $state(false);
-  let assignee = $state<Assignee>(task?.assignee ?? 'both');
   let categoryId = $state<string | undefined>(task?.categoryId);
   let note = $state(task?.note ?? '');
   let done = $state(task?.done ?? false);
 
-  const options = $derived(assigneeOptions());
   const canSave = $derived(title.trim() !== '');
   const relativeHint = $derived(
     !dueRemoved && date === undefined && isRelativeDue(originalDue) ? originalDue : undefined,
@@ -67,7 +64,6 @@
     const data = {
       title: titleToSave(),
       due: dueToSave(),
-      assignee,
       categoryId,
       note,
       done,
@@ -106,7 +102,6 @@
     {/if}
   </div>
 
-  <Segmented label={t('tasks.assignee')} showLabel {options} bind:value={assignee} />
   <CategoryField bind:value={categoryId} />
   <TextArea label={t('common.note')} bind:value={note} />
 

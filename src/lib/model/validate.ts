@@ -25,7 +25,6 @@ const optional =
   (value) =>
     value === undefined || check(value);
 const currency = oneOf('EUR', 'VND');
-const assignee = oneOf('a', 'b', 'both');
 
 const due: Check = (value) => {
   if (value === null || typeof value !== 'object') return false;
@@ -59,7 +58,6 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     title: text,
     tpl: optional(text),
     due: optional(due),
-    assignee,
     categoryId: optional(text),
     done: flag,
     note: text,
@@ -71,7 +69,6 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     currency,
     date: isDay,
     kind: oneOf('deposit', 'rest'),
-    paidBy: assignee,
     fixedRate: optional(positive),
   },
   vendor: {

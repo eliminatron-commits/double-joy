@@ -42,11 +42,6 @@ export const common = {
     vendors: 'Dienstleister',
     guests: 'Gäste',
   },
-  profiles: {
-    a: 'Profil A',
-    b: 'Profil B',
-    both: 'Beide',
-  },
   sides: {
     bride: 'Braut',
     groom: 'Bräutigam',

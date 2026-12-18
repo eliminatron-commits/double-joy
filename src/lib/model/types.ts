@@ -2,13 +2,10 @@
 // Beträge sind ganze Zahlen in der kleinsten Einheit der eingegebenen Währung (Cent bzw. Đồng).
 
 /** Version des Datensatz-Schemas. Bei jeder Änderung erhöhen und in migrations.ts einen Schritt ergänzen. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type Currency = 'EUR' | 'VND';
 export const CURRENCIES: readonly Currency[] = ['EUR', 'VND'];
-
-export type ProfileKey = 'a' | 'b';
-export type Assignee = ProfileKey | 'both';
 
 /** Kalendertag ohne Uhrzeit und Zeitzone: JJJJ-MM-TT. */
 export type Day = string;
@@ -43,6 +40,10 @@ export interface RateRecord extends Base<'rate'> {
   manual?: number;
 }
 
+/**
+ * Profile gibt es seit Schema-Version 2 nicht mehr (das Paar plant alles gemeinsam); die Migration macht
+ * sie zur Löschmarke. Der Typ bleibt bekannt, damit Sicherungen und Geräte mit Version 1 lesbar bleiben.
+ */
 export interface ProfileRecord extends Base<'profile'> {
   name: string;
 }
@@ -59,7 +60,6 @@ export interface TaskRecord extends Base<'task'> {
   title: string;
   tpl?: string;
   due?: Due;
-  assignee: Assignee;
   categoryId?: string;
   done: boolean;
   note: string;
@@ -81,7 +81,6 @@ export interface PaymentRecord extends Base<'payment'> {
   currency: Currency;
   date: Day;
   kind: PaymentKind;
-  paidBy: Assignee;
   /** Tatsächlich gezahlter Kurs, VND je 1 EUR. */
   fixedRate?: number;
 }

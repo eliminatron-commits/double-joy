@@ -42,8 +42,6 @@ export const sync = {
   confirmUnpair: 'Kopplung lösen? Die Daten bleiben auf diesem Gerät, werden aber nicht mehr abgeglichen.',
   create: {
     title: 'Code erzeugen',
-    yourName: 'Dein Name',
-    nameHint: 'Erscheint bei „zuständig“ und „bezahlt von“.',
     action: 'Erzeugen',
     preparing: 'Der Code wird vorbereitet …',
     waiting: 'Der Code erscheint, sobald die erste Übertragung geklappt hat.',
@@ -79,14 +77,11 @@ export const sync = {
       moved:
         'Dieser Code gilt nicht mehr: Das andere Gerät ist auf einen neuen Code umgezogen. Dort „Code anzeigen“ antippen und den neuen Code scannen.',
     },
-    whoTitle: 'Wer bist du?',
-    whoHint: 'Wähle dein Profil. Auf einem Ersatzgerät wählst du dein bisheriges Profil.',
-    yourName: 'Dein Name',
     finish: 'Fertig',
     success: 'Gekoppelt. Beide Geräte zeigen jetzt denselben Stand.',
     pairedWaiting:
-      'Gekoppelt, aber der Abgleich ruht noch – warum, steht oben. Dein Profil wählst du danach hier oder in den Einstellungen unter „Profile“.',
+      'Gekoppelt, aber der Abgleich ruht noch – warum, steht oben.',
     successPending:
-      'Gekoppelt. Der erste Abgleich steht noch aus; er wird nachgeholt, sobald der Server erreichbar ist. Danach wählst du hier dein Profil – oder später in den Einstellungen unter „Profile“.',
+      'Gekoppelt. Der erste Abgleich steht noch aus; er wird nachgeholt, sobald der Server erreichbar ist.',
   },
 };

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { assigneeLabel, categoryName } from '../../lib/data.svelte';
+  import { categoryName } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { budgetCsv, csvFile, guestsCsv, vendorsCsv, type CsvEnv } from '../../lib/export/csv';
   import ShareButton from '../../lib/export/ShareButton.svelte';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
 
   // Erst beim Tippen gebaut, damit Sprache und Stand der Datei dem Moment des Exports entsprechen.
-  const env = (): CsvEnv => ({ t, locale: INTL_LOCALE[i18n.locale], categoryName, assigneeLabel });
+  const env = (): CsvEnv => ({ t, locale: INTL_LOCALE[i18n.locale], categoryName });
 
   const makeBudget = (): File =>
     csvFile(

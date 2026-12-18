@@ -14,8 +14,25 @@ export type StoredRecord = { id: string; type: string; updatedAt: number; delete
 export type MigrationStep = (record: StoredRecord) => StoredRecord;
 export type MigrationSteps = Readonly<Record<number, MigrationStep>>;
 
-/** Die Schritte dieser App. Version 1 ist die erste; noch gibt es nichts zu migrieren. */
-export const MIGRATIONS: MigrationSteps = {};
+/** Die Schritte dieser App. */
+export const MIGRATIONS: MigrationSteps = {
+  // Version 2: Das Paar plant alles gemeinsam – „zuständig“ (Aufgabe) und „bezahlt von“ (Zahlung)
+  // fallen weg, Profile werden zur Löschmarke. Zeitstempel bleiben, wie bei jeder Migration.
+  1: (record) => {
+    if (record.type === 'task') {
+      const { assignee: _assignee, ...rest } = record;
+      return rest;
+    }
+    if (record.type === 'payment') {
+      const { paidBy: _paidBy, ...rest } = record;
+      return rest;
+    }
+    if (record.type === 'profile') {
+      return { id: record.id, type: record.type, updatedAt: record.updatedAt, deleted: true };
+    }
+    return record;
+  },
+};
 
 export class NewerSchemaError extends Error {
   constructor(

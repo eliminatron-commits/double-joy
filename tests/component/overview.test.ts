@@ -40,7 +40,6 @@ afterEach(() => {
 
 const task = (data: Partial<DataOf<'task'>>): DataOf<'task'> => ({
   title: 'Aufgabe',
-  assignee: 'both',
   done: false,
   note: '',
   ...data,
@@ -127,7 +126,6 @@ describe('Übersicht: Karten', () => {
       currency: 'EUR',
       date: '2027-03-01',
       kind: 'deposit',
-      paidBy: 'a',
     });
     await store.create('payment', {
       budgetItemId: flowers.id,
@@ -135,7 +133,6 @@ describe('Übersicht: Karten', () => {
       currency: 'VND',
       date: '2027-03-02',
       kind: 'rest',
-      paidBy: 'b',
       fixedRate: 25_000,
     });
     await store.setMeta('rate', { rate: RATE, sourceDate: new Date().toISOString().slice(0, 10), fetchedAt: Date.now(), source: 'frankfurter' });

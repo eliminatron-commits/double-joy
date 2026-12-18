@@ -115,14 +115,13 @@ export function rec(type: string, id: string, data: Record<string, unknown> = {}
   return { id, type, updatedAt: stamp, deleted: false, ...data };
 }
 
-export const profile = (key: 'a' | 'b', name: string): SeedRecord => rec('profile', `profile:${key}`, { name: nfc(name) });
 export const wedding = (date: string): SeedRecord => rec('wedding', 'setting:wedding', { date });
 export const manualRate = (manual: number): SeedRecord => rec('rate', 'setting:rate', { manual });
 export const category = (id: string, name: string, order: number): SeedRecord =>
   rec('category', id, { name: nfc(name), order });
 
 export function task(id: string, title: string, data: Record<string, unknown> = {}): SeedRecord {
-  return rec('task', id, { title: nfc(title), assignee: 'both', done: false, note: '', ...data });
+  return rec('task', id, { title: nfc(title), done: false, note: '', ...data });
 }
 
 export function budgetItem(
@@ -142,7 +141,7 @@ export function payment(
   currency: 'EUR' | 'VND',
   data: Record<string, unknown> = {},
 ): SeedRecord {
-  return rec('payment', id, { budgetItemId, amount, currency, date: TODAY, kind: 'deposit', paidBy: 'a', ...data });
+  return rec('payment', id, { budgetItemId, amount, currency, date: TODAY, kind: 'deposit', ...data });
 }
 
 export function vendor(id: string, name: string, data: Record<string, unknown> = {}): SeedRecord {

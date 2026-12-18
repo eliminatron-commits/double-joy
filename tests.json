@@ -211,14 +211,6 @@
       "evidence": "node scripts/check-secrets.mjs: kein Fund in Arbeitsstand und Historie (15.12.2026); wrangler.jsonc enthält nur einen Platzhalter für die D1-Kennung"
     },
     {
-      "id": "P3-A8",
-      "phase": 3,
-      "text": "Profile mit Anzeigenamen werden beim Koppeln gesetzt und abgeglichen.",
-      "check": "e2e/sync.spec.ts",
-      "status": "erfuellt",
-      "evidence": "e2e/sync.spec.ts: beide Namen erscheinen auf beiden Geräten, jedes Gerät kennt sein Profil"
-    },
-    {
       "id": "P3-A9",
       "phase": 3,
       "text": "Sync-Status zeigt aktuell, ausstehend, offline.",
@@ -293,10 +285,10 @@
     {
       "id": "P4-A7",
       "phase": 4,
-      "text": "Aufgaben sortieren nach Frist, überfällige oben; Filter nach Zuständigkeit wirkt.",
+      "text": "Aufgaben sortieren nach Frist, überfällige oben.",
       "check": "tests/unit/selectors.test.ts und e2e/tasks.spec.ts",
       "status": "erfuellt",
-      "evidence": "tests/unit/selectors.test.ts, tests/component/tasks.test.ts und e2e/tasks.spec.ts: Reihenfolge nach Frist, überfällige oben mit Marke, Filter nach Zuständigkeit"
+      "evidence": "tests/unit/selectors.test.ts, tests/component/tasks.test.ts und e2e/tasks.spec.ts: Reihenfolge nach Frist, überfällige oben mit Marke (Filter nach Zuständigkeit entfiel am 18.12.2026)"
     },
     {
       "id": "P4-A8",
@@ -440,7 +432,7 @@
       "text": "Screenshots aller Bildschirme in beiden Sprachen ohne Abschneiden und ohne verdeckte Inhalte.",
       "check": "e2e/screens.spec.ts",
       "status": "erfuellt",
-      "evidence": "Je Sprache 83 Fotos am ruhenden Bild unter test-results/screens (36 Stationen mit festem, erfundenem Bestand und fester Uhr – 25 aus e2e/screens.spec.ts, 11 aus Tischplan, Kopplung, Installation und Export –, 6 leere Ansichten, 36 aus den Abläufen, 5 im Querformat). Jede Station ist automatisch auf Überdeckung und abgeschnittenen Text geprüft. Gesichtet als Kontaktbögen: am 16.12.2026 alle Stationen und leeren Ansichten beider Sprachen, am 17.12.2026 erneut die seither geänderten (Budget, Posten, Geschenke, Übersicht, Tischplan, Koppeln mit Wartezustand und Profilwahl) – ohne Abschneiden, ohne Überdeckung"
+      "evidence": "Je Sprache 83 Fotos am ruhenden Bild unter test-results/screens (36 Stationen mit festem, erfundenem Bestand und fester Uhr – 25 aus e2e/screens.spec.ts, 11 aus Tischplan, Kopplung, Installation und Export –, 6 leere Ansichten, 36 aus den Abläufen, 5 im Querformat). Jede Station ist automatisch auf Überdeckung und abgeschnittenen Text geprüft. Gesichtet als Kontaktbögen: am 16.12.2026 alle Stationen und leeren Ansichten beider Sprachen, am 17.12.2026 erneut die seither geänderten (Budget, Posten, Geschenke, Übersicht, Tischplan, Koppeln mit Wartezustand und Profilwahl), am 18.12.2026 nach dem Entfernen der Profile Aufgaben, Aufgaben- und Zahlungsformular und das Ende des Beitretens – ohne Abschneiden, ohne Überdeckung"
     },
     {
       "id": "P6-A6",

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    { "id": "setting:wedding", "type": "wedding", "updatedAt": 1790000001000, "deleted": false, "date": "2028-02-05" },
+    { "id": "setting:rate", "type": "rate", "updatedAt": 1790000002000, "deleted": false, "manual": 27000 },
+    { "id": "profile:a", "type": "profile", "updatedAt": 1790000003000, "deleted": false, "name": "Profil Eins" },
+    { "id": "cat-1", "type": "category", "updatedAt": 1790000004000, "deleted": false, "name": "Kategorie Eins", "order": 1 },
+    { "id": "task-1", "type": "task", "updatedAt": 1790000005000, "deleted": false, "title": "Aufgabe Eins", "due": { "offsetDays": -90 }, "assignee": "a", "categoryId": "cat-1", "done": false, "note": "Notiz" },
+    { "id": "budget-1", "type": "budgetItem", "updatedAt": 1790000006000, "deleted": false, "categoryId": "cat-1", "title": "Posten Eins", "plan": 200000, "currency": "EUR", "note": "", "vendorId": "vendor-1" },
+    { "id": "payment-1", "type": "payment", "updatedAt": 1790000007000, "deleted": false, "budgetItemId": "budget-1", "amount": 13000000, "currency": "VND", "date": "2027-06-01", "kind": "deposit", "paidBy": "both", "fixedRate": 26000 },
+    { "id": "vendor-1", "type": "vendor", "updatedAt": 1790000008000, "deleted": false, "name": "Anbieter Eins", "categoryId": "cat-1", "phone": "", "zalo": "", "email": "", "address": "", "status": "booked", "notes": "", "rating": 4 },
+    { "id": "offer-1", "type": "offer", "updatedAt": 1790000009000, "deleted": false, "vendorId": "vendor-1", "title": "Angebot Eins", "price": 81000000, "currency": "VND", "values": [{ "label": "Kapazität", "value": "30 Tische" }], "note": "" },
+    { "id": "guest-1", "type": "guest", "updatedAt": 1790000010000, "deleted": false, "name": "Gast Eins", "side": "bride", "household": "Haushalt Eins", "status": "yes", "companions": 2, "note": "", "fromGermany": true },
+    { "id": "gift-1", "type": "gift", "updatedAt": 1790000011000, "deleted": false, "guestId": "guest-1", "amount": 2000000, "currency": "VND", "note": "" },
+    { "id": "table-1", "type": "table", "updatedAt": 1790000012000, "deleted": false, "name": "Tisch Eins", "seats": 10, "order": 1 },
+    { "id": "seat:guest-1", "type": "seat", "updatedAt": 1790000013000, "deleted": false, "guestId": "guest-1", "tableId": "table-1" }
+  ]
+}

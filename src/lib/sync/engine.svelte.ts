@@ -4,7 +4,7 @@
 // sichtbar, bei „online“ – und beim Verlassen der App ein sofortiger Sendeversuch.
 
 import { store, type MetaPatch } from '../db/store.svelte';
-import { profileId } from '../model/ids';
+import { WEDDING_ID } from '../model/ids';
 import { checkForUpdate } from '../pwa/update.svelte';
 import { httpServer, UnreachableError, type SyncServer } from './client';
 import { generateCode } from './code';
@@ -366,17 +366,16 @@ class SyncEngine {
   }
 
   /**
-   * Erzeugt einen Code und zieht in dessen Raum. Ein Gerät ohne Profil ist danach Profil A; eines,
-   * das schon ein Profil hat, behält es. Der Code darf erst gezeigt werden, wenn ein Durchgang den
-   * Server erreicht hat (sonst fände das zweite Gerät nichts).
+   * Erzeugt einen Code und zieht in dessen Raum. Der Code darf erst gezeigt werden, wenn ein Durchgang
+   * den Server erreicht hat (sonst fände das zweite Gerät nichts). Damit der Raum auch bei leerem
+   * Bestand entsteht, legt das Erzeugen das Einzelstück Hochzeitsdatum an, falls es fehlt – ohne Datum
+   * und mit Zeitstempel 1 wie ein Vorlagen-Eintrag, sodass jede echte Eingabe beider Geräte gewinnt.
    */
   async create(): Promise<string> {
     const code = generateCode();
     const pairing = await derivePairing(code);
     await this.#exclusive(async () => {
-      const me = store.meta.myProfile ?? 'a';
-      await store.setMeta('myProfile', me);
-      if (!store.get('profile', profileId(me))) await store.create('profile', { name: '' }, profileId(me));
+      await store.createIfAbsent([{ id: WEDDING_ID, type: 'wedding', data: {} }]);
       await this.#enter(code, pairing);
     });
     await this.now();
@@ -398,18 +397,6 @@ class SyncEngine {
       throw error;
     }
     await this.#exclusive(async () => {
-      // Im Raum eines anderen Geräts gelten dessen Profile: Die eigenen zählen nur, wo dort keines
-      // liegt. Sonst überschriebe ein Gerät, das selbst einmal einen Code erzeugt hat (und deshalb
-      // ebenfalls „A“ ist), den Namen des anderen. Folgt das Gerät dagegen nur dem Umzug des
-      // anderen, ist es dasselbe Paar: Dann gilt wie überall die letzte Änderung.
-      if (!store.meta.moved) {
-        await store.restamp(
-          (['a', 'b'] as const)
-            .map((key) => store.peek(profileId(key)))
-            .filter((profile) => profile !== undefined)
-            .map((profile) => ({ id: profile.id, updatedAt: 1 })),
-        );
-      }
       // Die Daten des anderen Geräts kommen jetzt; das Angebot der Vorlage ist damit entschieden.
       // Erst holen, dann senden – vermerkt im selben Schritt wie die Kopplung, damit es auch nach
       // einem Neustart gilt: Ist der Code veraltet (im Raum liegt ein Umzugs-Vermerk) oder stammen

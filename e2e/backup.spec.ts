@@ -5,7 +5,7 @@ import { sharedFiles, stubShare } from './helpers/share';
 const RECORDS: SeedRecord[] = [
   { id: 'g1', type: 'guest', updatedAt: 1000, deleted: false, name: 'Mẫu Ắng', side: 'bride', household: 'Haus Eins', status: 'yes', companions: 2, note: 'Notiz ễ', fromGermany: false },
   { id: 'g2', type: 'guest', updatedAt: 1500, deleted: true },
-  { id: 't1', type: 'task', updatedAt: 2000, deleted: false, title: 'Aufgabe Eins', due: { offsetDays: -90 }, assignee: 'both', done: false, note: '' },
+  { id: 't1', type: 'task', updatedAt: 2000, deleted: false, title: 'Aufgabe Eins', due: { offsetDays: -90 }, done: false, note: '' },
   { id: 'setting:wedding', type: 'wedding', updatedAt: 2500, deleted: false, date: '2028-02-05' },
 ];
 

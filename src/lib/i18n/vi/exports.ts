@@ -53,7 +53,6 @@ export const exports: typeof de = {
       date: 'Ngày',
       kind: 'Loại',
       amount: 'Số tiền',
-      paidBy: 'Người trả',
       fixedRate: 'Tỷ giá cố định',
       name: 'Tên',
       side: 'Bên',

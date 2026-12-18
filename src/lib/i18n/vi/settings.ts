@@ -13,13 +13,6 @@ export const settings: typeof de = {
     persistent: 'Bộ nhớ: được giữ lâu dài',
     bestEffort: 'Bộ nhớ: chưa được bảo đảm giữ lâu dài – hãy sao lưu thường xuyên',
   },
-  profiles: {
-    heading: 'Hồ sơ',
-    nameA: 'Tên hồ sơ A',
-    nameB: 'Tên hồ sơ B',
-    thisDevice: 'Máy này là',
-    hint: 'Các tên này hiện ở mục “Người phụ trách” và “Người trả”.',
-  },
   wedding: {
     heading: 'Đám cưới',
     date: 'Ngày cưới',

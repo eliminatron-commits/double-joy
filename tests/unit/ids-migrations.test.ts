@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import schemaV1 from './fixtures/schema-v1.json';
 import {
   budgetIdForVendor,
   newId,
-  profileId,
   seatId,
   templateCategoryId,
   templateTaskId,
 } from '../../src/lib/model/ids';
 import {
+  MIGRATIONS,
   migrateRecord,
   NewerSchemaError,
   type MigrationSteps,
   type StoredRecord,
 } from '../../src/lib/model/migrations';
+import { RECORD_TYPES, SCHEMA_VERSION } from '../../src/lib/model/types';
+import { isValidRecord } from '../../src/lib/model/validate';
 
 describe('Kennungen', () => {
   it('erzeugt eindeutige Zufallskennungen', () => {
@@ -25,7 +28,6 @@ describe('Kennungen', () => {
     expect(seatId('g1')).not.toBe(seatId('g2'));
     expect(budgetIdForVendor('v1')).toBe(budgetIdForVendor('v1'));
     expect(budgetIdForVendor('v1')).not.toBe(seatId('v1'));
-    expect(profileId('a')).not.toBe(profileId('b'));
     expect(templateTaskId('venue')).not.toBe(templateCategoryId('venue'));
   });
 });
@@ -66,5 +68,40 @@ describe('Migration je Datensatz', () => {
 
   it('weist Datensätze aus einer neueren App ab', () => {
     expect(() => migrateRecord(old, 4, 3, steps)).toThrow(NewerSchemaError);
+  });
+});
+
+describe('Fixture je veröffentlichter Schema-Version', () => {
+  const records = schemaV1.records as StoredRecord[];
+  const migrated = records.map((record) => migrateRecord(record, schemaV1.schemaVersion, SCHEMA_VERSION, MIGRATIONS));
+
+  it('Version 1 enthält einen Datensatz je Typ', () => {
+    expect(schemaV1.schemaVersion).toBe(1);
+    expect(records.map((record) => record.type).sort()).toEqual([...RECORD_TYPES].sort());
+  });
+
+  it('hebt jeden Datensatz von Version 1 auf den aktuellen Stand', () => {
+    for (const record of migrated) expect(isValidRecord(record), record.id).toBe(true);
+    expect(migrated).toHaveLength(records.length);
+
+    for (const [index, before] of records.entries()) {
+      const after = migrated[index]!;
+      expect(after.id).toBe(before.id);
+      expect(after.updatedAt, before.id).toBe(before.updatedAt);
+      if (before.type === 'task') {
+        expect(after).not.toHaveProperty('assignee');
+        const { assignee: _assignee, ...rest } = before;
+        expect(after).toEqual(rest);
+      } else if (before.type === 'payment') {
+        expect(after).not.toHaveProperty('paidBy');
+        const { paidBy: _paidBy, ...rest } = before;
+        expect(after).toEqual(rest);
+      } else if (before.type === 'profile') {
+        // Profile fallen weg: Löschmarke ohne Inhalte. Der Zeitstempel bleibt; jedes Gerät migriert für sich.
+        expect(after).toEqual({ id: before.id, type: 'profile', updatedAt: before.updatedAt, deleted: true });
+      } else {
+        expect(after).toEqual(before);
+      }
+    }
   });
 });

@@ -5,7 +5,7 @@ import { Database } from '../../src/lib/db/idb';
 import { Store } from '../../src/lib/db/store.svelte';
 import { seatId } from '../../src/lib/model/ids';
 import type { MigrationSteps, StoredRecord } from '../../src/lib/model/migrations';
-import type { GuestRecord } from '../../src/lib/model/types';
+import { SCHEMA_VERSION, type GuestRecord } from '../../src/lib/model/types';
 
 let counter = 0;
 let dbName = '';
@@ -123,7 +123,7 @@ describe('Dauerhaftigkeit', () => {
     expect(second.pendingCount).toBe(2);
     expect(second.meta.locale).toBe('vi');
     expect(second.meta.cursor).toBe(42);
-    expect(second.meta.schemaVersion).toBe(1);
+    expect(second.meta.schemaVersion).toBe(SCHEMA_VERSION);
   });
 
   it('schreibt weiter, nachdem die Verbindung geschlossen wurde', async () => {
@@ -139,10 +139,10 @@ describe('Dauerhaftigkeit', () => {
 
   it('entfernt Meta-Werte', async () => {
     const store = await openStore();
-    await store.setMeta('myProfile', 'a');
-    await store.setMeta('myProfile', undefined);
+    await store.setMeta('cursor', 7);
+    await store.setMeta('cursor', undefined);
     store.close();
-    expect((await openStore()).meta.myProfile).toBeUndefined();
+    expect((await openStore()).meta.cursor).toBeUndefined();
   });
 });
 
@@ -158,7 +158,7 @@ describe('Migration beim Start', () => {
   it('hebt vorhandene Daten von Schema 1 auf 2, ohne Zeitstempel oder Warteschlange zu ändern', async () => {
     const v1 = await openStore({ schemaVersion: 1 });
     const created = await v1.create('guest', { ...guest('Gast Eins'), plusOnes: 3, companions: undefined } as never);
-    const task = await v1.create('task', { title: 'Aufgabe', assignee: 'both', done: false, note: '' });
+    const task = await v1.create('task', { title: 'Aufgabe', done: false, note: '' });
     await v1.acknowledge([{ id: task.id, updatedAt: task.updatedAt }]);
     v1.close();
 
@@ -175,6 +175,24 @@ describe('Migration beim Start', () => {
     // Ein zweiter Start migriert nicht erneut.
     const again = await openStore({ schemaVersion: 2, migrations: steps });
     expect((again.get('guest', created.id) as GuestRecord).companions).toBe(3);
+  });
+
+  it('hebt mit den echten Schritten eine Datenbank von Schema 1 auf 2: „zuständig“ fällt weg, Zeitstempel und Warteschlange bleiben', async () => {
+    const v1 = await openStore({ schemaVersion: 1 });
+    // So hat die App in Version 1 geschrieben: Aufgabe mit Feld `assignee`.
+    const old = await v1.create('task', { title: 'Aufgabe', assignee: 'a', done: false, note: 'Notiz' } as never);
+    await v1.acknowledge([{ id: old.id, updatedAt: old.updatedAt }]);
+    v1.close();
+
+    const current = await openStore({ schemaVersion: 2 });
+    const migrated = current.get('task', old.id)!;
+    expect(migrated).not.toHaveProperty('assignee');
+    const { assignee: _assignee, ...expected } = old as typeof old & { assignee: string };
+    expect(migrated).toEqual(expected);
+    expect(migrated.updatedAt).toBe(old.updatedAt);
+    expect(current.meta.schemaVersion).toBe(2);
+    expect(current.pendingCount).toBe(0);
+    expect(await rawOutbox()).toEqual([]);
   });
 
   it('rührt eine Datenbank aus einer neueren App nicht an', async () => {
@@ -250,7 +268,7 @@ describe('Schnittstelle für den Abgleich', () => {
     const store = await openStore();
     const keep = await store.create('guest', guest('Gast Eins'));
     const drop = await store.create('guest', guest('Gast Zwei'));
-    const profile = await store.create('profile', { name: 'Profil Eins' }, 'profile:a');
+    const wedding = await store.create('wedding', { date: '2028-02-05' }, 'setting:wedding');
     await store.acknowledge(store.pendingRecords());
     const backup: GuestRecord[] = [
       { ...keep, name: 'Gast Eins (alt)', updatedAt: 1 },
@@ -261,8 +279,8 @@ describe('Schnittstelle für den Abgleich', () => {
     expect(store.peek(drop.id)!.deleted).toBe(true);
     expect(store.peek(keep.id)!.updatedAt).toBeGreaterThan(keep.updatedAt);
     expect(store.peek('neu')!.updatedAt).toBeGreaterThan(1);
-    // Profile und Einstellungen bleiben, auch wenn die Sicherung sie nicht enthält.
-    expect(store.get('profile', 'profile:a')).toEqual(profile);
+    // Einstellungen (Hochzeitstag, Kurs) bleiben, auch wenn die Sicherung sie nicht enthält.
+    expect(store.get('wedding', 'setting:wedding')).toEqual(wedding);
     expect(store.pendingCount).toBe(3);
   });
 
@@ -356,8 +374,8 @@ describe('Übernehmen empfangener Datensätze', () => {
 
 describe('Vorlagen-Einträge', () => {
   const entries = [
-    { id: 'tpl:task:a', type: 'task' as const, data: { title: '', tpl: 'a', assignee: 'both', done: false, note: '' } },
-    { id: 'tpl:task:b', type: 'task' as const, data: { title: '', tpl: 'b', assignee: 'both', done: false, note: '' } },
+    { id: 'tpl:task:a', type: 'task' as const, data: { title: '', tpl: 'a', done: false, note: '' } },
+    { id: 'tpl:task:b', type: 'task' as const, data: { title: '', tpl: 'b', done: false, note: '' } },
   ];
 
   it('entstehen mit festem, niedrigem Zeitstempel', async () => {

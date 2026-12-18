@@ -10,7 +10,6 @@ import { compareDue, effectiveDay, isOverdue } from './dates';
 import { convert, isValidRate, type DualAmount } from './money';
 import { CURRENCIES } from './types';
 import type {
-  Assignee,
   BudgetItemRecord,
   CategoryRecord,
   Currency,
@@ -78,18 +77,6 @@ export function categoryOf(
 }
 
 // ───────────────────────────── Aufgaben ─────────────────────────────
-
-export type AssigneeFilter = 'all' | Assignee;
-
-/**
- * Filter nach Zuständigkeit. „Profil A“ und „Profil B“ zeigen auch gemeinsame Aufgaben, weil sie
- * beide betreffen; „Beide“ zeigt nur die gemeinsamen.
- */
-export function filterTasks(tasks: readonly TaskRecord[], filter: AssigneeFilter): TaskRecord[] {
-  if (filter === 'all') return [...tasks];
-  if (filter === 'both') return tasks.filter((task) => task.assignee === 'both');
-  return tasks.filter((task) => task.assignee === filter || task.assignee === 'both');
-}
 
 export interface SortedTasks {
   /** Offene Aufgaben nach Frist; überfällige stehen dadurch oben. */

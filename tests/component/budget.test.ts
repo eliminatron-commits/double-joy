@@ -52,7 +52,6 @@ async function seedBudget() {
     currency: 'EUR',
     date: '2026-03-01',
     kind: 'deposit',
-    paidBy: 'a',
     fixedRate: 25_000,
   });
   await store.create('payment', {
@@ -61,7 +60,6 @@ async function seedBudget() {
     currency: 'VND',
     date: '2026-03-02',
     kind: 'deposit',
-    paidBy: 'b',
   });
   return { hall, rooms, flowers };
 }
@@ -252,7 +250,6 @@ describe('Budget-Übersicht', () => {
       currency: 'EUR',
       date: '2026-04-01',
       kind: 'rest',
-      paidBy: 'a',
     });
     render(BudgetScreen);
     const after = expected();
@@ -279,7 +276,6 @@ describe('Budget-Übersicht', () => {
       currency: 'EUR',
       date: '2026-03-03',
       kind: 'rest',
-      paidBy: 'a',
     });
     await store.create('budgetItem', { title: 'Musik', plan: 4_000_000, currency: 'VND', note: '' });
     render(BudgetScreen);
@@ -309,7 +305,6 @@ describe('Budget-Übersicht', () => {
       currency: 'VND',
       date: '2026-03-01',
       kind: 'deposit',
-      paidBy: 'a',
     });
     // Mit fixiertem Kurs lässt sich die Zahlung auch ohne geltenden Kurs umrechnen.
     const fixed = await store.create('budgetItem', { title: 'Kuchen', plan: 20_000, currency: 'EUR', note: '' });
@@ -319,7 +314,6 @@ describe('Budget-Übersicht', () => {
       currency: 'VND',
       date: '2026-03-01',
       kind: 'deposit',
-      paidBy: 'a',
       fixedRate: 25_000,
     });
     await store.create('payment', {
@@ -328,7 +322,6 @@ describe('Budget-Übersicht', () => {
       currency: 'EUR',
       date: '2026-03-01',
       kind: 'deposit',
-      paidBy: 'a',
     });
     render(BudgetScreen);
 
@@ -348,7 +341,6 @@ describe('Budget-Übersicht', () => {
       currency: 'VND',
       date: '2026-03-01',
       kind: 'deposit',
-      paidBy: 'a',
       fixedRate: 26_000,
     });
     render(BudgetScreen);
@@ -370,7 +362,6 @@ describe('Budget-Übersicht', () => {
       currency: 'VND',
       date: '2026-03-01',
       kind: 'deposit',
-      paidBy: 'a',
       fixedRate: 26_000,
     });
     const view = render(BudgetScreen);
@@ -401,7 +392,7 @@ describe('Budget-Übersicht', () => {
     const hall = await store.create('budgetItem', { title: 'Saal', plan: 27_000_000, currency: 'VND', note: '' });
     // Genau das Soll in zwei Raten: Jede wird einzeln auf Cent gerundet, das Soll als Summe.
     for (const amount of [13_500_135, 13_499_865]) {
-      await store.create('payment', { budgetItemId: hall.id, amount, currency: 'VND', date: '2026-03-01', kind: 'deposit', paidBy: 'a' });
+      await store.create('payment', { budgetItemId: hall.id, amount, currency: 'VND', date: '2026-03-01', kind: 'deposit' });
     }
     render(BudgetScreen);
     const sums = expected();
@@ -543,7 +534,6 @@ describe('Budgetposten', () => {
       amount: 5_400_000,
       currency: 'VND',
       kind: 'deposit',
-      paidBy: 'a',
       fixedRate: 25_000,
       date: clock.today,
     });
@@ -557,7 +547,7 @@ describe('Budgetposten', () => {
     expect(screen.getAllByText(formatMoney(5_400_000, 'VND')).length).toBeGreaterThan(1);
     expect(
       screen.getByText(
-        `${formatDay(clock.today)} · Anzahlung · bezahlt von Profil A · Kurs fixiert: ${formatRate(25_000)}`,
+        `${formatDay(clock.today)} · Anzahlung · Kurs fixiert: ${formatRate(25_000)}`,
       ),
     ).toBeTruthy();
   });
@@ -599,7 +589,6 @@ describe('Budgetposten', () => {
       currency: 'EUR',
       date: '2026-04-01',
       kind: 'deposit',
-      paidBy: 'both',
       fixedRate: 26_000,
     });
     render(BudgetItemPage, { params: { id: item.id } });
@@ -615,7 +604,7 @@ describe('Budgetposten', () => {
     await fireEvent.click(save);
 
     await waitFor(() => expect(store.get('payment', payment.id)?.amount).toBe(25_000));
-    expect(store.get('payment', payment.id)).toMatchObject({ kind: 'rest', paidBy: 'both' });
+    expect(store.get('payment', payment.id)).toMatchObject({ kind: 'rest' });
     expect(store.get('payment', payment.id)?.fixedRate).toBeUndefined();
     expect(store.list('payment')).toHaveLength(1);
   });
@@ -628,7 +617,6 @@ describe('Budgetposten', () => {
       currency: 'EUR',
       date: '2026-04-01',
       kind: 'rest',
-      paidBy: 'a',
     });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(BudgetItemPage, { params: { id: item.id } });
@@ -662,7 +650,6 @@ describe('Budgetposten', () => {
       currency: 'EUR',
       date: '2026-04-01',
       kind: 'deposit',
-      paidBy: 'a',
     });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     push('budgetItem', { id: item.id });

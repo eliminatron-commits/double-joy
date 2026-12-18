@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { assigneeLabel, categories } from '../../lib/data.svelte';
+  import { categories } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatMoney, formatRate } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
@@ -43,7 +43,6 @@
     const params = {
       date: formatDay(payment.date),
       kind: t(`budget.kind.${payment.kind}`),
-      paidBy: t('budget.payment.paidByLine', { name: assigneeLabel(payment.paidBy) }),
     };
     if (payment.fixedRate === undefined) return t('budget.payment.subtitle', params);
     return t('budget.payment.subtitleFixed', {

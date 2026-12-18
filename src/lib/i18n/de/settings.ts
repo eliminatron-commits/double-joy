@@ -11,13 +11,6 @@ export const settings = {
     persistent: 'Speicher: dauerhaft zugesichert',
     bestEffort: 'Speicher: nicht dauerhaft zugesichert – bitte regelmäßig sichern',
   },
-  profiles: {
-    heading: 'Profile',
-    nameA: 'Name Profil A',
-    nameB: 'Name Profil B',
-    thisDevice: 'Dieses Gerät ist',
-    hint: 'Die Namen erscheinen bei „zuständig“ und „bezahlt von“.',
-  },
   wedding: {
     heading: 'Hochzeit',
     date: 'Hochzeitsdatum',

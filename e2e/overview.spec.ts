@@ -13,13 +13,11 @@ import {
   expectRecord,
   guest,
   liveRecords,
-  nfc,
   norm,
   numberPattern,
   openFixed,
   openSettings,
   payment,
-  profile,
   RATE,
   recordById,
   rowOf,
@@ -99,8 +97,6 @@ const OVERVIEW_DATA = {
 };
 
 const overviewRecords = (): SeedRecord[] => [
-  profile('a', 'Profil Eins'),
-  profile('b', nfc('Hồ sơ Hai')),
   wedding(WEDDING),
   category('c1', 'Kategorie Eins', 1),
   category('c2', 'Kategorie Zwei', 2),
@@ -257,11 +253,9 @@ test('Vorlage: angeboten, geladen, Fristen folgen dem Hochzeitsdatum, bearbeiten
   const venue = TEMPLATE_TASKS.find((entry) => entry.key === 'venue')!;
   const venueRow = rowOf(page, x.t('template.tasks.venue'));
   const venueOffset = x.tn('common.offset.monthsBefore', Math.round(Math.abs(venue.offsetDays!) / 30));
-  await expect(venueRow).toContainText(`${venueOffset} · ${x.t('template.categories.venue')} · ${x.t('common.profiles.both')}`);
-  // Eine Aufgabe ohne Frist zeigt nur Kategorie und Zuständigkeit.
-  await expect(rowOf(page, x.t('template.tasks.weddingDate'))).toContainText(
-    `${x.t('template.categories.other')} · ${x.t('common.profiles.both')}`,
-  );
+  await expect(venueRow).toContainText(`${venueOffset} · ${x.t('template.categories.venue')}`);
+  // Eine Aufgabe ohne Frist zeigt nur die Kategorie.
+  await expect(rowOf(page, x.t('template.tasks.weddingDate'))).toContainText(x.t('template.categories.other'));
 
   // Die Kategorien stehen in den Einstellungen.
   await openSettings(page, x);

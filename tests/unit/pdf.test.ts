@@ -46,7 +46,7 @@ const item = (id: string, data: Partial<BudgetItemRecord>): BudgetItemRecord => 
   ...base, id, type: 'budgetItem', title: id, plan: 0, currency: 'EUR', note: '', ...data,
 });
 const payment = (id: string, data: Partial<PaymentRecord> & { budgetItemId: string }): PaymentRecord => ({
-  ...base, id, type: 'payment', amount: 0, currency: 'EUR', date: '2026-05-01', kind: 'deposit', paidBy: 'both', ...data,
+  ...base, id, type: 'payment', amount: 0, currency: 'EUR', date: '2026-05-01', kind: 'deposit', ...data,
 });
 const guest = (id: string, name: string, data: Partial<GuestRecord> = {}): GuestRecord => ({
   ...base, id, type: 'guest', name, side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false, ...data,

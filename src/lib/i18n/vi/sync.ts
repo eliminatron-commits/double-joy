@@ -43,8 +43,6 @@ export const sync: typeof de = {
   confirmUnpair: 'Hủy ghép đôi? Dữ liệu vẫn ở trên máy này nhưng sẽ không được đồng bộ nữa.',
   create: {
     title: 'Tạo mã',
-    yourName: 'Tên của bạn',
-    nameHint: 'Hiển thị ở mục “Người phụ trách” và “Người trả”.',
     action: 'Tạo',
     preparing: 'Đang chuẩn bị mã…',
     waiting: 'Mã sẽ hiện ra ngay khi lần gửi đầu tiên thành công.',
@@ -80,14 +78,11 @@ export const sync: typeof de = {
       moved:
         'Mã này không còn dùng được: máy kia đã chuyển sang mã mới. Trên máy đó chọn “Hiện mã” rồi quét mã mới.',
     },
-    whoTitle: 'Bạn là ai?',
-    whoHint: 'Hãy chọn hồ sơ của bạn. Nếu đây là máy thay thế, hãy chọn hồ sơ bạn đã dùng.',
-    yourName: 'Tên của bạn',
     finish: 'Xong',
     success: 'Đã ghép đôi. Hai máy hiện hiển thị cùng một dữ liệu.',
     pairedWaiting:
-      'Đã ghép đôi, nhưng việc đồng bộ chưa chạy – lý do ghi ở trên. Sau đó bạn chọn hồ sơ của mình tại đây hoặc trong Cài đặt, mục “Hồ sơ”.',
+      'Đã ghép đôi, nhưng việc đồng bộ chưa chạy – lý do ghi ở trên.',
     successPending:
-      'Đã ghép đôi. Lần đồng bộ đầu tiên chưa xong; ứng dụng sẽ tự đồng bộ khi kết nối được máy chủ. Sau đó bạn chọn hồ sơ của mình tại đây – hoặc sau này trong Cài đặt, mục “Hồ sơ”.',
+      'Đã ghép đôi. Lần đồng bộ đầu tiên chưa xong; ứng dụng sẽ tự đồng bộ khi kết nối được máy chủ.',
   },
 };

@@ -22,8 +22,8 @@ test.setTimeout(90_000);
 async function pair(browser: Parameters<typeof newPhone>[0]): Promise<{ a: Phone; b: Phone; code: string }> {
   const a = await newPhone(browser);
   const b = await newPhone(browser);
-  const code = await createCode(a.page, 'Profil Eins');
-  await joinWithCode(b.page, code, 'Profil Zwei');
+  const code = await createCode(a.page);
+  await joinWithCode(b.page, code);
   return { a, b, code };
 }
 
@@ -33,7 +33,7 @@ async function showGuests(phone: Phone): Promise<void> {
   await phone.page.locator('[data-tab="guests"]').tap();
 }
 
-test('Koppeln per getipptem Code: beide Profile mit Namen erscheinen auf beiden Geräten', async ({ browser }) => {
+test('Koppeln per getipptem Code: beide Geräte sind danach aktuell, und der Code erscheint in keiner Anfrage', async ({ browser }) => {
   const { a, b, code } = await pair(browser);
   expect(code).toMatch(/^([0-9A-Z]{4}-){5}[0-9A-Z]{4}$/);
 
@@ -41,12 +41,8 @@ test('Koppeln per getipptem Code: beide Profile mit Namen erscheinen auf beiden 
   await syncNow(a.page);
   for (const phone of [a, b]) {
     await openSettings(phone.page);
-    await expect(phone.page.getByLabel('Name Profil A')).toHaveValue('Profil Eins');
-    await expect(phone.page.getByLabel('Name Profil B')).toHaveValue('Profil Zwei');
+    await expect(status(phone.page)).toHaveAttribute('data-sync-status', 'current');
   }
-  // Jedes Gerät weiß, wer es ist.
-  await expect(a.page.getByRole('radio', { name: 'Profil Eins' })).toBeChecked();
-  await expect(b.page.getByRole('radio', { name: 'Profil Zwei' })).toBeChecked();
   // Der Code erscheint in keiner Anfrage.
   const plain = code.replace(/-/g, '');
   for (const request of [...a.requests, ...b.requests]) {
@@ -145,7 +141,7 @@ const byId = (x: SeedRecord, y: SeedRecord): number => x.id.localeCompare(y.id);
 test('ein Tippfehler im Code wird auf dem Gerät erkannt; ein unbekannter Code liefert nichts', async ({ browser }) => {
   const a = await newPhone(browser);
   const b = await newPhone(browser);
-  const code = await createCode(a.page, 'Profil Eins');
+  const code = await createCode(a.page);
 
   await openSettings(b.page);
   await b.page.getByRole('button', { name: 'Code scannen oder eingeben' }).tap();
@@ -160,7 +156,7 @@ test('ein Tippfehler im Code wird auf dem Gerät erkannt; ein unbekannter Code l
 
   // Ein gültiger, aber fremder Code: Der Raum ist leer.
   const c = await newPhone(browser);
-  const other = await createCode(c.page, 'Profil Fremd');
+  const other = await createCode(c.page);
   await c.page.getByRole('button', { name: 'Kopplung lösen' }).tap();
   expect(other).not.toBe(code);
   const unknown = await c.page.evaluate(async () => {
@@ -183,12 +179,10 @@ test('ein Tippfehler im Code wird auf dem Gerät erkannt; ein unbekannter Code l
 
 test('die Datenbank des Servers enthält keinen Klartext', async ({ browser }) => {
   const { a, b } = await pair(browser);
-  // Auch das Profil des zweiten Geräts soll auf dem Server liegen, bevor gesucht wird.
-  await syncNow(b.page);
   await seed(a.page, [
     { id: 'g-secret', type: 'guest', updatedAt: Date.now(), deleted: false, name: 'Mẫu Nguyễn Geheimgast', side: 'bride', household: 'Haushalt Geheim', status: 'yes', companions: 1, note: 'Streng vertrauliche Notiz', fromGermany: false },
     { id: 'setting:wedding', type: 'wedding', updatedAt: Date.now(), deleted: false, date: '2028-03-04' },
-    { id: 'tpl:task:venue', type: 'task', updatedAt: 1, deleted: false, title: '', tpl: 'venue', assignee: 'both', done: false, note: '' },
+    { id: 'tpl:task:venue', type: 'task', updatedAt: 1, deleted: false, title: '', tpl: 'venue', done: false, note: '' },
   ]);
   // Eine echte Änderung über die Oberfläche, dann alles einreihen lassen: Der Gast wird bearbeitet.
   await showGuests(a);
@@ -205,10 +199,10 @@ test('die Datenbank des Servers enthält keinen Klartext', async ({ browser }) =
     { cwd: 'worker', encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
   );
   const rows = (JSON.parse(output) as { results: { room: string; id: string; data: string }[] }[])[0]!.results;
-  // Profil A, Profil B und der geänderte Gast liegen mindestens auf dem Server.
-  expect(rows.length).toBeGreaterThanOrEqual(3);
+  // Mindestens das Hochzeitsdatum aus dem Erzeugen des Codes und der geänderte Gast liegen auf dem Server.
+  expect(rows.length).toBeGreaterThanOrEqual(2);
 
-  const secrets = ['Geheimgast', 'Nguy', 'Haushalt', 'vertrauliche', 'Profil Eins', 'Profil Zwei', 'guest', 'profile', 'setting:', 'tpl:', 'g-secret', 'updatedAt', 'deleted', 'bride'];
+  const secrets = ['Geheimgast', 'Nguy', 'Haushalt', 'vertrauliche', 'guest', 'setting:', 'tpl:', 'g-secret', 'updatedAt', 'deleted', 'bride'];
   /** Welche der Begriffe in Kennung oder Daten lesbar sind – roh oder nach Base64-Dekodierung. */
   const readable = (found: { id: string; data: string }[]): string[] => {
     const haystack = found
@@ -232,7 +226,7 @@ test('die Datenbank des Servers enthält keinen Klartext', async ({ browser }) =
   }
   // Gegenprobe: Dieselbe Suche findet die Texte im Speicher des Geräts.
   const local = JSON.stringify(await readRecords(a.page));
-  for (const secret of ['Geheimgast', 'vertrauliche', 'Profil Eins', 'guest']) expect(local).toContain(secret);
+  for (const secret of ['Geheimgast', 'vertrauliche', 'guest']) expect(local).toContain(secret);
 });
 
 test('je 500 Datensätze auf beiden Geräten laufen beim Koppeln zusammen', async ({ browser }) => {
@@ -255,8 +249,8 @@ test('je 500 Datensätze auf beiden Geräten laufen beim Koppeln zusammen', asyn
   await seed(a.page, guests('a', 1_800_000_000_000));
   await seed(b.page, guests('b', 1_800_000_500_000));
 
-  const code = await createCode(a.page, 'Profil Eins');
-  await joinWithCode(b.page, code, 'Profil Zwei');
+  const code = await createCode(a.page);
+  await joinWithCode(b.page, code);
   await syncNow(b.page);
   await syncNow(a.page);
   await syncNow(b.page);
@@ -339,9 +333,9 @@ for (const locale of ['de', 'vi'] as const) {
 }
 
 for (const locale of ['de', 'vi'] as const) {
-  test(`Koppeln ohne ersten Abgleich: das Formular wartet und fragt erst danach nach dem Profil (${locale})`, async ({ browser }) => {
+  test(`Koppeln ohne ersten Abgleich: das Formular wartet und meldet „Gekoppelt“ erst danach (${locale})`, async ({ browser }) => {
     const a = await newPhone(browser);
-    const code = await createCode(a.page, 'Profil Eins');
+    const code = await createCode(a.page);
     const b = await newPhone(browser);
     await setLanguage(b.page, locale);
     const label = (de: string, vi: string): string => (locale === 'de' ? de : vi);
@@ -357,18 +351,19 @@ for (const locale of ['de', 'vi'] as const) {
     const sheet = b.page.getByRole('dialog');
     await expect(sheet.getByText(label('Der erste Abgleich steht noch aus', 'Lần đồng bộ đầu tiên chưa xong'), { exact: false })).toBeVisible();
     await expect(sheet.locator('[data-sync-status]')).toHaveAttribute('data-sync-status', 'offline');
-    // Noch keine Profilwahl: Die Profile des anderen Geräts sind nicht angekommen.
-    await expect(sheet.getByRole('radio')).toHaveCount(0);
+    // Noch keine Bestätigung: Die Daten des anderen Geräts sind nicht angekommen.
+    const done = sheet.getByText(label('Beide Geräte zeigen jetzt denselben Stand.', 'Hai máy hiện hiển thị cùng một dữ liệu.'), { exact: false });
+    await expect(done).toHaveCount(0);
     await simulateSafeArea(b.page, 'portrait');
     await expectScreenOk(b.page);
     await shoot(b.page, `${locale}/sync-join-waiting`);
 
     await b.context.unroute(`${SYNC_ORIGIN}/**`);
     await sheet.getByRole('button', { name: label('Erneut versuchen', 'Thử lại'), exact: true }).tap();
-    await expect(sheet.getByRole('radio', { name: 'Profil Eins' })).toBeVisible();
+    await expect(done).toBeVisible();
     await simulateSafeArea(b.page, 'portrait');
     await expectScreenOk(b.page);
-    await shoot(b.page, `${locale}/sync-join-profile`);
+    await shoot(b.page, `${locale}/sync-join-done`);
   });
 }
 

@@ -346,8 +346,8 @@ test.describe('Tischplan', () => {
       const b = await newPhone(browser);
       await seed(a.page, shared);
       await seed(b.page, shared);
-      const code = await createCode(a.page, 'Profil Eins');
-      await joinWithCode(b.page, code, 'Profil Zwei');
+      const code = await createCode(a.page);
+      await joinWithCode(b.page, code);
       await syncNow(b.page);
       await syncNow(a.page);
       return { a, b };

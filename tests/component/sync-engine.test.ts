@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store, store } from '../../src/lib/db/store.svelte';
-import { profileId } from '../../src/lib/model/ids';
+import { WEDDING_ID } from '../../src/lib/model/ids';
+import { SCHEMA_VERSION } from '../../src/lib/model/types';
 import { parseCode } from '../../src/lib/sync/code';
 import { derivePairing } from '../../src/lib/sync/crypto';
 import { sync } from '../../src/lib/sync/engine.svelte';
@@ -14,6 +15,9 @@ import { FakeServer } from '../unit/helpers/fake-server';
 let n = 0;
 let server: FakeServer;
 
+/** Daten eines anderen Geräts, an denen sich zeigt, was zusammengeführt wurde. */
+const category = (name: string) => ({ name, order: 0 }) as const;
+
 const guest = (name: string) =>
   ({ name, side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false }) as const;
 
@@ -21,7 +25,7 @@ const guest = (name: string) =>
 async function otherDevice(code: string): Promise<{ store: Store; pass: () => ReturnType<typeof runPass> }> {
   const other = new Store();
   await other.init({ dbName: `engine-other-${n}` });
-  const ctx: PassContext = { store: other, server, pairing: await derivePairing(code), schemaVersion: 1, sids: new Map() };
+  const ctx: PassContext = { store: other, server, pairing: await derivePairing(code), schemaVersion: SCHEMA_VERSION, sids: new Map() };
   return { store: other, pass: () => runPass(ctx) };
 }
 
@@ -43,12 +47,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Ein zweites Gerät, das selbst einen Code erzeugt hat und in dessen Raum Profil A ist. */
+/** Ein zweites Gerät, das selbst einen Code erzeugt hat und in dessen Raum schon Daten liegen. */
 async function partnerRoom(name: string): Promise<{ code: string; store: Store; pass: () => ReturnType<typeof runPass> }> {
   const { generateCode } = await import('../../src/lib/sync/code');
   const code = generateCode();
   const partner = await otherDevice(code);
-  await partner.store.create('profile', { name }, profileId('a'));
+  await partner.store.create('category', category(name));
   await partner.pass();
   return { code, ...partner };
 }
@@ -59,11 +63,11 @@ async function partnerMoves(code: string): Promise<{ code: string; store: Store;
   const { leaveRoom } = await import('../../src/lib/sync/pass');
   const other = await otherDevice(code);
   await other.pass();
-  const old: PassContext = { store: other.store, server, pairing: await derivePairing(code), schemaVersion: 1, sids: new Map() };
+  const old: PassContext = { store: other.store, server, pairing: await derivePairing(code), schemaVersion: SCHEMA_VERSION, sids: new Map() };
   expect(await leaveRoom(old, 'partner', Date.now())).toEqual({ state: 'left' });
   const fresh = generateCode();
   await other.store.enqueueAll();
-  const ctx: PassContext = { store: other.store, server, pairing: await derivePairing(fresh), schemaVersion: 1, sids: new Map() };
+  const ctx: PassContext = { store: other.store, server, pairing: await derivePairing(fresh), schemaVersion: SCHEMA_VERSION, sids: new Map() };
   await runPass(ctx);
   return { code: fresh, store: other.store, pass: () => runPass(ctx) };
 }
@@ -102,9 +106,9 @@ describe('Status', () => {
     await sync.start(server);
     const code = await sync.create();
     const newer = new Store();
-    await newer.init({ dbName: `engine-newer-${n}`, schemaVersion: 2 });
+    await newer.init({ dbName: `engine-newer-${n}`, schemaVersion: SCHEMA_VERSION + 1 });
     await newer.create('guest', guest('Gast aus der neuen App'));
-    await runPass({ store: newer, server, pairing: await derivePairing(code), schemaVersion: 2, sids: new Map() });
+    await runPass({ store: newer, server, pairing: await derivePairing(code), schemaVersion: SCHEMA_VERSION + 1, sids: new Map() });
 
     await sync.now();
     expect(sync.status).toBe('needsUpdate');
@@ -118,9 +122,9 @@ describe('Status', () => {
     await sync.start(server);
     const code = await sync.create();
     const newer = new Store();
-    await newer.init({ dbName: `engine-newer-${n}`, schemaVersion: 2 });
+    await newer.init({ dbName: `engine-newer-${n}`, schemaVersion: SCHEMA_VERSION + 1 });
     await newer.create('guest', guest('Gast aus der neuen App'));
-    await runPass({ store: newer, server, pairing: await derivePairing(code), schemaVersion: 2, sids: new Map() });
+    await runPass({ store: newer, server, pairing: await derivePairing(code), schemaVersion: SCHEMA_VERSION + 1, sids: new Map() });
     await sync.now();
     expect(sync.status).toBe('needsUpdate');
 
@@ -143,8 +147,8 @@ describe('Status', () => {
 
     // Ein App-Stand, der das neue Schema kennt: Die Sperre fällt, das Wartende geht hinaus.
     sync.stop();
-    await store.init({ dbName: `engine-${n}`, schemaVersion: 2 });
-    await sync.start(server, 'Stand mit Schema 2');
+    await store.init({ dbName: `engine-${n}`, schemaVersion: SCHEMA_VERSION + 1 });
+    await sync.start(server, 'Stand mit neuerem Schema');
     await sync.now();
     expect(sync.status).toBe('current');
     expect(store.meta.syncLockedBuild).toBeUndefined();
@@ -280,15 +284,17 @@ describe('Auslöser', () => {
 });
 
 describe('Kopplung', () => {
-  it('erzeugt einen gültigen Code, macht dieses Gerät zu Profil A und sendet den Bestand', async () => {
+  it('erzeugt einen gültigen Code und sendet den Bestand', async () => {
     await store.create('guest', guest('Gast Eins'));
     await sync.start(server);
     const code = await sync.create();
     expect(parseCode(code)).toEqual({ code });
     expect(store.meta.pairing).toEqual({ code });
-    expect(store.meta.myProfile).toBe('a');
-    expect(store.get('profile', profileId('a'))).toBeDefined();
     expect(store.pendingCount).toBe(0);
+    // Der Bestand und das Einzelstück Hochzeitsdatum (ohne Datum, Zeitstempel 1), das den Raum auch
+    // bei leerem Bestand entstehen lässt.
+    expect(store.get('wedding', WEDDING_ID)).toMatchObject({ updatedAt: 1, deleted: false });
+    expect(store.get('wedding', WEDDING_ID)!.date).toBeUndefined();
     const room = server.rooms.get((await derivePairing(code)).roomId)!;
     expect(room.size).toBe(2);
     // Der Code selbst erreicht den Server nie.
@@ -296,6 +302,8 @@ describe('Kopplung', () => {
   });
 
   it('tritt nur einem Raum bei, in dem schon Daten liegen, und führt die Bestände zusammen', async () => {
+    // Ohne eigene Daten: Das Erzeugen lässt den Raum trotzdem entstehen, das andere Gerät kann beitreten.
+    expect(store.everything()).toHaveLength(0);
     await sync.start(server);
     const code = await sync.create();
     const other = await otherDevice(code);
@@ -340,48 +348,21 @@ describe('Kopplung', () => {
     expect(sync.status).toBe('current');
   });
 
-  it('behält beim Erzeugen das Profil, das dieses Gerät schon hat', async () => {
-    await store.setMeta('myProfile', 'b');
-    await store.create('profile', { name: 'Profil Eins' }, profileId('a'));
-    await sync.start(server);
-    await sync.create();
-    expect(store.meta.myProfile).toBe('b');
-    expect(store.get('profile', profileId('b'))).toMatchObject({ name: '' });
-    expect(store.get('profile', profileId('a'))).toMatchObject({ name: 'Profil Eins' });
-  });
-
-  it('übernimmt beim Beitreten die Profile des Raums; eigene zählen nur, wo dort keines liegt', async () => {
-    // Beide Geräte haben einen Code erzeugt und sind deshalb beide „A“ – dieses hier zuletzt.
-    const partner = await partnerRoom('Profil Dort');
-    await sync.start(server);
-    await sync.create();
-    await store.update('profile', profileId('a'), { name: 'Profil Hier' });
-    await store.create('profile', { name: 'Nur lokal' }, profileId('b'));
-    await sync.unpair();
-
-    expect(await sync.join(partner.code)).toBe('ok');
-    expect(store.get('profile', profileId('a'))!.name).toBe('Profil Dort');
-    expect(store.get('profile', profileId('b'))!.name).toBe('Nur lokal');
-    await partner.pass();
-    expect(partner.store.get('profile', profileId('a'))!.name).toBe('Profil Dort');
-    expect(partner.store.get('profile', profileId('b'))!.name).toBe('Nur lokal');
-  });
-
-  it('folgt das Gerät dem Umzug des anderen, gewinnt beim Profil weiter die letzte Änderung', async () => {
+  it('folgt das Gerät dem Umzug des anderen, gewinnt weiter die letzte Änderung', async () => {
     await sync.start(server);
     const code = await sync.create();
-    await store.update('profile', profileId('a'), { name: 'Alter Name' });
+    const entry = await store.create('category', category('Alter Name'));
     await sync.now();
     const partner = await partnerMoves(code);
     // Die Korrektur entsteht, nachdem das andere Gerät zuletzt geholt hat – sie liegt nur hier.
-    await store.update('profile', profileId('a'), { name: 'Neuer Name' });
+    await store.update('category', entry.id, { name: 'Neuer Name' });
     await sync.now();
     expect(sync.status).toBe('moved');
 
     expect(await sync.join(partner.code)).toBe('ok');
-    expect(store.get('profile', profileId('a'))!.name).toBe('Neuer Name');
+    expect(store.get('category', entry.id)!.name).toBe('Neuer Name');
     await partner.pass();
-    expect(partner.store.get('profile', profileId('a'))!.name).toBe('Neuer Name');
+    expect(partner.store.get('category', entry.id)!.name).toBe('Neuer Name');
   });
 
   it('zieht in einem Schritt in den neuen Raum: scheitert das Schreiben, bleibt alles beim Alten', async () => {
@@ -422,9 +403,9 @@ describe('Kopplung', () => {
     const { leaveRoom } = await import('../../src/lib/sync/pass');
     const old = generateCode();
     const partner = await otherDevice(old);
-    await partner.store.create('profile', { name: 'Profil Dort' }, profileId('a'));
+    await partner.store.create('category', category('Kategorie Dort'));
     await partner.pass();
-    const ctx: PassContext = { store: partner.store, server, pairing: await derivePairing(old), schemaVersion: 1, sids: new Map() };
+    const ctx: PassContext = { store: partner.store, server, pairing: await derivePairing(old), schemaVersion: SCHEMA_VERSION, sids: new Map() };
     expect(await leaveRoom(ctx, 'partner', Date.now())).toEqual({ state: 'left' });
     const room = server.rooms.get((await derivePairing(old)).roomId)!;
     const rows = room.size;
@@ -444,9 +425,9 @@ describe('Kopplung', () => {
     const { leaveRoom } = await import('../../src/lib/sync/pass');
     const old = generateCode();
     const partner = await otherDevice(old);
-    await partner.store.create('profile', { name: 'Profil Dort' }, profileId('a'));
+    await partner.store.create('category', category('Kategorie Dort'));
     await partner.pass();
-    const ctx: PassContext = { store: partner.store, server, pairing: await derivePairing(old), schemaVersion: 1, sids: new Map() };
+    const ctx: PassContext = { store: partner.store, server, pairing: await derivePairing(old), schemaVersion: SCHEMA_VERSION, sids: new Map() };
     expect(await leaveRoom(ctx, 'partner', Date.now())).toEqual({ state: 'left' });
     const room = server.rooms.get((await derivePairing(old)).roomId)!;
     const rows = room.size;
@@ -471,7 +452,7 @@ describe('Kopplung', () => {
   });
 
   it('holt nach einem Neustart zuerst und sendet danach, wenn der erste Abgleich nach dem Beitreten scheiterte', async () => {
-    const partner = await partnerRoom('Profil Dort');
+    const partner = await partnerRoom('Kategorie Dort');
     await sync.start(server);
     await store.create('guest', guest('Gast Eins'));
     let pulls = 0;
@@ -489,7 +470,7 @@ describe('Kopplung', () => {
     expect(store.meta.pullFirst).toBeUndefined();
     await partner.pass();
     expect(partner.store.list('guest').map((entry) => entry.name)).toEqual(['Gast Eins']);
-    expect(store.get('profile', profileId('a'))!.name).toBe('Profil Dort');
+    expect(store.list('category').map((entry) => entry.name)).toEqual(['Kategorie Dort']);
   });
 
   it('meldet beim Beitreten einen nicht erreichbaren Server und bleibt ungekoppelt', async () => {
@@ -637,7 +618,7 @@ describe('Kopplung', () => {
     // Das andere Gerät versucht denselben Schritt, sieht den Vermerk und bleibt.
     const { leaveRoom } = await import('../../src/lib/sync/pass');
     const other = await otherDevice(code);
-    const ctx: PassContext = { store: other.store, server, pairing: await derivePairing(code), schemaVersion: 1, sids: new Map() };
+    const ctx: PassContext = { store: other.store, server, pairing: await derivePairing(code), schemaVersion: SCHEMA_VERSION, sids: new Map() };
     expect(await leaveRoom(ctx, 'other', Date.now())).toEqual({ state: 'lost' });
 
     // Der zweite Versuch behält den Zeitstempel des Vermerks – und damit dessen Platz vor dem anderen.
@@ -702,15 +683,15 @@ class SyncProbe {
   newCode = '';
   constructor(readonly code: string) {}
 
-  async moveAway(name = 'Profil Zwei'): Promise<void> {
+  async moveAway(name = 'Kategorie Zwei'): Promise<void> {
     const { pushMovedMarker } = await import('../../src/lib/sync/pass');
     const { generateCode } = await import('../../src/lib/sync/code');
-    await pushMovedMarker({ server, pairing: await derivePairing(this.code), schemaVersion: 1, sids: new Map() }, 'probe', Date.now());
+    await pushMovedMarker({ server, pairing: await derivePairing(this.code), schemaVersion: SCHEMA_VERSION, sids: new Map() }, 'probe', Date.now());
     this.newCode = generateCode();
     const fresh = new Store();
     await fresh.init({ dbName: `engine-probe-${n}` });
-    await fresh.create('profile', { name }, profileId('b'));
-    await runPass({ store: fresh, server, pairing: await derivePairing(this.newCode), schemaVersion: 1, sids: new Map() });
+    await fresh.create('category', category(name));
+    await runPass({ store: fresh, server, pairing: await derivePairing(this.newCode), schemaVersion: SCHEMA_VERSION, sids: new Map() });
   }
 }
 
@@ -719,48 +700,25 @@ describe('Koppeln im Formular', () => {
     render(JoinSheet, { onclose: () => undefined });
     await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: code } });
     await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
-    await screen.findByText(t('sync.join.whoHint'));
+    await screen.findByText(t('sync.join.success'));
   }
 
-  it('schlägt einem Gerät, das selbst schon „A“ war, im Raum des anderen das freie Profil vor', async () => {
-    const partner = await partnerRoom('Profil Dort');
+  it('endet nach dem ersten Abgleich mit der Bestätigung und schließt mit „Fertig“', async () => {
+    const partner = await partnerRoom('Kategorie Dort');
     await sync.start(server);
-    await sync.create();
-    await store.update('profile', profileId('a'), { name: 'Profil Hier' });
-    await sync.unpair();
-
-    await enter(partner.code);
-    expect(screen.getByText(t('sync.join.success'))).toBeTruthy();
-    expect((screen.getByLabelText(t('sync.join.yourName')) as HTMLInputElement).value).toBe('');
+    const onclose = vi.fn();
+    render(JoinSheet, { onclose });
+    await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: partner.code } });
+    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
+    await screen.findByText(t('sync.join.success'));
+    expect(store.list('category').map((entry) => entry.name)).toEqual(['Kategorie Dort']);
     await fireEvent.click(screen.getByRole('button', { name: t('sync.join.finish') }));
-    await vi.waitFor(() => expect(store.meta.myProfile).toBe('b'));
-    expect(store.get('profile', profileId('a'))!.name).toBe('Profil Dort');
+    expect(onclose).toHaveBeenCalledOnce();
   });
 
-  it('behält nach dem Umzug des anderen Geräts das bisherige Profil', async () => {
+  it('meldet „Gekoppelt“ erst, wenn der erste Abgleich die Daten des anderen gebracht hat', async () => {
+    const partner = await partnerRoom('Kategorie Dort');
     await sync.start(server);
-    const code = await sync.create();
-    await store.update('profile', profileId('a'), { name: 'Profil Hier' });
-    await sync.now();
-    // Das andere Gerät hat sich nie benannt: Ohne die Regel fiele der Vorschlag auf sein freies Profil.
-    const second = new SyncProbe(code);
-    await second.moveAway('');
-    await sync.now();
-    expect(sync.status).toBe('moved');
-
-    await enter(second.newCode);
-    expect((screen.getByLabelText(t('sync.join.yourName')) as HTMLInputElement).value).toBe('Profil Hier');
-    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.finish') }));
-    await vi.waitFor(() => expect(store.meta.myProfile).toBe('a'));
-  });
-
-  it('fragt erst nach dem Profil, wenn der erste Abgleich die Profile des anderen gebracht hat', async () => {
-    // Dieses Gerät war selbst schon „A“ und trägt unter A noch seinen eigenen Namen.
-    const partner = await partnerRoom('Profil Dort');
-    await sync.start(server);
-    await sync.create();
-    await store.update('profile', profileId('a'), { name: 'Profil Hier' });
-    await sync.unpair();
     // Die Raum-Prüfung (erster Abruf) gelingt, danach fällt das Netz aus.
     let pulls = 0;
     server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 1 ? 'none' : 'before');
@@ -770,32 +728,23 @@ describe('Koppeln im Formular', () => {
 
     await screen.findByText(t('sync.join.successPending'));
     expect(screen.queryByText(t('sync.join.success'))).toBeNull();
-    // Keine Profilwahl mit dem eigenen, alten Namen unter „A“.
-    expect(screen.queryByText(t('sync.join.whoHint'))).toBeNull();
-    expect(screen.queryByText('Profil Hier')).toBeNull();
+    expect(store.list('category')).toHaveLength(0);
 
     server.fault = () => 'none';
     await fireEvent.click(screen.getByRole('button', { name: t('sync.create.retry') }));
-    await screen.findByText(t('sync.join.whoHint'));
-    expect(screen.getByText(t('sync.join.success'))).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Profil Dort' })).toBeTruthy();
-    expect((screen.getByLabelText(t('sync.join.yourName')) as HTMLInputElement).value).toBe('');
-    await fireEvent.click(screen.getByRole('button', { name: t('sync.join.finish') }));
-    await vi.waitFor(() => expect(store.meta.myProfile).toBe('b'));
+    await screen.findByText(t('sync.join.success'));
+    expect(store.list('category').map((entry) => entry.name)).toEqual(['Kategorie Dort']);
   });
 
-  it('fragt nicht nach dem Profil, solange der Abgleich wegen einer neueren App ruht', async () => {
-    const partner = await partnerRoom('Profil Dort');
+  it('meldet nicht „Gekoppelt“, solange der Abgleich wegen einer neueren App ruht', async () => {
+    const partner = await partnerRoom('Kategorie Dort');
     // Im Raum liegen Daten einer neueren App: Dieses Gerät holt nichts, bis es aktualisiert ist.
     const newer = new Store();
-    await newer.init({ dbName: `engine-newer-join-${n}`, schemaVersion: 2 });
+    await newer.init({ dbName: `engine-newer-join-${n}`, schemaVersion: SCHEMA_VERSION + 1 });
     await newer.create('guest', guest('Gast aus der neuen App'));
-    await runPass({ store: newer, server, pairing: await derivePairing(partner.code), schemaVersion: 2, sids: new Map() });
+    await runPass({ store: newer, server, pairing: await derivePairing(partner.code), schemaVersion: SCHEMA_VERSION + 1, sids: new Map() });
 
     await sync.start(server);
-    await sync.create();
-    await store.update('profile', profileId('a'), { name: 'Profil Hier' });
-    await sync.unpair();
     render(JoinSheet, { onclose: () => undefined });
     await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: partner.code } });
     await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
@@ -804,13 +753,12 @@ describe('Koppeln im Formular', () => {
     expect(sync.status).toBe('needsUpdate');
     expect(screen.getByText(t('sync.detail.needsUpdate'))).toBeTruthy();
     expect(screen.queryByText(t('sync.join.success'))).toBeNull();
-    expect(screen.queryByText(t('sync.join.whoHint'))).toBeNull();
     // Kein „Erneut versuchen“: Das hülfe hier nicht.
     expect(screen.queryByRole('button', { name: t('sync.create.retry') })).toBeNull();
   });
 
   it('sagt beim Warten, wenn der Abgleich angehalten ist, statt weiter auf den Server zu verweisen', async () => {
-    const partner = await partnerRoom('Profil Dort');
+    const partner = await partnerRoom('Kategorie Dort');
     await sync.start(server);
     let pulls = 0;
     server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 1 ? 'none' : 'before');
@@ -836,9 +784,9 @@ describe('Koppeln im Formular', () => {
     const { leaveRoom } = await import('../../src/lib/sync/pass');
     const old = generateCode();
     const partner = await otherDevice(old);
-    await partner.store.create('profile', { name: 'Profil Dort' }, profileId('a'));
+    await partner.store.create('category', category('Kategorie Dort'));
     await partner.pass();
-    const ctx: PassContext = { store: partner.store, server, pairing: await derivePairing(old), schemaVersion: 1, sids: new Map() };
+    const ctx: PassContext = { store: partner.store, server, pairing: await derivePairing(old), schemaVersion: SCHEMA_VERSION, sids: new Map() };
     await leaveRoom(ctx, 'partner', Date.now());
 
     await sync.start(server);
@@ -851,7 +799,7 @@ describe('Koppeln im Formular', () => {
   });
 
   it('geht zurück zur Eingabe, wenn der nachgeholte Abgleich zeigt, dass der Code veraltet ist', async () => {
-    const partner = await partnerRoom('Profil Dort');
+    const partner = await partnerRoom('Kategorie Dort');
     await sync.start(server);
     let pulls = 0;
     server.fault = (kind) => (kind === 'pull' && (pulls += 1) === 1 ? 'none' : 'before');
@@ -868,11 +816,11 @@ describe('Koppeln im Formular', () => {
     await screen.findByText(t('sync.join.problems.moved'));
     expect(sync.status).toBe('moved');
     expect(screen.queryByText(t('sync.join.pairedWaiting'))).toBeNull();
-    expect(screen.queryByText(t('sync.join.whoHint'))).toBeNull();
-    // Mit dem neuen Code im selben Formular weiter bis zur Profilwahl.
+    expect(screen.queryByText(t('sync.join.success'))).toBeNull();
+    // Mit dem neuen Code im selben Formular weiter bis zur Bestätigung.
     await fireEvent.input(screen.getByLabelText(t('sync.join.codeLabel')), { target: { value: moved.code } });
     await fireEvent.click(screen.getByRole('button', { name: t('sync.join.action') }));
-    await screen.findByText(t('sync.join.whoHint'));
-    expect(screen.getByRole('radio', { name: 'Profil Dort' })).toBeTruthy();
+    await screen.findByText(t('sync.join.success'));
+    expect(store.list('category').map((entry) => entry.name)).toEqual(['Kategorie Dort']);
   });
 });

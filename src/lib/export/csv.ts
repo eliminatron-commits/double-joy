@@ -17,7 +17,6 @@ import {
   seatedTable,
 } from '../model/selectors';
 import type {
-  Assignee,
   BudgetItemRecord,
   CategoryRecord,
   Currency,
@@ -98,7 +97,6 @@ export interface CsvEnv {
   /** Für die Sortierung wie in der Liste. */
   locale: string;
   categoryName: (category: CategoryRecord | undefined) => string;
-  assigneeLabel: (assignee: Assignee) => string;
 }
 
 const live = <T extends { deleted: boolean }>(records: readonly T[]): T[] => records.filter((record) => !record.deleted);
@@ -148,7 +146,7 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
   }
 
   rows.push([]);
-  rows.push(header(env, ['item', 'date', 'kind', 'amount', 'currency', 'paidBy', 'fixedRate']));
+  rows.push(header(env, ['item', 'date', 'kind', 'amount', 'currency', 'fixedRate']));
   for (const { line } of lines) {
     for (const payment of line.payments) {
       rows.push([
@@ -157,7 +155,6 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
         env.t(`budget.kind.${payment.kind}` as const),
         { amount: payment.amount, currency: payment.currency },
         payment.currency,
-        env.assigneeLabel(payment.paidBy),
         payment.fixedRate === undefined ? '' : { number: payment.fixedRate },
       ]);
     }

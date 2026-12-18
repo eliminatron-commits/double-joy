@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  assigneeOptions,
   categories,
   categoryName,
   manualRate,
@@ -11,8 +10,6 @@ import {
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
 import { t } from '../../src/lib/i18n/index.svelte';
-import { profileId } from '../../src/lib/model/ids';
-import { MAX_LENGTH } from '../../src/lib/model/types';
 import { nav } from '../../src/lib/ui/nav.svelte';
 import { categoryOf } from '../../src/lib/model/selectors';
 import { MAX_SOURCE_AGE_DAYS, RATE_RANGE } from '../../src/lib/rates/sources';
@@ -50,46 +47,6 @@ async function enter(label: string, value: string): Promise<HTMLInputElement> {
   await fireEvent.change(field);
   return field;
 }
-
-describe('Einstellungen: Profile', () => {
-  it('speichert die Namen erst beim Verlassen des Feldes und zeigt sie bei „zuständig“', async () => {
-    render(SettingsScreen);
-    const field = screen.getByLabelText('Name Profil A') as HTMLInputElement;
-    await fireEvent.input(field, { target: { value: 'Gast Eins' } });
-    expect(store.get('profile', profileId('a'))).toBeUndefined();
-    await fireEvent.change(field);
-    await enter('Name Profil B', 'Mẫu Ắng');
-
-    await waitFor(() => expect(store.get('profile', profileId('b'))?.name).toBe('Mẫu Ắng'));
-    expect(store.get('profile', profileId('a'))?.name).toBe('Gast Eins');
-    expect(assigneeOptions().map((option) => option.label)).toEqual(['Gast Eins', 'Mẫu Ắng', t('common.profiles.both')]);
-  });
-
-  it('zeigt bei leerem Namen die Vorgabe als Platzhalter und begrenzt die Länge', () => {
-    render(SettingsScreen);
-    const field = screen.getByLabelText('Name Profil A') as HTMLInputElement;
-    expect(field.placeholder).toBe(t('common.profiles.a'));
-    expect(field.maxLength).toBe(MAX_LENGTH.name);
-  });
-
-  it('zeigt einen per Abgleich eingetroffenen Namen im Feld, solange nicht getippt wird', async () => {
-    render(SettingsScreen);
-    const field = screen.getByLabelText('Name Profil A') as HTMLInputElement;
-    await store.create('profile', { name: 'Gast Eins' }, profileId('a'));
-    await waitFor(() => expect(field.value).toBe('Gast Eins'));
-  });
-
-  it('schreibt „Dieses Gerät ist“ nach meta.myProfile', async () => {
-    await store.create('profile', { name: 'Gast Eins' }, profileId('a'));
-    await store.create('profile', { name: 'Mẫu Ắng' }, profileId('b'));
-    render(SettingsScreen);
-    const group = screen.getByRole('radiogroup', { name: 'Dieses Gerät ist' });
-    await fireEvent.click(within(group).getByRole('radio', { name: 'Mẫu Ắng' }));
-    await waitFor(() => expect(store.meta.myProfile).toBe('b'));
-    await fireEvent.click(within(group).getByRole('radio', { name: 'Gast Eins' }));
-    await waitFor(() => expect(store.meta.myProfile).toBe('a'));
-  });
-});
 
 describe('Einstellungen: Speicherstatus', () => {
   const withStorage = (storage: unknown) =>
@@ -333,7 +290,6 @@ describe('Einstellungen: Kategorien', () => {
     const category = await store.create('category', { name: 'Saal Süd', order: 1 });
     const task = await store.create('task', {
       title: 'Aufgabe',
-      assignee: 'both',
       done: false,
       note: '',
       categoryId: category.id,

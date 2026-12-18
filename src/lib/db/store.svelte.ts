@@ -18,7 +18,6 @@ import {
   SCHEMA_VERSION,
   type AnyRecord,
   type DataOf,
-  type ProfileKey,
   type RecordOf,
   type RecordType,
 } from '../model/types';
@@ -39,7 +38,6 @@ export interface CachedRate {
 export interface MetaValues {
   schemaVersion: number;
   locale: Locale;
-  myProfile: ProfileKey;
   /** Der Paar-Code (zum erneuten Anzeigen); Raum und Schlüssel werden beim Start daraus abgeleitet. */
   pairing: { code: string };
   /** Das andere Gerät ist in einen neuen Raum umgezogen; der Abgleich ruht bis zum neuen Code. */
@@ -94,7 +92,7 @@ export interface ApplyResult {
 }
 
 /** Datensatzarten, die eine Wiederherstellung nicht löscht, wenn die Sicherung sie nicht enthält. */
-const KEPT_ON_RESTORE: ReadonlySet<RecordType> = new Set(['profile', 'wedding', 'rate']);
+const KEPT_ON_RESTORE: ReadonlySet<RecordType> = new Set(['wedding', 'rate']);
 
 function normalizeStrings<T>(value: T): T {
   if (typeof value === 'string') return value.normalize('NFC') as T;
@@ -516,7 +514,7 @@ export class Store {
 
   /**
    * Stellt eine Sicherung wieder her: Danach gilt der Stand der Sicherung. Was lokal zusätzlich
-   * besteht, erhält die Löschmarke – ausgenommen Profile und Einstellungen.
+   * besteht, erhält die Löschmarke – ausgenommen die Einstellungen (Hochzeitsdatum, Kurs).
    *
    * `keepStamps` (nicht gekoppeltes Gerät): Die Datensätze behalten ihre Zeitstempel; nach einem
    * späteren Koppeln gewinnt je Datensatz weiterhin die letzte echte Änderung.

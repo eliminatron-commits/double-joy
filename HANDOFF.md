@@ -4,7 +4,8 @@
 Alle sechs Phasen sind gebaut, das dritte Abnahme-Review ist eingearbeitet. Motiv seit 17.12.: zwei verschränkte
 goldene Herzen (Auftraggeber lehnte 囍 ab). Seit 17.12. ist `main` Standard-Branch, Pages ist an, und jeder Push
 auf `main` liefert automatisch aus (zuletzt `373717b`, Lauf 50176102248). Teilschritt 2.9 ist live geprüft
-(Knopf und Rückkehr in die App, je genau ein Neuladen). 58 von 66 Kriterien erfüllt, 4 am iPhone zu prüfen,
+(Knopf und Rückkehr in die App, je genau ein Neuladen). Am 18.12. entfielen auf Wunsch des Auftraggebers alle Profile
+(„alles zusammen, keine Trennung“): Schema-Version 2 mit Migration, Änderungslog 18.12. 57 von 65 Kriterien erfüllt (P3-A8 entfiel mit den Profilen), 4 am iPhone zu prüfen,
 4 offen – alle warten auf den Auftraggeber (`PROGRESS.md`). Diese Sitzung läuft in der Cloud-Umgebung
 „double-joy“ (eigene Netzfreigabe für die Live-Adresse `<Konto>.github.io`, noch ohne Setup-Skript).
 

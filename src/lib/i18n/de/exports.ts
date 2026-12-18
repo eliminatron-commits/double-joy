@@ -52,7 +52,6 @@ export const exports = {
       date: 'Datum',
       kind: 'Art',
       amount: 'Betrag',
-      paidBy: 'Bezahlt von',
       fixedRate: 'Fixierter Kurs',
       name: 'Name',
       side: 'Seite',

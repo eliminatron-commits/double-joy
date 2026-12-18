@@ -25,17 +25,15 @@ export function dataset(): SeedRecord[] {
   return [
     record('setting:wedding', 'wedding', { date: WEDDING_DAY }),
     record('setting:rate', 'rate', { manual: 26_500 }),
-    record('profile:a', 'profile', { name: 'Profil Eins' }),
-    record('profile:b', 'profile', { name: 'Hồ sơ Hai' }),
     record('c-venue', 'category', { name: 'Saal und Location', order: 1 }),
     record('c-food', 'category', { name: 'Essen und Getränke', order: 2 }),
     record('c-photo', 'category', { name: 'Foto und Video', order: 3 }),
 
-    record('t1', 'task', { title: 'Saal besichtigen', due: { date: '2027-05-20' }, assignee: 'both', categoryId: 'c-venue', done: false, note: '' }),
-    record('t2', 'task', { title: 'Menü probieren (thử món)', due: { date: '2027-07-01' }, assignee: 'a', categoryId: 'c-food', done: false, note: 'Mit beiden Familien' }),
-    record('t3', 'task', { title: 'Einladungen in zwei Sprachen entwerfen', due: { offsetDays: -120 }, assignee: 'b', done: false, note: '' }),
-    record('t4', 'task', { title: 'Fotografin anfragen', assignee: 'both', done: false, note: '' }),
-    record('t5', 'task', { title: 'Budgetrahmen festlegen', due: { date: '2027-04-01' }, assignee: 'both', done: true, note: '' }),
+    record('t1', 'task', { title: 'Saal besichtigen', due: { date: '2027-05-20' }, categoryId: 'c-venue', done: false, note: '' }),
+    record('t2', 'task', { title: 'Menü probieren (thử món)', due: { date: '2027-07-01' }, categoryId: 'c-food', done: false, note: 'Mit beiden Familien' }),
+    record('t3', 'task', { title: 'Einladungen in zwei Sprachen entwerfen', due: { offsetDays: -120 }, done: false, note: '' }),
+    record('t4', 'task', { title: 'Fotografin anfragen', done: false, note: '' }),
+    record('t5', 'task', { title: 'Budgetrahmen festlegen', due: { date: '2027-04-01' }, done: true, note: '' }),
 
     record('v1', 'vendor', { name: 'Saal Süd', categoryId: 'c-venue', status: 'booked', rating: 4, phone: '+84 000 0000001', zalo: '0000000001', email: 'saal@example.invalid', address: 'Beispielstraße 1, Musterstadt', mapUrl: '', notes: 'Großer Saal mit Bühne' }),
     record('v2', 'vendor', { name: 'Saal Nord', categoryId: 'c-venue', status: 'offer', rating: 3, phone: '', zalo: '', email: '', address: '', mapUrl: '', notes: '' }),
@@ -46,8 +44,8 @@ export function dataset(): SeedRecord[] {
     record('budget:v1', 'budgetItem', { title: 'Saal Süd', categoryId: 'c-venue', plan: 135_000_000, currency: 'VND', note: '', vendorId: 'v1' }),
     record('b2', 'budgetItem', { title: 'Bankettmenü', categoryId: 'c-food', plan: 600_000, currency: 'EUR', note: 'Zehn Gänge' }),
     record('b3', 'budgetItem', { title: 'Ringe', plan: 180_000, currency: 'EUR', note: '' }),
-    record('p1', 'payment', { budgetItemId: 'budget:v1', amount: 40_000_000, currency: 'VND', date: '2027-05-02', kind: 'deposit', paidBy: 'b', fixedRate: 26_800 }),
-    record('p2', 'payment', { budgetItemId: 'b2', amount: 150_000, currency: 'EUR', date: '2027-06-01', kind: 'deposit', paidBy: 'a' }),
+    record('p1', 'payment', { budgetItemId: 'budget:v1', amount: 40_000_000, currency: 'VND', date: '2027-05-02', kind: 'deposit', fixedRate: 26_800 }),
+    record('p2', 'payment', { budgetItemId: 'b2', amount: 150_000, currency: 'EUR', date: '2027-06-01', kind: 'deposit' }),
 
     ...guests.map(([id, name, side, household, status, companions, fromGermany]) =>
       record(id, 'guest', {

@@ -1,16 +1,11 @@
 <script lang="ts">
-  // Zweites Gerät: Code scannen, einfügen oder tippen; danach das eigene Profil wählen.
-  import { untrack } from 'svelte';
-  import { profileName, setProfileName } from '../../../lib/data.svelte';
+  // Zweites Gerät: Code scannen, einfügen oder tippen; danach die Bestätigung.
   import { store } from '../../../lib/db/store.svelte';
   import { t, tn, type TextKey } from '../../../lib/i18n/index.svelte';
-  import { profileId } from '../../../lib/model/ids';
-  import { MAX_LENGTH, type ProfileKey } from '../../../lib/model/types';
   import { CODE_LENGTH, parseCode } from '../../../lib/sync/code';
   import { sync } from '../../../lib/sync/engine.svelte';
   import SyncStatus from '../../../lib/sync/SyncStatus.svelte';
   import Button from '../../../lib/ui/Button.svelte';
-  import Segmented from '../../../lib/ui/Segmented.svelte';
   import Sheet from '../../../lib/ui/Sheet.svelte';
   import TextField from '../../../lib/ui/TextField.svelte';
 
@@ -21,13 +16,11 @@
   let { onclose }: Props = $props();
 
   /** `waiting`: gekoppelt, aber der erste Abgleich steht noch aus. */
-  let step = $state<'code' | 'waiting' | 'profile'>('code');
+  let step = $state<'code' | 'waiting' | 'done'>('code');
   let input = $state('');
   let working = $state(false);
   let scanning = $state(false);
   let failure = $state<TextKey>();
-  let who = $state<ProfileKey>('b');
-  let name = $state('');
 
   const typed = $derived(input.replace(/[\s\-–—_.·]/g, '').length);
   const parsed = $derived(parseCode(input));
@@ -38,8 +31,6 @@
     return `sync.join.problems.${parsed.problem}`;
   });
   const hasData = $derived(store.everything().some((record) => !record.deleted));
-  // Erneutes Koppeln, nachdem das andere Gerät umgezogen ist: Dieses Gerät bleibt, wer es war.
-  const rejoining = store.meta.moved === true;
 
   async function join(): Promise<void> {
     if (!('code' in parsed) || working) return;
@@ -51,24 +42,11 @@
         failure = `sync.join.problems.${result}`;
         return;
       }
-      // Die Profile des anderen Geräts kommen mit dem ersten Abgleich. Vorher stünde unter „A“ noch
-      // ein eigener, alter Name – und die Wahl fiele leicht auf das Profil des anderen.
-      if (synced()) suggest();
-      else step = 'waiting';
+      // „Gekoppelt“ erst melden, wenn der erste Abgleich die Daten des anderen Geräts gebracht hat.
+      step = synced() ? 'done' : 'waiting';
     } finally {
       working = false;
     }
-  }
-
-  function suggest(): void {
-    const named = (key: ProfileKey): boolean => (store.get('profile', profileId(key))?.name ?? '') !== '';
-    const mine = store.meta.myProfile;
-    if (rejoining && mine) who = mine;
-    // Vorschlag für ein neues Gerät: das Profil, das noch keinen Namen hat (für ein Ersatzgerät änderbar).
-    else if (named('a') !== named('b')) who = named('a') ? 'b' : 'a';
-    else who = mine ?? 'b';
-    name = store.get('profile', profileId(who))?.name ?? '';
-    step = 'profile';
   }
 
   /** Ein Abgleich ist durchgelaufen: nicht offline, nicht angehalten, kein „Update nötig“. */
@@ -76,7 +54,7 @@
 
   $effect(() => {
     if (step !== 'waiting') return;
-    if (synced()) untrack(suggest);
+    if (synced()) step = 'done';
     // Der nachgeholte Abgleich fand einen Umzugs-Vermerk: Der Code ist veraltet. Wie beim Koppeln
     // selbst geht es zurück zur Eingabe – dort wird der neue Code gescannt.
     else if (sync.status === 'moved') {
@@ -106,17 +84,6 @@
     scanning = false;
     input = result.code;
     void join();
-  }
-
-  function choose(key: ProfileKey): void {
-    who = key;
-    name = store.get('profile', profileId(key))?.name ?? '';
-  }
-
-  async function finish(): Promise<void> {
-    await store.setMeta('myProfile', who);
-    if (name.trim() !== (store.get('profile', profileId(who))?.name ?? '')) await setProfileName(who, name);
-    onclose();
   }
 </script>
 
@@ -181,26 +148,8 @@
     {/if}
   </Sheet>
 {:else}
-  <Sheet
-    open
-    title={t('sync.join.whoTitle')}
-    onclose={() => void finish()}
-    closeLabel={t('sync.join.finish')}
-  >
+  <Sheet open title={t('sync.join.title')} {onclose} closeLabel={t('sync.join.finish')}>
     <p class="note" role="status">{t('sync.join.success')}</p>
-    <Segmented
-      label={t('sync.join.whoTitle')}
-      options={(['a', 'b'] as const).map((key) => ({ value: key, label: profileName(key) }))}
-      bind:value={who}
-      onchange={choose}
-    />
-    <p class="note">{t('sync.join.whoHint')}</p>
-    <TextField
-      label={t('sync.join.yourName')}
-      placeholder={profileName(who)}
-      bind:value={name}
-      maxlength={MAX_LENGTH.name}
-    />
   </Sheet>
 {/if}
 

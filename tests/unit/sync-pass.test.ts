@@ -159,7 +159,7 @@ describe('Zwei Geräte', () => {
     tick();
     at(a);
     await a.store.create('guest', guest('Gast Zwei'));
-    await a.store.create('task', { title: 'Saal Süd anfragen', assignee: 'both', done: false, note: '' });
+    await a.store.create('task', { title: 'Saal Süd anfragen', done: false, note: '' });
     await expect(pass(a)).rejects.toThrow();
     expect(a.store.pendingCount).toBe(2);
     expect(b.store.list('guest')).toHaveLength(1);
@@ -359,6 +359,30 @@ describe('Schema und Umschlag', () => {
     expect(outcome.state).toBe('needsUpdate');
     expect(a.store.meta.cursor).toBe(cursor);
     expect(a.store.list('guest').map((entry) => entry.name).sort()).toEqual(['Gast Drei', 'Gast Eins']);
+  });
+
+  it('hebt abgeholte Datensätze eines Geräts mit Schema 1 auf den eigenen Stand', async () => {
+    const old = await device('alt', { schemaVersion: 1 });
+    const current = await device('aktuell', { schemaVersion: 2 });
+    at(old);
+    // So schrieb die App mit Schema 1: Aufgaben mit Zuständigkeit, Profile mit Namen.
+    const task = await old.store.create('task', { title: 'Aufgabe Eins', assignee: 'a', done: false, note: '' } as never);
+    const profile = await old.store.create('profile', { name: 'Profil Eins' }, 'profile:a');
+    await pass(old);
+
+    tick();
+    at(current);
+    expect((await pass(current)).state).not.toBe('needsUpdate');
+    expect(current.store.get('task', task.id)).toEqual({
+      id: task.id,
+      type: 'task',
+      updatedAt: task.updatedAt,
+      deleted: false,
+      title: 'Aufgabe Eins',
+      done: false,
+      note: '',
+    });
+    expect(current.store.peek(profile.id)).toEqual({ id: profile.id, type: 'profile', updatedAt: profile.updatedAt, deleted: true });
   });
 
   it('behandelt eine unbekannte Umschlag-Fassung wie eine neuere Schema-Version', async () => {
@@ -610,7 +634,7 @@ describe('Größe', () => {
     const base = { updatedAt: trueTime, deleted: false };
     const worst: AnyRecord[] = [
       { ...base, id: crypto.randomUUID(), type: 'guest', name: fill(MAX_LENGTH.name), side: 'groom', household: fill(MAX_LENGTH.name), status: 'open', companions: 20, note: fill(MAX_LENGTH.note), fromGermany: true, arrival: '2028-01-01', departure: '2028-01-31', lodging: fill(MAX_LENGTH.short) },
-      { ...base, id: crypto.randomUUID(), type: 'task', title: fill(MAX_LENGTH.title), assignee: 'both', done: false, note: fill(MAX_LENGTH.note), categoryId: crypto.randomUUID(), due: { date: '2028-01-01' } },
+      { ...base, id: crypto.randomUUID(), type: 'task', title: fill(MAX_LENGTH.title), done: false, note: fill(MAX_LENGTH.note), categoryId: crypto.randomUUID(), due: { date: '2028-01-01' } },
       { ...base, id: crypto.randomUUID(), type: 'budgetItem', title: fill(MAX_LENGTH.title), plan: Number.MAX_SAFE_INTEGER, currency: 'VND', note: fill(MAX_LENGTH.note), categoryId: crypto.randomUUID(), vendorId: crypto.randomUUID() },
       { ...base, id: crypto.randomUUID(), type: 'vendor', name: fill(MAX_LENGTH.name), status: 'requested', categoryId: crypto.randomUUID(), rating: 5, phone: fill(MAX_LENGTH.short), zalo: fill(MAX_LENGTH.short), email: fill(MAX_LENGTH.short), address: fill(MAX_LENGTH.short), mapUrl: fill(MAX_LENGTH.note), notes: fill(MAX_LENGTH.note) },
       { ...base, id: crypto.randomUUID(), type: 'offer', vendorId: crypto.randomUUID(), title: fill(MAX_LENGTH.title), price: Number.MAX_SAFE_INTEGER, currency: 'VND', note: fill(MAX_LENGTH.note), values: Array.from({ length: MAX_LENGTH.offerValues }, () => ({ label: fill(MAX_LENGTH.name), value: fill(MAX_LENGTH.short) })) },
@@ -627,7 +651,7 @@ describe('Vorlage und Kopplung mit vorhandenen Daten', () => {
   it('Vorlagen-Einträge verlieren gegen jede echte Änderung, auch wenn sie später geladen werden', async () => {
     const a = await device('a');
     const b = await device('b');
-    const entry = { id: templateTaskId('venue'), type: 'task' as const, data: { title: '', tpl: 'venue', assignee: 'both', done: false, note: '', due: { offsetDays: -300 } } };
+    const entry = { id: templateTaskId('venue'), type: 'task' as const, data: { title: '', tpl: 'venue', done: false, note: '', due: { offsetDays: -300 } } };
     at(a);
     await a.store.createIfAbsent([entry]);
     await pass(a);
@@ -665,7 +689,7 @@ describe('Vorlage und Kopplung mit vorhandenen Daten', () => {
 });
 
 describe('Kein Klartext auf dem Server', () => {
-  const SECRETS = ['guest', 'wedding', 'profile', 'task', 'setting:', 'tpl:', 'venue', 'Nguy', 'Haushalt', 'Geheime', '2028-03-04', 'Profil Eins', 'updatedAt', 'deleted'];
+  const SECRETS = ['guest', 'wedding', 'category', 'task', 'setting:', 'tpl:', 'venue', 'Nguy', 'Haushalt', 'Geheime', '2028-03-04', 'Kategorie Eins', 'updatedAt', 'deleted'];
 
   /** Welche der Begriffe in Kennung oder Daten lesbar sind – roh oder nach Base64-Dekodierung. */
   function readable(rows: { sid: string; data: string }[]): string[] {
@@ -680,8 +704,8 @@ describe('Kein Klartext auf dem Server', () => {
     at(a);
     await a.store.create('guest', { ...guest('Mẫu Nguyễn Ắng'), household: 'Haushalt Süd', note: 'Geheime Notiz' });
     await a.store.create('wedding', { date: '2028-03-04' }, 'setting:wedding');
-    await a.store.create('profile', { name: 'Profil Eins' }, 'profile:a');
-    await a.store.createIfAbsent([{ id: templateTaskId('venue'), type: 'task', data: { title: '', tpl: 'venue', assignee: 'both', done: false, note: '' } }]);
+    await a.store.create('category', { name: 'Kategorie Eins', order: 1 });
+    await a.store.createIfAbsent([{ id: templateTaskId('venue'), type: 'task', data: { title: '', tpl: 'venue', done: false, note: '' } }]);
     await pass(a);
     const rows = [...server.rooms.get(pairing.roomId)!.entries()];
     expect(rows).toHaveLength(4);

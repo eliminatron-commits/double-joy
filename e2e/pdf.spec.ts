@@ -21,7 +21,7 @@ const RECORDS: SeedRecord[] = [
   { id: 'c1', type: 'category', updatedAt: 1000, deleted: false, name: 'Tiệc cưới Ỡ', order: 1 },
   { id: 'i1', type: 'budgetItem', updatedAt: 1000, deleted: false, title: 'Áo dài Ẫu', plan: 120000, currency: 'EUR', note: '', categoryId: 'c1' },
   { id: 'i2', type: 'budgetItem', updatedAt: 1000, deleted: false, title: 'Posten Eins', plan: 50000000, currency: 'VND', note: '' },
-  { id: 'p1', type: 'payment', updatedAt: 1000, deleted: false, budgetItemId: 'i1', amount: 50000, currency: 'EUR', date: '2026-05-01', kind: 'deposit', paidBy: 'both' },
+  { id: 'p1', type: 'payment', updatedAt: 1000, deleted: false, budgetItemId: 'i1', amount: 50000, currency: 'EUR', date: '2026-05-01', kind: 'deposit' },
   { id: 'g1', type: 'guest', updatedAt: 1000, deleted: false, name: 'Mẫu Ắng', side: 'bride', household: '', status: 'yes', companions: 2, note: '', fromGermany: true },
   { id: 'g2', type: 'guest', updatedAt: 1000, deleted: false, name: 'Khách Ẵng Ỗ', side: 'groom', household: '', status: 'open', companions: 0, note: '', fromGermany: false },
   { id: 'g3', type: 'guest', updatedAt: 1000, deleted: false, name: 'Gast Eins', side: 'both', household: '', status: 'yes', companions: 1, note: '', fromGermany: true },

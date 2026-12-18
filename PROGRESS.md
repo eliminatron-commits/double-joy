@@ -42,8 +42,14 @@ Lokal auf dem Stand `671e40b` (17.12.2026), in dieser Reihenfolge:
 | `npm run e2e` | 141 Abläufe grün: 137 in WebKit (iPhone 440×956), 4 in Chromium (zweimal Ziehen mit echter Touch-Eingabe, einmal PDF-Darstellung, einmal die Messung mit 300 Gästen) |
 | `scripts/check-secrets.mjs` | kein Fund in 289 Dateien und der Historie |
 | `scripts/check-agents.mjs` | fünf Subagenten in Ordnung |
-| `scripts/check-tests-json.mjs` | 66 Kriterien, jede genannte Datei vorhanden |
+| `scripts/check-tests-json.mjs` | 65 Kriterien (P3-A8 entfiel am 18.12.), jede genannte Datei vorhanden |
 | Lighthouse (mobil, gebauter Stand) | Leistung 96–98, Barrierefreiheit 100, Best Practices 100 (gemessen vor den Korrekturen aus dem dritten Review) |
+
+Nach dem Entfernen der Profile (18.12.2026, Schema-Version 2) lokal: `npm run check` 0 Fehler, `npm test` 624 grün
+(darunter die Fixture Schema 1 mit den echten Migrationsschritten beim Laden, Einspielen und Abgleich), Build 15 Dateien
+im Precache (1.131 KiB), `npm run e2e` 140 grün (der Ablauf zu Profilnamen entfiel), `check-secrets` ohne Fund. Zwei
+unabhängige Prüfer: der erste fand den leeren Raum beim Code-Erzeugen ohne Profil (behoben), der zweite nur Kleinigkeiten
+(behoben, darunter ein Test für die Migration beim Abgleich, der ohne den Migrationsschritt scheitert).
 
 Nach dem Motivwechsel (`1f5efb3`, neue Icons und Startbilder) lokal erneut: `npm run check` 0 Fehler, `npm test`
 628 grün, Build 15 Dateien im Precache (1.137 KiB), `npm run e2e` 141 grün, `check-secrets` ohne Fund.
@@ -62,7 +68,7 @@ Pages neu gestartet) Lauf 50174600758 für `669f025` und Lauf 50176102248 für `
 
 Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
-66 Kriterien: 58 erfüllt, 4 offen, 4 vom Auftraggeber zu prüfen.
+65 Kriterien: 57 erfüllt, 4 offen, 4 vom Auftraggeber zu prüfen. P3-A8 (Profile beim Koppeln) entfiel am 18.12.2026 mit den Profilen.
 
 **Phase 0**
 
@@ -109,7 +115,6 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 | P3-A5 | Die D1 enthält keinen Klartext (Inhalte, Typnamen, feste Kennungen). | erfüllt |
 | P3-A6 | Ein falscher Code liefert nichts; ein Tippfehler wird lokal erkannt. | erfüllt |
 | P3-A7 | Kein Secret im Repo. | erfüllt |
-| P3-A8 | Profile mit Anzeigenamen werden beim Koppeln gesetzt und abgeglichen. | erfüllt |
 | P3-A9 | Sync-Status zeigt aktuell, ausstehend, offline. | erfüllt |
 | P3-A10 | Worker und Migrationen werden über den Workflow ausgeliefert. | offen |
 | P3-A11 | Kopplung beider iPhones per QR-Code, Einfügen als Rückfall, Abgleich in beide Richtungen. | vom Auftraggeber zu prüfen |
@@ -124,7 +129,7 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 | P4-A4 | Die Buchung eines Dienstleisters erzeugt genau einen verknüpften Budgetposten, auch bei zweimaligem Tippen und von zwei Geräten; dessen Zahlungen erscheinen beim Dienstleister. | erfüllt |
 | P4-A5 | Die Zahlen der Übersicht stimmen mit den Modulen überein. | erfüllt |
 | P4-A6 | 300 Gäste: Messwerte unter der Schwelle. | erfüllt |
-| P4-A7 | Aufgaben sortieren nach Frist, überfällige oben; Filter nach Zuständigkeit wirkt. | erfüllt |
+| P4-A7 | Aufgaben sortieren nach Frist, überfällige oben. | erfüllt |
 | P4-A8 | Gästesuche, Filter und Zähler der Zusagen samt Begleitung stimmen. | erfüllt |
 | P4-A9 | Vorlage vom Auftraggeber gegengelesen und eingebaut; doppeltes Anwenden erzeugt keine Doppelten. | offen |
 | P4-A10 | CSV entspricht V22 auf Byte-Ebene. | erfüllt |
@@ -369,8 +374,6 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
 - Geprüft wurde in Playwright-WebKit 26.6 unter Linux. Statusleiste, Tastatur, Teilen, Kamera, Ziehen mit dem
   Finger und Startbild zeigt nur das Gerät (`GERAETELISTE.md`).
 - Der Sync-Server ist gebaut und lokal gegen `wrangler dev` geprüft, aber nicht ausgeliefert.
-- Kopplung: Haben beide Geräte irrtümlich einen Code erzeugt, gelten nach dem Beitreten die Profile des
-  Raums, dem beigetreten wird; der Name des beitretenden Geräts wird im Formular „Wer bist du?“ neu vergeben.
 - Der Budget-Stand vergleicht in der einen Währung, in der Soll und Ist eingegeben sind – bei einem Posten wie
   bei der Summe des ganzen Budgets (Budget und Übersicht); sind die Währungen gemischt, in EUR. Entscheidet
   VND, können die großen Zahlen in EUR mit fixierten Kursen das Gegenteil sagen (in VND noch ein Rest, in EUR

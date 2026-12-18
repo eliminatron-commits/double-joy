@@ -1,4 +1,4 @@
-// Ablauf Einstellungen (P4-A10 auf Ablaufebene): Profilnamen, Hochzeitsdatum, manueller Kurs,
+// Ablauf Einstellungen (P4-A10 auf Ablaufebene): Hochzeitsdatum, manueller Kurs,
 // Kategorien, CSV-Export über das Teilen-Menü und als Download. Das Koppeln gehört zu sync.spec.ts.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -19,7 +19,6 @@ import {
   openFixed,
   openSettings,
   payment,
-  profile,
   recordById,
   rowOf,
   saveSheet,
@@ -38,58 +37,8 @@ import {
 import { sharedFiles, stubShare } from './helpers/share';
 import { RATE_RANGE } from '../src/lib/rates/sources';
 
-const NAME_A = 'Profil Eins';
-const NAME_B = nfc('Hồ sơ Hai');
-
 const sectionOf = (page: Page, heading: string) =>
   page.locator('section.group', { has: page.getByRole('heading', { name: heading, exact: true, level: 2 }) });
-
-test('Profilnamen erscheinen als Zuständige und als „Bezahlt von“', async ({ page }) => {
-  const x = texts('de');
-  await openFixed(page);
-  await openSettings(page, x);
-
-  const nameA = page.getByLabel(x.t('settings.profiles.nameA'), { exact: true });
-  const nameB = page.getByLabel(x.t('settings.profiles.nameB'), { exact: true });
-  // Gespeichert wird beim Verlassen des Feldes.
-  await nameA.fill(NAME_A);
-  await nameA.blur();
-  await nameB.fill(NAME_B);
-  await nameB.blur();
-  await expectRecord(page, 'profile:a', { name: NAME_A });
-  await expectRecord(page, 'profile:b', { name: NAME_B });
-
-  // „Dieses Gerät ist“: Ein nicht gekoppeltes Gerät ist Profil A; die Wahl lässt sich ändern.
-  const device = page.getByRole('radiogroup', { name: x.t('settings.profiles.thisDevice'), exact: true });
-  await expect(device.getByRole('radio', { name: NAME_A, exact: true })).toBeChecked();
-  await device.getByRole('radio', { name: NAME_B, exact: true }).tap();
-  await expect(device.getByRole('radio', { name: NAME_B, exact: true })).toBeChecked();
-
-  // Aufgabenformular und Filter zeigen die Namen.
-  await tab(page, 'tasks');
-  await page.getByRole('button', { name: x.t('tasks.add'), exact: true }).tap();
-  const form = sheet(page, x.t('tasks.newTitle'));
-  const assignee = form.getByRole('radiogroup', { name: x.t('tasks.assignee'), exact: true });
-  await expect(assignee.getByRole('radio')).toHaveText([NAME_A, NAME_B, x.t('common.profiles.both')]);
-  await form.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
-
-  // Zahlungen sind standardmäßig „bezahlt von“ diesem Gerät.
-  await seed(page, [budgetItem('i1', 'Posten Eins', 10_000, 'EUR')]);
-  await tab(page, 'budget');
-  await rowOf(page, 'Posten Eins').getByRole('button').tap();
-  await page.getByRole('button', { name: x.t('budget.addPayment'), exact: true }).tap();
-  const paying = sheet(page, x.t('budget.payment.newTitle'));
-  await expect(paying.getByRole('radiogroup', { name: x.t('budget.payment.paidBy'), exact: true }).getByRole('radio', { name: NAME_B, exact: true })).toBeChecked();
-  await paying.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
-
-  // Ein geleertes Feld fällt auf „Profil A“ zurück.
-  await openSettings(page, x);
-  await expect(page.getByLabel(x.t('settings.profiles.nameA'), { exact: true })).toHaveValue(NAME_A);
-  await page.getByLabel(x.t('settings.profiles.nameA'), { exact: true }).fill('');
-  await page.getByLabel(x.t('settings.profiles.nameA'), { exact: true }).blur();
-  await expect(device.getByRole('radio', { name: x.t('common.profiles.a'), exact: true })).toBeVisible();
-  await expectRecord(page, 'profile:a', { name: '' });
-});
 
 test('Hochzeitsdatum setzen, anzeigen und wieder leeren', async ({ page }) => {
   const x = texts('de');
@@ -285,7 +234,7 @@ const EXPORTS: ExportCase[] = [
       // Soll und Bezahlt als Dezimalzahl mit Komma, ohne Tausenderpunkt; VND ohne Nachkommastellen.
       `Kategorie Eins;Posten Eins;EUR;${decimal(150_000)};${decimal(50_000)};${decimal(50_000)};0;1;;`,
       `Kategorie Eins;Hoa tươi Mẫu Ắng;VND;5000000;0;${decimal(0)};0;0;;`,
-      `Posten Eins;${dayPlus(TODAY, -10)};${x.t('budget.kind.deposit')};${decimal(50_000)};EUR;${x.t('common.profiles.a')};26500`,
+      `Posten Eins;${dayPlus(TODAY, -10)};${x.t('budget.kind.deposit')};${decimal(50_000)};EUR;26500`,
     ],
     names: ['Hoa tươi Mẫu Ắng'],
   },
@@ -368,8 +317,6 @@ for (const locale of ['de', 'vi'] as const) {
     await openFixed(page);
     await setLanguage(page, locale);
     await seed(page, [
-      profile('a', NAME_A),
-      profile('b', NAME_B),
       category('c1', 'Kategorie Eins', 1),
       category('c2', 'Kategorie Zwei', 2),
     ]);

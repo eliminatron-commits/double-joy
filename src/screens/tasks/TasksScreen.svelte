@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { assigneeLabel, assigneeOptions, categoryName, taskTitle, weddingDate } from '../../lib/data.svelte';
+  import { categoryName, taskTitle, weddingDate } from '../../lib/data.svelte';
   import { clock } from '../../lib/clock.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDue } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
-  import { filterTasks, isTaskOverdue, sortTasks, type AssigneeFilter } from '../../lib/model/selectors';
+  import { isTaskOverdue, sortTasks } from '../../lib/model/selectors';
   import type { TaskRecord } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -12,28 +12,18 @@
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
-  import Segmented from '../../lib/ui/Segmented.svelte';
   import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
   import TaskSheet from './TaskSheet.svelte';
 
-  let filter = $state<AssigneeFilter>('all');
   /** undefined = Formular zu; { id: undefined } = neue Aufgabe. */
   let sheet = $state<{ id: string | undefined } | undefined>();
 
   const all = $derived(store.list('task'));
-  const sorted = $derived(sortTasks(filterTasks(all, filter), weddingDate()));
-  const filterOptions = $derived([
-    { value: 'all' as AssigneeFilter, label: t('common.all') },
-    ...assigneeOptions(),
-  ]);
+  const sorted = $derived(sortTasks(all, weddingDate()));
 
   function subtitle(task: TaskRecord): string {
     const category = store.get('category', task.categoryId);
-    return [
-      task.due ? formatDue(task.due, weddingDate()) : '',
-      category ? categoryName(category) : '',
-      assigneeLabel(task.assignee),
-    ]
+    return [task.due ? formatDue(task.due, weddingDate()) : '', category ? categoryName(category) : '']
       .filter((part) => part !== '')
       .join(' · ');
   }
@@ -78,8 +68,6 @@
     </EmptyState>
     <TemplateOffer />
   {:else}
-    <Segmented label={t('tasks.filter')} options={filterOptions} bind:value={filter} />
-
     {#if sorted.open.length > 0}
       <List>
         {#each sorted.open as task (task.id)}

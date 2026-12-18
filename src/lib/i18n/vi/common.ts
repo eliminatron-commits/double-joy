@@ -44,11 +44,6 @@ export const common: typeof de = {
     vendors: 'Nhà cung cấp',
     guests: 'Khách mời',
   },
-  profiles: {
-    a: 'Hồ sơ A',
-    b: 'Hồ sơ B',
-    both: 'Cả hai',
-  },
   sides: {
     bride: 'Nhà gái',
     groom: 'Nhà trai',

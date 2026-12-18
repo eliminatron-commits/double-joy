@@ -9,7 +9,6 @@
   import CategoriesSection from './CategoriesSection.svelte';
   import ExportSection from './ExportSection.svelte';
   import PairingSection from './pairing/PairingSection.svelte';
-  import ProfilesSection from './ProfilesSection.svelte';
   import RateSection from './RateSection.svelte';
   import TemplateSection from './TemplateSection.svelte';
   import WeddingSection from './WeddingSection.svelte';
@@ -27,7 +26,6 @@
     value={i18n.locale}
     onchange={(locale: Locale) => void setLocale(locale)}
   />
-  <ProfilesSection />
   <WeddingSection />
   <RateSection />
   <CategoriesSection />

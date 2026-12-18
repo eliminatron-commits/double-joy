@@ -6,7 +6,6 @@ import {
   countGuests,
   countTasks,
   filterGuests,
-  filterTasks,
   foldText,
   groupVendors,
   knownHouseholds,
@@ -50,14 +49,14 @@ const base = { updatedAt: 1, deleted: false } as const;
 const RATE = 27_000;
 
 const task = (id: string, extra: Partial<TaskRecord> = {}): TaskRecord => ({
-  ...base, id, type: 'task', title: id, assignee: 'both', done: false, note: '', ...extra,
+  ...base, id, type: 'task', title: id, done: false, note: '', ...extra,
 });
 const category = (id: string, order: number): CategoryRecord => ({ ...base, id, type: 'category', name: id, order });
 const item = (id: string, plan: number, currency: 'EUR' | 'VND', extra: Partial<BudgetItemRecord> = {}): BudgetItemRecord => ({
   ...base, id, type: 'budgetItem', title: id, plan, currency, note: '', ...extra,
 });
 const payment = (id: string, budgetItemId: string, amount: number, currency: 'EUR' | 'VND', extra: Partial<PaymentRecord> = {}): PaymentRecord => ({
-  ...base, id, type: 'payment', budgetItemId, amount, currency, date: '2027-06-01', kind: 'deposit', paidBy: 'a', ...extra,
+  ...base, id, type: 'payment', budgetItemId, amount, currency, date: '2027-06-01', kind: 'deposit', ...extra,
 });
 const guest = (id: string, extra: Partial<GuestRecord> = {}): GuestRecord => ({
   ...base, id, type: 'guest', name: id, side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false, ...extra,
@@ -108,14 +107,6 @@ describe('Aufgaben', () => {
     expect(countTasks(tasks, wedding, '2027-06-01')).toEqual({ open: 5, done: 1, overdue: 2 });
     // Ohne Hochzeitsdatum sind relative Fristen nie überfällig.
     expect(countTasks(tasks, undefined, '2027-06-01')).toEqual({ open: 5, done: 1, overdue: 1 });
-  });
-
-  it('filtert nach Zuständigkeit; gemeinsame Aufgaben gehören zu beiden Profilen', () => {
-    const list = [task('a', { assignee: 'a' }), task('b', { assignee: 'b' }), task('beide', { assignee: 'both' })];
-    expect(filterTasks(list, 'all').map((t) => t.id)).toEqual(['a', 'b', 'beide']);
-    expect(filterTasks(list, 'a').map((t) => t.id)).toEqual(['a', 'beide']);
-    expect(filterTasks(list, 'b').map((t) => t.id)).toEqual(['b', 'beide']);
-    expect(filterTasks(list, 'both').map((t) => t.id)).toEqual(['beide']);
   });
 
   it('nennt die nächsten fälligen offenen Aufgaben', () => {

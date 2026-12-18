@@ -167,7 +167,7 @@ const item = (id: string, extra: Partial<BudgetItemRecord> = {}): BudgetItemReco
   ...base, id, type: 'budgetItem', title: id, plan: 0, currency: 'EUR', note: '', ...extra,
 });
 const payment = (id: string, budgetItemId: string, amount: number, currency: 'EUR' | 'VND', extra: Partial<PaymentRecord> = {}): PaymentRecord => ({
-  ...base, id, type: 'payment', budgetItemId, amount, currency, date: '2027-06-01', kind: 'deposit', paidBy: 'a', ...extra,
+  ...base, id, type: 'payment', budgetItemId, amount, currency, date: '2027-06-01', kind: 'deposit', ...extra,
 });
 const vendor = (id: string, extra: Partial<VendorRecord> = {}): VendorRecord => ({
   ...base, id, type: 'vendor', name: id, phone: '', zalo: '', email: '', address: '', status: 'idea', notes: '', ...extra,
@@ -188,7 +188,6 @@ const env: CsvEnv = {
   t,
   locale: 'de-DE',
   categoryName: (entry) => entry?.name ?? t('common.noCategory'),
-  assigneeLabel: (assignee) => (assignee === 'both' ? t('common.profiles.both') : `Profil ${assignee}`),
 };
 
 const cells = (rows: readonly Row[]): string[][] => table_(encodeCsv(rows));
@@ -202,7 +201,7 @@ describe('CSV: Budget', () => {
     item('Geloescht', { deleted: true, plan: 1 }),
   ];
   const payments = [
-    payment('p1', 'Saalmiete', 100000, 'EUR', { date: '2027-03-01', kind: 'deposit', paidBy: 'both' }),
+    payment('p1', 'Saalmiete', 100000, 'EUR', { date: '2027-03-01', kind: 'deposit' }),
     payment('p2', 'Saalmiete', 150050, 'EUR', { date: '2027-05-01', kind: 'rest', fixedRate: 26850.5 }),
     payment('p3', 'Gemischt', 20000, 'EUR'),
     payment('p4', 'Gemischt', 5000000, 'VND'),
@@ -238,13 +237,13 @@ describe('CSV: Budget', () => {
     const blank = parsed.findIndex((row) => row.length === 1 && row[0] === '');
     expect(blank).toBe(4);
     const block = parsed.slice(blank + 1);
-    expect(block[0]).toEqual(['item', 'date', 'kind', 'amount', 'currency', 'paidBy', 'fixedRate'].map((key) => t(`exports.csv.columns.${key}` as never)));
+    expect(block[0]).toEqual(['item', 'date', 'kind', 'amount', 'currency', 'fixedRate'].map((key) => t(`exports.csv.columns.${key}` as never)));
     // Nur bestehende Zahlungen bestehender Posten: p3, p4 (Gemischt), p1, p2 (Saalmiete).
     expect(block.slice(1)).toEqual([
-      ['Gemischt', '2027-06-01', 'Anzahlung', '200,00', 'EUR', 'Profil a', ''],
-      ['Gemischt', '2027-06-01', 'Anzahlung', '5000000', 'VND', 'Profil a', ''],
-      ['Saalmiete', '2027-03-01', 'Anzahlung', '1000,00', 'EUR', 'Beide', ''],
-      ['Saalmiete', '2027-05-01', 'Rest', '1500,50', 'EUR', 'Profil a', '26850,5'],
+      ['Gemischt', '2027-06-01', 'Anzahlung', '200,00', 'EUR', ''],
+      ['Gemischt', '2027-06-01', 'Anzahlung', '5000000', 'VND', ''],
+      ['Saalmiete', '2027-03-01', 'Anzahlung', '1000,00', 'EUR', ''],
+      ['Saalmiete', '2027-05-01', 'Rest', '1500,50', 'EUR', '26850,5'],
     ]);
   });
 

@@ -45,10 +45,9 @@ export async function openSettings(page: Page): Promise<void> {
 export const status = (page: Page) => page.locator('[data-sync-status]').first();
 
 /** Erstes Gerät: Code erzeugen. Liefert den angezeigten Code. */
-export async function createCode(page: Page, name: string): Promise<string> {
+export async function createCode(page: Page): Promise<string> {
   await openSettings(page);
   await page.getByRole('button', { name: 'Code erzeugen', exact: true }).tap();
-  await page.getByLabel('Dein Name').fill(name);
   await page.getByRole('button', { name: 'Erzeugen', exact: true }).tap();
   const code = page.getByTestId('pair-code');
   await expect(code).toBeVisible();
@@ -57,14 +56,13 @@ export async function createCode(page: Page, name: string): Promise<string> {
   return text;
 }
 
-/** Zweites Gerät: Code eintippen und Profil wählen. */
-export async function joinWithCode(page: Page, code: string, name: string): Promise<void> {
+/** Zweites Gerät: Code eintippen, auf die Bestätigung warten, schließen. */
+export async function joinWithCode(page: Page, code: string): Promise<void> {
   await openSettings(page);
   await page.getByRole('button', { name: 'Code scannen oder eingeben' }).tap();
   await page.getByLabel('Paar-Code').fill(code);
   await page.getByRole('button', { name: 'Koppeln', exact: true }).tap();
   await expect(page.getByText('Gekoppelt.', { exact: false })).toBeVisible();
-  await page.getByLabel('Dein Name').fill(name);
   await page.getByRole('button', { name: 'Fertig', exact: true }).tap();
 }
 

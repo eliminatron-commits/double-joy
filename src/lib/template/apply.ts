@@ -22,7 +22,6 @@ export async function applyTemplate(): Promise<number> {
       title: '',
       tpl: task.key,
       due: task.offsetDays === undefined ? undefined : { offsetDays: task.offsetDays },
-      assignee: 'both',
       categoryId: task.category ? templateCategoryId(task.category) : undefined,
       done: false,
       note: '',

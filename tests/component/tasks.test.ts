@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
-import { setProfileName, setWeddingDate, taskTitle } from '../../src/lib/data.svelte';
+import { setWeddingDate, taskTitle } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import { formatOffset } from '../../src/lib/i18n/format';
 import { MAX_LENGTH, type DataOf } from '../../src/lib/model/types';
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function task(data: Partial<DataOf<'task'>>): DataOf<'task'> {
-  return { title: 'Aufgabe', assignee: 'both', done: false, note: '', ...data };
+  return { title: 'Aufgabe', done: false, note: '', ...data };
 }
 
 function sheet(): HTMLElement {
@@ -43,7 +43,7 @@ async function save(): Promise<void> {
 }
 
 describe('Aufgaben: Formular', () => {
-  it('legt eine Aufgabe mit den eingegebenen Feldern an, Zuständigkeit standardmäßig „Beide“', async () => {
+  it('legt eine Aufgabe mit den eingegebenen Feldern an', async () => {
     const category = await store.create('category', { name: 'Saal Süd', order: 1 });
     render(TasksScreen);
     await openNew();
@@ -59,7 +59,6 @@ describe('Aufgaben: Formular', () => {
     expect(stored[0]).toMatchObject({
       title: 'Gast Eins einladen',
       due: { date: '2026-08-01' },
-      assignee: 'both',
       categoryId: category.id,
       note: 'Mẫu Ắng fragen',
       done: false,
@@ -80,15 +79,10 @@ describe('Aufgaben: Formular', () => {
     expect(store.list('task')).toHaveLength(0);
   });
 
-  it('speichert die gewählte Zuständigkeit', async () => {
-    await setProfileName('b', 'Mẫu Ắng');
+  it('bietet keine Zuständigkeit mehr an', async () => {
     render(TasksScreen);
     await openNew();
-    const form = within(sheet());
-    await fireEvent.input(form.getByLabelText('Titel'), { target: { value: 'Ringe holen' } });
-    await fireEvent.click(form.getByRole('radio', { name: 'Mẫu Ắng' }));
-    await save();
-    expect(store.list('task')[0]?.assignee).toBe('b');
+    expect(within(sheet()).queryByRole('radiogroup')).toBeNull();
   });
 });
 
@@ -112,35 +106,14 @@ describe('Aufgaben: Liste', () => {
     expect(within(rows()[4]!).getByRole('button', { name: 'als offen markieren' })).toBeTruthy();
   });
 
-  it('zeigt Frist, Kategorie und Zuständigkeit im Untertitel und lässt Leeres weg', async () => {
+  it('zeigt Frist und Kategorie im Untertitel und lässt Leeres weg', async () => {
     const category = await store.create('category', { name: 'Saal Süd', order: 1 });
-    await store.create('task', task({ title: 'Voll', due: { date: '2026-09-01' }, categoryId: category.id, assignee: 'a' }));
+    await store.create('task', task({ title: 'Voll', due: { date: '2026-09-01' }, categoryId: category.id }));
     await store.create('task', task({ title: 'Karg' }));
     render(TasksScreen);
     const subtitles = new Map(rows().map((row) => [row.querySelector('.title')?.textContent, row.querySelector('.subtitle')?.textContent]));
-    expect(subtitles.get('Voll')).toMatch(/2026.*\u00a0· Saal Süd\u00a0· Profil A$/);
-    expect(subtitles.get('Karg')).toBe('Beide');
-  });
-
-  it('filtert nach Zuständigkeit', async () => {
-    await setProfileName('a', 'Gast Eins');
-    await setProfileName('b', 'Mẫu Ắng');
-    await store.create('task', task({ title: 'Nur A', assignee: 'a' }));
-    await store.create('task', task({ title: 'Nur B', assignee: 'b' }));
-    await store.create('task', task({ title: 'Gemeinsam', assignee: 'both' }));
-    render(TasksScreen);
-    const filter = within(screen.getByRole('radiogroup', { name: 'Nach Zuständigkeit filtern' }));
-    const shown = () => rows().map((row) => row.querySelector('.title')?.textContent).sort();
-
-    expect(shown()).toEqual(['Gemeinsam', 'Nur A', 'Nur B']);
-    await fireEvent.click(filter.getByRole('radio', { name: 'Gast Eins' }));
-    expect(shown()).toEqual(['Gemeinsam', 'Nur A']);
-    await fireEvent.click(filter.getByRole('radio', { name: 'Mẫu Ắng' }));
-    expect(shown()).toEqual(['Gemeinsam', 'Nur B']);
-    await fireEvent.click(filter.getByRole('radio', { name: 'Beide' }));
-    expect(shown()).toEqual(['Gemeinsam']);
-    await fireEvent.click(filter.getByRole('radio', { name: 'Alle' }));
-    expect(shown()).toHaveLength(3);
+    expect(subtitles.get('Voll')).toMatch(/2026.*\u00a0· Saal Süd$/);
+    expect(subtitles.get('Karg')).toBeUndefined();
   });
 
   it('verschiebt eine erledigte Aufgabe in die Erledigt-Liste und speichert das', async () => {
@@ -175,10 +148,10 @@ describe('Aufgaben: Bearbeiten', () => {
     render(TasksScreen);
     await fireEvent.click(screen.getByText('Saal Süd anfragen'));
     // Während das Formular offen ist, hakt das andere Gerät die Aufgabe ab.
-    await store.applyRemote([{ ...created, done: true, assignee: 'a', updatedAt: created.updatedAt + 1 }]);
+    await store.applyRemote([{ ...created, done: true, updatedAt: created.updatedAt + 1 }]);
     await fireEvent.input(within(sheet()).getByLabelText('Notiz'), { target: { value: 'neu' } });
     await save();
-    expect(store.get('task', created.id)).toMatchObject({ note: 'neu', done: true, assignee: 'a', title: 'Saal Süd anfragen' });
+    expect(store.get('task', created.id)).toMatchObject({ note: 'neu', done: true, title: 'Saal Süd anfragen' });
   });
 
   it('schreibt nichts, wenn im Formular nichts geändert wurde', async () => {
