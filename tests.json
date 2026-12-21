@@ -223,8 +223,8 @@
       "phase": 3,
       "text": "Worker und Migrationen werden über den Workflow ausgeliefert.",
       "check": "Workflow-Lauf mit gesetzten Secrets",
-      "status": "offen",
-      "evidence": "Workflow-Teil geschrieben (Migrationen, dann Worker, vor der App); wartet auf Cloudflare-Konto, Token, D1-Kennung und die Variable SYNC_URL (PLAN 8.6)"
+      "status": "erfuellt",
+      "evidence": "Lauf 50889678339 auf main (4e2ebce, 21.12.2026): Migration 0001_init.sql auf double-joy-sync angewendet, danach Worker, danach App ausgeliefert; alle drei Bindungen (DB, RATE_POST, RATE_GET) angenommen"
     },
     {
       "id": "P3-A11",

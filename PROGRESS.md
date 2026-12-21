@@ -18,9 +18,9 @@ Liste steht im nächsten Abschnitt.
 2. **Installieren** nach `INSTALL.md` und die **Geräteliste Phase 2** in `GERAETELISTE.md` durchgehen – bevor
    echte Daten eingegeben werden.
 3. **Cloudflare:** Die D1-Datenbank `double-joy-sync` besteht seit 18.12.2026 (Westeuropa), ihre Kennung steht in
-   `worker/wrangler.jsonc`. Es fehlen: API-Token; in GitHub die Secrets `CLOUDFLARE_API_TOKEN` und
-   `CLOUDFLARE_ACCOUNT_ID` und die Variable `SYNC_URL`. Ohne `SYNC_URL` blendet der Build die
-   Kopplung aus; die App läuft dann nur auf einem Gerät.
+   `worker/wrangler.jsonc`. Secrets und `SYNC_URL` sind gesetzt, der Sync-Server ist seit 21.12.2026 online
+   (Lauf 50889678339). Offen: Entscheidung zur workers.dev-Subdomain (V27) und
+   Freigabe der Sync-Adresse in der Cloud-Umgebung für die Live-Prüfung der Kopplung (Teilschritt 3.8).
 4. **Gerätelisten Phase 3 bis 5** (Koppeln, CSV in Excel, Ziehen, PDF).
 5. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).
 6. **Nutzungsbedingungen von open.er-api.com lesen** (zweite Kursquelle, Quellenhinweis steht in der App).
@@ -68,7 +68,7 @@ Pages neu gestartet) Lauf 50174600758 für `669f025` und Lauf 50176102248 für `
 
 Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
-65 Kriterien: 57 erfüllt, 4 offen, 4 vom Auftraggeber zu prüfen. P3-A8 (Profile beim Koppeln) entfiel am 18.12.2026 mit den Profilen.
+65 Kriterien: 58 erfüllt, 3 offen, 4 vom Auftraggeber zu prüfen. P3-A8 (Profile beim Koppeln) entfiel am 18.12.2026 mit den Profilen.
 
 **Phase 0**
 
@@ -116,7 +116,7 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 | P3-A6 | Ein falscher Code liefert nichts; ein Tippfehler wird lokal erkannt. | erfüllt |
 | P3-A7 | Kein Secret im Repo. | erfüllt |
 | P3-A9 | Sync-Status zeigt aktuell, ausstehend, offline. | erfüllt |
-| P3-A10 | Worker und Migrationen werden über den Workflow ausgeliefert. | offen |
+| P3-A10 | Worker und Migrationen werden über den Workflow ausgeliefert. | erfüllt |
 | P3-A11 | Kopplung beider iPhones per QR-Code, Einfügen als Rückfall, Abgleich in beide Richtungen. | vom Auftraggeber zu prüfen |
 
 **Phase 4 – Listenmodule**
@@ -177,7 +177,6 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
 **Offen und warum**
 
-- P3-A10: Workflow-Teil geschrieben (Migrationen, dann Worker, vor der App); wartet auf Cloudflare-Konto, Token, D1-Kennung und die Variable SYNC_URL (PLAN 8.6)
 - P4-A9: Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)
 - P6-A7: 65 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
 - P6-A11: wartet auf den Auftraggeber
