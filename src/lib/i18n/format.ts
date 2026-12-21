@@ -90,7 +90,7 @@ export function formatDistance(from: Day, to: Day): string {
   const size = Math.abs(days);
   if (size < 14) return format.format(days, 'day');
   if (size < 60) return format.format(Math.trunc(days / 7), 'week');
-  return format.format(Math.trunc(days / 30.44), 'month');
+  return format.format(Math.round(days / 30.44), 'month');
 }
 
 export function formatDateTime(ms: number): string {

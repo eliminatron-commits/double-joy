@@ -1,8 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../src/App.svelte';
 import { start, watchKeyboard } from '../../src/lib/app';
 import { store } from '../../src/lib/db/store.svelte';
+import { t } from '../../src/lib/i18n/index.svelte';
+import { currentPage, resetNav } from '../../src/lib/ui/nav.svelte';
+import { showToast } from '../../src/lib/ui/toast.svelte';
 
 let n = 0;
 
@@ -58,6 +61,60 @@ describe('App-Gerüst', () => {
     await start();
     await store.init({ dbName: `component-app-${n}` });
     expect(store.meta.locale).toBe('vi');
+  });
+});
+
+describe('Navigation und Hinweise', () => {
+  afterEach(() => resetNav());
+
+  const scroller = () => document.querySelector<HTMLElement>('.screen > [data-scroll]')!;
+  const tab = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('kehrt mit „Zurück“ und beim Tab-Wechsel an dieselbe Stelle zurück, eine neue Seite beginnt oben', async () => {
+    render(App);
+    scroller().scrollTop = 420;
+    await tab('Einstellungen öffnen');
+    expect(scroller().scrollTop).toBe(0);
+    await tab('Zurück');
+    expect(scroller().scrollTop).toBe(420);
+
+    await tab('Gäste');
+    expect(scroller().scrollTop).toBe(0);
+    await tab('Übersicht');
+    expect(scroller().scrollTop).toBe(420);
+
+    // Ein Tipp auf den aktiven Tab führt dagegen an den Anfang.
+    await tab('Einstellungen öffnen');
+    await tab('Übersicht');
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('schließt den Hinweis mit dem Tippen auf seine Aktion', async () => {
+    render(App);
+    const action = vi.fn();
+    showToast('Erledigt', 'Rückgängig', action);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    expect(action).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByText('Erledigt')).toBeNull());
+  });
+
+  it('Wischen vom linken Rand führt zurück, aber nicht aus einem offenen Formular heraus', async () => {
+    render(App);
+    await tab('Einstellungen öffnen');
+    const swipe = async (target: Element) => {
+      await fireEvent.touchStart(target, { touches: [{ clientX: 10, clientY: 300 }] });
+      await fireEvent.touchEnd(target, { changedTouches: [{ clientX: 160, clientY: 305 }] });
+    };
+    await tab(t('settings.wedding.edit'));
+    const dialog = screen.getByRole('dialog');
+    await swipe(dialog.querySelector('input')!);
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(currentPage()?.name).toBe('settings');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await swipe(scroller());
+    expect(currentPage()).toBeUndefined();
   });
 });
 

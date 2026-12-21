@@ -1,7 +1,8 @@
 // Tischplan: Zuweisen per Tippen und per Ziehen, Sitzvorschlag, Menge, Layout und zwei Geräte.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openApp, readRecords, seed, setLanguage, type SeedRecord } from './helpers/app';
-import { expectScreenOk, settled, shoot, simulateSafeArea } from './helpers/layout';
+import { expectScreenOk, shoot, simulateSafeArea } from './helpers/layout';
+import { settled } from './helpers/settled';
 import { goOffline, goOnline, joinWithCode, createCode, newPhone, syncNow, type Phone } from './helpers/sync';
 import { center, realTouch, synthTouch } from './helpers/touch';
 

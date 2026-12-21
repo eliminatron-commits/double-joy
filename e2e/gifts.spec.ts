@@ -21,7 +21,7 @@ import {
   VI_NAMES,
   type Texts,
 } from './helpers/data';
-import { settled } from './helpers/layout';
+import { settled } from './helpers/settled';
 
 const GUESTS = [
   guest('g1', 'Gast Eins', { side: 'bride' }),

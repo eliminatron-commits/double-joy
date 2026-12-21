@@ -92,7 +92,11 @@
       const entry = await store.create('event', data(on));
       savedTitle = entry.title;
       onsaved?.(on);
-      // Der Tag bleibt, der nächste Punkt beginnt, wo dieser endet.
+      // Der nächste Punkt beginnt, wo dieser endet – nach Mitternacht also am Tag danach.
+      if (entry.start && entry.end && entry.end < entry.start) {
+        if (mode === 'relative') offset += 1;
+        else if (date) date = addDays(date, 1);
+      }
       title = '';
       start = entry.end;
       end = undefined;

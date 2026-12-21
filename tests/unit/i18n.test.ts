@@ -3,10 +3,12 @@ import {
   formatAmountInput,
   formatDay,
   formatDue,
+  formatDistance,
   formatMoney,
   formatOffset,
   formatRate,
 } from '../../src/lib/i18n/format';
+import { addDays } from '../../src/lib/model/dates';
 import { applyLocale, detectLocale, dictionaries, t, tn } from '../../src/lib/i18n/index.svelte';
 
 /** Intl setzt geschützte Leerzeichen; für den Vergleich werden sie normalisiert. */
@@ -100,6 +102,15 @@ describe('Formate folgen der Sprache', () => {
     applyLocale('vi');
     expect(formatDay('2028-02-05')).toBe('5 thg 2, 2028');
     expect(formatDay('2028-02-05', 'long')).toBe('5 tháng 2, 2028');
+  });
+
+  it('nennt den Abstand zu heute in Wochen und Monaten, ohne den falschen Monat zu behaupten', () => {
+    const at = (days: number) => formatDistance('2026-12-21', addDays('2026-12-21', days));
+    applyLocale('de');
+    expect([13, 14, 59, 60, 90, 120].map(at)).toEqual(['in 13 Tagen', 'in 2 Wochen', 'in 8 Wochen', 'in 2 Monaten', 'in 3 Monaten', 'in 4 Monaten']);
+    expect(at(-60)).toBe('vor 2 Monaten');
+    applyLocale('vi');
+    expect(at(60)).toBe('sau 2 tháng nữa');
   });
 
   it('beschreibt relative Fristen in Worten', () => {

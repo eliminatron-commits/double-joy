@@ -100,7 +100,7 @@
       const created = await store.create('task', data());
       savedTitle = created.title;
       title = '';
-      date = undefined;
+      date = day;
       categoryId = undefined;
       note = '';
     } finally {

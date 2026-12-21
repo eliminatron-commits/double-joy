@@ -39,6 +39,7 @@
   const data = $derived<SearchData>({
     tasks: store.list('task'),
     guests: store.list('guest'),
+    gifts: store.list('gift'),
     vendors: store.list('vendor'),
     offers: store.list('offer'),
     items: store.list('budgetItem'),
@@ -82,6 +83,9 @@
         break;
       case 'listItem':
         push('list', { id: parentId!, item: id });
+        break;
+      case 'gift':
+        open('guests', 'gifts');
         break;
       case 'table':
         open('guests', 'seating');

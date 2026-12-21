@@ -14,7 +14,7 @@
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
-  import { pop } from '../../lib/ui/nav.svelte';
+  import { currentPage, pop } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import TaskSheet from '../tasks/TaskSheet.svelte';
   import AgendaList from './AgendaList.svelte';
@@ -35,6 +35,12 @@
   let day = $state<Day>(untrack(() => params.day ?? clock.today));
   let sheet = $state<'find' | 'share' | 'task'>();
   let top = $state<HTMLElement>();
+
+  // Der gewählte Tag steht auch im Seitenstapel: Wer von einem Eintrag zurückkommt, landet wieder dort.
+  const page = untrack(currentPage);
+  $effect(() => {
+    if (page?.name === 'calendar') page.params = { day };
+  });
 
   // Der gezeigte Monat ist immer der des gewählten Tages: Mond, Blatt und Tag gehören zusammen.
   const month = $derived(monthOf(day));

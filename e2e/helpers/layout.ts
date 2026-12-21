@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
+import { settled } from './settled';
 
 export interface Insets {
   top: number;
@@ -196,23 +197,6 @@ export async function expectSolidTopEdge(page: Page): Promise<void> {
     return { color: color ?? 'none', container: false };
   });
   expect(edge).toEqual({ color: LACK, container: true });
-}
-
-/**
- * Wartet, bis laufende Übergänge (z. B. das Einblenden eines Sheets) beendet sind. Was endlos läuft
- * (Wasser, Laternen) oder am Scrollen hängt (Lackbild), endet nie und zählt nicht.
- */
-export async function settled(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const ends = (animation: Animation) =>
-      animation.timeline instanceof DocumentTimeline && Number.isFinite(animation.effect?.getComputedTiming().endTime);
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter(ends)
-        .map((animation) => animation.finished.catch(() => undefined)),
-    );
-  });
 }
 
 /**

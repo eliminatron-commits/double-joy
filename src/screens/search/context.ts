@@ -24,6 +24,10 @@ function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] 
       const guest = store.get('guest', id);
       return [guest && statusLabel(guest.status), guest?.household];
     }
+    case 'gift': {
+      const gift = store.get('gift', id);
+      return [gift && formatMoney(gift.amount, gift.currency)];
+    }
     case 'vendor': {
       const vendor = store.get('vendor', id);
       return [vendor && t(`vendors.status.${vendor.status}`), category(vendor?.categoryId)];

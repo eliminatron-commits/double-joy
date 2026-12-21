@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setWeddingDate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import { applyLocale } from '../../src/lib/i18n/index.svelte';
+import { addDays } from '../../src/lib/model/dates';
 import { templateEventId } from '../../src/lib/model/ids';
 import type { DataOf } from '../../src/lib/model/types';
 import { applyProgramTemplate, PROGRAM_TEMPLATE } from '../../src/lib/template/program';
-import { currentPage } from '../../src/lib/ui/nav.svelte';
+import { currentPage, push, resetNav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
 import EventSheet from '../../src/screens/program/EventSheet.svelte';
 import ProgramPage from '../../src/screens/program/ProgramPage.svelte';
@@ -69,6 +70,18 @@ describe('Festprogramm: leer', () => {
     expect(await screen.findByText(/^Nichts Neues angelegt/)).toBeTruthy();
   });
 
+  it('bietet die Vorlage auch neben eigenen Punkten an, nach dem Löschen aber nicht erneut', async () => {
+    await store.create('event', event({ title: 'Eigener Punkt', start: '09:00' }));
+    render(ProgramPage);
+    await fireEvent.click(screen.getByRole('button', { name: 'Vorlage laden' }));
+    await waitFor(() => expect(store.list('event').length).toBeGreaterThan(1));
+    expect(titles()).toContain('Eigener Punkt');
+    expect(screen.queryByRole('button', { name: 'Vorlage laden' })).toBeNull();
+    await store.removeMany(store.list('event').filter((entry) => entry.tpl).map((entry) => entry.id));
+    await waitFor(() => expect(titles()).toEqual(['Eigener Punkt']));
+    expect(screen.queryByRole('button', { name: 'Vorlage laden' })).toBeNull();
+  });
+
   it('„Selbst anlegen“ öffnet das Formular', async () => {
     render(ProgramPage);
     await fireEvent.click(screen.getByRole('button', { name: 'Selbst anlegen' }));
@@ -88,6 +101,19 @@ describe('Festprogramm: Tage und Ablauf', () => {
     await fireEvent.click(leaves()[0]!);
     expect(titles()).toEqual(['Abendessen']);
     expect(pressed()).toEqual(['Donnerstag, 2. März, 2 Tage vorher, 1 Programmpunkt']);
+  });
+
+  it('öffnet den verlangten Tag und merkt sich den gewählten im Seitenstapel', async () => {
+    await setWeddingDate(WEDDING);
+    await store.create('event', event({ title: 'Probe', on: { offsetDays: -1 } }));
+    await store.create('event', event({ title: 'Trauung' }));
+    push('program', { day: addDays(WEDDING, -1) });
+    render(ProgramPage, { params: { day: addDays(WEDDING, -1) }, now: at('08:00', '2027-01-01') });
+    expect(titles()).toEqual(['Probe']);
+    await fireEvent.click(leaves()[1]!);
+    expect(titles()).toEqual(['Trauung']);
+    await waitFor(() => expect(currentPage()?.params).toEqual({ day: WEDDING }));
+    resetNav();
   });
 
   it('zeigt ohne Hochzeitsdatum Abstände und führt zum Datum', async () => {
@@ -248,6 +274,21 @@ describe('Programmpunkt: Formular', () => {
       expect.arrayContaining([['Einzug', { offsetDays: 1 }], ['Torte', { offsetDays: 1 }]]),
     );
     expect(onclose).not.toHaveBeenCalled();
+  });
+
+  it('legt den Folgepunkt nach Mitternacht auf den Tag danach', async () => {
+    render(EventSheet, { onclose: vi.fn() });
+    await type('Titel', 'Party');
+    await type('Beginn', '21:00');
+    await type('Ende', '00:30');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern und weitere' }));
+    await screen.findByText('Gespeichert: Party');
+    await type('Titel', 'Karaoke');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern und weitere' }));
+    await screen.findByText('Gespeichert: Karaoke');
+    expect(store.list('event').map(({ title, on, start }) => [title, on, start])).toEqual(
+      expect.arrayContaining([['Party', { offsetDays: 0 }, '21:00'], ['Karaoke', { offsetDays: 1 }, '00:30']]),
+    );
   });
 
   it('lässt den Vorlagen-Titel leer gespeichert und schlägt Kleidung vor', async () => {

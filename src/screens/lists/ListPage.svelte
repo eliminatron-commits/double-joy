@@ -91,6 +91,8 @@
     const titles = parseLines(event.clipboardData?.getData('text/plain') ?? '');
     if (titles.length < 2) return;
     event.preventDefault();
+    // Die Liste ist eingefügt: Ohne Tastatur ist „Rückgängig“ am unteren Rand zu sehen.
+    field?.blur();
     const first = nextOrder(items);
     const created = await Promise.all(titles.map((title, index) => create(title, first + index)));
     showToast(tn('lists.added', created.length), t('common.undo'), () => {

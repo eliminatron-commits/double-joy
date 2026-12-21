@@ -542,6 +542,15 @@ describe('Gäste', () => {
     expect(filterGuests(guests, NO_GUEST_FILTER)).toHaveLength(5);
   });
 
+  it('sucht Gäste auch nach Ernährung und Telefonnummer, wie sie in der Zeile stehen', () => {
+    const [first, second] = guests;
+    const list = [{ ...first!, diet: 'vegan' }, { ...second!, phone: '000 000 0001' }];
+    const found = (query: string) => filterGuests(list, { ...NO_GUEST_FILTER, query }).map((g) => g.id);
+    expect(found('Vegan')).toEqual([first!.id]);
+    expect(found('0000000001')).toEqual([second!.id]);
+    expect(found('000 000')).toEqual([second!.id]);
+  });
+
   it('sortiert nach Namen in der Sortierung der Sprache', () => {
     expect(sortGuests(guests, 'de-DE').map((g) => g.id)).toEqual(['Äbc', 'Ánh', 'Bernd', 'Chi', 'Dieter']);
   });

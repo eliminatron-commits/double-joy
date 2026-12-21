@@ -218,6 +218,43 @@ describe('Geschenke', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('„Fertig“ speichert einen schon eingegebenen Umschlag noch, „Abbrechen“ nicht', async () => {
+    for (const name of ['Gast Eins', 'Gast Zwei']) await store.create('guest', guest({ name }));
+    openGifts();
+    const enter = async (name: string) => {
+      await pickGuest(name);
+      await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '50' } });
+    };
+    await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
+    await enter('Gast Eins');
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.list('gift')).toHaveLength(0);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
+    await enter('Gast Eins');
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Speichern und nächster Umschlag' }));
+    const done = await within(sheet()).findByRole('button', { name: 'Fertig' });
+    await enter('Gast Zwei');
+    // Ein Doppeltipp legt nur ein Geschenk an.
+    done.click();
+    done.click();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.list('gift')).toHaveLength(2);
+  });
+
+  it('speichert nichts für einen Gast, den das andere Gerät inzwischen gelöscht hat', async () => {
+    const gone = await store.create('guest', guest({ name: 'Gast Eins' }));
+    openGifts();
+    await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
+    await pickGuest('Gast Eins');
+    await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '50' } });
+    const save = within(sheet()).getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    await store.remove(gone.id);
+    await waitFor(() => expect(save.disabled).toBe(true));
+  });
+
   it('nennt im Kopf Summe und Umschläge: mit Kurs in beiden Währungen, ohne Kurs wie eingegeben', async () => {
     const first = await store.create('guest', guest({ name: 'Gast Eins' }));
     await store.create('gift', { guestId: first.id, amount: 10_000, currency: 'EUR', note: '' });

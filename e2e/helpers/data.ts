@@ -5,7 +5,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { de } from '../../src/lib/i18n/de';
 import { vi } from '../../src/lib/i18n/vi';
 import { openApp, readRecords, seed, type SeedRecord } from './app';
-import { expectScreenOk, settled, shoot, simulateSafeArea } from './layout';
+import { expectScreenOk, shoot, simulateSafeArea } from './layout';
+import { settled } from './settled';
 
 export type Locale = 'de' | 'vi';
 export type TabId = 'overview' | 'tasks' | 'budget' | 'vendors' | 'guests';

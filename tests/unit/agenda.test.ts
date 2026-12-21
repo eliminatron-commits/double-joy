@@ -86,8 +86,12 @@ describe('Agenda', () => {
   });
 
   it('nennt überfällig nur Offenes vor heute', () => {
-    expect(overdue(full.tasks, wedding, '2028-03-01').map((entry) => entry.id)).toEqual(['relativ']);
-    expect(overdue(full.tasks, undefined, '2028-03-02').map((entry) => entry.id)).toEqual(['fest']);
+    const ids = (source: AgendaInput, now: string) =>
+      overdue(source, now).map((entry) => (entry.kind === 'task' ? entry.task.id : entry.kind === 'payment' ? entry.item.id : entry.kind));
+    expect(ids(full, '2028-03-01')).toEqual(['relativ']);
+    expect(ids(input({ tasks: full.tasks }), '2028-03-02')).toEqual(['fest']);
+    // Auch eine offene Zahlung bleibt nach ihrem Tag offen, ein vergangener Programmpunkt nicht.
+    expect(ids(full, '2028-03-02')).toEqual(['relativ', 'fest', 'saal']);
   });
 });
 

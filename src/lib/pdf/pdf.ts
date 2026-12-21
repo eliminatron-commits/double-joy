@@ -4,7 +4,7 @@
 import regularUrl from '../../assets/fonts/BeVietnamPro-Regular.ttf?url';
 import semiboldUrl from '../../assets/fonts/BeVietnamPro-SemiBold.ttf?url';
 import { clock } from '../clock.svelte';
-import { categoryName, weddingDate } from '../data.svelte';
+import { categoryName, plannedItems, weddingDate } from '../data.svelte';
 import { store } from '../db/store.svelte';
 import { formatDay, formatMoney, formatRate } from '../i18n/format';
 import { i18n, INTL_LOCALE, t } from '../i18n/index.svelte';
@@ -23,7 +23,7 @@ export async function pdfFile(): Promise<File> {
     today: clock.today,
     weddingDate: weddingDate(),
     rate: effectiveRate(),
-    items: store.list('budgetItem'),
+    items: plannedItems(),
     payments: store.list('payment'),
     categories: store.list('category'),
     guests: store.list('guest'),

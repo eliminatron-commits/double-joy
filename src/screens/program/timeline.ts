@@ -128,9 +128,12 @@ export function dayRows(shown: ProgramDay, live: LiveState, now: { day: Day; tim
   });
 }
 
-/** Der Ausschnitt für die Startseite: ab dem laufenden oder nächsten Punkt höchstens `max` Punkte. */
+/**
+ * Der Ausschnitt für die Startseite: ab dem laufenden oder nächsten Punkt höchstens `max` Punkte.
+ * Punkte ohne Uhrzeit stehen am Anfang des Tages und sind nie „vorbei“; mit ihnen beginnt er nicht.
+ */
 export function upcomingRows(rows: readonly TimelineRow[], max: number): TimelineRow[] {
-  const from = rows.findIndex((row) => row.kind === 'event' && row.state !== 'past');
+  const from = rows.findIndex((row) => row.kind === 'event' && row.event.start && row.state !== 'past');
   if (from < 0) return [];
   const out: TimelineRow[] = [];
   let events = 0;

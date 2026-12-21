@@ -38,7 +38,8 @@
   let counting = $state(false);
   let top = $state<HTMLElement>();
 
-  const canSave = $derived(guestId !== '' && amount !== null && amount > 0);
+  // Der Gast kann inzwischen auf dem anderen Gerät gelöscht sein: Sein Geschenk zählte nirgends.
+  const canSave = $derived(store.get('guest', guestId) !== undefined && amount !== null && amount > 0);
 
   function choose(usual: Amount): void {
     ({ amount, currency } = usual);
@@ -79,6 +80,26 @@
     }
   }
 
+  let finishing = false;
+
+  /** „Fertig“ beim Zählen: Ein schon eingegebener Umschlag wird noch gespeichert, nicht verworfen. */
+  async function finish(): Promise<void> {
+    if (finishing) return;
+    if (counting && canSave && amount !== null) {
+      finishing = true;
+      saveFailed = false;
+      try {
+        await store.create('gift', { guestId, amount, currency, note });
+      } catch {
+        saveFailed = true;
+        return;
+      } finally {
+        finishing = false;
+      }
+    }
+    onclose();
+  }
+
   async function remove(): Promise<void> {
     if (!gift) return;
     await removeWithUndo(store.get('gift', gift.id) ?? gift);
@@ -89,7 +110,7 @@
 <Sheet
   open
   title={gift ? t('gifts.editTitle') : t('gifts.newTitle')}
-  {onclose}
+  onclose={() => void finish()}
   closeLabel={counting ? t('common.done') : undefined}
   primaryLabel={t('common.save')}
   onprimary={save}

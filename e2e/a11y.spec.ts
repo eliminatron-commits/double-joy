@@ -5,7 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { openApp, seed } from './helpers/app';
 import { dataset, datasetMeta, FIXED_NOW } from './helpers/dataset';
 import { expectAccessible } from './helpers/a11y';
-import { expectTapTargets, settled, simulateSafeArea } from './helpers/layout';
+import { expectTapTargets, simulateSafeArea } from './helpers/layout';
+import { settled } from './helpers/settled';
 
 async function open(page: Page): Promise<void> {
   await page.clock.setFixedTime(FIXED_NOW);

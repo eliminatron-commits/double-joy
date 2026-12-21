@@ -14,6 +14,7 @@ import type {
   BudgetItemRecord,
   CategoryRecord,
   EventRecord,
+  GiftRecord,
   GuestRecord,
   ListItemRecord,
   ListRecord,
@@ -97,6 +98,9 @@ const event = (id: string, title: string, data: Partial<EventRecord> = {}): Even
   ...data,
 });
 const list = (id: string, name: string): ListRecord => ({ ...base, id, type: 'list', name, order: 1 });
+const gift = (id: string, guestId: string, note: string): GiftRecord => ({
+  ...base, id, type: 'gift', guestId, amount: 5000, currency: 'EUR', note,
+});
 const listItem = (id: string, listId: string, title: string): ListItemRecord => ({
   ...base,
   id,
@@ -111,6 +115,7 @@ const table = (id: string, name: string): TableRecord => ({ ...base, id, type: '
 const data = (parts: Partial<SearchData>): SearchData => ({
   tasks: [],
   guests: [],
+  gifts: [],
   vendors: [],
   offers: [],
   items: [],
@@ -271,6 +276,7 @@ describe('Suche: Gruppen', () => {
       data({
         tasks: [task('t', 'Muster')],
         guests: [guest('g', 'Muster')],
+        gifts: [gift('ge', 'g', 'Muster')],
         vendors: [vendor('v', 'Muster')],
         offers: [offer('o', 'v', 'Muster')],
         items: [item('i', 'Muster')],
@@ -284,6 +290,18 @@ describe('Suche: Gruppen', () => {
     );
     expect(results.groups.map((group) => group.kind)).toEqual([...SEARCH_KINDS]);
     expect(results.total).toBe(SEARCH_KINDS.length);
+  });
+
+  it('findet ein Geschenk über seine Notiz und nennt den Gast, aber nur, solange es ihn gibt', () => {
+    const parts = {
+      guests: [guest('g', 'Gast Eins')],
+      gifts: [gift('a', 'g', 'Goldkette von der Tante'), gift('b', 'weg', 'Goldkette')],
+    };
+    expect(hitsOf(parts, 'goldkette', 'gift')).toEqual([
+      { kind: 'gift', id: 'a', title: 'Gast Eins', rank: 3, parentId: 'g', detail: 'Goldkette von der Tante' },
+    ]);
+    // Wer nach dem Gast sucht, bekommt den Gast und nicht jeden Umschlag dazu.
+    expect(hitsOf(parts, 'gast eins', 'gift')).toEqual([]);
   });
 
   it('zählt Angebote und Listeneinträge nur mit Elterndatensatz und nennt ihn', () => {

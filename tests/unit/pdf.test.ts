@@ -331,6 +331,10 @@ describe('PDF: Datei aus dem Speicher', () => {
       name: DECLINED, side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false,
     });
     await store.remove(gone.id);
+    await store.create('guest', {
+      name: 'Gast Drei', side: 'both', household: '', status: 'yes', companions: 1, note: '', fromGermany: false,
+    });
+    await store.create('budgetItem', { title: 'Essen', plan: 1800, currency: 'EUR', note: '', per: 'person' });
     // Ein Tag, den keine Uhr liefert: Der Name muss aus clock.today kommen.
     clock.today = '2031-02-03';
 
@@ -355,5 +359,8 @@ describe('PDF: Datei aus dem Speicher', () => {
     expect(text).toContain(flat(t('exports.pdf.seating')));
     expect(text).toContain(`${SEATED} ${t('common.sides.bride')} ${t('guests.status.yes')} 1 ${t('exports.pdf.no')} ${TABLE_NAME}`);
     expect(text).not.toContain(DECLINED);
+    // „Je Person“ steht hochgerechnet da: drei Personen zu 18,00 €.
+    expect(text).toContain(flat(formatMoney(5400, 'EUR')));
+    expect(text).not.toContain(flat(formatMoney(1800, 'EUR')));
   });
 });

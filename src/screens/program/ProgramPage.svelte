@@ -7,11 +7,11 @@
   import { useMinute } from '../../lib/minute.svelte';
   import { liveState } from '../../lib/model/program';
   import type { Due } from '../../lib/model/types';
-  import { applyProgramTemplate } from '../../lib/template/program';
+  import { applyProgramTemplate, programTemplateUsed } from '../../lib/template/program';
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
-  import { pop } from '../../lib/ui/nav.svelte';
+  import { currentPage, pop } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import WeddingSheet from '../settings/WeddingSheet.svelte';
   import DayStrip from './DayStrip.svelte';
@@ -23,15 +23,24 @@
   import Timeline from './Timeline.svelte';
 
   interface Props {
+    /** `day`: der Schlüssel des Tages, der zu sehen sein soll. */
+    params?: { day?: string };
     /** Die Uhr; Tests geben eine eigene vor. */
     now?: () => Date;
   }
 
-  let { now = () => new Date() }: Props = $props();
+  let { params = {}, now = () => new Date() }: Props = $props();
 
   const minute = useMinute(untrack(() => now));
   let sheet = $state<'new' | 'share' | 'wedding' | { eventId: string }>();
-  let chosen = $state<string>();
+  let chosen = $state(untrack(() => params.day));
+
+  // Der gewählte Tag steht auch im Seitenstapel: Wer von einem Brauch zurückkommt, landet wieder dort.
+  // Ohne eigene Wahl bleibt die Seite beim laufenden Tag.
+  const page = untrack(currentPage);
+  $effect(() => {
+    if (page?.name === 'program' && chosen) page.params = { day: chosen };
+  });
   let nothingNew = $state(false);
 
   const days = $derived(programDays(store.list('event'), wedding()));
@@ -104,6 +113,13 @@
     {#if selected.events.some((event) => event.tpl)}
       <p class="hint">{t('program.timesHint')}</p>
     {/if}
+    {#if !programTemplateUsed()}
+      <!-- Ein erster eigener Punkt, auch vom anderen Gerät, soll den Weg zur Vorlage nicht verstellen. -->
+      <div class="offer">
+        <p class="hint">{t('program.templateOffer')}</p>
+        <Button small onclick={() => void loadTemplate()}>{t('program.loadTemplate')}</Button>
+      </div>
+    {/if}
   {:else}
     <EmptyState icon="program" title={t('program.emptyTitle')} text={t('program.emptyText')}>
       <div class="start">
@@ -145,6 +161,14 @@
     align-items: flex-start;
     gap: 10px;
     margin-bottom: 8px;
+  }
+
+  .offer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
   }
 
   .hint {

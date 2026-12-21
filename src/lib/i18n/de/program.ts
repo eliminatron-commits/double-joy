@@ -6,6 +6,7 @@ export const program = {
     'Ladet die Vorlage: ein stimmiger Ablauf vom ersten Familienessen bis zum Tag nach der Hochzeit. Alles lässt sich ändern oder löschen.',
   add: 'Programmpunkt hinzufügen',
   loadTemplate: 'Vorlage laden',
+  templateOffer: 'Die Vorlage bringt einen üblichen Ablauf mit, vom Ăn hỏi über die Teezeremonie bis zum Bankett. Eure eigenen Punkte bleiben.',
   templateNothing: 'Nichts Neues angelegt: Vorhandene Programmpunkte bleiben, gelöschte kommen nicht zurück.',
   newTitle: 'Neuer Programmpunkt',
   editTitle: 'Programmpunkt bearbeiten',

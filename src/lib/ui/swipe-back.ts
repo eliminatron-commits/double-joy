@@ -10,8 +10,10 @@ export function swipeBack(node: HTMLElement, onback: (() => void) | undefined) {
 
   function ontouchstart(event: TouchEvent): void {
     const touch = event.touches[0];
+    // Formulare liegen im DOM innerhalb der Seite: Ein Wischen dort darf sie nicht samt Eingaben schließen.
+    const inDialog = (event.target as Element).closest('dialog') !== null;
     start =
-      action && event.touches.length === 1 && touch && touch.clientX <= EDGE
+      action && !inDialog && event.touches.length === 1 && touch && touch.clientX <= EDGE
         ? { x: touch.clientX, y: touch.clientY }
         : undefined;
   }

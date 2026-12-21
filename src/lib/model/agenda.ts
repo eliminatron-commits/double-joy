@@ -3,7 +3,7 @@
 import { addDays, diffDays } from './dates';
 import { openPayments, type Headcount, type OpenPayment } from './headcount';
 import { eventDay, sortEvents } from './program';
-import { isTaskOverdue, partySize, sortGuests, sortTasks, taskDay } from './selectors';
+import { partySize, sortGuests, sortTasks, taskDay } from './selectors';
 import type {
   BudgetItemRecord,
   Currency,
@@ -87,13 +87,11 @@ export function agenda(input: AgendaInput, from: Day, to: Day): AgendaEntry[] {
     .sort((a, b) => a.day.localeCompare(b.day) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
 }
 
-/** Offene Aufgaben mit einem Tag vor heute, älteste zuerst. */
-export function overdue(
-  tasks: readonly TaskRecord[],
-  wedding: WeddingRecord | undefined,
-  now: Day,
-): TaskRecord[] {
-  return sortTasks(tasks, wedding?.date).open.filter((task) => isTaskOverdue(task, wedding?.date, now));
+/** Was vor heute fällig war und noch offen ist: Aufgaben und Zahlungen, älteste zuerst. */
+export function overdue(input: AgendaInput, now: Day): AgendaEntry[] {
+  return agenda({ ...input, includeDone: false }, '0000-01-01', addDays(now, -1)).filter(
+    (entry) => entry.kind === 'task' || entry.kind === 'payment',
+  );
 }
 
 /** Ein Montag, von dem aus sich der Wochentag zählen lässt. */

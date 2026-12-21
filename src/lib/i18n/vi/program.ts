@@ -7,6 +7,7 @@ export const program: typeof de = {
     'Dùng bản mẫu để có sẵn lịch trình trọn vẹn, từ bữa cơm hai gia đình đến ngày sau đám cưới. Mọi thứ đều có thể sửa hoặc xóa.',
   add: 'Thêm mục chương trình',
   loadTemplate: 'Dùng bản mẫu',
+  templateOffer: 'Bản mẫu có sẵn lịch trình thường gặp, từ lễ ăn hỏi, lễ gia tiên đến tiệc cưới. Các mục của hai bạn vẫn được giữ nguyên.',
   templateNothing: 'Không có mục mới: các mục đã có được giữ nguyên, các mục đã xóa không được tạo lại.',
   newTitle: 'Mục chương trình mới',
   editTitle: 'Sửa mục chương trình',

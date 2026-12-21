@@ -6,6 +6,7 @@ import { excerpt, recentEntries, splitMatch } from '../../src/screens/search/vie
 const EMPTY: SearchData = {
   tasks: [],
   guests: [],
+  gifts: [],
   vendors: [],
   offers: [],
   items: [],

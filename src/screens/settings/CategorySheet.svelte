@@ -38,7 +38,7 @@
   async function remove(): Promise<void> {
     if (!category) return;
     // Nur die Kategorie: Einträge behalten den Verweis und gehören nach „Rückgängig“ wieder dazu.
-    await removeWithUndo(category);
+    await removeWithUndo(store.get('category', category.id) ?? category);
     onclose();
   }
 </script>

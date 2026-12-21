@@ -202,4 +202,10 @@ describe('Ausschnitt für die Startseite', () => {
   it('ist nach dem letzten Punkt leer', () => {
     expect(shown({ minute: 20 * 60 }, 3)).toEqual([]);
   });
+
+  it('beginnt nicht mit einem Punkt ohne Uhrzeit, der am Anfang des Tages steht', () => {
+    const open = [event('irgendwann'), event('früh', { start: '07:00', end: '08:00' }), event('tee', { start: '09:00', end: '10:00' })];
+    const rows = timeline(open, { minute: 9.5 * 60, currentId: 'tee', progress: 0.5 });
+    expect(upcomingRows(rows, 1).map((row) => row.kind === 'event' && row.event.id)).toEqual(['tee']);
+  });
 });

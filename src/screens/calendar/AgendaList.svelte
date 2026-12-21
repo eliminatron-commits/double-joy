@@ -80,9 +80,19 @@
       case 'departure':
         push('travel');
         break;
+      case 'event':
+        push('program', { day: entry.day });
+        break;
       default:
         push('program');
     }
+  }
+
+  /** Was am Tag vorbei und noch offen ist; `openPayments` nennt nur Offenes. */
+  function lateLabel(entry: AgendaEntry): string | undefined {
+    if (entry.kind === 'task' && isTaskOverdue(entry.task, weddingDate(), clock.today)) return t('tasks.overdue');
+    if (entry.kind === 'payment' && entry.day < clock.today) return t('budget.due.overdue');
+    return undefined;
   }
 
   function toggle(task: TaskRecord): void {
@@ -97,9 +107,9 @@
 <List {heading} {large}>
   {#each entries as entry, index (key(entry))}
     {@const parts = dayParts(entry.day)}
-    {@const late = entry.kind === 'task' && isTaskOverdue(entry.task, weddingDate(), clock.today)}
+    {@const late = lateLabel(entry)}
     {#snippet leaf()}
-      <span class="leaf" class:late class:repeat={index > 0 && entries[index - 1]?.day === entry.day}>
+      <span class="leaf" class:late={!!late} class:repeat={index > 0 && entries[index - 1]?.day === entry.day}>
         <span class="day type-display">{parts.day}</span>
         <span class="month">{parts.month}</span>
       </span>
@@ -107,7 +117,7 @@
     <ListRow
       title={title(entry)}
       subtitle={subtitle(entry)}
-      flag={late ? t('tasks.overdue') : undefined}
+      flag={late}
       muted={entry.kind === 'task' && entry.task.done}
       chevron={entry.kind !== 'task'}
       onclick={() => show(entry)}

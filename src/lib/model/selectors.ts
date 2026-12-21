@@ -579,7 +579,11 @@ export function filterGuests(guests: readonly GuestRecord[], filter: GuestFilter
       (filter.side === 'all' || guest.side === filter.side) &&
       (filter.status === 'all' || guest.status === filter.status) &&
       (filter.travel === 'all' || guest.fromGermany === (filter.travel === 'yes')) &&
-      matchesSearch([guest.name, guest.household, guest.note, guest.lodging], filter.query),
+      matchesSearch(
+        // Die Nummer auch ohne Trennzeichen, wie man sie eintippt.
+        [guest.name, guest.household, guest.note, guest.lodging, guest.diet, guest.phone, guest.phone?.replace(/\D/g, '')],
+        filter.query,
+      ),
   );
 }
 

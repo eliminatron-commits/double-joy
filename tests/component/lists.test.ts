@@ -129,7 +129,10 @@ describe('Liste: Schnelleingabe', () => {
   it('macht aus mehreren eingefügten Zeilen mehrere Einträge, rückgängig in einem Schritt', async () => {
     const id = await fill('Eins');
     openList(id);
+    field().focus();
     expect(await paste('- Zwei\n- Drei\n\n- Vier')).toBe(false);
+    // Sonst läge „Rückgängig“ hinter der Tastatur.
+    expect(document.activeElement).not.toBe(field());
     await waitFor(() => expect(titles()).toEqual(['Eins', 'Zwei', 'Drei', 'Vier']));
     await waitFor(() => expect(toast.current?.text).toBe('3 Einträge hinzugefügt'));
     toast.current!.action!();

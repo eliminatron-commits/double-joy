@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { toast } from './toast.svelte';
+  import { dismissToast, toast } from './toast.svelte';
+
+  /** Mit dem Tippen ist der Hinweis erledigt; die Aktion darf danach einen eigenen zeigen. */
+  function act(): void {
+    const action = toast.current?.action;
+    dismissToast();
+    action?.();
+  }
 </script>
 
 <!-- Nimmt keinen Platz weg: Der Streifen selbst ist 0 px hoch, der Hinweis steht darüber. -->
@@ -9,7 +16,7 @@
       <div class="toast">
         <span class="text">{toast.current.text}</span>
         {#if toast.current.action}
-          <button type="button" onclick={toast.current.action}>{toast.current.actionLabel}</button>
+          <button type="button" onclick={act}>{toast.current.actionLabel}</button>
         {/if}
       </div>
     {/key}

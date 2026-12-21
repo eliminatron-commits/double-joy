@@ -64,3 +64,9 @@ export async function applyProgramTemplate(): Promise<number> {
     })),
   );
 }
+
+/** Ob es Punkte der Vorlage gibt oder gab: Gelöschtes zählt mit, damit sie sich nicht erneut anbietet. */
+export function programTemplateUsed(): boolean {
+  const known = new Set(store.everything().map((record) => record.id));
+  return PROGRAM_TEMPLATE.some(({ key }) => known.has(templateEventId(key)));
+}

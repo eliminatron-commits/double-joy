@@ -7,8 +7,9 @@ import { formatDay, formatMonth } from '../../src/lib/i18n/format';
 import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
 import { nextGoodDays } from '../../src/lib/lunar/day-check';
 import { formatLunar } from '../../src/lib/lunar/format';
-import { dayToLocalDate } from '../../src/lib/model/dates';
+import { addDays, dayToLocalDate } from '../../src/lib/model/dates';
 import type { DataOf, Day } from '../../src/lib/model/types';
+import { currentPage, push, resetNav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
 import CalendarPage from '../../src/screens/calendar/CalendarPage.svelte';
 
@@ -101,6 +102,30 @@ describe('Kalender: Monatsblatt', () => {
     expect(screen.getByText('Aufgabe Eins')).toBeTruthy();
     expect(screen.getByText('Aufgabe Zwei')).toBeTruthy();
     expect(screen.queryByText(t('calendar.nothing'))).toBeNull();
+  });
+
+  it('legt mit „Speichern und weitere“ jede Aufgabe an den gewählten Tag', async () => {
+    render(CalendarPage, { params: { day: WEDDING } });
+    await fireEvent.click(button(t('calendar.addTask')));
+    for (const title of ['Eins', 'Zwei']) {
+      await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: title } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Speichern und weitere' }));
+      await screen.findByText(`Gespeichert: ${title}`);
+    }
+    expect(store.list('task').map(({ due }) => due)).toEqual([{ date: WEDDING }, { date: WEDDING }]);
+  });
+
+  it('führt von einem Programmpunkt zu dessen Tag und merkt sich den eigenen', async () => {
+    await setWeddingDate(WEDDING);
+    const eve = addDays(WEDDING, -1);
+    await store.create('event', { title: 'Probe', on: { offsetDays: -1 }, place: '', dress: '', note: '' });
+    push('calendar');
+    render(CalendarPage, { params: { day: WEDDING } });
+    await fireEvent.click(cell(eve));
+    await waitFor(() => expect(currentPage()?.params).toEqual({ day: eve }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Probe/ }));
+    expect(currentPage()).toMatchObject({ name: 'program', params: { day: eve } });
+    resetNav();
   });
 
   it('zeigt alles in der Sprache des Geräts', () => {

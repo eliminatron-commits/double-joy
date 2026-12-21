@@ -18,6 +18,7 @@
   const MARKS: Record<SearchKind, { icon: IconName; tone: string }> = {
     task: { icon: 'tasks', tone: 'venue' },
     guest: { icon: 'guests', tone: 'music' },
+    gift: { icon: 'envelope', tone: 'traditions' },
     vendor: { icon: 'vendors', tone: 'invitations' },
     offer: { icon: 'mail', tone: 'invitations' },
     budgetItem: { icon: 'budget', tone: 'traditions' },

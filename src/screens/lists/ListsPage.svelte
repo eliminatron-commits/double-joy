@@ -6,7 +6,7 @@
   import { templateListId } from '../../lib/model/ids';
   import { listProgress, sortLists, type ListProgress } from '../../lib/model/lists';
   import { LIST_TEMPLATES, type ListTemplateKey } from '../../lib/template/list-templates';
-import { applyListTemplate } from '../../lib/template/lists';
+  import { applyListTemplate } from '../../lib/template/lists';
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import Icon from '../../lib/ui/Icon.svelte';

@@ -6,6 +6,7 @@ import type {
   BudgetItemRecord,
   CategoryRecord,
   EventRecord,
+  GiftRecord,
   GuestRecord,
   ListItemRecord,
   ListRecord,
@@ -19,6 +20,7 @@ import type {
 export const SEARCH_KINDS = [
   'task',
   'guest',
+  'gift',
   'vendor',
   'offer',
   'budgetItem',
@@ -36,6 +38,7 @@ export const SEARCH_LIMIT = 8;
 export interface SearchData {
   tasks: readonly TaskRecord[];
   guests: readonly GuestRecord[];
+  gifts: readonly GiftRecord[];
   vendors: readonly VendorRecord[];
   offers: readonly OfferRecord[];
   items: readonly BudgetItemRecord[];
@@ -64,7 +67,7 @@ export interface SearchHit {
   id: string;
   title: string;
   rank: SearchRank;
-  /** Angebot: Dienstleister; Listeneintrag: Liste. */
+  /** Angebot: Dienstleister; Listeneintrag: Liste; Geschenk: Gast. */
   parentId?: string;
   parentTitle?: string;
   /** Nur bei Rang 3: das Nebenfeld, in dem die Suche fündig wurde. */
@@ -169,6 +172,7 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
   const found: Record<SearchKind, SearchHit[]> = {
     task: [],
     guest: [],
+    gift: [],
     vendor: [],
     offer: [],
     budgetItem: [],
@@ -188,9 +192,15 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
   }
   for (const guest of data.guests) {
     add(
-      { kind: 'guest', id: guest.id, title: guest.name, extra: [guest.household, guest.note, guest.lodging] },
+      { kind: 'guest', id: guest.id, title: guest.name, extra: [guest.household, guest.note, guest.lodging, guest.diet] },
       [guest.phone],
     );
+  }
+  // Ein Geschenk heißt wie sein Gast; gefunden wird es nur über die Notiz, sonst stünde jeder Gast doppelt da.
+  for (const gift of data.gifts) {
+    const guest = data.guests.find((entry) => entry.id === gift.guestId);
+    if (!guest || !matchesSearch([gift.note], query)) continue;
+    found.gift.push({ kind: 'gift', id: gift.id, title: guest.name, parentId: guest.id, rank: 3, detail: gift.note });
   }
   for (const vendor of data.vendors) {
     add(
@@ -219,7 +229,7 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
     add({ kind: 'budgetItem', id: item.id, title: item.title, extra: [categoryLabel(item.categoryId), item.note] });
   }
   for (const event of data.events) {
-    add({ kind: 'event', id: event.id, title: labels.eventTitle(event), extra: [event.place, event.note] });
+    add({ kind: 'event', id: event.id, title: labels.eventTitle(event), extra: [event.place, event.dress, event.note] });
   }
   for (const list of data.lists) {
     add({ kind: 'list', id: list.id, title: listNames.get(list.id)!, extra: [] });

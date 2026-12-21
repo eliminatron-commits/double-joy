@@ -2,12 +2,11 @@
   import { clock } from '../../lib/clock.svelte';
   import { agendaInput, categories, coupleNames, head, plannedItems, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDay, formatMoney, formatNumber } from '../../lib/i18n/format';
+  import { formatDay, formatNumber } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
   import { agenda, overdue, type AgendaEntry } from '../../lib/model/agenda';
   import { addDays, diffDays } from '../../lib/model/dates';
-  import { costPerPerson } from '../../lib/model/headcount';
-  import { countGuests, countTasks, summarizeBudget, taskDay, type Totals } from '../../lib/model/selectors';
+  import { countGuests, countTasks, summarizeBudget } from '../../lib/model/selectors';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import SyncStatus from '../../lib/sync/SyncStatus.svelte';
   import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
@@ -15,6 +14,7 @@
   import Icon from '../../lib/ui/Icon.svelte';
   import { push, selectTab } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
+  import { perPersonText, planAndPaid } from '../budget/amounts';
   import { traySlices } from '../budget/slices';
   import Tray from '../budget/Tray.svelte';
   import AgendaList from '../calendar/AgendaList.svelte';
@@ -39,11 +39,20 @@
 
   /** Überfälliges zuerst, dann was in den nächsten Monaten ansteht. */
   const upcoming = $derived.by((): AgendaEntry[] => {
-    const late = overdue(allTasks, wedding(), clock.today)
-      .slice(0, 3)
-      .map((task): AgendaEntry => ({ kind: 'task', day: taskDay(task, date)!, task }));
-    const next = agenda(agendaInput(), clock.today, addDays(clock.today, 120)).filter((entry) => entry.kind !== 'wedding');
-    return [...late, ...next].slice(0, 6);
+    const input = agendaInput();
+    const late = overdue(input, clock.today);
+    const next = agenda(input, clock.today, addDays(clock.today, 120)).filter(
+      (entry) =>
+        entry.kind !== 'wedding' &&
+        // Punkte von heute mit Uhrzeit zeigt der Festtag-Block, solange sie nicht vorbei sind.
+        !(entry.kind === 'event' && entry.day === clock.today && entry.event.start),
+    );
+    return [
+      // Viele alte Aufgaben sollen weder eine überfällige Zahlung noch das Nächste verdrängen.
+      ...late.filter((entry) => entry.kind === 'payment').slice(0, 2),
+      ...late.filter((entry) => entry.kind === 'task').slice(0, 3),
+      ...next,
+    ].slice(0, 6);
   });
 
   // Dieselbe Rechnung wie auf dem Budget-Bildschirm, damit die Zahlen übereinstimmen.
@@ -52,14 +61,8 @@
   );
   const slices = $derived(traySlices(budget));
   const guests = $derived(countGuests(store.list('guest')));
-  const each = $derived(budget.plan.total ? costPerPerson(budget.plan.total.EUR, head().expected) : undefined);
-
-  /** Die Hauptwährung der Anzeige: EUR mit Kurs, sonst die einzige eingegebene Währung. */
-  function lead(totals: Totals): string {
-    if (totals.total) return formatMoney(totals.total.EUR, 'EUR');
-    if (totals.native.EUR === 0) return formatMoney(totals.native.VND, 'VND');
-    return formatMoney(totals.native.EUR, 'EUR');
-  }
+  const amounts = $derived(planAndPaid(budget.plan, budget.actual, 'EUR'));
+  const each = $derived(perPersonText(budget.plan, head().expected, 'EUR'));
 </script>
 
 <Screen title={names ?? t('common.appName')}>
@@ -122,10 +125,10 @@
       <span class="facts">
         <span class="label">{t('common.tabs.budget')}</span>
         {#if budget.groups.length > 0}
-          <span class="value">{lead(budget.actual)}</span>
-          <span class="muted">{t('overview.budgetPaid', { plan: lead(budget.plan) })}</span>
+          <span class="value">{amounts.paid.main}</span>
+          <span class="muted">{t('overview.budgetPaid', { plan: amounts.plan.main })}</span>
           {#if each !== undefined}
-            <span class="muted">{t('overview.perPerson', { amount: formatMoney(each, 'EUR') })}</span>
+            <span class="muted">{t('overview.perPerson', { amount: each })}</span>
           {/if}
         {:else}
           <span class="muted">{t('overview.budgetNone')}</span>

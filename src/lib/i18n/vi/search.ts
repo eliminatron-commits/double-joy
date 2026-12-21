@@ -13,6 +13,7 @@ export const search: typeof de = {
   groups: {
     task: 'Công việc',
     guest: 'Khách mời',
+    gift: 'Quà mừng',
     vendor: 'Nhà cung cấp',
     offer: 'Báo giá',
     budgetItem: 'Khoản ngân sách',

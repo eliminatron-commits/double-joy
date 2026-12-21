@@ -99,7 +99,8 @@
 
   async function remove(): Promise<void> {
     if (!payment) return;
-    await removeWithUndo<'payment'>(payment);
+    // Der aktuelle Stand, nicht die Kopie vom Öffnen: „Rückgängig“ holt auch Änderungen des anderen Geräts zurück.
+    await removeWithUndo<'payment'>(store.get('payment', payment.id) ?? payment);
     onclose();
   }
 </script>

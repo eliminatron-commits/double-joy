@@ -25,13 +25,44 @@ export function currentPage(): Page | undefined {
   return nav.stacks[nav.tab].at(-1);
 }
 
+// Wo eine verlassene Seite stand: Zurück und Tab-Wechsel führen an dieselbe Stelle, nicht an den Anfang.
+const pageOffsets = new WeakMap<Page, number>();
+const rootOffsets = new Map<TabId, number>();
+
+/** Der Scrollbereich der gezeigten Seite; auch Formulare tragen `data-scroll`. */
+function scroller(): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('.screen > [data-scroll]')].at(-1);
+}
+
+function remember(): void {
+  const top = scroller()?.scrollTop ?? 0;
+  const page = currentPage();
+  if (page) pageOffsets.set(page, top);
+  else rootOffsets.set(nav.tab, top);
+}
+
+/** Nach dem Einbau der Seite; eine neue beginnt oben. */
+function restore(): void {
+  const page = currentPage();
+  const top = page ? pageOffsets.get(page) : rootOffsets.get(nav.tab);
+  const element = scroller();
+  if (top && element) element.scrollTop = top;
+}
+
+/** Wechselt die Seite sofort und stellt sie dorthin, wo sie zuletzt stand. */
+function change(apply: () => void): void {
+  remember();
+  flushSync(apply);
+  restore();
+}
+
 /**
  * Führt den Seitenwechsel als Übergang aus (Bewegung in app.css). Ohne View Transitions – ältere
  * iOS-Stände, Tests mit jsdom – und bei reduzierter Bewegung wechselt die Seite sofort.
  */
-function move(kind: 'push' | 'pop', change: () => void): void {
+function move(kind: 'push' | 'pop', apply: () => void): void {
   if (typeof document.startViewTransition !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    change();
+    change(apply);
     return;
   }
   const root = document.documentElement;
@@ -39,7 +70,7 @@ function move(kind: 'push' | 'pop', change: () => void): void {
   root.dataset.leaving = '';
   const transition = document.startViewTransition(() => {
     delete root.dataset.leaving;
-    flushSync(change);
+    change(apply);
   });
   transition.ready.then(
     () => (root.dataset.nav = kind),
@@ -67,13 +98,19 @@ export function open(tab: TabId, name: string, params?: Record<string, string>):
   });
 }
 
-/** Wechselt den Tab; ein Tipp auf den aktiven Tab führt zu dessen Startseite zurück. */
+/** Wechselt den Tab; ein Tipp auf den aktiven Tab führt an den Anfang seiner Startseite. */
 export function selectTab(tab: TabId): void {
-  if (nav.tab === tab) nav.stacks[tab] = [];
-  else nav.tab = tab;
+  if (nav.tab !== tab) {
+    change(() => (nav.tab = tab));
+    return;
+  }
+  if (nav.stacks[tab].length === 0) scroller()?.scrollTo?.({ top: 0 });
+  rootOffsets.delete(tab);
+  nav.stacks[tab] = [];
 }
 
 export function resetNav(): void {
   nav.tab = 'overview';
   nav.stacks = emptyStacks();
+  rootOffsets.clear();
 }

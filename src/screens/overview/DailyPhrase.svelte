@@ -1,25 +1,28 @@
 <script lang="ts">
   import { clock } from '../../lib/clock.svelte';
-  import { t } from '../../lib/i18n/index.svelte';
+  import { i18n, t } from '../../lib/i18n/index.svelte';
   import { diffDays } from '../../lib/model/dates';
-  import { canSpeak, speak } from '../../lib/speech';
+  import { canSpeak } from '../../lib/speech';
   import { PHRASES } from '../../lib/template/culture';
   import Icon from '../../lib/ui/Icon.svelte';
   import { push } from '../../lib/ui/nav.svelte';
+  import { say } from '../culture/say';
+  import { phraseView } from '../culture/view';
 
   // Jeden Tag ein anderer, auf beiden Geräten derselbe.
   const phrase = $derived(PHRASES[Math.abs(diffDays('2026-01-01', clock.today)) % PHRASES.length]!);
+  const view = $derived(phraseView(phrase, i18n.locale));
 </script>
 
 <section class="strip" aria-label={t('overview.phrase')}>
   <div class="row">
     <div class="text">
-      <p class="vi type-display" lang="vi">{phrase.vi}</p>
-      <p class="say">{phrase.say}</p>
-      <p>{phrase.de}</p>
+      <p class="learn type-display" lang={view.lang}>{view.text}</p>
+      {#if view.say}<p class="say">{view.say}</p>{/if}
+      <p lang={view.meaningLang}>{view.meaning}</p>
     </div>
     {#if canSpeak()}
-      <button type="button" class="icon-button" onclick={() => speak(phrase.vi)} aria-label={t('culture.listen')}>
+      <button type="button" class="icon-button" onclick={() => say(view)} aria-label={t('culture.listen')}>
         <Icon name="speaker" />
       </button>
     {/if}
@@ -51,7 +54,7 @@
     gap: 4px;
   }
 
-  .vi {
+  .learn {
     font-size: 1.75rem;
     color: var(--c-gilt);
   }

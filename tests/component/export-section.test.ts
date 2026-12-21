@@ -79,6 +79,20 @@ describe('Export: CSV', () => {
     }
   });
 
+  it('rechnet Posten „je Person“ mit der Gästeliste hoch, wie das Budget selbst', async () => {
+    await store.create('guest', {
+      name: 'Gast Eins', side: 'both', household: '', status: 'yes', companions: 2, note: '', fromGermany: false,
+    });
+    await store.create('budgetItem', { title: 'Essen', plan: 1800, currency: 'EUR', note: '', per: 'person' });
+    render(ExportSection);
+    await fireEvent.click(screen.getByRole('button', { name: t('exports.csv.budget') }));
+    await waitFor(() => expect(shared).toHaveLength(1));
+    const row = new TextDecoder().decode(await bytesOf(shared[0]!)).split('\r\n').find((line) => line.includes('Essen'));
+    // Drei Personen zu 18,00 €.
+    expect(row).toContain('54,00');
+    expect(row).not.toContain('18,00');
+  });
+
   it('benennt die Dateien in der Sprache der App', async () => {
     try {
       applyLocale('vi');

@@ -12,6 +12,7 @@ export const search = {
   groups: {
     task: 'Aufgaben',
     guest: 'Gäste',
+    gift: 'Geschenke',
     vendor: 'Dienstleister',
     offer: 'Angebote',
     budgetItem: 'Budgetposten',

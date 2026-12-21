@@ -91,6 +91,19 @@ describe('Startseite: Festtag', () => {
     expect(nav.stacks.overview.at(-1)?.name).toBe('program');
   });
 
+  it('nennt unter „Als Nächstes“ keine Programmpunkte von heute, auch nicht nach dem letzten', async () => {
+    await setWeddingDate(TODAY);
+    for (const hour of ['05', '06', '07', '08', '09', '10']) {
+      await store.create('event', event(`Punkt ${hour}`, `${hour}:00`, `${hour}:30`));
+    }
+    await store.create('event', { title: 'Irgendwann heute', on: { offsetDays: 0 }, place: '', dress: '', note: '' });
+    await store.create('task', task({ title: 'Heute noch', due: { date: TODAY } }));
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${TODAY}T23:45:00`) });
+    render(OverviewScreen);
+    expect(screen.queryByTestId('fest-day')).toBeNull();
+    expect(titlesOf(nextRows())).toEqual(['Irgendwann heute', 'Heute noch']);
+  });
+
   it('fehlt an gewöhnlichen Tagen', async () => {
     await setWeddingDate(addDays(TODAY, 1));
     await store.create('event', event('Tee', '09:00', '10:00'));
@@ -210,6 +223,20 @@ describe('Startseite: Stand der Planung', () => {
     expect(within(rows[1]!).queryByText('überfällig')).toBeNull();
   });
 
+  it('nennt eine überfällige Zahlung, auch wenn viele Aufgaben überfällig sind', async () => {
+    const day = addDays(TODAY, -1);
+    await store.create('budgetItem', { title: 'Saalmiete', plan: 200_000, currency: 'EUR', note: '', dueDate: day });
+    const { unmount } = render(OverviewScreen);
+    expect(titlesOf(nextRows())).toEqual(['Saalmiete']);
+    expect(within(nextRows()[0]!).getByText('überfällig')).toBeTruthy();
+    expect(screen.queryByText(t('overview.nextNone'))).toBeNull();
+    unmount();
+
+    for (let i = 1; i <= 7; i += 1) await store.create('task', task({ title: `Versäumt ${i}`, due: { date: addDays(TODAY, -i) } }));
+    render(OverviewScreen);
+    expect(titlesOf(nextRows())).toContain('Saalmiete');
+  });
+
   it('zeigt höchstens sechs Einträge, davon höchstens drei überfällige', async () => {
     for (let i = 1; i <= 7; i += 1) {
       await store.create('task', task({ title: `Aufgabe ${i}`, due: { date: addDays(TODAY, i) } }));
@@ -248,6 +275,30 @@ describe('Startseite: Stand der Planung', () => {
     const budget = glance('Budget');
     expect(budget.querySelector('.value')?.textContent).toSatisfy((text: string) => flat(text) === paid);
     expect(within(budget).getByText(`bezahlt von ${plan}`)).toBeTruthy();
+  });
+
+  it('nennt ohne Kurs beide Währungen, statt eine zu verschweigen', async () => {
+    await store.create('budgetItem', { title: 'Saalmiete', plan: 200_000, currency: 'EUR', note: '' });
+    await store.create('budgetItem', { title: 'Blumen', plan: 15_000_000, currency: 'VND', note: '' });
+    render(OverviewScreen);
+    const both = `${formatMoney(200_000, 'EUR')} + ${formatMoney(15_000_000, 'VND')}`;
+    expect(within(glance('Budget')).getByText(`bezahlt von ${both}`)).toBeTruthy();
+  });
+
+  it('zeigt den Satz des Tages in der Sprache, die man lernt', () => {
+    const shown = () => {
+      const strip = screen.getByRole('region', { name: t('overview.phrase') });
+      return { learn: strip.querySelector('.learn')!, say: strip.querySelector('.say') };
+    };
+    const german = render(OverviewScreen);
+    expect(shown().learn.getAttribute('lang')).toBe('vi');
+    expect(shown().say).not.toBeNull();
+    german.unmount();
+    applyLocale('vi');
+    render(OverviewScreen);
+    expect(shown().learn.getAttribute('lang')).toBe('de');
+    // Die Aussprachehilfe gilt nur für vietnamesische Sätze.
+    expect(shown().say).toBeNull();
   });
 
   it('zeigt Zusagen, Offene und Absagen als Personen samt Begleitung', async () => {

@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, type Page } from '@playwright/test';
+import { settled } from './settled';
 
 const source = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
@@ -14,13 +15,7 @@ interface Violation {
 /** Prüft die sichtbare Seite gegen die Regeln für WCAG 2.1 A und AA. */
 export async function expectAccessible(page: Page): Promise<void> {
   // Am ruhenden Bild: Während ein Sheet einblendet, misst axe den Kontrast halb durchsichtiger Flächen.
-  // Endlose Bewegung (Glimmen im Lackbild) und solche, die am Scrollen hängt, endet nie und zählt nicht.
-  await page.evaluate(async () => {
-    const ending = document
-      .getAnimations()
-      .filter((animation) => animation.timeline === document.timeline && animation.effect?.getComputedTiming().endTime !== Infinity);
-    await Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
-  });
+  await settled(page);
   await page.evaluate(source);
   const violations = await page.evaluate(async () => {
     const axe = (window as unknown as { axe: { run: (context: unknown, options: unknown) => Promise<{ violations: Violation[] }> } }).axe;

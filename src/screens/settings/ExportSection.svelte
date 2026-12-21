@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { categoryName } from '../../lib/data.svelte';
+  import { categoryName, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { budgetCsv, csvFile, guestsCsv, vendorsCsv, type CsvEnv } from '../../lib/export/csv';
   import ShareButton from '../../lib/export/ShareButton.svelte';
@@ -15,7 +15,7 @@
       t('exports.files.budget'),
       budgetCsv(
         {
-          items: store.list('budgetItem'),
+          items: plannedItems(),
           payments: store.list('payment'),
           vendors: store.list('vendor'),
           categories: store.list('category'),
