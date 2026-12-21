@@ -40,16 +40,16 @@
       class:wedding={day.offset === 0}
       data-key={day.key}
       aria-pressed={day.key === selected}
-      aria-label={spoken(day)}
       onclick={() => onselect(day.key)}
     >
+      <span class="visually-hidden">{spoken(day)}</span>
       {#if parts}
-        <span class="weekday">{parts.weekday}</span>
-        <span class="number type-display">{parts.day}</span>
+        <span class="weekday" aria-hidden="true">{parts.weekday}</span>
+        <span class="number type-display" aria-hidden="true">{parts.day}</span>
       {:else if day.offset === 0}
         <span class="number"><Icon name="heart" size={30} filled /></span>
       {:else}
-        <span class="words">{offsetLabel(day.offset!)}</span>
+        <span class="words" aria-hidden="true">{offsetLabel(day.offset!)}</span>
       {/if}
       <!-- Ein Knoten je Programmpunkt: Volle Tage sieht man, bevor man sie öffnet. -->
       <span class="knots">

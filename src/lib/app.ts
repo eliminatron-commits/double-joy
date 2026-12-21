@@ -41,14 +41,22 @@ export function watchKeyboard(): void {
     }
     return false;
   };
-  const show = (open: boolean): void => {
-    document.body.classList.toggle('keyboard-open', open);
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const reassess = (): void => {
+    clearTimeout(pending);
+    document.body.classList.toggle('keyboard-open', isTextEntry(document.activeElement));
   };
-  document.addEventListener('focusin', (event) => show(isTextEntry(event.target)));
-  document.addEventListener('focusout', () => show(false));
-  // WebKit meldet kein focusout, wenn das fokussierte Feld aus dem Dokument entfernt wird (z. B. Enter
-  // in „Neue Kategorie“). Dann zählt der tatsächliche Fokus bei der nächsten Berührung.
-  const reassess = (): void => show(isTextEntry(document.activeElement));
-  document.addEventListener('pointerdown', reassess, true);
+  // Zurück kommt die Leiste erst nach dem Tippen: Der Fokus wechselt schon beim Drücken, und schöbe die
+  // Leiste dann alles nach oben, ginge das Loslassen neben den Knopf („Rückgängig“ bliebe ohne Wirkung).
+  const settle = (): void => {
+    clearTimeout(pending);
+    pending = setTimeout(reassess, 120);
+  };
+  document.addEventListener('focusin', (event) => (isTextEntry(event.target) ? reassess() : settle()));
+  document.addEventListener('focusout', settle);
   document.addEventListener('click', reassess, true);
+  // WebKit meldet kein focusout, wenn das fokussierte Feld aus dem Dokument entfernt wird (z. B. Enter
+  // in „Neue Kategorie“). Dann zählt der tatsächliche Fokus nach der nächsten Berührung.
+  document.addEventListener('pointerup', settle, true);
+  document.addEventListener('pointercancel', settle, true);
 }

@@ -59,6 +59,14 @@ export function dataset(): SeedRecord[] {
         ...(fromGermany ? { arrival: '2028-02-27', departure: '2028-03-12', lodging: 'Hotel Beispiel' } : {}),
       }),
     ),
+    record('e1', 'event', { title: '', tpl: 'betrothal', on: { offsetDays: -1 }, start: '09:00', end: '11:00', place: 'Elternhaus der Braut', dress: '', note: '' }),
+    record('e2', 'event', { title: '', tpl: 'tea', on: { offsetDays: 0 }, start: '09:00', end: '09:45', place: 'Elternhaus der Braut', dress: 'Áo dài', note: '' }),
+    record('e3', 'event', { title: '', tpl: 'banquet', on: { offsetDays: 0 }, start: '18:00', end: '21:00', place: 'Saal Süd', dress: '', note: 'Reden vor dem dritten Gang' }),
+    record('e4', 'event', { title: 'Ausflug mit den Gästen', on: { offsetDays: 2 }, start: '10:00', place: '', dress: '', note: '' }),
+    record('l1', 'list', { name: 'Koffer', order: 1 }),
+    record('li1', 'listItem', { listId: 'l1', title: 'Reisepässe', done: true, order: 1 }),
+    record('li2', 'listItem', { listId: 'l1', title: 'Áo dài', done: false, order: 2 }),
+
     record('gift1', 'gift', { guestId: 'g1', amount: 2_000_000, currency: 'VND', note: 'Umschlag' }),
     record('gift2', 'gift', { guestId: 'g2', amount: 10_000, currency: 'EUR', note: '' }),
 

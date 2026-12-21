@@ -37,15 +37,15 @@
       type="button"
       class:wedding={entry.day === wedding}
       aria-pressed={entry.day === selected}
-      aria-label={label(entry)}
       onclick={() => onselect(entry.day)}
     >
-      <span class="column">
+      <span class="visually-hidden">{label(entry)}</span>
+      <span class="column" aria-hidden="true">
         <span class="persons">{formatNumber(entry.persons)}</span>
         <span class="bar" style:--share={entry.persons / most}></span>
       </span>
-      <span class="day">{parts.day}</span>
-      <span class="weekday">{parts.weekday}</span>
+      <span class="day" aria-hidden="true">{parts.day}</span>
+      <span class="weekday" aria-hidden="true">{parts.weekday}</span>
       <span class="mark">{#if entry.day === wedding}<Icon name="heart" size={16} filled />{/if}</span>
     </button>
   {/each}

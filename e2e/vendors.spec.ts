@@ -21,6 +21,7 @@ import {
   tab,
   TODAY,
   texts,
+  unfoldCategory,
   vendor,
   vndToEur,
   type Texts,
@@ -287,11 +288,16 @@ test('Vergleich mit drei Angeboten scrollt im eigenen Bereich und verbreitert di
   });
   const after = await measure();
   expect(after.page).toBeLessThanOrEqual(after.window);
-  const box = await scroller.boundingBox();
-  const header = await scroller.getByRole('rowheader').first().boundingBox();
-  expect(Math.abs(header!.x - box!.x)).toBeLessThanOrEqual(2);
-  const last = await scroller.getByRole('columnheader').last().boundingBox();
-  expect(last!.x + last!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+  // In einem Schritt gemessen: Die Seite kann beim Messen noch hereingleiten.
+  const edges = await scroller.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return {
+      left: el.querySelector('th[scope="row"]')!.getBoundingClientRect().left - box.left,
+      right: [...el.querySelectorAll('th[scope="col"]')].at(-1)!.getBoundingClientRect().right - box.right,
+    };
+  });
+  expect(Math.abs(edges.left)).toBeLessThanOrEqual(2);
+  expect(edges.right).toBeLessThanOrEqual(1);
 });
 
 test('Weg zur Buchung: Stationen filtern, Abgesagte stehen eingeklappt am Ende, offene Bereiche legen an', async ({ page }) => {
@@ -455,6 +461,7 @@ test('gebucht → Budgetposten anlegen: genau ein Posten mit fester Kennung, auc
 
   // Zahlung im Budget-Tab.
   await tab(page, 'budget');
+  await unfoldCategory(page, 'Kategorie Eins');
   await rowOf(page, 'Anbieter Eins').getByRole('button').tap();
   await page.getByRole('button', { name: x.t('budget.addPayment'), exact: true }).tap();
   const form = sheet(page, x.t('budget.payment.newTitle'));

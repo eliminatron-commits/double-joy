@@ -1,5 +1,5 @@
 // Ablauf Übersicht und Vorlage (P4-A5, P4-A9): Die Zahlen der Übersicht sind die der Bildschirme,
-// Countdown unter fester Uhr, Karten wechseln den Tab; die Vorlage wird angeboten, geladen, folgt dem
+// Countdown unter fester Uhr, Karten wechseln den Tab, die Zugänge führen in ihre Bereiche; die Vorlage wird angeboten, geladen, folgt dem
 // Hochzeitsdatum, lässt sich ändern und löschen und kommt beim erneuten Laden nicht doppelt oder zurück.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cachedRate, readRecords, seed, setLanguage, type SeedRecord } from './helpers/app';
@@ -14,11 +14,11 @@ import {
   guest,
   liveRecords,
   norm,
-  numberPattern,
   openFixed,
   openSettings,
   payment,
   RATE,
+  rec,
   recordById,
   rowOf,
   saveSheet,
@@ -34,24 +34,6 @@ import {
   type Texts,
 } from './helpers/data';
 import { TEMPLATE_CATEGORIES, TEMPLATE_TASKS } from '../src/lib/template/template';
-
-const squash = (text: string): string => text.replace(/\s+/g, '');
-
-/** Die Zahl aus einem Text der Sprachdatei mit {n}, wie sie auf dem Bildschirm steht. */
-async function readNumber(locator: Locator, template: string): Promise<number> {
-  const text = norm((await locator.textContent()) ?? '');
-  const match = numberPattern(template).exec(text);
-  if (!match) throw new Error(`„${text}“ passt nicht zu „${template}“`);
-  return Number(match[1]);
-}
-
-/** Alle Zahlen eines Textes mit mehreren Platzhaltern, in der Reihenfolge des Textes. */
-function numbersIn(template: string, text: string): number[] {
-  const pattern = new RegExp(`^${norm(template).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{\w+\\\}/g, '(\\d+)')}$`);
-  const match = pattern.exec(norm(text));
-  if (!match) throw new Error(`„${text}“ passt nicht zu „${template}“`);
-  return match.slice(1).map(Number);
-}
 
 interface TaskSpec {
   id: string;
@@ -79,11 +61,11 @@ const dayOf = (spec: TaskSpec): string | undefined =>
 const openTasks = TASK_SPECS.filter((spec) => !spec.done);
 const OVERVIEW_DATA = {
   tasks: TASK_SPECS.map((spec) => task(spec.id, spec.title, { due: spec.due, done: spec.done ?? false })),
-  /** Offene Aufgaben mit Frist, nach Tag: Die Übersicht zeigt die ersten fünf. */
+  /** Offene Aufgaben mit Frist in den nächsten 120 Tagen, Überfälliges zuerst. */
   upcoming: openTasks
-    .filter((spec) => dayOf(spec) !== undefined)
+    .filter((spec) => dayOf(spec) !== undefined && dayOf(spec)! <= dayPlus(TODAY, 120))
     .sort((a, b) => (dayOf(a)! < dayOf(b)! ? -1 : dayOf(a)! > dayOf(b)! ? 1 : 0))
-    .slice(0, 5)
+    .slice(0, 6)
     .map((spec) => spec.title),
   openCount: openTasks.length,
   overdueCount: openTasks.filter((spec) => (dayOf(spec) ?? TODAY) < TODAY).length,
@@ -109,68 +91,66 @@ const overviewRecords = (): SeedRecord[] => [
 ];
 
 const mainOf = (page: Page): Locator => page.getByRole('main');
-const budgetCard = (page: Page, x: Texts): Locator => mainOf(page).getByRole('button').filter({ hasText: x.t('budget.plan') });
-const guestsCard = (page: Page, x: Texts): Locator => mainOf(page).getByRole('button').filter({ hasText: x.t('guests.status.yes') });
+const budgetCard = (page: Page, x: Texts): Locator => mainOf(page).locator('.glance').filter({ hasText: x.t('common.tabs.budget') });
+const guestsCard = (page: Page, x: Texts): Locator => mainOf(page).locator('.glance').filter({ hasText: x.t('common.tabs.guests') });
+const titlesOf = async (rows: Locator): Promise<string[]> => (await rows.locator('.title').allInnerTexts()).map(norm);
 
 test('die Zahlen der Übersicht sind die Zahlen der Bildschirme für Aufgaben, Budget und Gäste', async ({ page }) => {
   const x = texts('de');
   await openFixed(page, overviewRecords(), cachedRate(RATE, TODAY));
 
-  // Übersicht lesen.
-  const openOnOverview = await readNumber(mainOf(page).getByText(numberPattern(x.raw('overview.tasks.open'))), x.raw('overview.tasks.open'));
-  const overdueOnOverview = await readNumber(mainOf(page).getByText(numberPattern(x.raw('overview.tasks.overdue'))), x.raw('overview.tasks.overdue'));
-  const budgetOnOverview = (await budgetCard(page, x).locator('.total').allInnerTexts()).map(squash);
-  const statsOnOverview = (await mainOf(page).locator('.stat .number').allInnerTexts()).map(Number);
-  const entriesText = await guestsCard(page, x).getByText(/\d+/).last().textContent();
-  await expect(mainOf(page).getByRole('listitem')).toContainText(OVERVIEW_DATA.upcoming);
+  // Startseite: Laternen, „Als Nächstes“, Budget und Gäste – gerechnet aus den eingespielten Daten.
+  const doneCount = TASK_SPECS.length - OVERVIEW_DATA.openCount;
+  await expect(mainOf(page).getByText(x.tn('overview.lanterns', doneCount), { exact: true })).toBeVisible();
+  const next = mainOf(page).getByRole('listitem');
+  expect(await titlesOf(next)).toEqual(OVERVIEW_DATA.upcoming);
+  await expect(next.filter({ hasText: x.t('tasks.overdue') })).toHaveCount(OVERVIEW_DATA.overdueCount);
 
-  // Aufgaben: gleiche Zählung auf dem Bildschirm.
-  await tab(page, 'tasks');
-  const rows = page.getByRole('listitem');
-  const doneHeading = page.getByRole('heading', { level: 2 });
-  const done = (await doneHeading.count()) > 0 ? await readNumber(doneHeading, x.raw('tasks.doneHeading')) : 0;
-  expect((await rows.count()) - done).toBe(openOnOverview);
-  expect(await rows.filter({ hasText: x.t('tasks.overdue') }).count()).toBe(overdueOnOverview);
-  expect(openOnOverview).toBe(OVERVIEW_DATA.openCount);
-  expect(overdueOnOverview).toBe(OVERVIEW_DATA.overdueCount);
-
-  // Budget: dieselben Texte für Soll und Ist.
-  await tab(page, 'budget');
-  const budgetOnScreen = (await page.getByRole('group', { name: x.t('budget.summary'), exact: true }).locator('.total').allInnerTexts()).map(squash);
-  expect(budgetOnScreen).toEqual(budgetOnOverview);
-  expect(budgetOnScreen).toHaveLength(2);
-  // Und es ist die Rechnung mit dem Kurs: Soll = Summe je Währung, dann umgerechnet.
-  const planEur = 150_000 + vndToEur(30_000_000, RATE);
-  expect(budgetOnScreen[0]).toContain(squash(x.money(planEur, 'EUR')));
-
-  // Gäste: Zusagen, Offene und Abgesagte einschließlich Begleitung, Einträge einzeln.
-  await tab(page, 'guests');
-  const counterText = (await page.getByText(/^Zusagen:/).textContent()) ?? '';
-  const [confirmed, open, declined, entries] = numbersIn(x.raw('guests.counters'), counterText) as [number, number, number, number];
-  expect(statsOnOverview).toEqual([confirmed, open, declined]);
-  expect(Number(/\d+/.exec(entriesText ?? '')?.[0])).toBe(entries);
+  // Plan = Summe je Währung, dann umgerechnet; Bezahltes rechnet mit dem fixierten Kurs der Zahlung.
+  const plan = x.money(150_000 + vndToEur(30_000_000, RATE), 'EUR');
+  const paid = x.money(50_000 + vndToEur(10_000_000, RATE), 'EUR');
+  await expect(budgetCard(page, x)).toContainText(paid);
+  await expect(budgetCard(page, x)).toContainText(x.t('overview.budgetPaid', { plan }));
   const persons = (status: string) =>
     OVERVIEW_DATA.guests
       .filter((entry) => entry.status === status)
       .reduce((total, entry) => total + 1 + Number(entry.companions), 0);
-  expect([confirmed, open, declined]).toEqual([persons('yes'), persons('open'), persons('no')]);
-  expect(entries).toBe(OVERVIEW_DATA.guests.length);
-  await expect(page.getByRole('listitem')).toHaveCount(entries);
+  const [yes, open, no] = [persons('yes'), persons('open'), persons('no')];
+  await expect(guestsCard(page, x)).toContainText(x.t('overview.guestsYes', { n: yes }));
+  await expect(guestsCard(page, x)).toContainText(x.t('overview.guestsOpen', { n: open }));
+  await expect(guestsCard(page, x)).toContainText(x.t('overview.guestsNo', { n: no }));
+
+  // Dieselben Zahlen auf den Bildschirmen.
+  await tab(page, 'tasks');
+  await expect(mainOf(page).getByText(x.t('tasks.progress', { done: doneCount, all: TASK_SPECS.length }), { exact: true })).toBeVisible();
+  await expect(mainOf(page).getByText(x.tn('tasks.overdueCount', OVERVIEW_DATA.overdueCount), { exact: true })).toBeVisible();
+  await expect(mainOf(page).getByRole('listitem')).toHaveCount(OVERVIEW_DATA.openCount);
+
+  await tab(page, 'budget');
+  const figures = page.getByRole('group', { name: x.t('budget.summary'), exact: true }).locator('.figure');
+  await expect(figures.nth(0)).toContainText(plan);
+  await expect(figures.nth(1)).toContainText(paid);
+
+  await tab(page, 'guests');
+  await expect(mainOf(page).getByText(x.t('guests.replies.yes', { n: yes }), { exact: true })).toBeVisible();
+  await expect(mainOf(page).getByText(x.t('guests.replies.open', { n: open }), { exact: true })).toBeVisible();
+  await expect(mainOf(page).getByText(x.t('guests.replies.no', { n: no }), { exact: true })).toBeVisible();
+  await expect(page.getByRole('listitem')).toHaveCount(OVERVIEW_DATA.guests.length);
 });
 
-test('Countdown unter fester Uhr: noch, heute, vor; ohne Datum führt die Zeile in die Einstellungen', async ({ page }) => {
+test('Countdown unter fester Uhr: noch, heute, vor; ohne Datum fragt die Startseite danach', async ({ page }) => {
   const x = texts('de');
   await openFixed(page);
-  await expect(mainOf(page).getByRole('button', { name: x.t('overview.setDate') })).toBeVisible();
+  await expect(mainOf(page).getByText(x.t('overview.noDate'), { exact: true })).toBeVisible();
 
-  // Das Datum setzen: Die Übersicht zählt die Tage bis dahin.
+  // Das Datum gleich auf der Startseite setzen: Sie zählt die Tage bis dahin.
   await mainOf(page).getByRole('button', { name: x.t('overview.setDate') }).tap();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(x.t('settings.title'));
-  await page.getByLabel(x.t('settings.wedding.date'), { exact: true }).fill(WEDDING);
-  await page.getByRole('button', { name: x.t('common.back'), exact: true }).tap();
-  const days = daysBetween(TODAY, WEDDING);
-  await expect(mainOf(page).getByText(x.tn('overview.countdown.until', days), { exact: true })).toBeVisible();
-  await expect(mainOf(page).getByText(x.day(WEDDING, 'long'), { exact: true })).toBeVisible();
+  const form = sheet(page, x.t('settings.wedding.title'));
+  await form.getByLabel(x.t('settings.wedding.date'), { exact: true }).fill(WEDDING);
+  await saveSheet(form, x);
+  const countdown = page.getByTestId('countdown');
+  await expect(countdown).toHaveText(x.tn('overview.countdown.until', daysBetween(TODAY, WEDDING)));
+  await expect(mainOf(page).getByText(x.day(WEDDING, 'full')).first()).toBeVisible();
   await expectRecord(page, 'setting:wedding', { date: WEDDING });
 
   for (const offset of [1, 0, -1, -10]) {
@@ -178,20 +158,23 @@ test('Countdown unter fester Uhr: noch, heute, vor; ohne Datum führt die Zeile 
     await seed(page, [wedding(date)]);
     const expected =
       offset > 0 ? x.tn('overview.countdown.until', offset) : offset === 0 ? x.t('overview.countdown.today') : x.tn('overview.countdown.since', -offset);
-    await expect(mainOf(page).getByText(expected, { exact: true })).toBeVisible();
-    await expect(mainOf(page).getByText(x.day(date, 'long'), { exact: true })).toBeVisible();
+    await expect(countdown).toHaveText(expected);
+    await expect(mainOf(page).getByText(x.day(date, 'full')).first()).toBeVisible();
   }
 });
 
-test('Tippen auf die Karten und Zeilen der Übersicht wechselt den Tab', async ({ page }) => {
+test('Karten und Zeilen der Startseite führen in ihren Bereich, die Zugänge auf ihre Seite', async ({ page }) => {
+  // Rundgang über elf Bildschirme; jeder Wechsel gleitet wirklich.
+  test.slow();
   const x = texts('de');
   await openFixed(page, overviewRecords(), cachedRate(RATE, TODAY));
+  const heading = page.getByRole('heading', { level: 1 });
   const expectTab = async (id: string, title: string): Promise<void> => {
     await expect(page.locator(`[data-tab="${id}"]`)).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    await expect(heading).toHaveText(title);
   };
 
-  await mainOf(page).getByRole('button', { name: x.t('common.tabs.tasks'), exact: true }).tap();
+  await mainOf(page).getByRole('button', { name: x.t('overview.allTasks'), exact: true }).tap();
   await expectTab('tasks', x.t('common.tabs.tasks'));
   await tab(page, 'overview');
   await budgetCard(page, x).tap();
@@ -200,12 +183,58 @@ test('Tippen auf die Karten und Zeilen der Übersicht wechselt den Tab', async (
   await guestsCard(page, x).tap();
   await expectTab('guests', x.t('common.tabs.guests'));
   await tab(page, 'overview');
-  await mainOf(page).getByRole('listitem').first().getByRole('button').tap();
-  await expectTab('tasks', x.t('common.tabs.tasks'));
 
-  await tab(page, 'overview');
+  // Eine Aufgabe öffnet gleich ihr Formular; die Laterne hakt sie ab, „Rückgängig“ nimmt das zurück.
+  const first = mainOf(page).getByRole('listitem').first();
+  await first.getByRole('button').first().tap();
+  const form = sheet(page, x.t('tasks.editTitle'));
+  await expect(form.getByLabel(x.t('common.title'), { exact: true })).toHaveValue(OVERVIEW_DATA.upcoming[0]!);
+  await form.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
+  await first.getByRole('button').last().tap();
+  await expectRecord(page, 't1', { done: true });
+  await page.getByRole('button', { name: x.t('common.undo'), exact: true }).tap();
+  await expectRecord(page, 't1', { done: false });
+
+  for (const title of ['program.title', 'calendar.title', 'lists.title', 'guests.views.seating', 'travel.title', 'guests.views.gifts', 'culture.title'] as const) {
+    await mainOf(page).locator('.tool').filter({ hasText: x.t(title) }).tap();
+    await expect(heading).toHaveText(x.t(title));
+    await page.getByRole('button', { name: x.t('common.back'), exact: true }).tap();
+    await expect(page.getByTestId('countdown')).toHaveCount(1);
+  }
   await page.getByRole('button', { name: x.t('settings.open'), exact: true }).tap();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(x.t('settings.title'));
+  await expect(heading).toHaveText(x.t('settings.title'));
+});
+
+test('Schnell hinzufügen legt eine Aufgabe an, ohne die Startseite zu verlassen', async ({ page }) => {
+  const x = texts('de');
+  await openFixed(page, overviewRecords(), cachedRate(RATE, TODAY));
+  await page.getByRole('button', { name: x.t('overview.quickAdd'), exact: true }).tap();
+  await sheet(page, x.t('overview.quickAdd')).getByRole('button', { name: x.t('overview.quick.task') }).tap();
+  const form = sheet(page, x.t('tasks.newTitle'));
+  await form.getByLabel(x.t('common.title'), { exact: true }).fill('Schnell notiert');
+  await form.getByRole('button', { name: x.t('tasks.dueToday'), exact: true }).tap();
+  await saveSheet(form, x);
+  await expect(rowOf(page, 'Schnell notiert')).toHaveCount(1);
+  await expect(page.getByTestId('countdown')).toHaveCount(1);
+});
+
+test('am Festtag steht der laufende Programmpunkt auf der Startseite', async ({ page }) => {
+  const x = texts('de');
+  const event = (id: string, title: string, start: string, end: string): SeedRecord =>
+    rec('event', id, { title, on: { offsetDays: 0 }, start, end, place: '', dress: '', note: '' });
+  // Die feste Uhr steht auf 10:00.
+  await openFixed(page, [
+    wedding(TODAY),
+    event('e1', 'Teezeremonie Eins', '08:00', '09:00'),
+    event('e2', 'Zeremonie Zwei', '09:30', '10:30'),
+    event('e3', 'Festessen Drei', '18:00', '20:00'),
+  ]);
+  const block = page.getByTestId('fest-day');
+  expect(await titlesOf(block.getByRole('listitem'))).toEqual(['Zeremonie Zwei', 'Festessen Drei']);
+  await expect(block.locator('[aria-current="time"]')).toContainText('Zeremonie Zwei');
+  await checkScreen(page, 'de', 'overview-fest-day');
+  await block.getByRole('button', { name: x.t('overview.wholeProgram'), exact: true }).tap();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(x.t('program.title'));
 });
 
 test('ohne Vorlage beginnen: nichts wird angelegt und das Angebot kommt nicht wieder', async ({ page }) => {
@@ -220,6 +249,13 @@ test('ohne Vorlage beginnen: nichts wird angelegt und das Angebot kommt nicht wi
   await tab(page, 'tasks');
   await expect(page.getByRole('region', { name: x.t('template.offer.title'), exact: true })).toHaveCount(0);
 });
+
+/** Die Aufgaben unter einer Überschrift des Zeitstrahls. */
+const rowsUnder = (page: Page, heading: string): Locator =>
+  mainOf(page)
+    .locator('.timeline .head', { has: page.getByRole('heading', { name: heading, exact: true }) })
+    .locator('xpath=following-sibling::*[1]')
+    .getByRole('listitem');
 
 test('Vorlage: angeboten, geladen, Fristen folgen dem Hochzeitsdatum, bearbeiten, löschen, erneut laden ohne Doppelte', async ({ page }) => {
   const x = texts('de');
@@ -242,20 +278,21 @@ test('Vorlage: angeboten, geladen, Fristen folgen dem Hochzeitsdatum, bearbeiten
   expect(storedTasks.every((record) => record.title === '' && typeof record.tpl === 'string')).toBe(true);
   expect(storedCategories.every((record) => record.name === '' && typeof record.tpl === 'string')).toBe(true);
 
-  // Die Zahlen auf den Bildschirmen sind die der gespeicherten Vorlagen-Datensätze.
-  await expect(mainOf(page).getByText(numberPattern(x.raw('overview.tasks.open')))).toHaveText(
-    x.t('overview.tasks.open', { n: storedTasks.length }),
-  );
+  // Die Zahl auf dem Bildschirm ist die der gespeicherten Vorlagen-Datensätze.
   await tab(page, 'tasks');
+  await expect(mainOf(page).getByText(x.t('tasks.progress', { done: 0, all: storedTasks.length }), { exact: true })).toBeVisible();
   await expect(page.getByRole('listitem')).toHaveCount(storedTasks.length);
 
-  // Ohne Hochzeitsdatum steht die Frist als Abstand dabei.
+  // Ohne Hochzeitsdatum steht die Aufgabe unter ihrem Abstand zur Hochzeit.
   const venue = TEMPLATE_TASKS.find((entry) => entry.key === 'venue')!;
   const venueRow = rowOf(page, x.t('template.tasks.venue'));
   const venueOffset = x.tn('common.offset.monthsBefore', Math.round(Math.abs(venue.offsetDays!) / 30));
-  await expect(venueRow).toContainText(`${venueOffset} · ${x.t('template.categories.venue')}`);
-  // Eine Aufgabe ohne Frist zeigt nur die Kategorie.
-  await expect(rowOf(page, x.t('template.tasks.weddingDate'))).toContainText(x.t('template.categories.other'));
+  await expect(rowsUnder(page, venueOffset).filter({ hasText: x.t('template.tasks.venue') })).toHaveCount(1);
+  await expect(venueRow).toContainText(x.t('template.categories.venue'));
+  // Eine Aufgabe ohne Frist steht am Ende unter „ohne Frist“, mit ihrer Kategorie.
+  await expect(rowsUnder(page, x.t('common.noDue')).filter({ hasText: x.t('template.tasks.weddingDate') })).toContainText(
+    x.t('template.categories.other'),
+  );
 
   // Die Kategorien stehen in den Einstellungen.
   await openSettings(page, x);
@@ -265,15 +302,22 @@ test('Vorlage: angeboten, geladen, Fristen folgen dem Hochzeitsdatum, bearbeiten
   await page.getByRole('button', { name: x.t('common.back'), exact: true }).tap();
 
   // Das Hochzeitsdatum setzen: Die Fristen folgen ihm.
-  await page.getByLabel(x.t('settings.wedding.date'), { exact: true }).fill(WEDDING);
+  await page.getByRole('button', { name: x.t('settings.wedding.edit'), exact: true }).tap();
+  const about = sheet(page, x.t('settings.wedding.title'));
+  await about.getByLabel(x.t('settings.wedding.date'), { exact: true }).fill(WEDDING);
+  await saveSheet(about, x);
   await tab(page, 'tasks');
-  const venueDay = dayPlus(WEDDING, venue.offsetDays!);
-  await expect(venueRow).toContainText(`${x.day(venueDay)} · ${x.t('template.categories.venue')}`);
+  // Der Saal wäre bei diesem Datum schon überfällig, die Ringe stehen in ihrem Monat.
+  expect(dayPlus(WEDDING, venue.offsetDays!) < TODAY).toBe(true);
+  await expect(rowsUnder(page, x.t('tasks.overdueHeading')).filter({ hasText: x.t('template.tasks.venue') })).toHaveCount(1);
+  const rings = dayPlus(WEDDING, TEMPLATE_TASKS.find((entry) => entry.key === 'rings')!.offsetDays!);
+  const ringsRow = rowsUnder(page, x.month(rings)).filter({ hasText: x.t('template.tasks.rings') });
+  await expect(ringsRow.locator('.leaf .day')).toHaveText(String(Number(rings.slice(8))));
   const overdue = TEMPLATE_TASKS.filter((entry) => entry.offsetDays !== undefined && dayPlus(WEDDING, entry.offsetDays) < TODAY).length;
   await expect(page.getByRole('listitem').filter({ hasText: x.t('tasks.overdue') })).toHaveCount(overdue);
 
   // Eine Vorlagen-Aufgabe ändern: eigener Titel, relative Frist bleibt.
-  await venueRow.getByRole('button', { name: x.t('template.tasks.venue') }).tap();
+  await venueRow.getByRole('button').first().tap();
   const form = sheet(page, x.t('tasks.editTitle'));
   await expect(form.getByLabel(x.t('common.title'), { exact: true })).toHaveValue(x.t('template.tasks.venue'));
   await expect(form.getByText(x.t('tasks.fromTemplate', { offset: venueOffset }))).toBeVisible();
@@ -286,13 +330,13 @@ test('Vorlage: angeboten, geladen, Fristen folgen dem Hochzeitsdatum, bearbeiten
   });
 
   // Nur die Notiz ändern: Der Titel bleibt leer und folgt weiter der Sprache.
-  await rowOf(page, x.t('template.tasks.rings')).getByRole('button', { name: x.t('template.tasks.rings') }).tap();
+  await rowOf(page, x.t('template.tasks.rings')).getByRole('button').first().tap();
   await form.getByLabel(x.t('common.note'), { exact: true }).fill('Nur die Notiz');
   await saveSheet(form, x);
   expect(await recordById(page, 'tpl:task:rings')).toMatchObject({ title: '', note: 'Nur die Notiz' });
 
   // Eine andere löschen.
-  await rowOf(page, x.t('template.tasks.catering')).getByRole('button', { name: x.t('template.tasks.catering') }).tap();
+  await rowOf(page, x.t('template.tasks.catering')).getByRole('button').first().tap();
   await form.getByRole('button', { name: x.t('common.delete'), exact: true }).tap();
   await expect(form).toBeHidden();
   await expect(rowOf(page, x.t('template.tasks.catering'))).toHaveCount(0);
@@ -316,7 +360,9 @@ test('Vorlage: angeboten, geladen, Fristen folgen dem Hochzeitsdatum, bearbeiten
   const giftBox = TEMPLATE_TASKS.find((entry) => entry.key === 'giftBox')!;
   const giftRow = rowOf(page, vi.t('template.tasks.giftBox'));
   await expect(giftRow).toHaveCount(1);
-  await expect(giftRow).toContainText(`${vi.day(dayPlus(WEDDING, giftBox.offsetDays!))} · ${vi.t('template.categories.traditions')}`);
+  await expect(giftRow).toContainText(vi.t('template.categories.traditions'));
+  const giftDay = dayPlus(WEDDING, giftBox.offsetDays!);
+  await expect(rowsUnder(page, vi.month(giftDay)).filter({ hasText: vi.t('template.tasks.giftBox') })).toHaveCount(1);
   await expect(rowOf(page, vi.t('template.tasks.rings'))).toHaveCount(1);
   await expect(rowOf(page, vi.t('template.tasks.catering'))).toHaveCount(0);
   // Der eigene Titel bleibt, wie er ist.

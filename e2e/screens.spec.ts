@@ -42,8 +42,17 @@ for (const locale of ['de', 'vi'] as const) {
     const row = (page: Page, title: string) => page.getByRole('listitem').filter({ hasText: title }).first();
     const closeSheet = (page: Page) => button(page, t('common.cancel')).tap();
 
+    const tool = (page: Page, title: string) => page.locator('main .tool').filter({ hasText: title }).tap();
+    const back = (page: Page) => button(page, t('common.back')).tap();
+    const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+
     test('Übersicht und Aufgaben', async ({ page }) => {
       await station(page, locale, 'overview');
+      await page.locator('main .tool').last().scrollIntoViewIfNeeded();
+      await station(page, locale, 'overview-end');
+      await button(page, t('overview.quickAdd')).tap();
+      await station(page, locale, 'quick-add');
+      await button(page, t('common.close')).tap();
 
       await tab(page, 'tasks');
       await expect(row(page, 'Saal besichtigen')).toContainText(t('tasks.overdue'));
@@ -51,8 +60,49 @@ for (const locale of ['de', 'vi'] as const) {
       await button(page, t('tasks.add')).tap();
       await station(page, locale, 'task-new');
       await closeSheet(page);
-      await row(page, 'Menü probieren').getByRole('button').last().tap();
+      await row(page, 'Menü probieren').getByRole('button').first().tap();
       await station(page, locale, 'task-edit');
+    });
+
+    test('Kalender, Festprogramm und Listen', async ({ page }) => {
+      await tool(page, t('calendar.title'));
+      await expect(heading(page)).toHaveText(t('calendar.title'));
+      await station(page, locale, 'calendar');
+      await button(page, t('calendar.wedding')).tap();
+      await station(page, locale, 'calendar-wedding');
+      await back(page);
+
+      await tool(page, t('program.title'));
+      await expect(heading(page)).toHaveText(t('program.title'));
+      await station(page, locale, 'program');
+      await button(page, t('program.add')).tap();
+      await station(page, locale, 'program-new');
+      await closeSheet(page);
+      await back(page);
+
+      await tool(page, t('lists.title'));
+      await expect(heading(page)).toHaveText(t('lists.title'));
+      await station(page, locale, 'lists');
+      await row(page, 'Koffer').getByRole('button').tap();
+      await expect(heading(page)).toHaveText('Koffer');
+      await station(page, locale, 'list');
+    });
+
+    test('Bräuche, Sätze und Suche', async ({ page }) => {
+      await tool(page, t('culture.title'));
+      await expect(heading(page)).toHaveText(t('culture.title'));
+      await station(page, locale, 'customs');
+      await page.getByRole('radio', { name: t('culture.tabs.phrases'), exact: true }).tap();
+      await station(page, locale, 'phrases');
+      await back(page);
+
+      await button(page, t('search.title')).tap();
+      await expect(heading(page)).toHaveText(t('search.title'));
+      const field = page.getByRole('searchbox');
+      await field.fill('saal');
+      await field.blur();
+      await expect(page.locator('[data-tab="overview"]')).toBeVisible();
+      await station(page, locale, 'search');
     });
 
     test('Budget', async ({ page }) => {
@@ -61,6 +111,8 @@ for (const locale of ['de', 'vi'] as const) {
       await button(page, t('budget.addItem')).tap();
       await station(page, locale, 'budget-item-new');
       await closeSheet(page);
+      await button(page, 'Essen und Getränke').tap();
+      await station(page, locale, 'budget-open');
       await row(page, 'Bankettmenü').getByRole('button').tap();
       await station(page, locale, 'budget-item');
       await button(page, t('budget.addPayment')).tap();
@@ -79,8 +131,8 @@ for (const locale of ['de', 'vi'] as const) {
       await button(page, t('vendors.compare')).first().tap();
       await expect(page.getByRole('region', { name: t('vendors.compareView.table') })).toBeVisible();
       await station(page, locale, 'vendor-compare');
-      await button(page, t('common.back')).tap();
-      await row(page, 'Saal Süd').getByRole('button').tap();
+      await back(page);
+      await row(page, 'Saal Süd').getByRole('button').first().tap();
       await station(page, locale, 'vendor');
       await button(page, t('vendors.addOffer')).tap();
       await station(page, locale, 'offer-new');
@@ -89,31 +141,44 @@ for (const locale of ['de', 'vi'] as const) {
       await station(page, locale, 'vendor-edit');
     });
 
-    test('Gäste, Geschenke und Tischplan', async ({ page }) => {
+    test('Gäste, Anreise, Geschenke und Tischplan', async ({ page }) => {
       await tab(page, 'guests');
       await station(page, locale, 'guests');
       await button(page, t('guests.add')).tap();
       await station(page, locale, 'guest-new');
       await button(page, t('common.done')).tap();
-      await row(page, 'Gast Eins').getByRole('button').tap();
+      await row(page, 'Gast Eins').getByRole('button').first().tap();
       await station(page, locale, 'guest-edit');
       await closeSheet(page);
 
-      await page.getByRole('radio', { name: t('guests.views.gifts') }).tap();
+      await button(page, t('guests.views.travel')).tap();
+      await expect(heading(page)).toHaveText(t('travel.title'));
+      await station(page, locale, 'travel');
+      await back(page);
+
+      await button(page, t('guests.views.gifts')).tap();
+      await expect(heading(page)).toHaveText(t('guests.views.gifts'));
       await station(page, locale, 'gifts');
       await button(page, t('gifts.add')).tap();
       await station(page, locale, 'gift-new');
       await closeSheet(page);
+      await back(page);
 
-      await page.getByRole('radio', { name: t('guests.views.seating') }).tap();
+      await button(page, t('guests.views.seating')).tap();
+      await expect(heading(page)).toHaveText(t('seating.title'));
       await station(page, locale, 'seating');
+      await button(page, t('seating.suggest.open')).tap();
+      await station(page, locale, 'seating-suggest');
     });
 
     test('Einstellungen und Kategorien', async ({ page }) => {
       await button(page, t('settings.open')).tap();
       await station(page, locale, 'settings');
+      await button(page, t('settings.wedding.edit')).tap();
+      await station(page, locale, 'settings-wedding');
+      await closeSheet(page);
       // Auch das Ende der Seite: Der letzte Abschnitt liegt frei über dem Home-Indikator.
-      await page.getByTestId('version-line').scrollIntoViewIfNeeded();
+      await page.getByRole('main').evaluate((el) => el.scrollTo(0, el.scrollHeight));
       await station(page, locale, 'settings-end');
       await button(page, t('settings.categories.manage')).tap();
       await station(page, locale, 'categories');
@@ -121,13 +186,22 @@ for (const locale of ['de', 'vi'] as const) {
       await station(page, locale, 'category-new');
     });
 
-    test('Querformat: die fünf Bereiche bleiben bedienbar', async ({ page }) => {
+    test('Querformat: die Bereiche und Unterseiten bleiben bedienbar', async ({ page }) => {
       await page.setViewportSize({ width: 956, height: 440 });
-      for (const id of ['overview', 'tasks', 'budget', 'vendors', 'guests']) {
-        await tab(page, id);
+      const check = async (name: string): Promise<void> => {
         await simulateSafeArea(page, 'landscape');
         await expectNothingCovered(page);
-        await shoot(page, `${locale}/landscape-${id}`);
+        await shoot(page, `${locale}/landscape-${name}`);
+      };
+      for (const id of ['tasks', 'budget', 'vendors', 'guests', 'overview']) {
+        await tab(page, id);
+        await check(id);
+      }
+      for (const title of ['calendar.title', 'program.title', 'seating.title', 'culture.title'] as const) {
+        await tool(page, t(title));
+        await expect(heading(page)).toHaveText(t(title));
+        await check(title.split('.')[0]!);
+        await back(page);
       }
     });
   });

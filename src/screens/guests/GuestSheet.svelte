@@ -294,8 +294,12 @@
     gap: 6px;
   }
 
+  .saved:empty {
+    /* Bleibt für die Ansage im Dokument, nimmt aber keinen Platz ein. */
+    margin-bottom: calc(-1 * var(--gap));
+  }
+
   .saved {
-    min-height: 1.5em;
     font-size: var(--fs-small);
     color: var(--c-ok);
     font-weight: 600;

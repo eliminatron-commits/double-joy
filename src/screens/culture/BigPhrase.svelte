@@ -78,7 +78,9 @@
     flex-direction: column;
     margin: -20px calc(-1 * var(--bleed-right)) -48px calc(-1 * var(--bleed-left));
     padding: 24px var(--bleed-right) 20px var(--bleed-left);
-    background: var(--c-lack) url('../../assets/lack/lack.webp') right -60px / max(100%, 440px) auto no-repeat;
+    /* Schließt an die Textur des Sheet-Kopfs an (Uhr plus 77 px): Der goldene Schliff steht nur einmal da. */
+    background: var(--c-lack) url('../../assets/lack/lack.webp') right calc(-77px - var(--safe-top)) / max(100%, 440px) auto
+      no-repeat;
     color: var(--c-on-lack);
   }
 

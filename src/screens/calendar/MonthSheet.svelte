@@ -64,12 +64,12 @@
         class:selected={cell.day === selected}
         class:today={cell.day === today}
         class:wedding={cell.day === wedding}
-        aria-label={label(cell)}
         aria-pressed={cell.day === selected}
         aria-current={cell.day === today ? 'date' : undefined}
         onclick={() => onselect(cell.day)}
       >
-        <span class="disc">
+        <span class="visually-hidden">{label(cell)}</span>
+        <span class="disc" aria-hidden="true">
           <span class="day type-display">{Number(cell.day.slice(8))}</span>
           <span class="lunar" class:good={cell.good}>
             {cell.lunar.day === 1 ? `1/${cell.lunar.month}` : cell.lunar.day}
@@ -219,12 +219,17 @@
 
   .full {
     position: absolute;
-    top: 1px;
-    left: 3px;
-    width: 7px;
-    height: 7px;
+    /* Dicht an der Ziffer: Am Zellenrand läse er sich als Zeichen des Nachbartags. */
+    top: 6px;
+    left: calc(50% - 22px);
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: var(--c-gilt);
+  }
+
+  .selected .full {
+    background: var(--c-lack);
   }
 
   .heart {
@@ -243,7 +248,7 @@
   .marks {
     display: flex;
     gap: 4px;
-    margin-top: 3px;
+    margin-top: 1px;
   }
 
   /* Der helle Rand trägt die dunklen Farben auf dem Lack. */

@@ -1,6 +1,6 @@
 // Das Bild in der Mitte des Korbs, je Vorlage eines; Strichstil wie `Icon.svelte` (24er Raster).
 
-import type { ListTemplateKey } from '../../lib/template/lists';
+import type { ListTemplateKey } from '../../lib/template/list-templates';
 import { SYMBOLS } from '../program/symbols';
 
 const LIST_SYMBOLS: Record<ListTemplateKey, string> = {

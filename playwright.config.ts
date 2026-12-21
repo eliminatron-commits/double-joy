@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Die feste Uhr der Tests steht in Node; ohne dieselbe Zeitzone zeigte die Seite eine andere Stunde.
+process.env.TZ = 'Europe/Berlin';
+
 const PORT = 4173;
 const BASE_URL = `http://localhost:${PORT}/double-joy/`;
 const APP_BUILD = 'e2e/.builds/app';
@@ -13,7 +16,7 @@ const iphone = {
   isMobile: true,
   hasTouch: true,
   locale: 'de-DE',
-  timezoneId: 'Europe/Berlin',
+  timezoneId: process.env.TZ,
 };
 
 export default defineConfig({

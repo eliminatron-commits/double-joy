@@ -125,6 +125,9 @@ describe('Startseite: Countdown', () => {
     await setWeddingDate(addDays(TODAY, -5));
     render(OverviewScreen);
     expect(spokenCountdown()).toBe('Vor 5 Tagen');
+    // Sichtbar steht nicht nur eine nackte Zahl, sondern was sie zählt.
+    const shown = flat(screen.getByRole('button', { name: 'Zählweise wechseln' }).querySelector('.part')?.textContent ?? '').trim();
+    expect(shown).toBe('5 Tage verheiratet');
   });
 
   it('zeigt den Countdown in der Sprache des Geräts', async () => {

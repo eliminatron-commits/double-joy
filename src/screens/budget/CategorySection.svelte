@@ -23,8 +23,8 @@
   }
 
   let { group, lead, open, selected, ontoggle }: Props = $props();
-  const uid = $props.id();
 
+  const uid = $props.id();
   let section: HTMLElement;
   /** Die Bewegung beim Aufklappen antwortet auf das Tippen; schon offene Kategorien stehen einfach da. */
   let unfolding = $state(false);
@@ -59,14 +59,15 @@
 
 <section class="category" class:selected bind:this={section}>
   <h3>
-    <button type="button" class="head" aria-expanded={open} aria-labelledby="{uid}-name" aria-describedby="{uid}-facts" onclick={toggle}>
+    <!-- Der Name bleibt kurz (Überschriften-Rotor); Anzahl und Stand folgen als Beschreibung. -->
+    <button type="button" class="head" aria-expanded={open} aria-describedby="{uid}-count {uid}-facts" onclick={toggle}>
       <CategoryMark category={group.category} />
       <span class="text">
         <span class="line">
-          <span class="name" id="{uid}-name">{categoryName(group.category)}</span>
-          <span class="count">{tn('budget.items', group.lines.length)}</span>
+          <span class="name">{categoryName(group.category)}</span>
+          <span class="count" id="{uid}-count" aria-hidden="true">{tn('budget.items', group.lines.length)}</span>
         </span>
-        <span class="facts" id="{uid}-facts">
+        <span class="facts" id="{uid}-facts" aria-hidden="true">
           {t('budget.paidOf', { paid: texts.paid.main, plan: texts.plan.main })}
           {#if progress?.over}
             <span class="over">{t('budget.overBy', { amount: restText(progress, lead).main })}</span>

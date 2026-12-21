@@ -95,8 +95,8 @@ describe('Kalender: Monatsblatt', () => {
     await store.create('task', task({ title: 'Aufgabe Zwei', due: { date: '2028-03-03' }, done: true }));
     render(CalendarPage, { params: { day: '2028-03-05' } });
     expect(screen.getByText(t('calendar.nothing'))).toBeTruthy();
-    expect(cell('2028-03-03').getAttribute('aria-label')).toContain(tn('calendar.entries', 2));
-    expect(cell(WEDDING).getAttribute('aria-label')).toContain(t('calendar.kinds.wedding'));
+    expect(cell('2028-03-03').textContent).toContain(tn('calendar.entries', 2));
+    expect(cell(WEDDING).textContent).toContain(t('calendar.kinds.wedding'));
     await fireEvent.click(cell('2028-03-03'));
     expect(screen.getByText('Aufgabe Eins')).toBeTruthy();
     expect(screen.getByText('Aufgabe Zwei')).toBeTruthy();

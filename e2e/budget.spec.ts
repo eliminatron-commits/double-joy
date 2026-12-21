@@ -23,6 +23,7 @@ import {
   tab,
   TODAY,
   texts,
+  unfoldCategory,
   vndToEur,
   type Texts,
 } from './helpers/data';
@@ -161,13 +162,6 @@ const groupOf = (page: Page, name: string): Locator =>
   page.locator('section.category', { has: page.getByRole('heading', { name, exact: true, level: 3 }) });
 const slicesOf = (page: Page): Locator => page.locator('main .tray .slice');
 
-/** Klappt eine Kategorie auf, falls sie noch zu ist. */
-async function unfold(page: Page, name: string): Promise<void> {
-  const head = groupOf(page, name).getByRole('heading', { level: 3 }).getByRole('button');
-  if ((await head.getAttribute('aria-expanded')) === 'false') await head.tap();
-  await expect(head).toHaveAttribute('aria-expanded', 'true');
-}
-
 /** Plan und Bezahltes des Bildschirms (oder Postens) in der Reihenfolge des Kopfs. */
 async function expectSummary(group: Locator, x: Texts, plan: Sums, actual: Sums): Promise<void> {
   await expect(group).toContainText(seq(x.t('budget.plan'), ...shown(x, plan), x.t('budget.actual'), ...shown(x, actual)));
@@ -188,7 +182,7 @@ async function expectBudgetScreen(page: Page, x: Texts, rate: number | undefined
         x.t('budget.paidOf', { paid: shown(x, actual)[0]!, plan: shown(x, plan)[0]! }),
       );
     }
-    await unfold(page, name);
+    await unfoldCategory(page, name);
     for (const item of ITEMS.filter((entry) => ids.some((id) => id === entry.id))) {
       const row = group.getByRole('listitem').filter({ hasText: item.title });
       await expect(row).toContainText(itemSubtitle(x, item, rate));
@@ -358,7 +352,7 @@ for (const locale of ['de', 'vi'] as const) {
     await tab(page, 'budget');
     await expect(page.getByRole('main')).toContainText(x.t('budget.rate.daily', { rate: x.rate(RATE), date: x.day(TODAY) }));
     await checkScreen(page, locale, 'budget');
-    await unfold(page, 'Kategorie Eins');
+    await unfoldCategory(page, 'Kategorie Eins');
     await checkScreen(page, locale, 'budget-open');
     await page.getByRole('button', { name: x.t('budget.switchCurrency', { lead: 'EUR', other: 'VND' }), exact: true }).tap();
     await checkScreen(page, locale, 'budget-vnd');
@@ -403,7 +397,7 @@ for (const locale of ['de', 'vi'] as const) {
 
     await tab(page, 'budget');
     await expect(summaryOf(page, x)).toContainText(seq(x.t('budget.rest'), x.money(plan - paid, 'VND'), split));
-    await unfold(page, x.t('common.noCategory'));
+    await unfoldCategory(page, x.t('common.noCategory'));
     await expect(rowOf(page, 'Posten Saal')).toContainText(
       x.t('budget.paid', { paid: `${x.money(paidEur, 'EUR')} (${x.money(paid, 'VND')})` }),
     );
@@ -450,7 +444,7 @@ for (const locale of ['de', 'vi'] as const) {
     await expect(page.getByRole('button', { name: x.t('budget.addItemIn', { category: 'Kategorie Drei' }), exact: true })).toBeVisible();
 
     // Herleitung und Betrag je Person.
-    await unfold(page, 'Kategorie Zwei');
+    await unfoldCategory(page, 'Kategorie Zwei');
     await expect(groupOf(page, 'Kategorie Zwei').getByRole('listitem')).toContainText(`${persons} × ${x.money(each, 'EUR')}`);
     await expect(groupOf(page, 'Kategorie Zwei').getByRole('listitem')).toContainText(x.money(total, 'EUR'));
 

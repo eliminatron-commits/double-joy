@@ -83,7 +83,7 @@ test('guter Tag wird gefunden, nach Rückfrage übernommen und rückgängig gema
   await button(page, x.t('calendar.wedding')).tap();
   await main(page).getByRole('button', { name: x.t('calendar.find.title') }).tap();
   const find = sheet(page, x.t('calendar.find.title'));
-  await find.getByRole('switch', { name: x.t('calendar.find.weekend') }).check({ force: true });
+  await find.getByRole('switch', { name: x.t('calendar.find.weekend') }).tap();
   // Erster Vorschlag ab dem gezeigten Monat, der nicht schon der Hochzeitstag ist: ein Wochenendtag.
   const row = find.getByRole('listitem').filter({ hasNotText: x.day(WEDDING, 'full') }).first();
   await expect(row).toContainText(/Samstag|Sonntag/);
@@ -112,7 +112,9 @@ test('Termine gehen als Kalenderdatei an das Teilen-Menü', async ({ page }) => 
   await expect.poll(async () => (await sharedFiles(page)).length).toBe(1);
   const [file] = await sharedFiles(page);
   expect(file!.name).toMatch(/\.ics$/);
-  expect(file!.text.match(/BEGIN:VEVENT/g)).toHaveLength(4);
+  // Vier Termine und der Hochzeitstag selbst.
+  expect(file!.text.match(/BEGIN:VEVENT/g)).toHaveLength(5);
+  expect(file!.text).toContain(`SUMMARY:${x.t('calendar.kinds.wedding')}`);
   expect(file!.text).toContain('SUMMARY:Feier Eins');
 });
 

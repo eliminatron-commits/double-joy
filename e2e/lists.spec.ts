@@ -15,7 +15,7 @@ import {
   texts,
   type Texts,
 } from './helpers/data';
-import { LIST_TEMPLATES } from '../src/lib/template/lists';
+import { LIST_TEMPLATES } from '../src/lib/template/list-templates';
 
 const main = (page: Page): Locator => page.getByRole('main');
 const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true });

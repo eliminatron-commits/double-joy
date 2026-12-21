@@ -106,6 +106,9 @@ for (const locale of ['de', 'vi'] as const) {
     const field = await openSearch(page, x);
     await checkScreen(page, locale, 'search');
     await field.fill('muster');
+    // Ohne Tastatur: Sonst liegt sie über dem unteren Rand, den die Prüfung ansieht.
+    await field.blur();
+    await expect(page.locator('[data-tab="overview"]')).toBeVisible();
     await checkScreen(page, locale, 'search-results');
     await main(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await checkScreen(page, locale, 'search-results-end');

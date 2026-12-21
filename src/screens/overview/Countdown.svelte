@@ -21,14 +21,18 @@
   );
 </script>
 
-<button type="button" class="countdown" onclick={() => (mode += 1)} aria-label={t('overview.countdown.change')}>
+<button type="button" class="countdown" onclick={() => (mode += 1)}>
+  <span class="visually-hidden">{t('overview.countdown.change')}</span>
   {#if days === 0}
-    <span class="number type-display today">{t('overview.countdown.today')}</span>
+    <span class="number type-display today" aria-hidden="true">{t('overview.countdown.today')}</span>
   {:else}
     {#each parts as part, index (part.unit)}
-      <span class="part" class:minor={index > 0}>
+      <span class="part" class:minor={index > 0} aria-hidden="true">
         <span class="number type-display">{formatNumber(part.value)}</span>
-        <span class="unit">{tn(`overview.countdown.${part.unit}`, part.value)}</span>
+        <span class="unit">
+          {tn(`overview.countdown.${part.unit}`, part.value)}
+          {#if days < 0 && index === parts.length - 1}{t('overview.countdown.married')}{/if}
+        </span>
       </span>
     {/each}
   {/if}
@@ -38,8 +42,9 @@
 <style>
   .countdown {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 14px;
+    gap: 10px 14px;
     min-height: 92px;
     margin-top: 14px;
     padding: 0;

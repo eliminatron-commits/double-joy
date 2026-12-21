@@ -221,6 +221,9 @@ nav {
   outline-offset: 2px;
 }
 
+/* Auch für Namen von Knöpfen, deren sichtbarer Inhalt nur aus Kürzeln besteht („6 17“ im Kalender): Der
+   Name steht hier als Text, der sichtbare Teil trägt `aria-hidden`. Ein `aria-label` müsste den sichtbaren
+   Text wörtlich enthalten. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -315,7 +318,8 @@ nav {
 
   *,
   *::before,
-  *::after {
+  *::after,
+  ::backdrop {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;

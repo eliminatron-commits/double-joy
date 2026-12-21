@@ -23,10 +23,11 @@
 
 {#snippet face(station: Station, index: number)}
   {#if index > 0}<span class="link" class:done={index <= reached} aria-hidden="true"></span>{/if}
-  <span class="mark">
+  <!-- Mit Anzahl nennt der unsichtbare Text des Knopfs schon beides. -->
+  <span class="mark" aria-hidden={counts ? 'true' : undefined}>
     <Seal {station} count={counts?.[station]} faint={counts ? counts[station] === 0 : index > reached} />
   </span>
-  <span class="word">{t(`vendors.status.${station}`)}</span>
+  <span class="word" aria-hidden={counts ? 'true' : undefined}>{t(`vendors.status.${station}`)}</span>
 {/snippet}
 
 <div class="path" role={counts ? 'group' : 'radiogroup'} aria-label={label}>
@@ -37,10 +38,12 @@
           type="button"
           class="station"
           aria-pressed={value === station}
-          aria-label={t('vendors.path.station', { status: t(`vendors.status.${station}`), n: counts[station] })}
           disabled={counts[station] === 0}
           onclick={() => onselect(station)}
         >
+          <span class="visually-hidden">
+            {t('vendors.path.station', { status: t(`vendors.status.${station}`), n: counts[station] })}
+          </span>
           {@render face(station, index)}
         </button>
       {:else}

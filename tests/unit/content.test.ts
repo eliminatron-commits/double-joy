@@ -7,7 +7,8 @@ import { templateEventId, templateListId, templateListItemId } from '../../src/l
 import { itemsOf, sortLists } from '../../src/lib/model/lists';
 import { MAX_LENGTH } from '../../src/lib/model/types';
 import { CUSTOMS, PHRASE_GROUPS, PHRASES } from '../../src/lib/template/culture';
-import { applyListTemplate, LIST_TEMPLATES } from '../../src/lib/template/lists';
+import { LIST_TEMPLATES } from '../../src/lib/template/list-templates';
+import { applyListTemplate } from '../../src/lib/template/lists';
 import { applyProgramTemplate, PROGRAM_TEMPLATE } from '../../src/lib/template/program';
 
 const LOCALES = ['de', 'vi'] as const;

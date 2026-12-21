@@ -33,7 +33,9 @@ function event(data: Partial<DataOf<'event'>>): DataOf<'event'> {
 const at = (time: string, day = WEDDING) => () => new Date(`${day}T${time}:00`);
 const sheet = (): HTMLElement => screen.getByRole('dialog');
 const leaves = (): HTMLElement[] => within(screen.getByRole('group', { name: 'Festtage' })).getAllByRole('button');
-const pressed = (): string[] => leaves().filter((leaf) => leaf.getAttribute('aria-pressed') === 'true').map((leaf) => leaf.getAttribute('aria-label')!);
+/** Name eines Blatts; sichtbar stehen dort nur Kürzel. */
+const named = (leaf: Element): string => leaf.querySelector('.visually-hidden')!.textContent!;
+const pressed = (): string[] => leaves().filter((leaf) => leaf.getAttribute('aria-pressed') === 'true').map(named);
 const titles = (): (string | null)[] => [...document.querySelectorAll('.event .title')].map((title) => title.textContent);
 const input = (label: string): HTMLInputElement => within(sheet()).getByLabelText(label);
 const type = (label: string, value: string) => fireEvent.input(input(label), { target: { value } });
@@ -92,7 +94,7 @@ describe('Festprogramm: Tage und Ablauf', () => {
     await store.create('event', event({ title: 'Probe', on: { offsetDays: -2 }, start: '10:00' }));
     await store.create('event', event({ title: 'Trauung', start: '09:00' }));
     render(ProgramPage);
-    expect(leaves().map((leaf) => leaf.getAttribute('aria-label'))).toEqual(['2 Tage vorher, 1 Programmpunkt', 'Hochzeitstag, 1 Programmpunkt']);
+    expect(leaves().map(named)).toEqual(['2 Tage vorher, 1 Programmpunkt', 'Hochzeitstag, 1 Programmpunkt']);
     expect(titles()).toEqual(['Trauung']);
     expect(screen.queryByText(/Mondmonat/)).toBeNull();
 

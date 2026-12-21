@@ -120,6 +120,29 @@ export async function expectInputFontSizes(page: Page): Promise<void> {
   expect(tooSmall).toEqual([]);
 }
 
+/** Getippter Text hebt sich vom Feld ab (axe prüft nur Beschriftungen, nicht den Inhalt von Eingaben). */
+export async function expectInputContrast(page: Page): Promise<void> {
+  const weak = await page.evaluate(() => {
+    const rgba = (color: string): number[] => (color.match(/[\d.]+/g) ?? []).map(Number);
+    const luminance = ([r, g, b]: number[]): number => {
+      const [x, y, z] = [r!, g!, b!].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * x! + 0.7152 * y! + 0.0722 * z!;
+    };
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('input, select, textarea')) {
+      if (['checkbox', 'radio', 'file'].includes((el as HTMLInputElement).type)) continue;
+      let node: Element | null = el;
+      while (node && (rgba(getComputedStyle(node).backgroundColor)[3] ?? 1) === 0) node = node.parentElement;
+      const back = luminance(rgba(node ? getComputedStyle(node).backgroundColor : 'rgb(255,255,255)'));
+      const text = luminance(rgba(getComputedStyle(el).color));
+      const ratio = (Math.max(back, text) + 0.05) / (Math.min(back, text) + 0.05);
+      if (ratio < 4.5) out.push(`${el.tagName.toLowerCase()} „${el.getAttribute('aria-label') ?? el.id}“ ${ratio.toFixed(1)}`);
+    }
+    return out;
+  });
+  expect(weak).toEqual([]);
+}
+
 /** Der Lack des Kopfbands (--c-lack). */
 const LACK = 'rgb(122, 18, 22)';
 
@@ -194,7 +217,7 @@ export async function settled(page: Page): Promise<void> {
 
 /**
  * Alle Prüfungen eines Bildschirms in einem Aufruf – am ruhenden Bild: Überdeckung, rotes Band,
- * Tap-Ziele, abgeschnittener Text, Schriftgröße der Eingaben und Barrierefreiheit (axe, WCAG 2.1 AA).
+ * Tap-Ziele, abgeschnittener Text, Schriftgröße und Kontrast der Eingaben und Barrierefreiheit (axe, WCAG 2.1 AA).
  */
 export async function expectScreenOk(page: Page): Promise<void> {
   await settled(page);
@@ -204,6 +227,7 @@ export async function expectScreenOk(page: Page): Promise<void> {
   await expectTapTargets(page);
   await expectNoClippedText(page);
   await expectInputFontSizes(page);
+  await expectInputContrast(page);
   await expectAccessible(page);
 }
 

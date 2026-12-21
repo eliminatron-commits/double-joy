@@ -102,7 +102,7 @@ test.describe('Tischplan', () => {
 
     await guestButton(page, 'Gast Eins').tap();
     await expect(guestButton(page, 'Gast Eins')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('status').filter({ hasText: 'Tisch antippen, um Gast Eins zu setzen' })).toBeVisible();
+    await expect(page.getByRole('status').getByText('Tisch antippen, um Gast Eins zu setzen')).toBeVisible();
     await tableButton(page, 'Tisch Eins').tap();
     await expect(area(page, 't1').getByText('Gast Eins')).toBeVisible();
     await expect(tableButton(page, 'Tisch Eins')).toHaveAccessibleName('Tisch Eins: 3 von 3 Plätzen belegt');

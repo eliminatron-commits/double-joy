@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from '../../src/App.svelte';
 import { start, watchKeyboard } from '../../src/lib/app';
@@ -65,15 +65,19 @@ describe('Tab-Leiste und Tastatur', () => {
   // Der Hörer hängt am Dokument und bleibt über Tests hinweg; ein einziger genügt.
   watchKeyboard();
 
-  it('blendet beim Fokus auf ein Texteingabefeld aus und beim Verlassen wieder ein', () => {
+  const open = () => document.body.classList.contains('keyboard-open');
+
+  it('blendet beim Fokus auf ein Texteingabefeld aus und nach dem Verlassen wieder ein', async () => {
     const input = document.createElement('input');
     const box = document.createElement('input');
     box.type = 'checkbox';
     document.body.append(input, box);
     input.focus();
-    expect(document.body.classList.contains('keyboard-open')).toBe(true);
+    expect(open()).toBe(true);
+    // Nicht schon beim Drücken: Sonst rückt der Knopf unter dem Finger weg, bevor er losgelassen wird.
     box.focus();
-    expect(document.body.classList.contains('keyboard-open')).toBe(false);
+    expect(open()).toBe(true);
+    await waitFor(() => expect(open()).toBe(false));
     input.remove();
     box.remove();
   });
@@ -82,12 +86,26 @@ describe('Tab-Leiste und Tastatur', () => {
     const input = document.createElement('input');
     document.body.append(input);
     input.focus();
-    expect(document.body.classList.contains('keyboard-open')).toBe(true);
+    expect(open()).toBe(true);
 
     // WebKit meldet beim Entfernen des fokussierten Felds kein focusout; jsdom ebenso.
     input.remove();
-    expect(document.body.classList.contains('keyboard-open')).toBe(true);
+    expect(open()).toBe(true);
     await fireEvent.pointerDown(document.body);
-    expect(document.body.classList.contains('keyboard-open')).toBe(false);
+    await fireEvent.pointerUp(document.body);
+    await waitFor(() => expect(open()).toBe(false));
+  });
+
+  it('von Feld zu Feld bleibt sie weg, ohne kurz aufzublitzen', async () => {
+    const [first, second] = [document.createElement('input'), document.createElement('input')];
+    document.body.append(first, second);
+    first.focus();
+    second.focus();
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    expect(open()).toBe(true);
+    first.remove();
+    second.blur();
+    second.remove();
+    await waitFor(() => expect(open()).toBe(false));
   });
 });

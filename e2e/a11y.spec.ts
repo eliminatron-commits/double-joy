@@ -42,19 +42,35 @@ test('reduzierte Bewegung: Sheets blenden ohne Bewegung ein', async ({ page }) =
   expect(await longestMotion(page)).toBeLessThan(20);
 });
 
-test('reduzierte Bewegung: auch der Filter-Pfeil und das Ziehen kommen ohne Übergänge aus', async ({ page }) => {
+test('reduzierte Bewegung: kein Bereich, auch nicht Lackbild, Budgetkategorien und Tischplan, bewegt sich', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page);
+  const moving = (): Promise<string[]> =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('*')].flatMap((element) =>
+        ['', '::before', '::after'].flatMap((part) => {
+          const style = getComputedStyle(element, part);
+          return [...style.transitionDuration.split(','), ...style.animationDuration.split(',')]
+            .map((value) => Number.parseFloat(value) * (value.trim().endsWith('ms') ? 1 : 1000))
+            .filter((ms) => ms > 20)
+            .map((ms) => `${element.className}${part} ${ms} ms`);
+        }),
+      ),
+    );
+  expect(await moving()).toEqual([]);
+  for (const tab of ['tasks', 'vendors', 'budget']) {
+    await page.locator(`[data-tab="${tab}"]`).tap();
+    expect(await moving()).toEqual([]);
+  }
+  // Aufklappen antwortet sofort.
+  await page.getByRole('button', { name: 'Essen und Getränke', exact: true }).tap();
+  expect(await longestMotion(page)).toBeLessThan(20);
   await page.locator('[data-tab="guests"]').tap();
-  await page.getByRole('button', { name: 'Filter', exact: true }).tap();
-  const durations = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('*')]
-      .map((element) => getComputedStyle(element))
-      .flatMap((style) => [...style.transitionDuration.split(','), ...style.animationDuration.split(',')])
-      .map((value) => Number.parseFloat(value) * (value.trim().endsWith('ms') ? 1 : 1000))
-      .filter((ms) => ms > 20),
-  );
-  expect(durations).toEqual([]);
+  expect(await moving()).toEqual([]);
+  await page.getByRole('button', { name: 'Tischplan', exact: true }).tap();
+  await expect(page.locator('[data-drag-state]')).toBeVisible();
+  expect(await moving()).toEqual([]);
+  expect(await longestMotion(page)).toBeLessThan(20);
 });
 
 test('jeder der fünf Bereiche und die Einstellungen sind per Tastatur-Fokus und Hilfstechnik benannt', async ({ page }) => {

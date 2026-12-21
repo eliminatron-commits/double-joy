@@ -97,11 +97,16 @@ export function texts(locale: Locale) {
     const [y, m, d] = value.split('-').map(Number);
     return norm(new Intl.DateTimeFormat(intl, { dateStyle: style }).format(new Date(y, m - 1, d, 12)));
   };
+  /** „März 2028“ zu einem Kalendertag. */
+  const month = (value: string): string => {
+    const [y, m] = value.split('-').map(Number);
+    return norm(new Intl.DateTimeFormat(intl, { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1, 12)));
+  };
   const number = (value: number, maximumFractionDigits = 0): string =>
     norm(new Intl.NumberFormat(intl, { maximumFractionDigits }).format(value));
   /** „1 € = 27.000 ₫“ */
   const rate = (value: number): string => `${money(100, 'EUR').replace(/[,.]00/, '')} = ${money(Math.round(value), 'VND')}`;
-  return { locale, raw, t, tn, money, day, number, rate };
+  return { locale, raw, t, tn, money, day, month, number, rate };
 }
 
 export type Texts = ReturnType<typeof texts>;
@@ -279,4 +284,11 @@ export async function checkScreen(page: Page, locale: Locale, name: string): Pro
   // Erst das Foto: Scheitert die Prüfung, zeigt es den Zustand.
   await shoot(page, `${locale}/flow-${name}`);
   await expectScreenOk(page);
+}
+
+/** Klappt eine Kategorie im Budget auf, falls sie noch zu ist. */
+export async function unfoldCategory(page: Page, name: string): Promise<void> {
+  const head = page.getByRole('heading', { name, exact: true, level: 3 }).getByRole('button');
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.tap();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
 }

@@ -14,8 +14,12 @@ interface Violation {
 /** Prüft die sichtbare Seite gegen die Regeln für WCAG 2.1 A und AA. */
 export async function expectAccessible(page: Page): Promise<void> {
   // Am ruhenden Bild: Während ein Sheet einblendet, misst axe den Kontrast halb durchsichtiger Flächen.
+  // Endlose Bewegung (Glimmen im Lackbild) und solche, die am Scrollen hängt, endet nie und zählt nicht.
   await page.evaluate(async () => {
-    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    const ending = document
+      .getAnimations()
+      .filter((animation) => animation.timeline === document.timeline && animation.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
   });
   await page.evaluate(source);
   const violations = await page.evaluate(async () => {

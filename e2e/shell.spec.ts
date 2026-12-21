@@ -12,7 +12,8 @@ test('fünf Tabs lassen sich per Tippen wechseln', async ({ page }) => {
     await expect(page.locator(`[data-tab="${tab}"]`)).toHaveAttribute('aria-current', 'page');
     titles.push((await page.getByRole('heading', { level: 1 }).textContent()) ?? '');
   }
-  expect(titles).toEqual(['Übersicht', 'Aufgaben', 'Budget', 'Dienstleister', 'Gäste']);
+  // Die Startseite trägt die Namen des Paars, ohne Angabe den der App.
+  expect(titles).toEqual(['Double Joy', 'Aufgaben', 'Budget', 'Dienstleister', 'Gäste']);
 });
 
 test('Sprache wechselt ohne Neuladen und bleibt nach dem Neuladen', async ({ page }) => {
@@ -56,7 +57,7 @@ for (const locale of ['de', 'vi'] as const) {
       await shoot(page, `${locale}/empty-${tab}`);
     }
     await page.locator('[data-tab="overview"]').tap();
-    await page.locator('.band .icon-button').tap();
+    await page.getByRole('button', { name: locale === 'de' ? 'Einstellungen öffnen' : 'Mở cài đặt', exact: true }).tap();
     await simulateSafeArea(page, 'portrait');
     await expectScreenOk(page);
     await shoot(page, `${locale}/empty-settings`);
@@ -99,6 +100,8 @@ test('Start-Rückfall: erscheint, wenn die App nicht rechtzeitig startet, und ve
   await page.goto('./', { waitUntil: 'commit' });
   const fallback = page.locator('#boot-fallback');
   await expect(fallback).toBeHidden();
+  // Erst wenn das Skript des Rückfalls seine Uhr gestellt hat, darf die Zeit springen.
+  await expect.poll(() => page.locator('#boot-reload').evaluate((button: HTMLButtonElement) => button.onclick !== null)).toBe(true);
   await page.clock.fastForward(13_000);
   await expect(fallback).toBeVisible();
   await expect(fallback).toContainText('Double Joy konnte nicht starten.');

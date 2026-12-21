@@ -32,6 +32,8 @@
     min-height: var(--tap);
     padding: 0 16px;
     background: var(--c-surface);
+    /* Im Lackkopf erbt das Feld sonst dessen helle Schrift: weiß auf weiß. */
+    color: var(--c-text);
     border: 1px solid var(--c-line);
     border-radius: 999px;
   }

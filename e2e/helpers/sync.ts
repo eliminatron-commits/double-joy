@@ -24,6 +24,9 @@ export async function newPhone(browser: Browser): Promise<Phone> {
     timezoneId: use.timezoneId,
     userAgent: use.userAgent,
     serviceWorkers: 'block',
+    // Zwei Geräte zugleich: Ohne Grafikprozessor zeichnet WebKit das bewegte Lackbild auf der CPU und
+    // bremst damit den Abgleich, um den es hier geht.
+    reducedMotion: 'reduce',
   });
   const page = await context.newPage();
   const requests: string[] = [];

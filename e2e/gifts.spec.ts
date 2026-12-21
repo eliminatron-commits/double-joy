@@ -149,6 +149,7 @@ for (const locale of ['de', 'vi'] as const) {
     await expect(form.getByRole('status')).not.toBeEmpty();
     await checkScreen(page, locale, 'gift-new-saved');
     await form.getByRole('button', { name: x.t('common.done'), exact: true }).tap();
+    await expect(form).toBeHidden();
 
     await rowOf(page, 'Gast Zwei').getByRole('button').tap();
     await expect(sheet(page, x.t('gifts.editTitle'))).toBeVisible();

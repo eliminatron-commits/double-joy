@@ -121,10 +121,10 @@
         type="button"
         class="switch"
         onclick={() => (budgetView.currency = other)}
-        aria-label={t('budget.switchCurrency', { lead, other })}
       >
+        <span class="visually-hidden">{t('budget.switchCurrency', { lead, other })}</span>
         {#each CURRENCIES as currency (currency)}
-          <span class:on={currency === lead}>{currency}</span>
+          <span class="choice" class:on={currency === lead} aria-hidden="true">{currency}</span>
         {/each}
       </button>
     {/if}
@@ -246,7 +246,7 @@
     font-size: var(--fs-small);
   }
 
-  .switch span {
+  .choice {
     padding: 5px 8px;
     border-radius: 999px;
     transition: background 200ms var(--ease);

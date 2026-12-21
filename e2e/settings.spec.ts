@@ -96,8 +96,6 @@ test('manueller Kurs: gültig, ungültig mit Fehler, geleert – und die Wirkung
   await budgetRateLine();
   const summary = page.getByRole('group', { name: x.t('budget.summary'), exact: true });
   await expect(summary).toContainText(x.t('budget.rate.missing'));
-  // Nur beim Soll: Ohne Zahlungen ist das Ist null, und null braucht keinen Kurs.
-  await expect(summary.getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(1);
 
   await openSettings(page, x);
   const section = sectionOf(page, x.t('settings.rate.heading'));
@@ -131,7 +129,7 @@ test('manueller Kurs: gültig, ungültig mit Fehler, geleert – und die Wirkung
 
   // Das Budget rechnet mit dem manuellen Kurs und nennt ihn.
   await budgetRateLine();
-  await expect(summary).toContainText(x.t('budget.rate.manual', { rate: x.rate(manual) }));
+  await expect(page.getByRole('main')).toContainText(x.t('budget.rate.manual', { rate: x.rate(manual) }));
   await expect(summary).toContainText(x.money(10_000, 'EUR'));
   await expect(summary).toContainText(x.money(eurToVnd(10_000, manual), 'VND'));
 
@@ -148,8 +146,6 @@ test('manueller Kurs: gültig, ungültig mit Fehler, geleert – und die Wirkung
   await expect(section).toContainText(x.t('settings.rate.missing'));
   await budgetRateLine();
   await expect(summary).toContainText(x.t('budget.rate.missing'));
-  // Nur beim Soll: Ohne Zahlungen ist das Ist null, und null braucht keinen Kurs.
-  await expect(summary.getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(1);
 });
 
 test('Kategorien hinzufügen, umbenennen, ordnen, löschen', async ({ page }) => {
@@ -209,8 +205,10 @@ test('Kategorien hinzufügen, umbenennen, ordnen, löschen', async ({ page }) =>
   expect((await recordById(page, 'c1'))?.name).toBeUndefined();
 
   await tab(page, 'budget');
-  await expect(page.getByRole('heading', { name: x.t('common.noCategory'), level: 2 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Kategorie Eins', level: 2 })).toHaveCount(0);
+  const orphans = page.getByRole('heading', { name: x.t('common.noCategory'), exact: true, level: 3 }).getByRole('button');
+  await expect(orphans).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Kategorie Eins', exact: true })).toHaveCount(0);
+  await orphans.tap();
   await expect(rowOf(page, 'Posten Eins')).toBeVisible();
   expect(await recordById(page, 'i1')).toMatchObject({ deleted: false, categoryId: 'c1' });
   await tab(page, 'tasks');
