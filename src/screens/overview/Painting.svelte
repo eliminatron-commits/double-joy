@@ -32,8 +32,10 @@
 
   const progress = $derived(boatProgress(days));
   const lanterns = $derived(lanternSpots(done));
-  const hour = new Date().getHours();
-  const night = hour >= 20 || hour < 6;
+
+  // iOS holt die App aus dem Hintergrund zurück, ohne sie neu zu laden: Die Stunde wird dabei neu gelesen.
+  let hour = $state(new Date().getHours());
+  const night = $derived(hour >= 20 || hour < 6);
 
   let visible = $state(true);
 
@@ -45,6 +47,8 @@
     return { destroy: () => observer.disconnect() };
   }
 </script>
+
+<svelte:document onvisibilitychange={() => (hour = new Date().getHours())} />
 
 <!--
   Die Startseite als Lackbild der Halong-Bucht. Jeder bewegliche Teil sagt etwas aus: Der Mond zeigt die

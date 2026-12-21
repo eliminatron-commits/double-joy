@@ -1,5 +1,6 @@
 <script lang="ts">
   import Field from './Field.svelte';
+  import Icon from './Icon.svelte';
 
   interface Option {
     value: string;
@@ -18,9 +19,12 @@
 </script>
 
 <Field {label} for={id} {hint}>
-  <select class="control" {id} bind:value>
-    {#each options as option (option.value)}
-      <option value={option.value}>{option.label}</option>
-    {/each}
-  </select>
+  <div class="select">
+    <select class="control" {id} bind:value>
+      {#each options as option (option.value)}
+        <option value={option.value}>{option.label}</option>
+      {/each}
+    </select>
+    <span class="icon"><Icon name="chevron" size={18} /></span>
+  </div>
 </Field>

@@ -18,6 +18,7 @@ export const common = {
   clear: 'Leeren',
   loading: 'Lädt …',
   required: 'Bitte ausfüllen',
+  amountConverted: '= {amount}, das sind etwa {other}',
   invalidAmount: 'Bitte einen gültigen Betrag eingeben',
   noDue: 'Ohne Frist',
   note: 'Notiz',

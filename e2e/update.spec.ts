@@ -96,7 +96,7 @@ test('Rückkehr in die App findet die neue Version', async ({ page }) => {
   await expect(page.getByText('Neue Version')).toBeVisible();
 });
 
-test('Netz aus und neu laden: die App läuft samt Schrift aus dem Precache', async ({ page }) => {
+test('Netz aus und neu laden: die App läuft samt Schrift und Bildern aus dem Precache', async ({ page }) => {
   await openControlled(page);
   await control('/__down?on=1');
   await page.reload();
@@ -108,6 +108,20 @@ test('Netz aus und neu laden: die App läuft samt Schrift aus dem Precache', asy
     return [...document.fonts].filter((face) => face.status === 'loaded').map((face) => `${face.family} ${face.weight}`).sort();
   });
   expect(fonts.map((name) => name.replace(/"/g, ''))).toEqual(['Be Vietnam Pro 400', 'Be Vietnam Pro 600', 'Viaoda Libre 400']);
+
+  // Alle Ebenen des Lackbilds und jede im CSS genannte Textur kommen ohne Netz an.
+  await expect.poll(() => page.evaluate(() => {
+    const images = [...document.images];
+    return images.length > 0 && images.every((image) => image.complete && image.naturalWidth > 0);
+  })).toBe(true);
+  const textures = await page.evaluate(async () => {
+    const css = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => ({ text: rule.cssText, base: sheet.href ?? location.href })));
+    const urls = new Set(css.flatMap(({ text, base }) => [...text.matchAll(/url\("?([^")]+)"?\)/g)].map(([, url]) => new URL(url!, base).href)));
+    const files = [...urls].filter((url) => url.startsWith(location.origin));
+    return Promise.all(files.map(async (url) => ({ url, ok: await fetch(url).then((response) => response.ok, () => false) })));
+  });
+  expect(textures.length).toBeGreaterThan(0);
+  expect(textures.filter(({ ok }) => !ok)).toEqual([]);
 
   await openSettings(page);
   await page.getByRole('button', { name: 'Nach Updates suchen' }).tap();

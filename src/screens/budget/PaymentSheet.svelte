@@ -114,7 +114,7 @@
   primaryDisabled={!valid}
 >
   {#key filled}
-    <AmountField label={t('common.amount')} bind:amount bind:currency />
+    <AmountField label={t('common.amount')} bind:amount bind:currency rate={fixedRate ?? currentRate()} />
   {/key}
   {#if quick.length > 0}
     {@const label = t('budget.quick.label', { plan: formatMoney(plan, item.currency) })}

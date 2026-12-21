@@ -52,7 +52,7 @@ for (const locale of ['de', 'vi'] as const) {
       await station(page, locale, 'overview-end');
       await button(page, t('overview.quickAdd')).tap();
       await station(page, locale, 'quick-add');
-      await button(page, t('common.close')).tap();
+      await closeSheet(page);
 
       await tab(page, 'tasks');
       await expect(row(page, 'Saal besichtigen')).toContainText(t('tasks.overdue'));

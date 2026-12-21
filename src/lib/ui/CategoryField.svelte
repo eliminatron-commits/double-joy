@@ -6,6 +6,7 @@
   import { MAX_LENGTH } from '../model/types';
   import Button from './Button.svelte';
   import Field from './Field.svelte';
+  import Icon from './Icon.svelte';
   import { SHEET, type SheetContext } from './sheet-context';
 
   interface Props {
@@ -76,12 +77,15 @@
       <Button variant="plain" onclick={cancel}>{t('common.cancel')}</Button>
     </div>
   {:else}
-    <select class="control" {id} value={value ?? ''} {onchange}>
-      {#each options as option (option.value)}
-        <option value={option.value}>{option.label}</option>
-      {/each}
-      <option value={NEW}>{t('common.newCategory')}</option>
-    </select>
+    <div class="select">
+      <select class="control" {id} value={value ?? ''} {onchange}>
+        {#each options as option (option.value)}
+          <option value={option.value}>{option.label}</option>
+        {/each}
+        <option value={NEW}>{t('common.newCategory')}</option>
+      </select>
+      <span class="icon"><Icon name="chevron" size={18} /></span>
+    </div>
   {/if}
 </Field>
 

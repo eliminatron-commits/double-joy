@@ -1,6 +1,6 @@
 {
   "hinweis": "Status: offen | erfuellt | vom-auftraggeber-zu-pruefen. check nennt den Befehl oder die Spec, evidence den Beleg des letzten Laufs.",
-  "aktualisiert": "2026-12-17",
+  "aktualisiert": "2026-12-22",
   "kriterien": [
     {
       "id": "P0-A1",
@@ -520,7 +520,111 @@
       "text": "Was nur am echten iPhone prüfbar ist, ist als „vom Auftraggeber zu prüfen“ ausgewiesen.",
       "check": "tests.json (Status vom-auftraggeber-zu-pruefen), GERAETELISTE.md und PLAN.md Abschnitt 8.6",
       "status": "erfuellt",
-      "evidence": "Vier Kriterien tragen den Status vom-auftraggeber-zu-pruefen (P2-A9, P3-A11, P4-A12, P5-A8); die Prüfschritte je Phase stehen in GERAETELISTE.md, die Übergabepunkte in PLAN.md 8.6 und PROGRESS.md"
+      "evidence": "Fünf Kriterien tragen den Status vom-auftraggeber-zu-pruefen (P2-A9, P3-A11, P4-A12, P5-A8, P7-A5); die Prüfschritte je Phase stehen in GERAETELISTE.md, die Übergabepunkte in PLAN.md 8.6 und PROGRESS.md"
+    },
+    {
+      "id": "P7-A1",
+      "phase": 7,
+      "text": "Startseite zeigt Countdown, Nächstes und Stand; die Boote stehen je nach Abstand zum Hochzeitstag, jede erledigte Aufgabe trägt eine Laterne bei, der Mond stimmt mit der berechneten Phase überein.",
+      "check": "tests/unit/painting.test.ts, tests/component/overview.test.ts, e2e/overview.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/painting.test.ts (Boote kommen mit jedem Tag näher und treffen sich am Hochzeitstag; je Aufgabe eine Laterne, vorhandene bleiben an ihrem Platz), tests/component/overview.test.ts „das Lackbild folgt Datum, Aufgaben und Mond“, „nennt Überfälliges zuerst …“, Countdown vor, an und nach dem Tag; Mondphase gegen bekannte Finsternisse und Viertel in tests/unit/lunar.test.ts; e2e/overview.spec.ts vergleicht die Zahlen der Startseite mit denen der Bildschirme"
+    },
+    {
+      "id": "P7-A2",
+      "phase": 7,
+      "text": "Mondkalender stimmt mit veröffentlichten Tết-Daten und Schaltmonaten überein; der Kalender zeigt je Tag Monddatum, Einordnung und Einträge.",
+      "check": "tests/unit/lunar.test.ts, tests/component/calendar.test.ts, e2e/calendar.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/lunar.test.ts: veröffentlichte Tết-Daten, Schaltmonate, lückenlos und umkehrbar von 1900 bis 2100, unabhängige Gegenprobe gegen den chinesischen Kalender der Laufzeitumgebung, Can Chi bekannter Tage und Jahre, Tagesstern, gute Stunden, Tam nương und Nguyệt kỵ. tests/component/calendar.test.ts und e2e/calendar.spec.ts: Monatsblatt, Tagesblatt mit Einträgen, gute Tage finden und übernehmen, Kalenderdatei"
+    },
+    {
+      "id": "P7-A3",
+      "phase": 7,
+      "text": "Festprogramm: Vorlage laden, ändern, löschen; am Festtag steht, was gerade läuft und was folgt.",
+      "check": "tests/unit/program.test.ts, tests/unit/program-timeline.test.ts, tests/component/program.test.ts, e2e/program.spec.ts",
+      "status": "erfuellt",
+      "evidence": "e2e/program.spec.ts „Vorlage laden, Tage wechseln, den Brauch nachlesen“, „Programmpunkt anlegen, ändern, löschen und zurückholen“, „am Festtag: was läuft, was gleich kommt, wo der Tag steht“ (de und vi, feste Uhr); über Mitternacht, Pausen und Überschneidungen in tests/unit/program.test.ts und tests/unit/program-timeline.test.ts"
+    },
+    {
+      "id": "P7-A4",
+      "phase": 7,
+      "text": "Listen mit Vorlagen, Bräuche und Sätze in beiden Sprachen; Vorlagen kommen beim erneuten Laden nicht doppelt.",
+      "check": "tests/unit/content.test.ts, tests/component/lists.test.ts, tests/component/culture.test.ts, e2e/lists.spec.ts, e2e/culture.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/content.test.ts: jeder Vorlagen-Text in beiden Sprachen gefüllt, zweites Anwenden legt nichts doppelt an und holt Gelöschtes nicht zurück, Geändertes bleibt; Aussprachehilfe Silbe für Silbe mit dem richtigen Ton. Oberfläche in tests/component/lists.test.ts, tests/component/culture.test.ts, e2e/lists.spec.ts und e2e/culture.spec.ts"
+    },
+    {
+      "id": "P7-A5",
+      "phase": 7,
+      "text": "Einladungskarte entsteht auf dem Gerät als Bild, mit Namen des Gasts, in Deutsch, Vietnamesisch oder beiden, und lässt sich teilen.",
+      "check": "Auftraggeber: Geräteliste Phase 7",
+      "status": "vom-auftraggeber-zu-pruefen",
+      "evidence": "Gebaut; auf Wunsch des Auftraggebers (21.12.2026) keine weitere Arbeit an den Karten, deshalb ohne eigene Tests und ohne Layout-Station"
+    },
+    {
+      "id": "P7-A6",
+      "phase": 7,
+      "text": "Budget rechnet „je Person“ und „je Tisch“ mit der Gästeliste; Startseite, Budget und Kalender nennen dieselben Summen und Reste.",
+      "check": "tests/unit/headcount.test.ts, tests/unit/budget-amounts.test.ts, tests/component/budget.test.ts, e2e/budget.spec.ts, e2e/overview.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/headcount.test.ts: Zusagen und Offene mit Begleitung, Tische zu zehn Personen, offener Rest mit fixiertem, geltendem und fehlendem Kurs. e2e/overview.spec.ts „die Zahlen der Übersicht sind die Zahlen der Bildschirme für Aufgaben, Budget und Gäste“; der Kalender nutzt dieselbe Rechnung (src/lib/model/agenda.ts, tests/unit/agenda.test.ts)"
+    },
+    {
+      "id": "P7-A7",
+      "phase": 7,
+      "text": "Sitzvorschlag setzt niemanden um, trennt keinen Haushalt bis 10 Personen und lässt sich vollständig zurücknehmen.",
+      "check": "tests/unit/suggest.test.ts, tests/component/seating.test.ts, e2e/seating.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/suggest.test.ts: Beispiele und zufällige Gästelisten (nie überbelegt, niemand doppelt, Gesetzte unberührt, Haushalte zusammen), 300 Gäste unter 50 ms. e2e/seating.spec.ts „Sitzvorschlag: Übernehmen legt fehlende Tische an und setzt alle, ‚Rückgängig‘ stellt den Stand davor her“"
+    },
+    {
+      "id": "P7-A8",
+      "phase": 7,
+      "text": "Anreise zählt je Tag die Anwesenden; Ernährung wird zusammengefasst, verschiedene Angaben bleiben getrennt.",
+      "check": "tests/unit/travel.test.ts, tests/component/travel.test.ts, e2e/guests.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/travel.test.ts: Personen vor Ort einschließlich An- und Abreisetag, vertauschte Tage gelten als fehlend, Unterkünfte trotz anderer Schreibweise zusammen, Ernährung nur bei gleicher Angabe zusammen (auch bei Unterschied im Tonzeichen getrennt). Oberfläche in tests/component/travel.test.ts"
+    },
+    {
+      "id": "P7-A9",
+      "phase": 7,
+      "text": "Suche findet über alle Bereiche ohne Tonzeichen und öffnet den Treffer.",
+      "check": "tests/unit/search.test.ts, tests/component/search.test.ts, e2e/search.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/search.test.ts: alle Arten, ohne Groß/Klein und Tonzeichen (auch đ), Telefonnummern in jeder Schreibweise, Rangfolge. e2e/search.spec.ts „jeder Treffer öffnet genau sein Ziel, die Eingabe bleibt“"
+    },
+    {
+      "id": "P7-A10",
+      "phase": 7,
+      "text": "Gelöschtes lässt sich überall mit „Rückgängig“ zurückholen.",
+      "check": "tests/component, e2e/tasks.spec.ts, e2e/guests.spec.ts, e2e/vendors.spec.ts, e2e/seating.spec.ts, e2e/lists.spec.ts, e2e/program.spec.ts, e2e/gifts.spec.ts, e2e/settings.spec.ts",
+      "status": "erfuellt",
+      "evidence": "Jedes Löschen läuft über `removeWithUndo` in src/lib/ui/toast.svelte.ts; geprüft je Art in den Komponententests (Aufgabe, Posten, Zahlung, Dienstleister samt Angeboten, Gast, Geschenk, Tisch samt Gästen, Programmpunkt, Liste samt Einträgen, Kategorie) und in den Abläufen der Bereiche"
+    },
+    {
+      "id": "P7-A11",
+      "phase": 7,
+      "text": "Ein Stand aus Schema 2 wird ohne Verlust übernommen; ein Gerät mit altem Stand meldet „Update nötig“, statt Daten zu verlieren.",
+      "check": "tests/unit/ids-migrations.test.ts, tests/unit/store.test.ts, tests/unit/sync-pass.test.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/ids-migrations.test.ts: Fixtures der Schema-Versionen 1 und 2 mit je einem Datensatz je damaligem Typ, Version 2 bleibt unverändert erhalten. tests/unit/store.test.ts „rührt eine Datenbank aus einer neueren App nicht an“; tests/unit/sync-pass.test.ts „hält an, wenn ein Datensatz aus einer neueren Schema-Version kommt, und übernimmt nichts von der Seite“"
+    },
+    {
+      "id": "P7-A12",
+      "phase": 7,
+      "text": "Alle neuen Bildschirme und Sheets bestehen `expectScreenOk` in beiden Sprachen; reduzierte Bewegung wird geachtet.",
+      "check": "e2e/screens.spec.ts, e2e/a11y.spec.ts",
+      "status": "offen",
+      "evidence": "e2e/screens.spec.ts (Bildschirm-Register de und vi, dazu Querformat) und die Layout-Abläufe je Bereich, jeweils mit axe-core; Einladungskarten auf Wunsch ausgenommen. Reduzierte Bewegung: e2e/a11y.spec.ts"
+    },
+    {
+      "id": "P7-A13",
+      "phase": 7,
+      "text": "App startet und bedient sich offline vollständig, auch mit Bildern und Schmuckschrift.",
+      "check": "e2e/update.spec.ts, scripts/check-build.mjs",
+      "status": "offen",
+      "evidence": "e2e/update.spec.ts „Netz aus und neu laden: die App läuft samt Schrift und Bildern aus dem Precache“: beide Schriften geladen, jedes Bild gezeichnet, jede Textur aus dem CSS abrufbar, PDF entsteht ohne Netz"
     }
   ]
 }

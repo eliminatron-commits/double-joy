@@ -20,6 +20,7 @@ export const common: typeof de = {
   clear: 'Xóa trắng',
   loading: 'Đang tải…',
   required: 'Vui lòng điền mục này',
+  amountConverted: '= {amount}, khoảng {other}',
   invalidAmount: 'Vui lòng nhập số tiền hợp lệ',
   noDue: 'Không có hạn',
   note: 'Ghi chú',

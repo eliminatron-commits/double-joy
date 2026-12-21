@@ -12,7 +12,7 @@ Status: **In Arbeit.** Alle Richtungsentscheidungen sind beantwortet („entsche
 
 **Definition of Done:** Die App ist auf beiden iPhones installiert und gekoppelt, eine Änderung auf einem Gerät erscheint auf dem anderen, alle Anforderungen funktionieren, und die Abnahmeliste in Phase 6 ist Punkt für Punkt erfüllt oder als „vom Auftraggeber zu prüfen“ ausgewiesen.
 
-**Nicht-Ziele** (unverändert aus dem Prompt): Push-Erinnerungen · Reise und Papiere als eigenes Modul · Fotos und Dateianhänge · Sammelimport von Gästen · Einladungen oder Rückmeldungen durch Gäste · Zugang für weitere Personen, mehr als ein Paar oder eine Hochzeit · Android-Optimierung und Desktop-Ansicht · Raumplan mit frei verschiebbaren Tischen, feste Sitzplätze je Stuhl · Ton.
+**Nicht-Ziele** (aus dem Prompt; mit Phase 7 gehören Sammeleingabe von Gästen, Reiseübersicht und Einladungskarten als Bild zum Umfang): Push-Erinnerungen · Papiere als eigenes Modul · Fotos und Dateianhänge · Rückmeldungen durch Gäste · Zugang für weitere Personen, mehr als ein Paar oder eine Hochzeit · Android-Optimierung und Desktop-Ansicht · Raumplan mit frei verschiebbaren Tischen, feste Sitzplätze je Stuhl · Ton.
 
 ## 2. Rahmenbedingungen der Bauumgebung
 
@@ -48,7 +48,8 @@ public/icons/ · public/splash/            erzeugte Icons und Startbilder (commi
 assets-src/                               SVG-Quellen für Icon und Startbild
 scripts/                                  devices.mjs · gen-assets.mjs · check-webkit.mjs · check-tests-json.mjs
 src/main.ts · src/App.svelte · src/app.css · src/sw.ts
-src/assets/fonts/                         BeVietnamPro-Regular.ttf · -SemiBold.ttf · OFL.txt
+src/assets/fonts/                         BeVietnamPro-Regular.ttf · -SemiBold.ttf · ViaodaLibre-Regular.woff2 · OFL.txt
+src/assets/lack/                          Bildebenen und Texturen des Lackbilds (erzeugt aus assets-src/*.py)
 src/lib/model/                            types.ts · ids.ts · money.ts · dates.ts · migrations.ts · selectors.ts
 src/lib/db/                               idb.ts · store.svelte.ts
 src/lib/i18n/                             index.svelte.ts · format.ts · de/*.ts · vi/*.ts (ein Namensraum je Modul)
@@ -59,8 +60,11 @@ src/lib/rates/                            sources.ts · rates.svelte.ts
 src/lib/export/                           json.ts · csv.ts · share.ts
 src/lib/pdf/pdf.ts                        nachgeladener Block (jsPDF)
 src/lib/seating/drag.ts                   Ziehen per Touch
-src/lib/template/                         Vorlage (Kategorien, Aufgaben)
-src/screens/                              overview · tasks · budget · vendors · guests · settings
+src/lib/template/                         Vorlagen (Kategorien, Aufgaben, Programm, Listen, Bräuche, Sätze)
+src/lib/lunar/                            Mondkalender: Umrechnung, Tagesurteil, Mondphase
+src/lib/cards/                            Einladungskarte als Bild
+src/screens/                              overview · tasks · budget · vendors · guests (Gäste, Anreise, Geschenke, Tischplan)
+                                          calendar · program · lists · culture · cards · search · settings · install
 worker/                                   src/index.ts · migrations/ · wrangler.jsonc · tsconfig.json · vitest.config.ts · test/
 tests/unit/ · tests/component/            Vitest
 e2e/                                      Playwright-Specs · helpers/ · pages-server.mjs
@@ -101,19 +105,22 @@ Jeder Datensatz: `id` (Zeichenkette), `type`, `updatedAt` (Millisekunden), `dele
 
 | Typ | Kennung | Felder |
 |---|---|---|
-| `wedding` | fest `setting:wedding` | `date?` (Hochzeitsdatum), seit Schema 3 `nameA?`, `nameB?`, `place?`, `birthA?`, `birthB?` |
+| `wedding` | fest `setting:wedding` | `date?` (Hochzeitsdatum), seit Schema 3 `nameA?`, `nameB?`, `place?`, `birthA?`, `birthB?`, `replyBy?` |
 | `rate` | fest `setting:rate` | `manual?` (manueller Kurs, VND je 1 EUR) |
 | `profile` | fest `profile:a`, `profile:b` | seit Schema 2 nur noch Löschmarke aus Version 1 (Profile entfallen, Änderungslog 18.12.) |
 | `category` | zufällig bzw. `tpl:cat:<schlüssel>` | `name`, `tpl?`, `order` |
 | `task` | zufällig bzw. `tpl:task:<schlüssel>` | `title`, `tpl?`, `due?` (`{date}` oder `{offsetDays}`), `categoryId?`, `done`, `note` |
-| `budgetItem` | zufällig bzw. `budget:<vendorId>` | `categoryId?`, `title`, `plan`, `currency`, `note`, `vendorId?` |
+| `budgetItem` | zufällig bzw. `budget:<vendorId>` | `categoryId?`, `title`, `plan`, `per?` (`person`/`table`, ohne Angabe Gesamtbetrag), `currency`, `dueDate?`, `note`, `vendorId?` |
 | `payment` | zufällig | `budgetItemId`, `amount`, `currency`, `date`, `kind` (`deposit`/`rest`), `fixedRate?` |
 | `vendor` | zufällig | `name`, `categoryId?`, `phone`, `zalo`, `email`, `address`, `mapUrl?`, `status` (`idea`/`requested`/`offer`/`booked`/`cancelled`), `notes`, `rating?` (1–5) |
 | `offer` | zufällig | `vendorId`, `title`, `price`, `currency`, `values[]` (`label`, `value`), `note` |
-| `guest` | zufällig | `name`, `side` (`bride`/`groom`/`both`), `household`, `status` (`open`/`yes`/`no`), `companions`, `note`, `fromGermany`, `arrival?`, `departure?`, `lodging?` |
+| `guest` | zufällig | `name`, `side` (`bride`/`groom`/`both`), `household`, `status` (`open`/`yes`/`no`), `companions`, `note`, `fromGermany`, `arrival?`, `departure?`, `lodging?`, seit Schema 3 `phone?`, `diet?`, `invited?` |
 | `gift` | zufällig | `guestId`, `amount`, `currency`, `note` |
 | `table` | zufällig | `name`, `seats` (Standard 10), `order` |
 | `seat` | fest `seat:<guestId>` | `guestId`, `tableId` (oder leer) |
+| `event` (Schema 3) | zufällig bzw. aus der Vorlage abgeleitet | `title`, `tpl?`, `on` (`{date}` oder `{offsetDays}`), `start?`, `end?`, `place`, `dress`, `note` |
+| `list` (Schema 3) | zufällig bzw. aus der Vorlage abgeleitet | `name`, `tpl?`, `order` |
+| `listItem` (Schema 3) | zufällig bzw. aus der Vorlage abgeleitet | `listId`, `title`, `tpl?`, `done`, `order` |
 
 - **Beträge** sind ganze Zahlen in der kleinsten Einheit (Cent bzw. Đồng) in der eingegebenen Währung. Umgerechnet wird nur für die Anzeige. Kurs = VND je 1 EUR.
 - **Umrechnung:** Planbeträge werden je Währung summiert und dann zum geltenden Kurs umgerechnet. Zahlungen mit fixiertem Kurs werden einzeln zu ihrem Kurs umgerechnet und dann summiert. Geltender Kurs: der zuletzt geholte Tageskurs (gerätelokal gemerkt, mit Datum), solange er höchstens 7 Tage alt ist; sonst der manuelle Kurs; fehlt auch der, der ältere Tageskurs mit Datum. Ohne jeden Kurs zeigt die App nur die Summen je Währung und den Hinweis „Kurs fehlt“.
@@ -686,11 +693,11 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 
 **Teilschritte**
 
-- [ ] **7.1 Gestaltungssystem** – Tokens, Schriften, Grundkomponenten, Navigation mit Übergängen, Toast. Dateien: `src/app.css`, `src/lib/ui/*`. Check: `tests/unit/contrast.test.ts`, Komponententests.
-- [ ] **7.2 Lackbild und Startseite** – Bildebenen aus `assets-src/*.py`, Countdown in drei Zählweisen, „Als Nächstes“, Stand, Satz des Tages, Zugänge. Check: `tests/component/overview.test.ts`, `e2e/overview.spec.ts`.
-- [ ] **7.3 Schema 3 und Logik** – neue Typen `event`, `list`, `listItem`, neue Felder; Mondkalender, Programm, Anreise, Suche, Sitzvorschlag, `.ics`. Check: `tests/unit`.
-- [ ] **7.4 Module** – Aufgaben, Budget, Dienstleister, Gäste, Tischplan, Geschenke, Einstellungen neu. Check: Komponententests, Playwright je Modul.
-- [ ] **7.5 Neue Bereiche** – Kalender, Festprogramm, Listen, Bräuche und Sätze, Einladungskarten, Anreise, Suche. Check: Komponententests, Playwright je Bereich.
+- [x] **7.1 Gestaltungssystem** – Tokens, Schriften, Grundkomponenten, Navigation mit Übergängen, Toast. Dateien: `src/app.css`, `src/lib/ui/*`. Check: `tests/unit/contrast.test.ts`, Komponententests.
+- [x] **7.2 Lackbild und Startseite** – Bildebenen aus `assets-src/*.py`, Countdown in drei Zählweisen, „Als Nächstes“, Stand, Satz des Tages, Zugänge. Check: `tests/component/overview.test.ts`, `e2e/overview.spec.ts`.
+- [x] **7.3 Schema 3 und Logik** – neue Typen `event`, `list`, `listItem`, neue Felder; Mondkalender, Programm, Anreise, Suche, Sitzvorschlag, `.ics`. Check: `tests/unit`.
+- [x] **7.4 Module** – Aufgaben, Budget, Dienstleister, Gäste, Tischplan, Geschenke, Einstellungen neu. Check: Komponententests, Playwright je Modul.
+- [x] **7.5 Neue Bereiche** – Kalender, Festprogramm, Listen, Bräuche und Sätze, Einladungskarten, Anreise, Suche. Check: Komponententests, Playwright je Bereich.
 - [ ] **7.6 Prüfung** – voller Lauf, Leistung, Barrierefreiheit, Kritikerrunden an Bildschirmfotos in beiden Sprachen. Check: alle Befehle aus CLAUDE.md grün.
 - [ ] **7.7 Auslieferung** – Doku, Push auf `main`, Live-Prüfung.
 

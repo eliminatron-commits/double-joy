@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
+import { setManualRate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
+import { formatMoney } from '../../src/lib/i18n/format';
 import CategoryField from '../../src/lib/ui/CategoryField.svelte';
 import Sheet from '../../src/lib/ui/Sheet.svelte';
 import AmountHarness from './harness/AmountHarness.svelte';
@@ -25,6 +27,23 @@ describe('Betragsfeld', () => {
     expect(screen.getByTestId('amount').textContent).toBe('30000000');
     expect(screen.getByTestId('currency').textContent).toBe('VND');
     expect(input.value).toBe('30.000.000');
+  });
+
+  it('zeigt unter dem Feld, was der Betrag in der anderen Währung ist, und ohne Kurs nur die gelesene Zahl', async () => {
+    render(AmountHarness);
+    const input = screen.getByLabelText('Betrag') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: '18' } });
+    expect(screen.getByText(/^= 18,00/).textContent).toBe(`= ${formatMoney(1800, 'EUR')}`);
+
+    await setManualRate(25_000);
+    await waitFor(() =>
+      expect(screen.getByText(/^= 18,00/).textContent).toBe(
+        `= ${formatMoney(1800, 'EUR')}, das sind etwa ${formatMoney(450_000, 'VND')}`,
+      ),
+    );
+    await fireEvent.click(screen.getByRole('radio', { name: 'VND' }));
+    await fireEvent.input(input, { target: { value: '450.000' } });
+    expect(screen.getByText(/^= 450/).textContent).toContain(formatMoney(1800, 'EUR'));
   });
 
   it('meldet ungültige Eingaben nach dem Verlassen', async () => {

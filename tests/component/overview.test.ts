@@ -249,6 +249,33 @@ describe('Startseite: Stand der Planung', () => {
     expect(titles.slice(3)).toEqual(['Aufgabe 1', 'Aufgabe 2', 'Aufgabe 3']);
   });
 
+  it('das Lackbild folgt Datum, Aufgaben und Mond: Boote nähern sich, je erledigter Aufgabe eine Laterne, Mondschatten je Tag', async () => {
+    const scene = () => {
+      const { container } = render(OverviewScreen);
+      const boats = [...container.querySelectorAll<HTMLElement>('.lane')].map((lane) => Number(lane.style.getPropertyValue('--p')));
+      const drawn = { boats, lanterns: container.querySelectorAll('.lantern').length, moon: container.querySelector('.moon-button path')!.getAttribute('d') };
+      cleanup();
+      return drawn;
+    };
+    await setWeddingDate(addDays(TODAY, 400));
+    for (const done of [true, true, false]) await store.create('task', task({ done }));
+    const before = scene();
+    expect(before.boats).toHaveLength(2);
+    expect(before.boats[0]).toBe(before.boats[1]);
+    expect(before.lanterns).toBe(2);
+
+    await setWeddingDate(addDays(TODAY, 100));
+    const closer = scene();
+    expect(closer.boats[0]).toBeGreaterThan(before.boats[0]!);
+    expect(closer.moon).toBe(before.moon);
+
+    await setWeddingDate(TODAY);
+    expect(scene().boats).toEqual([1, 1]);
+
+    clock.today = addDays(TODAY, 7);
+    expect(scene().moon).not.toBe(before.moon);
+  });
+
   it('zündet für jede erledigte Aufgabe eine Laterne an; Rückgängig löscht sie wieder', async () => {
     await seed();
     render(OverviewScreen);

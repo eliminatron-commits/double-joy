@@ -1,8 +1,9 @@
 <script lang="ts">
   import { formatAmountInput, formatMoney } from '../i18n/format';
   import { t } from '../i18n/index.svelte';
-  import { parseAmount } from '../model/money';
+  import { convert, parseAmount } from '../model/money';
   import { CURRENCIES, type Currency } from '../model/types';
+  import { currentRate } from '../rates/rates.svelte';
   import Field from './Field.svelte';
   import Segmented from './Segmented.svelte';
 
@@ -14,9 +15,11 @@
     hint?: string;
     /** Leere Eingabe ist erlaubt (Betrag bleibt null). */
     optional?: boolean;
+    /** Kurs für die Umrechnung unter dem Feld; ohne Angabe der geltende. */
+    rate?: number;
   }
 
-  let { label, amount = $bindable(), currency = $bindable(), hint, optional = false }: Props = $props();
+  let { label, amount = $bindable(), currency = $bindable(), hint, optional = false, rate = currentRate() }: Props = $props();
   const id = $props.id();
 
   let text = $state(amount === null ? '' : formatAmountInput(amount, currency));
@@ -26,7 +29,13 @@
   const missing = $derived(touched && !optional && text.trim() === '');
   const error = $derived(invalid || missing ? t('common.invalidAmount') : undefined);
   // Zeigt, wie die Eingabe gelesen wird – Tastaturen setzen je nach Region Punkt oder Komma.
-  const understood = $derived(amount === null ? hint : `= ${formatMoney(amount, currency)}`);
+  const understood = $derived.by(() => {
+    if (amount === null) return hint;
+    const read = formatMoney(amount, currency);
+    if (rate === undefined || amount === 0) return `= ${read}`;
+    const other = currency === 'EUR' ? 'VND' : 'EUR';
+    return t('common.amountConverted', { amount: read, other: formatMoney(convert(amount, currency, other, rate), other) });
+  });
 
   function oninput(): void {
     amount = text.trim() === '' ? null : parseAmount(text, currency);

@@ -48,8 +48,10 @@ src/lib/db/       IndexedDB (idb.ts) und der reaktive Speicher (store.svelte.ts)
 src/lib/i18n/     t(), Formate; de/<modul>.ts und vi/<modul>.ts je Namensraum
 src/lib/ui/       Grundkomponenten und Navigation (nav.svelte.ts)
 src/lib/pwa/      Update-Ablauf        src/lib/sync/   Code, Krypto, Abgleich
-src/lib/rates/    Wechselkurs          src/lib/export/ JSON, CSV, Teilen
-src/lib/pdf/      PDF (nachgeladen)    src/lib/seating/ Ziehen per Touch
+src/lib/rates/    Wechselkurs          src/lib/export/ JSON, CSV, Kalenderdatei, Teilen
+src/lib/lunar/    Mondkalender         src/lib/template/ Vorlagen, Bräuche, Sätze
+src/lib/pdf/      PDF (nachgeladen)    src/lib/seating/ Ziehen per Touch, Sitzvorschlag
+src/lib/cards/    Einladungskarte      src/assets/lack/ Bildebenen (erzeugt aus assets-src/*.py)
 src/screens/<modul>/   Bildschirme; index.ts meldet Startseite und Unterseiten an registry.ts
 worker/           Cloudflare Worker, D1-Migrationen, eigene Tests
 tests/unit · tests/component · e2e (helpers/ mit Layout-Prüfungen)
@@ -67,6 +69,7 @@ tests/unit · tests/component · e2e (helpers/ mit Layout-Prüfungen)
 - Jeder Datensatz: `id`, `type`, `updatedAt`, `deleted`. Schreiben nur über `store` (`create`,
   `update`, `remove`, `createIfAbsent`); er speichert sofort und reiht für den Abgleich ein.
 - Änderungen immer als Teil-Änderung (`update` mit den geänderten Feldern) – unbekannte Felder bleiben erhalten.
+- Löschen in Formularen läuft über `removeWithUndo` (`toast.svelte.ts`): keine Rückfrage, dafür „Rückgängig“.
 - Löschen setzt die Löschmarke ohne Inhalte. Kein Kaskadieren: Ein Datensatz zählt überall nur, wenn
   er und sein Elterndatensatz bestehen (Zahlung → Posten, Angebot → Dienstleister, Geschenk und
   Sitzplatz → Gast). Diese Regel steht einmal in `selectors.ts`; Bildschirme rechnen nicht selbst.
@@ -86,13 +89,22 @@ tests/unit · tests/component · e2e (helpers/ mit Layout-Prüfungen)
 - Zahlen, Währungen und Datum nur über `src/lib/i18n/format.ts`; formatierte Texte nie zurücklesen.
 - Texte werden beim Speichern nach NFC normalisiert (im Speicher), nie während des Tippens im Feld.
 - Suche vergleicht ohne Groß/Klein und ohne Tonzeichen.
+- Text in der jeweils anderen Sprache (Karten, Sätze) über `inLocale`, nie durch Umschalten der App-Sprache.
 
 ## Oberfläche
 
 - App-Hülle: eine Flex-Spalte in `100dvh`, ein innerer Scrollbereich, Tab-Leiste als normales Kind.
 - Hinter Uhr und Dynamic Island liegt auf jedem Bildschirm und Sheet das tiefrote Band (weiße Systemschrift).
 - Safe Area nur über `--safe-top/-right/-bottom/-left`; `env(safe-area-inset-*)` steht allein in `app.css`.
-- Farben nur über Tokens. Gold ist Flächen und Linien vorbehalten, nie Textfarbe. Nur helles Farbschema.
+- Farben nur über Tokens. Auf hellem Grund ist Gold Flächen und Linien vorbehalten; als Schrift gibt es `--c-gilt`
+  nur auf Lack. Nur helles Farbschema. Kein Doppelglück-Zeichen als Bild.
+- Schmuckschrift Viaoda Libre nur ab 24 px und nie für ₫; Lesetext Be Vietnam Pro. Keine Versalien-Labels, keine „→“.
+- Bewegung nur als Antwort auf eine Aktion (Ausnahme: das Lackbild der Startseite, ruht außer Sicht). Beim Seitenwechsel
+  ist nur die alte Seite eine View-Transition-Ebene.
+- Die Scrollstellung je Seite merkt sich `nav.svelte.ts`; Zustand, der eine Rückkehr überleben soll (Tag, Auswahl), steht
+  in den Parametern der Seite.
+- Zeigt ein Knopf nur Kürzel, steht sein Name als `.visually-hidden`-Text darin und das Kürzel trägt `aria-hidden`;
+  ein abweichendes `aria-label` besteht die Prüfung nicht.
 - Eingaben mindestens 16 px, Tap-Ziele mindestens 44 px, Übergänge achten `prefers-reduced-motion`.
 - Formulare liegen in `Sheet` (volle Höhe, Aktionen in der Kopfzeile, Formularbereich scrollt).
 - Externe Adressen nur als `<a target="_blank" rel="noopener">`.
@@ -126,4 +138,6 @@ Entscheidung des Auftraggebers: Repo-Name und Basispfad `/double-joy/`, Manifest
 - Ziehen: in WebKit mit nachgebildeten Touch-Ereignissen, in Chromium (`@realtouch`) mit echter Eingabe über CDP.
 - Jeder neue Bildschirm und jedes Sheet bekommt `expectScreenOk` (Überdeckung, Band, Tap-Ziele,
   abgeschnittener Text, Schriftgröße der Eingaben) in beiden Sprachen.
+- Fristen hängen am Kalendertag des Geräts: Tests setzen Uhr und Zeitzone fest (`process.env.TZ`, `page.clock`).
+- Auf Animationen nur über `settled` warten (`e2e/helpers/settled.ts`); das Lackbild läuft endlos.
 - Feste Ports: Vorschau 4173, Pages-ähnlicher Server 4174, Worker 8787. Subagenten starten kein Playwright.

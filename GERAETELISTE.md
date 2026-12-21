@@ -70,7 +70,7 @@ bitte Gerät und Anzahl der Einträge nennen.
 - [ ] Einstellungen → Export → „Gäste als CSV“, „Budget als CSV“, „Dienstleister als CSV“: Das Teilen-Menü öffnet sich; die Datei lässt sich per AirDrop oder Mail an einen Rechner schicken.
 - [ ] Die CSV-Dateien öffnen in **Excel** per Doppelklick mit richtigen Umlauten und vietnamesischen Zeichen, jede Angabe in ihrer eigenen Spalte, Beträge als Zahlen.
 - [ ] In Excel erscheinen Telefonnummern und Zalo-Nummern mit führender Null vollständig (z. B. 0912345678); ein vorangestellter Apostroph kann sichtbar sein.
-- [ ] Übersicht: Der Countdown stimmt; darunter stehen die nächsten fünf Aufgaben nach Frist.
+- [ ] Übersicht: Der Countdown stimmt; unter „Als Nächstes“ stehen Überfälliges und die nächsten Fristen.
 - [ ] Vietnamesisch: Zahlen und Beträge sind vietnamesisch formatiert (Punkt als Tausendertrenner, „₫“).
 
 ## Phase 5 – Tischplan und PDF
@@ -84,9 +84,29 @@ bitte die Datei schicken.
 - [ ] Zuweisen per Ziehen: Gast am Griff (sechs Punkte) anfassen und auf einen Tisch ziehen. Die Seite scrollt dabei nicht mit, der Tisch unter dem Finger wird hervorgehoben, es erscheint keine Lupe und kein Auswahl-Menü.
 - [ ] Wischen neben dem Griff scrollt die Liste wie gewohnt.
 - [ ] Ziehen an den unteren oder oberen Rand scrollt den Plan weiter.
-- [ ] Ziehen von Tisch zu Tisch und zurück auf „Ohne Tisch“ funktioniert.
+- [ ] Ziehen von Tisch zu Tisch und zurück auf „Ohne Platz“ funktioniert.
 - [ ] Mehr Personen als Plätze: Der Tisch zeigt ein Warnzeichen und „+n zu viel“.
 - [ ] Beide Geräte: Derselbe Gast wird fast gleichzeitig an zwei Tische gesetzt – nach dem Abgleich zeigen beide denselben Tisch.
 - [ ] Einstellungen → Export → „Übersicht als PDF“: Nach „Wird vorbereitet …“ öffnet sich das Teilen-Menü; in der Vorschau sind Budget, Gästeliste und Tischplan lesbar, vietnamesische Namen mit richtigen Tonzeichen.
 - [ ] Dasselbe im Flugmodus: Das PDF entsteht auch ohne Netz.
 - [ ] PDF per AirDrop oder Nachricht teilen: Die Datei kommt an und heißt `double-joy-…pdf`.
+
+## Phase 7 – neue Gestaltung und neue Bereiche
+
+**Zuerst beide iPhones aktualisieren** (Hinweis „Neue Version“ antippen). Solange nur eines aktualisiert ist, zeigt
+das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
+
+- [ ] Startseite: Das Lackbild steht sofort scharf da, Wasser und Laternen bewegen sich ruhig; beim Scrollen ruckelt nichts.
+- [ ] Startseite: Eine Aufgabe mit der Laterne abhaken – auf dem Wasser schwimmt eine mehr; „Rückgängig“ nimmt sie zurück.
+- [ ] Seitenwechsel: Unterseiten schieben sich von rechts herein; Wischen vom linken Bildrand geht zurück.
+- [ ] Zurück aus einer Unterseite steht die Liste noch an derselben Stelle.
+- [ ] Suche öffnen: Die Tastatur geht auf (wenn nicht: einmal ins Feld tippen und bitte melden).
+- [ ] Kalender: Drei bekannte Tage mit einem gedruckten vietnamesischen Kalender vergleichen – Monddatum, Tagesname, Tagesstern (hoàng đạo/hắc đạo) und gute Stunden.
+- [ ] Kalender → „In den iPhone-Kalender“ und Festprogramm → Teilen → „Als Kalenderdatei teilen“: Die Termine erscheinen im iPhone-Kalender am richtigen Tag zur richtigen Uhrzeit.
+- [ ] Sätze: Der Lautsprecher spricht Vietnamesisch (Stummschalter aus); auf dem vietnamesisch eingestellten Gerät Deutsch.
+- [ ] Festprogramm: Vorlage laden, Zeiten und Orte an die eigene Feier anpassen; Reihenfolge und Bräuche mit der Familie abgleichen.
+- [ ] Einladungskarten: Karte für einen Gast erzeugen und teilen – Name und Text stimmen, das Bild ist scharf.
+- [ ] Gäste → „Mehrere einfügen“: Eine Namensliste aus Notizen oder Zalo einfügen; jeder Name wird ein Eintrag.
+- [ ] Tischplan: „Sitzvorschlag“ ausprobieren und mit „Rückgängig“ zurücknehmen.
+- [ ] Vietnamesische Texte der neuen Bereiche (Bräuche, Sätze, Programm, Listen, Kalender) gegenlesen.
+- [ ] Einstellungen → Bedienungshilfen → „Bewegung reduzieren“ einschalten: Die App bewegt sich nicht mehr, alles bleibt bedienbar.

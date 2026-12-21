@@ -54,6 +54,32 @@
     border-radius: var(--radius-small);
   }
 
+  /* Ohne eigenes Aussehen zeichnet WebKit ein graues Systemfeld. Der Pfeil liegt in der Hülle `.select`. */
+  .field :global(.select) {
+    position: relative;
+    display: flex;
+  }
+
+  .field :global(.select > select) {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 44px;
+    text-overflow: ellipsis;
+  }
+
+  .field :global(.select > .icon) {
+    position: absolute;
+    inset: 0 14px 0 auto;
+    display: flex;
+    align-items: center;
+    color: var(--c-text-muted);
+    pointer-events: none;
+  }
+
+  .field :global(.select > .icon > svg) {
+    rotate: 90deg;
+  }
+
   .field.invalid :global(.control) {
     border-color: var(--c-danger);
   }
