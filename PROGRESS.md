@@ -17,10 +17,8 @@ Liste steht im nächsten Abschnitt.
 1. **iPhone-Modelle, iOS-Versionen und Anzeigezoom nennen** (bestimmt Startbild-Klassen und Gerätelisten).
 2. **Installieren** nach `INSTALL.md` und die **Geräteliste Phase 2** in `GERAETELISTE.md` durchgehen – bevor
    echte Daten eingegeben werden.
-3. **Cloudflare:** Die D1-Datenbank `double-joy-sync` besteht seit 18.12.2026 (Westeuropa), ihre Kennung steht in
-   `worker/wrangler.jsonc`. Secrets und `SYNC_URL` sind gesetzt, der Sync-Server ist seit 21.12.2026 online
-   (Lauf 50889678339). Offen: Entscheidung zur workers.dev-Subdomain (V27) und
-   Freigabe der Sync-Adresse in der Cloud-Umgebung für die Live-Prüfung der Kopplung (Teilschritt 3.8).
+3. **Cloudflare – erledigt am 21.12.2026:** Der Sync-Server ist online und an der Live-App geprüft (Teilschritt 3.8 in
+   `PLAN.md`). Als Nächstes die beiden iPhones koppeln: Geräteliste Phase 3.
 4. **Gerätelisten Phase 3 bis 5** (Koppeln, CSV in Excel, Ziehen, PDF).
 5. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).
 6. **Nutzungsbedingungen von open.er-api.com lesen** (zweite Kursquelle, Quellenhinweis steht in der App).
@@ -178,15 +176,14 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 **Offen und warum**
 
 - P4-A9: Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)
-- P6-A7: 65 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
+- P6-A7: 66 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
 - P6-A11: wartet auf den Auftraggeber
 
 ### Teilschritte
 
-65 von 69 Teilschritten sind erledigt. Offen:
+66 von 69 Teilschritten sind erledigt. Offen:
 
 - **1.13 Umgebung für Folgesitzungen** – braucht die Bestätigung des Auftraggebers (PLAN 8.6); bis dahin stellt `scripts/setup-webkit.sh` WebKit je Sitzung bereit.
-- **3.8 Deploy** – braucht Cloudflare-Konto, D1-Kennung, Token und die Variable `SYNC_URL` (PLAN 8.6). Der Workflow-Teil ist geschrieben und geprüft (tests/unit/workflow.test.ts).
 - **4.1 Vorlage als Liste** – Als Entwurf eingebaut; das Gegenlesen durch den Auftraggeber steht aus (P4-A9).
 - **6.8 Abschluss** – Der Commit „Phase 6: Abnahme“ liegt auf dem Sitzungs-Branch; die Bestätigung der Definition of Done durch den Auftraggeber steht aus.
 
@@ -372,7 +369,8 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
   Beides lässt sich in Playwright-WebKit unter Linux nicht nachstellen.
 - Geprüft wurde in Playwright-WebKit 26.6 unter Linux. Statusleiste, Tastatur, Teilen, Kamera, Ziehen mit dem
   Finger und Startbild zeigt nur das Gerät (`GERAETELISTE.md`).
-- Der Sync-Server ist gebaut und lokal gegen `wrangler dev` geprüft, aber nicht ausgeliefert.
+- Der Sync-Server ist seit 21.12.2026 online und mit zwei Browser-Kontexten an der Live-App geprüft; auf den
+  iPhones ist der Abgleich noch nicht geprüft (Geräteliste Phase 3).
 - Der Budget-Stand vergleicht in der einen Währung, in der Soll und Ist eingegeben sind – bei einem Posten wie
   bei der Summe des ganzen Budgets (Budget und Übersicht); sind die Währungen gemischt, in EUR. Entscheidet
   VND, können die großen Zahlen in EUR mit fixierten Kursen das Gegenteil sagen (in VND noch ein Rest, in EUR

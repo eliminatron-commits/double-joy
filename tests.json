@@ -448,7 +448,7 @@
       "text": "Alle Teilschritte der PLAN.md erledigt oder im Änderungslog begründet.",
       "check": "Durchsicht PLAN.md und Änderungslog",
       "status": "offen",
-      "evidence": "65 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 3.8 (Auslieferung des Sync-Servers), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
+      "evidence": "66 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog"
     },
     {
       "id": "P6-A8",

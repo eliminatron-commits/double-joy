@@ -40,7 +40,7 @@ echte Daten eingegeben werden. Bis dahin nur Probedaten eingeben.
 Gleicht ein Gerät nicht ab, werden bis zur Klärung nur auf **einem** Gerät Daten eingegeben und vorher
 eine Sicherung exportiert.
 
-- [ ] Gerät 1: Einstellungen → Abgleich → „Code erzeugen“, Namen eingeben, „Erzeugen“. Code und QR-Code erscheinen.
+- [ ] Gerät 1: Einstellungen → Abgleich → „Code erzeugen“ → „Erzeugen“. Code und QR-Code erscheinen.
 - [ ] Gerät 2: Einstellungen → Abgleich → „Code scannen oder eingeben“ → „QR-Code scannen“: iOS fragt nach der Kamera; nach dem Erlauben wird der Code erkannt.
 - [ ] Rückfall: Auf Gerät 1 „Code kopieren“ und sich selbst schicken; auf Gerät 2 in das Feld einfügen – der Code wird angenommen (Trennstriche und Kleinschreibung stören nicht).
 - [ ] Ein Tippfehler im Code wird gemeldet („Der Code enthält einen Tippfehler …“), ohne dass etwas passiert.
