@@ -12,6 +12,14 @@ import { template } from './template';
 import { exports } from './exports';
 import { update } from './update';
 import { install } from './install';
+import { lunar } from './lunar';
+import { program } from './program';
+import { lists } from './lists';
+import { culture } from './culture';
+import { calendar } from './calendar';
+import { cards } from './cards';
+import { search } from './search';
+import { travel } from './travel';
 
 export const de = {
   common,
@@ -28,6 +36,14 @@ export const de = {
   exports,
   update,
   install,
+  lunar,
+  program,
+  lists,
+  culture,
+  calendar,
+  cards,
+  search,
+  travel,
 };
 
 /** Form aller Sprachdateien; Deutsch ist die Vorlage. */

@@ -2,13 +2,16 @@
 // Beträge sind ganze Zahlen in der kleinsten Einheit der eingegebenen Währung (Cent bzw. Đồng).
 
 /** Version des Datensatz-Schemas. Bei jeder Änderung erhöhen und in migrations.ts einen Schritt ergänzen. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type Currency = 'EUR' | 'VND';
 export const CURRENCIES: readonly Currency[] = ['EUR', 'VND'];
 
 /** Kalendertag ohne Uhrzeit und Zeitzone: JJJJ-MM-TT. */
 export type Day = string;
+
+/** Uhrzeit am Ort des Fests: HH:MM, ohne Zeitzone. */
+export type Time = string;
 
 /** Frist: fester Tag oder Abstand in Tagen zum Hochzeitsdatum (negativ = davor). */
 export type Due = { date: Day } | { offsetDays: number };
@@ -17,6 +20,8 @@ export type Side = 'bride' | 'groom' | 'both';
 export type GuestStatus = 'open' | 'yes' | 'no';
 export type VendorStatus = 'idea' | 'requested' | 'offer' | 'booked' | 'cancelled';
 export type PaymentKind = 'deposit' | 'rest';
+/** Bezugsgröße eines Planbetrags: je erwarteter Person oder je Tisch; ohne Angabe gilt er als Gesamtbetrag. */
+export type PlanBasis = 'person' | 'table';
 
 interface Base<T extends string> {
   id: string;
@@ -33,6 +38,14 @@ interface Base<T extends string> {
  */
 export interface WeddingRecord extends Base<'wedding'> {
   date?: Day;
+  /** Namen des Paars für Startseite und Einladungskarte. */
+  nameA?: string;
+  nameB?: string;
+  /** Ort des Fests, z. B. die Stadt. */
+  place?: string;
+  /** Geburtstage des Paars; nur für den Vergleich der Tierkreiszeichen in der Tagesprüfung. */
+  birthA?: Day;
+  birthB?: Day;
 }
 
 /** Einzelstück `setting:rate`: der manuelle Kurs (VND je 1 EUR) als Rückfall. */
@@ -68,8 +81,12 @@ export interface TaskRecord extends Base<'task'> {
 export interface BudgetItemRecord extends Base<'budgetItem'> {
   categoryId?: string;
   title: string;
+  /** Gesamtbetrag; mit `per` der Betrag je Person bzw. je Tisch. */
   plan: number;
+  per?: PlanBasis;
   currency: Currency;
+  /** Bis wann der offene Rest zu zahlen ist. */
+  dueDate?: Day;
   note: string;
   /** Verknüpfter Dienstleister. */
   vendorId?: string;
@@ -124,6 +141,11 @@ export interface GuestRecord extends Base<'guest'> {
   arrival?: Day;
   departure?: Day;
   lodging?: string;
+  phone?: string;
+  /** Ernährung und Unverträglichkeiten, z. B. „vegetarisch“. */
+  diet?: string;
+  /** Tag, an dem die Einladung verschickt wurde. */
+  invited?: Day;
 }
 
 export interface GiftRecord extends Base<'gift'> {
@@ -145,6 +167,35 @@ export interface SeatRecord extends Base<'seat'> {
   tableId?: string;
 }
 
+/** Programmpunkt der Festtage; der Tag ist fest oder ein Abstand zum Hochzeitsdatum (0 = Hochzeitstag). */
+export interface EventRecord extends Base<'event'> {
+  title: string;
+  /** Schlüssel des Vorlagen-Eintrags; liefert Titel und Erklärung, solange kein eigener Titel gesetzt ist. */
+  tpl?: string;
+  on: Due;
+  start?: Time;
+  end?: Time;
+  place: string;
+  /** Kleidung, z. B. „Áo dài“. */
+  dress: string;
+  note: string;
+}
+
+/** Eine Liste zum Abhaken (Koffer, Brautgaben, Fotos …). */
+export interface ListRecord extends Base<'list'> {
+  name: string;
+  tpl?: string;
+  order: number;
+}
+
+export interface ListItemRecord extends Base<'listItem'> {
+  listId: string;
+  title: string;
+  tpl?: string;
+  done: boolean;
+  order: number;
+}
+
 export type AnyRecord =
   | WeddingRecord
   | RateRecord
@@ -158,7 +209,10 @@ export type AnyRecord =
   | GuestRecord
   | GiftRecord
   | TableRecord
-  | SeatRecord;
+  | SeatRecord
+  | EventRecord
+  | ListRecord
+  | ListItemRecord;
 
 export type RecordType = AnyRecord['type'];
 
@@ -176,6 +230,9 @@ export const RECORD_TYPES: readonly RecordType[] = [
   'gift',
   'table',
   'seat',
+  'event',
+  'list',
+  'listItem',
 ];
 
 export type RecordOf<T extends RecordType> = Extract<AnyRecord, { type: T }>;

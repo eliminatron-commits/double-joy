@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import schemaV1 from './fixtures/schema-v1.json';
+import schemaV2 from './fixtures/schema-v2.json';
 import {
   budgetIdForVendor,
   newId,
@@ -75,9 +76,23 @@ describe('Fixture je veröffentlichter Schema-Version', () => {
   const records = schemaV1.records as StoredRecord[];
   const migrated = records.map((record) => migrateRecord(record, schemaV1.schemaVersion, SCHEMA_VERSION, MIGRATIONS));
 
-  it('Version 1 enthält einen Datensatz je Typ', () => {
+  // Diese Typen kamen erst mit Version 3 dazu.
+  const NEW_IN_V3 = ['event', 'list', 'listItem'];
+
+  it('Version 1 und 2 enthalten einen Datensatz je damaligem Typ', () => {
+    const known = RECORD_TYPES.filter((type) => !NEW_IN_V3.includes(type)).sort();
     expect(schemaV1.schemaVersion).toBe(1);
-    expect(records.map((record) => record.type).sort()).toEqual([...RECORD_TYPES].sort());
+    expect(records.map((record) => record.type).sort()).toEqual(known);
+    expect(schemaV2.schemaVersion).toBe(2);
+    expect(schemaV2.records.map((record) => record.type).sort()).toEqual(known);
+  });
+
+  it('lässt jeden Datensatz von Version 2 unverändert: Version 3 bringt nur Neues', () => {
+    for (const record of schemaV2.records as StoredRecord[]) {
+      const after = migrateRecord(record, schemaV2.schemaVersion, SCHEMA_VERSION, MIGRATIONS);
+      expect(isValidRecord(after), record.id).toBe(true);
+      expect(after).toEqual(record);
+    }
   });
 
   it('hebt jeden Datensatz von Version 1 auf den aktuellen Stand', () => {

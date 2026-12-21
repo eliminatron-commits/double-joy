@@ -32,6 +32,7 @@ export const MIGRATIONS: MigrationSteps = {
     }
     return record;
   },
+  // Version 3 bringt nur Neues (Programmpunkte, Listen, Planbeträge je Person oder Tisch); Vorhandenes bleibt, wie es ist.
 };
 
 export class NewerSchemaError extends Error {

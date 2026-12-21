@@ -5,6 +5,7 @@ import {
   diffDays,
   effectiveDay,
   isDay,
+  isTime,
   isOverdue,
   today,
 } from '../../src/lib/model/dates';
@@ -70,5 +71,12 @@ describe('Fristen', () => {
 
     const withDate = [...items].sort((a, b) => compareDue(a, b, '2028-02-05'));
     expect(withDate).toEqual([{ date: '2027-01-01' }, sixMonthsBefore, fixed, weekAfter, undefined]);
+  });
+});
+
+describe('Uhrzeit', () => {
+  it('nimmt nur HH:MM zwischen 00:00 und 23:59', () => {
+    for (const value of ['00:00', '09:30', '19:05', '23:59']) expect(isTime(value), value).toBe(true);
+    for (const value of ['24:00', '9:30', '12:60', '12:5', '', '12:30:00', 930, undefined]) expect(isTime(value), String(value)).toBe(false);
   });
 });

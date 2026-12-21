@@ -32,6 +32,9 @@ async function fill(store: Store): Promise<void> {
   await store.create('gift', { guestId: guest.id, amount: 2_000_000, currency: 'VND', note: '' });
   const table = await store.create('table', { name: 'Tisch 1', seats: 10, order: 1 });
   await store.create('seat', { guestId: guest.id, tableId: table.id }, seatId(guest.id));
+  await store.create('event', { title: 'Empfang', on: { offsetDays: 0 }, start: '10:30', end: '12:00', place: 'Saal Süd', dress: '', note: '' });
+  const list = await store.create('list', { name: 'Koffer', order: 1 });
+  await store.create('listItem', { listId: list.id, title: 'Reisepass', done: false, order: 1 });
   const gone = await store.create('guest', { name: 'Gast Weg', side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false });
   await store.remove(gone.id);
 }

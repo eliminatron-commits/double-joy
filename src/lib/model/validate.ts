@@ -1,7 +1,7 @@
 // Prüft Datensätze aus einer Datei, bevor sie in den Speicher gelangen. Eine Sicherung kann von
 // Hand verändert oder beschädigt sein; ein fehlerhafter Datensatz darf die App nicht zum Absturz bringen.
 
-import { isDay } from './dates';
+import { isDay, isTime } from './dates';
 import { RECORD_TYPES, type AnyRecord, type RecordType } from './types';
 
 type Check = (value: unknown) => boolean;
@@ -50,7 +50,14 @@ const offerValues: Check = (value) =>
 
 /** Je Typ die Felder, die vorhanden und vom richtigen Typ sein müssen. */
 const FIELDS: Record<RecordType, Record<string, Check>> = {
-  wedding: { date: optional(isDay) },
+  wedding: {
+    date: optional(isDay),
+    nameA: optional(text),
+    nameB: optional(text),
+    place: optional(text),
+    birthA: optional(isDay),
+    birthB: optional(isDay),
+  },
   rate: { manual: optional(positive) },
   profile: { name: text },
   category: { name: text, tpl: optional(text), order },
@@ -62,7 +69,16 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     done: flag,
     note: text,
   },
-  budgetItem: { categoryId: optional(text), title: text, plan: amount, currency, note: text, vendorId: optional(text) },
+  budgetItem: {
+    categoryId: optional(text),
+    title: text,
+    plan: amount,
+    per: optional(oneOf('person', 'table')),
+    currency,
+    dueDate: optional(isDay),
+    note: text,
+    vendorId: optional(text),
+  },
   payment: {
     budgetItemId: text,
     amount,
@@ -95,10 +111,25 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     arrival: optional(isDay),
     departure: optional(isDay),
     lodging: optional(text),
+    phone: optional(text),
+    diet: optional(text),
+    invited: optional(isDay),
   },
   gift: { guestId: text, amount, currency, note: text },
   table: { name: text, seats: count, order },
   seat: { guestId: text, tableId: optional(text) },
+  event: {
+    title: text,
+    tpl: optional(text),
+    on: due,
+    start: optional(isTime),
+    end: optional(isTime),
+    place: text,
+    dress: text,
+    note: text,
+  },
+  list: { name: text, tpl: optional(text), order },
+  listItem: { listId: text, title: text, tpl: optional(text), done: flag, order },
 };
 
 /** Wahr, wenn `value` ein vollständiger Datensatz eines bekannten Typs ist. */

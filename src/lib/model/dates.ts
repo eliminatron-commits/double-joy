@@ -1,6 +1,6 @@
 // Kalendertage als Zeichenketten JJJJ-MM-TT, ohne Uhrzeit und Zeitzone.
 
-import type { Day, Due } from './types';
+import type { Day, Due, Time } from './types';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MS_PER_DAY = 86_400_000;
@@ -8,6 +8,11 @@ const MS_PER_DAY = 86_400_000;
 export function isDay(value: unknown): value is Day {
   if (typeof value !== 'string' || !DAY_RE.test(value)) return false;
   return dayFromUtc(utcFromDay(value)) === value;
+}
+
+/** Uhrzeit HH:MM von 00:00 bis 23:59. */
+export function isTime(value: unknown): value is Time {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
 /** Der Kalendertag des Geräts. */

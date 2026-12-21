@@ -27,3 +27,15 @@ export function templateTaskId(key: string): string {
 export function templateCategoryId(key: string): string {
   return `tpl:cat:${key}`;
 }
+
+export function templateEventId(key: string): string {
+  return `tpl:event:${key}`;
+}
+
+export function templateListId(key: string): string {
+  return `tpl:list:${key}`;
+}
+
+export function templateListItemId(list: string, key: string): string {
+  return `tpl:item:${list}:${key}`;
+}
