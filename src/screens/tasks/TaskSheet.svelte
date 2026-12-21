@@ -1,28 +1,33 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { clock } from '../../lib/clock.svelte';
   import { taskTitle } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
   import { formatOffset } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
-  import { isRelativeDue } from '../../lib/model/dates';
+  import { addDays, isRelativeDue } from '../../lib/model/dates';
   import { MAX_LENGTH, type Day, type Due, type TaskRecord } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryField from '../../lib/ui/CategoryField.svelte';
-  import { confirmDelete } from '../../lib/ui/confirm';
   import DateField from '../../lib/ui/DateField.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import { removeWithUndo } from '../../lib/ui/toast.svelte';
   import Toggle from '../../lib/ui/Toggle.svelte';
+  import Chip from '../../lib/ui/Chip.svelte';
+  import { sameDayNextMonth } from './due';
 
   interface Props {
     /** Kennung der Aufgabe; ohne Angabe entsteht eine neue. */
     taskId?: string;
+    /** Vorbelegte Frist einer neuen Aufgabe, z. B. der im Kalender gewählte Tag. */
+    day?: Day;
     onclose: () => void;
   }
 
-  let { taskId, onclose }: Props = $props();
+  let { taskId, day, onclose }: Props = $props();
 
   // Das Formular arbeitet auf einer Kopie, die beim Öffnen entsteht.
   const task: TaskRecord | undefined = untrack(() => store.get('task', taskId));
@@ -30,16 +35,29 @@
 
   let title = $state(task ? taskTitle(task) : '');
   // Eine relative Frist erscheint nur als Hinweis; das Datumsfeld bleibt leer.
-  let date = $state<Day | undefined>(originalDue && 'date' in originalDue ? originalDue.date : undefined);
+  let date = $state<Day | undefined>(
+    originalDue && 'date' in originalDue ? originalDue.date : untrack(() => (task ? undefined : day)),
+  );
   let dueRemoved = $state(false);
   let categoryId = $state<string | undefined>(task?.categoryId);
   let note = $state(task?.note ?? '');
   let done = $state(task?.done ?? false);
+  /** Zuletzt mit „Speichern und weitere“ angelegt. */
+  let savedTitle = $state('');
+  let saving = $state(false);
+  let titleBox = $state<HTMLElement>();
+  let sheet = $state<Sheet>();
 
   const canSave = $derived(title.trim() !== '');
   const relativeHint = $derived(
     !dueRemoved && date === undefined && isRelativeDue(originalDue) ? originalDue : undefined,
   );
+
+  const quickDays = $derived([
+    { label: t('tasks.dueToday'), day: clock.today },
+    { label: t('tasks.dueWeek'), day: addDays(clock.today, 7) },
+    { label: t('tasks.dueMonth'), day: sameDayNextMonth(clock.today) },
+  ]);
 
   function removeDue(): void {
     date = undefined;
@@ -59,47 +77,72 @@
     return entered;
   }
 
+  function data() {
+    return { title: titleToSave(), due: dueToSave(), categoryId, note, done };
+  }
+
   async function save(): Promise<void> {
     if (!canSave) return;
-    const data = {
-      title: titleToSave(),
-      due: dueToSave(),
-      categoryId,
-      note,
-      done,
-    };
-    if (task) await store.update('task', task.id, changedFields(task, data));
-    else await store.create('task', data);
+    if (task) await store.update('task', task.id, changedFields(task, data()));
+    else await store.create('task', data());
     onclose();
   }
 
+  async function saveAndNext(): Promise<void> {
+    if (!canSave || saving) return;
+    saving = true;
+    sheet?.commit();
+    // Leeren, damit auch eine zweite Aufgabe mit gleichem Titel angesagt wird.
+    savedTitle = '';
+    // Noch innerhalb des Tippens: Danach öffnet iOS die Tastatur nicht mehr.
+    titleBox?.querySelector('input')?.focus();
+    try {
+      const created = await store.create('task', data());
+      savedTitle = created.title;
+      title = '';
+      date = undefined;
+      categoryId = undefined;
+      note = '';
+    } finally {
+      saving = false;
+    }
+  }
+
   async function remove(): Promise<void> {
-    if (!task || !confirmDelete()) return;
-    await store.remove(task.id);
+    // Der aktuelle Stand, nicht die Kopie vom Öffnen: „Rückgängig“ holt auch Änderungen des anderen Geräts zurück.
+    const current = store.get('task', taskId);
+    if (current) await removeWithUndo(current);
     onclose();
   }
 </script>
 
 <Sheet
+  bind:this={sheet}
   open
   title={task ? t('tasks.editTitle') : t('tasks.newTitle')}
   {onclose}
   primaryLabel={t('common.save')}
   onprimary={save}
-  primaryDisabled={!canSave}
+  primaryDisabled={!canSave || saving}
 >
-  <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} enterkeyhint="done" />
+  {#if !task}
+    <p class="saved" role="status">{savedTitle ? t('tasks.saved', { title: savedTitle }) : ''}</p>
+  {/if}
+  <div bind:this={titleBox}>
+    <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} enterkeyhint="done" />
+  </div>
 
   <div class="due">
     {#if relativeHint}
       <p class="hint">{t('tasks.fromTemplate', { offset: formatOffset(relativeHint.offsetDays) })}</p>
     {/if}
+    <div class="quick" role="group" aria-label={t('tasks.dueQuick')}>
+      {#each quickDays as { label, day: quick } (quick)}
+        <Chip pressed={date === quick} onclick={() => (date = quick)}>{label}</Chip>
+      {/each}
+      <Chip pressed={!date && !relativeHint} onclick={removeDue}>{t('common.noDue')}</Chip>
+    </div>
     <DateField label={t('tasks.due')} bind:value={date} />
-    {#if task?.due && !dueRemoved}
-      <div class="plain">
-        <Button variant="plain" onclick={removeDue}>{t('tasks.removeDue')}</Button>
-      </div>
-    {/if}
   </div>
 
   <CategoryField bind:value={categoryId} />
@@ -108,6 +151,8 @@
   {#if task}
     <Toggle label={t('tasks.done')} bind:checked={done} />
     <Button variant="danger" block onclick={() => void remove()}>{t('common.delete')}</Button>
+  {:else}
+    <Button block disabled={!canSave || saving} onclick={() => void saveAndNext()}>{t('tasks.saveNext')}</Button>
   {/if}
 </Sheet>
 
@@ -115,15 +160,29 @@
   .due {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 10px;
+  }
+
+  .quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .saved:empty {
+    /* Bleibt für die Ansage im Dokument, nimmt aber keinen Platz ein. */
+    margin-bottom: calc(-1 * var(--gap));
+  }
+
+  .saved {
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--c-ok);
+    overflow-wrap: anywhere;
   }
 
   .hint {
     font-size: var(--fs-caption);
     color: var(--c-text-muted);
-  }
-
-  .plain {
-    align-self: flex-start;
   }
 </style>

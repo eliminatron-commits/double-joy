@@ -7,6 +7,12 @@ export function sideLabel(side: Side): string {
   return t('common.sides.both');
 }
 
+/** Farbfamilie von `Avatar` je Seite. */
+export function sideTone(side: Side): 'red' | 'jade' | 'gold' {
+  if (side === 'bride') return 'red';
+  return side === 'groom' ? 'jade' : 'gold';
+}
+
 export function statusLabel(status: GuestStatus): string {
   if (status === 'yes') return t('guests.status.yes');
   if (status === 'no') return t('guests.status.no');

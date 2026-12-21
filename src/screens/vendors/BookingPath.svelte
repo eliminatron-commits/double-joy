@@ -1,0 +1,181 @@
+<script lang="ts">
+  import { t } from '../../lib/i18n/index.svelte';
+  import type { VendorStatus } from '../../lib/model/types';
+  import Seal from './Seal.svelte';
+  import { PATH, type Station } from './vendor-logic';
+
+  interface Props {
+    label: string;
+    /**
+     * Dienstleister je Station: Die Stationen filtern dann die Liste. Ohne Angabe zeigt der Weg den
+     * Status eines Dienstleisters und ändert ihn beim Antippen.
+     */
+    counts?: Record<Station, number>;
+    value: VendorStatus | undefined;
+    onselect: (status: VendorStatus) => void;
+  }
+
+  let { label, counts, value, onselect }: Props = $props();
+
+  /** Bis hierhin ist der Weg gegangen; eine Übersicht zeigt ihn immer ganz. */
+  const reached = $derived(counts ? PATH.length - 1 : PATH.findIndex((station) => station === value));
+</script>
+
+{#snippet face(station: Station, index: number)}
+  {#if index > 0}<span class="link" class:done={index <= reached} aria-hidden="true"></span>{/if}
+  <span class="mark">
+    <Seal {station} count={counts?.[station]} faint={counts ? counts[station] === 0 : index > reached} />
+  </span>
+  <span class="word">{t(`vendors.status.${station}`)}</span>
+{/snippet}
+
+<div class="path" role={counts ? 'group' : 'radiogroup'} aria-label={label}>
+  <div class="stations">
+    {#each PATH as station, index (station)}
+      {#if counts}
+        <button
+          type="button"
+          class="station"
+          aria-pressed={value === station}
+          aria-label={t('vendors.path.station', { status: t(`vendors.status.${station}`), n: counts[station] })}
+          disabled={counts[station] === 0}
+          onclick={() => onselect(station)}
+        >
+          {@render face(station, index)}
+        </button>
+      {:else}
+        <button
+          type="button"
+          class="station"
+          role="radio"
+          aria-checked={value === station}
+          onclick={() => onselect(station)}
+        >
+          {@render face(station, index)}
+        </button>
+      {/if}
+    {/each}
+  </div>
+  {#if !counts}
+    <button
+      type="button"
+      class="cancelled"
+      role="radio"
+      aria-checked={value === 'cancelled'}
+      onclick={() => onselect('cancelled')}
+    >
+      {t('vendors.status.cancelled')}
+    </button>
+  {/if}
+</div>
+
+<style>
+  .path {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* Etwas breiter als der Text darüber: So bleibt den Wörtern unter den Siegeln Platz. */
+  .stations {
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-inline: -10px;
+  }
+
+  .station {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 2px;
+    background: none;
+    border: 0;
+    border-radius: var(--radius);
+    color: var(--c-on-lack);
+    font-size: var(--fs-small);
+    line-height: 1.25;
+    text-align: center;
+    transition: background 260ms var(--ease);
+  }
+
+  .station:disabled {
+    cursor: default;
+  }
+
+  .mark {
+    color: var(--c-gilt);
+    transition: transform 320ms var(--ease-spring);
+  }
+
+  .station:active:not(:disabled) .mark {
+    transform: scale(0.92);
+  }
+
+  .word {
+    overflow-wrap: anywhere;
+  }
+
+  /* Das Stück Weg vom Siegel davor bis zu diesem. */
+  .link {
+    position: absolute;
+    top: 37px;
+    left: calc(-50% + 33px);
+    width: calc(100% - 66px);
+    height: 2px;
+    border-radius: 2px;
+    background: var(--c-lack-line);
+  }
+
+  .link::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--c-gilt);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 320ms var(--ease);
+  }
+
+  .link.done::before {
+    transform: none;
+  }
+
+  .station[aria-pressed='true'] {
+    background: var(--c-lack-well);
+    box-shadow: inset 0 0 0 1px var(--c-lack-line);
+  }
+
+  .station[aria-pressed='true'] .word,
+  .station[aria-checked='true'] .word {
+    font-weight: 600;
+  }
+
+  .station[aria-pressed='true'] .mark,
+  .station[aria-checked='true'] .mark {
+    transform: scale(1.1);
+  }
+
+  .cancelled {
+    min-height: var(--tap);
+    padding: 6px 20px;
+    background: var(--c-lack-well);
+    border: 1px solid var(--c-lack-line);
+    border-radius: 999px;
+    color: var(--c-on-lack);
+    font-size: var(--fs-small);
+    transition:
+      background 260ms var(--ease),
+      color 260ms var(--ease);
+  }
+
+  .cancelled[aria-checked='true'] {
+    background: var(--c-on-lack);
+    color: var(--c-accent-strong);
+    font-weight: 600;
+  }
+</style>

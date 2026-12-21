@@ -8,18 +8,20 @@
     trailing?: Snippet;
     /** Stellt `trailing` unter die Überschrift statt daneben (für mehrzeilige Zwischensummen). */
     stacked?: boolean;
-    /** Ohne eigenen Rahmen: für eine Liste, die schon in einer Karte liegt. */
+    /** Ohne eigene Fläche: für eine Liste, die schon auf einer Fläche liegt. */
     plain?: boolean;
+    /** Große Überschrift in der Schmuckschrift: für die Hauptabschnitte eines Bildschirms. */
+    large?: boolean;
     children: Snippet;
   }
 
-  let { heading, trailing, stacked = false, plain = false, children }: Props = $props();
+  let { heading, trailing, stacked = false, plain = false, large = false, children }: Props = $props();
 </script>
 
-<section class="group">
+<section class="group" class:large>
   {#if heading || trailing}
     <div class="head" class:stacked>
-      {#if heading}<h2>{heading}</h2>{/if}
+      {#if heading}<h2 class:type-display={large}>{heading}</h2>{/if}
       {#if trailing}<div class="trailing">{@render trailing()}</div>{/if}
     </div>
   {/if}
@@ -32,7 +34,7 @@
   .group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
 
   .head {
@@ -40,8 +42,6 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--gap-small);
-    /* Dieselbe linke Kante wie der Text der Zeilen (Rand 1 px + Innenabstand 14 px). */
-    padding: 0 15px;
   }
 
   .head.stacked {
@@ -54,10 +54,9 @@
     text-align: left;
   }
 
-  h2 {
-    font-size: var(--fs-small);
+  h2:not(.type-display) {
+    font-size: var(--fs-body);
     font-weight: 600;
-    color: var(--c-text);
   }
 
   .trailing {
@@ -66,26 +65,20 @@
     text-align: right;
   }
 
+  /* Weiße Bahn über die ganze Breite statt eines Kastens; oben und unten eine Haarlinie. */
   .list {
     list-style: none;
-    margin: 0;
+    margin: 0 calc(-1 * var(--bleed-right, 0px)) 0 calc(-1 * var(--bleed-left, 0px));
     padding: 0;
     background: var(--c-surface);
-    border: 1px solid var(--c-line);
-    border-radius: var(--radius);
-    overflow: hidden;
+    border-block: 1px solid var(--c-line);
   }
 
-  /* In einer Karte: nur Trennlinien, die Zeilen stehen auf der linken Kante der Karte. */
+  /* Auf einer Fläche: nur Trennlinien, die Zeilen stehen auf der linken Kante der Fläche. */
   .list.plain {
     --row-inset: 0px;
+    margin: 0;
     background: none;
     border: 0;
-    border-top: 1px solid var(--c-line);
-    border-radius: 0;
-  }
-
-  .list :global(li + li) {
-    border-top: 1px solid var(--c-line);
   }
 </style>

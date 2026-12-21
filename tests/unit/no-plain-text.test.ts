@@ -60,6 +60,7 @@ function findPlainText(file: string): Finding[] {
       return;
     }
     if (current.type === 'Attribute') return; // übrige Attribute (class, type, …) sind kein Text
+    if (current.type === 'StyleDirective') return; // style:breite="{n}px" ist CSS
     if (current.type === 'Comment') return;
     for (const [key, value] of Object.entries(current)) {
       if (key === 'parent' || key === 'expression') continue;

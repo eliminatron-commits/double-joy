@@ -67,10 +67,10 @@ type Rgb = [number, number, number];
 
 // Farben aus app.css: tiefrot für Überschriften und Linien, kein Gold als Schrift.
 const ACCENT: Rgb = [156, 28, 31];
-const TEXT: Rgb = [58, 26, 20];
-const MUTED: Rgb = [110, 75, 66];
-const LINE: Rgb = [230, 213, 188];
-const STRIPE: Rgb = [251, 244, 234];
+const TEXT: Rgb = [42, 17, 16];
+const MUTED: Rgb = [107, 84, 80];
+const LINE: Rgb = [230, 221, 214];
+const STRIPE: Rgb = [250, 247, 244];
 
 const FONT = 'BeVietnamPro';
 const MARGIN = 40;

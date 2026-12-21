@@ -1,28 +1,28 @@
 // Zahlen-, Währungs- und Datumsformate folgen der Sprache der Oberfläche.
 
-import { dayToLocalDate, effectiveDay } from '../model/dates';
+import { dayToLocalDate, diffDays, effectiveDay } from '../model/dates';
 import { MINOR_UNITS } from '../model/money';
 import type { Currency, Day, Due } from '../model/types';
-import { i18n, INTL_LOCALE, t, tn } from './index.svelte';
+import { currentLocale, INTL_LOCALE, t, tn } from './index.svelte';
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
 function numberFormat(options: Intl.NumberFormatOptions): Intl.NumberFormat {
-  const key = `${i18n.locale}|${JSON.stringify(options)}`;
+  const key = `${currentLocale()}|${JSON.stringify(options)}`;
   let format = numberFormats.get(key);
   if (!format) {
-    format = new Intl.NumberFormat(INTL_LOCALE[i18n.locale], options);
+    format = new Intl.NumberFormat(INTL_LOCALE[currentLocale()], options);
     numberFormats.set(key, format);
   }
   return format;
 }
 
 function dateFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = `${i18n.locale}|${JSON.stringify(options)}`;
+  const key = `${currentLocale()}|${JSON.stringify(options)}`;
   let format = dateFormats.get(key);
   if (!format) {
-    format = new Intl.DateTimeFormat(INTL_LOCALE[i18n.locale], options);
+    format = new Intl.DateTimeFormat(INTL_LOCALE[currentLocale()], options);
     dateFormats.set(key, format);
   }
   return format;
@@ -60,6 +60,37 @@ export function formatRate(rate: number): string {
 
 export function formatDay(day: Day, style: 'short' | 'medium' | 'long' | 'full' = 'medium'): string {
   return dateFormat({ dateStyle: style }).format(dayToLocalDate(day));
+}
+
+/** Tag und Monat getrennt, für das Kalenderblatt vor einer Zeile: „4“ und „März“. */
+export function dayParts(day: Day): { day: string; month: string; weekday: string } {
+  const date = dayToLocalDate(day);
+  return {
+    day: String(date.getDate()),
+    // „Tháng 12“ ist für ein Kalenderblatt zu breit; „Thg 12“ ist die übliche Kurzform.
+    month: currentLocale() === 'vi' ? `Thg ${date.getMonth() + 1}` : dateFormat({ month: 'short' }).format(date).replace('.', ''),
+    weekday: dateFormat({ weekday: 'short' }).format(date).replace('.', ''),
+  };
+}
+
+/** „Samstag, 4. März“ – ohne Jahr, für Überschriften innerhalb eines Zeitraums. */
+export function formatDayHeading(day: Day): string {
+  return dateFormat({ weekday: 'long', day: 'numeric', month: 'long' }).format(dayToLocalDate(day));
+}
+
+/** Monat `JJJJ-MM` als „März 2028“. */
+export function formatMonth(month: string): string {
+  return dateFormat({ month: 'long', year: 'numeric' }).format(dayToLocalDate(`${month}-01`));
+}
+
+/** Abstand zu heute in Worten: „heute“, „morgen“, „in 12 Tagen“, „vor 3 Wochen“. */
+export function formatDistance(from: Day, to: Day): string {
+  const days = diffDays(from, to);
+  const format = new Intl.RelativeTimeFormat(INTL_LOCALE[currentLocale()], { numeric: 'auto' });
+  const size = Math.abs(days);
+  if (size < 14) return format.format(days, 'day');
+  if (size < 60) return format.format(Math.trunc(days / 7), 'week');
+  return format.format(Math.trunc(days / 30.44), 'month');
 }
 
 export function formatDateTime(ms: number): string {

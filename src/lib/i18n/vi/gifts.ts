@@ -1,6 +1,9 @@
 import type { gifts as de } from '../de/gifts';
 
 export const gifts: typeof de = {
+  title: 'Quà mừng',
+  envelopes: { one: '{n} phong bì', other: '{n} phong bì' },
+  converted: 'Quy đổi theo tỷ giá hiện tại',
   add: 'Thêm quà mừng',
   newTitle: 'Quà mừng mới',
   editTitle: 'Sửa quà mừng',
@@ -8,9 +11,20 @@ export const gifts: typeof de = {
   emptyText: 'Quà mừng bằng tiền của khách sẽ hiện ở đây.',
   needGuestsTitle: 'Hãy thêm khách mời trước',
   needGuestsText: 'Mỗi món quà thuộc về một khách mời. Hãy thêm khách mời trước.',
+  bySide: 'Theo từng bên',
   summary: 'Tổng theo từng loại tiền, không quy đổi',
   sideColumn: 'Bên',
   total: 'Tổng',
+  list: 'Phong bì',
+  without: { one: '{n} khách chưa có quà mừng', other: '{n} khách chưa có quà mừng' },
   guest: 'Khách mời',
-  chooseGuest: 'Chọn khách mời…',
+  searchGuest: 'Tìm khách mời',
+  changeGuest: 'Đổi',
+  hasGift: 'đã ghi',
+  moreGuests: { one: 'Còn {n} khách nữa, hãy tìm theo tên.', other: 'Còn {n} khách nữa, hãy tìm theo tên.' },
+  noMatches: 'Không có kết quả',
+  usual: 'Số tiền thường gặp',
+  saveNext: 'Lưu và ghi phong bì tiếp theo',
+  saved: 'Đã lưu: {name}, {amount}',
+  saveFailed: 'Không lưu được. Thông tin đã nhập được giữ lại trong biểu mẫu.',
 };

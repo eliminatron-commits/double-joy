@@ -1,61 +1,60 @@
 <script lang="ts">
   import { store } from '../../lib/db/store.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { NO_GUEST_FILTER, type GuestFilter } from '../../lib/model/selectors';
+  import Button from '../../lib/ui/Button.svelte';
+  import EmptyState from '../../lib/ui/EmptyState.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
-  import Segmented from '../../lib/ui/Segmented.svelte';
-  import GiftSheet from './GiftSheet.svelte';
-  import GiftsView from './GiftsView.svelte';
+  import GuestHero from './GuestHero.svelte';
   import GuestListView from './GuestListView.svelte';
   import GuestSheet from './GuestSheet.svelte';
-  import SeatingView from './seating/SeatingView.svelte';
+  import PasteSheet from './PasteSheet.svelte';
 
-  type View = 'list' | 'seating' | 'gifts';
-
-  let view = $state<View>('list');
-  // Der Filter bleibt beim Wechsel der Ansicht erhalten.
-  let filter = $state<GuestFilter>({ ...NO_GUEST_FILTER });
   /** undefined = Formular zu; { id: undefined } = neu. */
   let guestSheet = $state<{ id: string | undefined } | undefined>();
-  let giftSheet = $state<{ id: string | undefined } | undefined>();
+  let pasting = $state(false);
 
-  const views = $derived([
-    { value: 'list' as View, label: t('guests.views.list') },
-    { value: 'seating' as View, label: t('guests.views.seating') },
-    { value: 'gifts' as View, label: t('guests.views.gifts') },
-  ]);
-  // Geschenke brauchen einen Gast: ohne Gäste gibt es dort nichts zu ergänzen.
-  const canAdd = $derived(view === 'list' || (view === 'gifts' && store.list('guest').length > 0));
-
-  function add(): void {
-    if (view === 'list') guestSheet = { id: undefined };
-    else giftSheet = { id: undefined };
-  }
+  const empty = $derived(store.list('guest').length === 0);
 </script>
 
 <Screen title={t('common.tabs.guests')}>
   {#snippet actions()}
-    {#if canAdd}
-      <button
-        class="icon-button"
-        type="button"
-        aria-label={view === 'gifts' ? t('gifts.add') : t('guests.add')}
-        onclick={add}
-      >
-        <Icon name="plus" />
+    <!-- Ohne Gäste steht „Mehrere einfügen“ groß im leeren Zustand. -->
+    {#if !empty}
+      <button class="icon-button" type="button" aria-label={t('guests.paste.action')} onclick={() => (pasting = true)}>
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 6.5h13M4 11.5h13M4 16.5h6.5M17 14.5v6M14 17.5h6" />
+        </svg>
       </button>
     {/if}
+    <button class="icon-button" type="button" aria-label={t('guests.add')} onclick={() => (guestSheet = { id: undefined })}>
+      <Icon name="plus" />
+    </button>
   {/snippet}
 
-  <Segmented label={t('guests.views.label')} options={views} bind:value={view} />
+  {#snippet hero()}
+    <GuestHero />
+  {/snippet}
 
-  {#if view === 'list'}
-    <GuestListView bind:filter onadd={add} onedit={(id) => (guestSheet = { id })} />
-  {:else if view === 'seating'}
-    <SeatingView />
+  {#if empty}
+    <EmptyState icon="guests" title={t('guests.emptyTitle')} text={t('guests.emptyText')}>
+      <div class="start">
+        <Button variant="primary" onclick={() => (pasting = true)}>{t('guests.paste.action')}</Button>
+        <Button onclick={() => (guestSheet = { id: undefined })}>{t('common.add')}</Button>
+      </div>
+    </EmptyState>
   {:else}
-    <GiftsView onadd={add} onedit={(id) => (giftSheet = { id })} />
+    <GuestListView onedit={(id) => (guestSheet = { id })} />
   {/if}
 </Screen>
 
@@ -65,8 +64,15 @@
   {/key}
 {/if}
 
-{#if giftSheet}
-  {#key giftSheet.id}
-    <GiftSheet giftId={giftSheet.id} onclose={() => (giftSheet = undefined)} />
-  {/key}
+{#if pasting}
+  <PasteSheet onclose={() => (pasting = false)} />
 {/if}
+
+<style>
+  .start {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+</style>

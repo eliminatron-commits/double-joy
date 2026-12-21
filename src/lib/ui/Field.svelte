@@ -47,8 +47,8 @@
 
   .field :global(.control) {
     width: 100%;
-    min-height: var(--tap);
-    padding: 10px 12px;
+    min-height: 48px;
+    padding: 11px 14px;
     background: var(--c-surface);
     border: 1px solid var(--c-line);
     border-radius: var(--radius-small);

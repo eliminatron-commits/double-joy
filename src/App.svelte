@@ -6,6 +6,7 @@
   import Button from './lib/ui/Button.svelte';
   import { currentPage, nav } from './lib/ui/nav.svelte';
   import TabBar from './lib/ui/TabBar.svelte';
+  import ToastHost from './lib/ui/ToastHost.svelte';
   import InstallScreen from './screens/install/InstallScreen.svelte';
   import { pageNamed, rootOf } from './screens/registry';
 
@@ -62,6 +63,7 @@
   {#if inBrowserTab}
     <Banner tone="warn">{t('install.browserNotice')}</Banner>
   {/if}
+  <ToastHost />
   {@render notices()}
   <TabBar />
 {/if}
@@ -73,8 +75,7 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--c-accent);
-    border-bottom: 2px solid var(--c-gold);
+    background: var(--c-lack);
   }
 
   .status-area {

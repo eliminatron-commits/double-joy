@@ -30,10 +30,10 @@
     align-items: center;
     gap: 8px;
     min-height: var(--tap);
-    padding: 0 12px;
+    padding: 0 16px;
     background: var(--c-surface);
     border: 1px solid var(--c-line);
-    border-radius: var(--radius-small);
+    border-radius: 999px;
   }
 
   .icon {

@@ -1,0 +1,24 @@
+import type { BudgetSummary, Totals } from '../../lib/model/selectors';
+import { categoryColor } from '../../lib/ui/category-style';
+import type { TraySlice } from './tray';
+
+/**
+ * Fächer des Lacktabletts aus der Budget-Auswertung. Gemischte Währungen lassen sich nur mit Kurs
+ * vergleichen; ohne ihn gibt es kein Bild (leere Liste), die Beträge stehen weiter in der Liste.
+ */
+export function traySlices(summary: BudgetSummary): TraySlice[] {
+  const all = [summary.plan, summary.actual];
+  const single = all.every((totals) => totals.native.VND === 0)
+    ? 'EUR'
+    : all.every((totals) => totals.native.EUR === 0)
+      ? 'VND'
+      : undefined;
+  if (!single && all.some((totals) => !totals.total)) return [];
+  const value = (totals: Totals) => (single ? totals.native[single] : totals.total!.EUR);
+  return summary.groups.map((group) => ({
+    key: group.category?.id ?? '',
+    color: categoryColor(group.category),
+    plan: value(group.plan),
+    paid: value(group.actual),
+  }));
+}

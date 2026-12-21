@@ -3,8 +3,10 @@ import type { template as de } from '../de/template';
 
 export const template: typeof de = {
   offer: {
-    title: 'Dùng bản mẫu',
-    text: 'Khoảng 30 công việc và các danh mục ngân sách cho đám cưới của hai bạn – mọi thứ đều có thể sửa hoặc xóa.',
+    title: 'Bắt đầu với bản mẫu',
+    text: 'Bản mẫu gồm các bước chuẩn bị đám cưới ở Việt Nam, từ lúc tìm nhà hàng đến khi cảm ơn khách mời. Mọi thứ đều có thể sửa hoặc xóa.',
+    tasks: 'công việc kèm hạn chót',
+    categories: 'danh mục ngân sách',
     load: 'Dùng bản mẫu',
     skip: 'Bắt đầu mà không dùng bản mẫu',
   },

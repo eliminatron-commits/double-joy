@@ -2,10 +2,65 @@
 // und Beschriftungen, die von Daten und Sprache zugleich abhängen.
 
 import { store } from './db/store.svelte';
-import { t, type TextKey } from './i18n/index.svelte';
+import { i18n, INTL_LOCALE, t, type TextKey } from './i18n/index.svelte';
+import type { AgendaInput } from './model/agenda';
+import { headcount, withEffectivePlans, type Headcount } from './model/headcount';
 import { RATE_ID, WEDDING_ID } from './model/ids';
 import { sortCategories } from './model/selectors';
-import type { CategoryRecord, DataOf, Day, TaskRecord } from './model/types';
+import type {
+  BudgetItemRecord,
+  CategoryRecord,
+  DataOf,
+  Day,
+  EventRecord,
+  ListItemRecord,
+  ListRecord,
+  TaskRecord,
+  WeddingRecord,
+} from './model/types';
+import { currentRate } from './rates/rates.svelte';
+
+/** Alle Angaben zur Hochzeit (Datum, Namen, Ort) oder undefined, solange nichts eingetragen ist. */
+export function wedding(): WeddingRecord | undefined {
+  return store.get('wedding', WEDDING_ID);
+}
+
+/** Ändert Angaben zur Hochzeit; `undefined` leert ein Feld. */
+export async function updateWedding(data: Partial<DataOf<'wedding'>>): Promise<void> {
+  await put('wedding', WEDDING_ID, data as DataOf<'wedding'>);
+}
+
+/** „Eins & Zwei“, ein einzelner Name oder undefined, solange keiner eingetragen ist. */
+export function coupleNames(): string | undefined {
+  const names = [wedding()?.nameA, wedding()?.nameB].map((name) => name?.trim()).filter(Boolean);
+  return names.length > 0 ? names.join(' & ') : undefined;
+}
+
+/** Personenzahlen aus der Gästeliste, für Beträge „je Person“ und „je Tisch“. */
+export function head(): Headcount {
+  return headcount(store.list('guest'));
+}
+
+/** Budgetposten mit ausgerechnetem Planbetrag – nur zum Rechnen und Anzeigen, nicht für Formulare. */
+export function plannedItems(): BudgetItemRecord[] {
+  return withEffectivePlans(store.list('budgetItem'), head());
+}
+
+/** Alles mit Datum, für Startseite und Kalender. */
+export function agendaInput(includeDone = false): AgendaInput {
+  return {
+    tasks: store.list('task'),
+    events: store.list('event'),
+    items: store.list('budgetItem'),
+    payments: store.list('payment'),
+    guests: store.list('guest'),
+    wedding: wedding(),
+    rate: currentRate(),
+    head: head(),
+    includeDone,
+    locale: INTL_LOCALE[i18n.locale],
+  };
+}
 
 /** Das Hochzeitsdatum oder undefined, solange keines gesetzt ist. */
 export function weddingDate(): Day | undefined {
@@ -59,6 +114,22 @@ export function categoryOptions(): { value: string; label: string }[] {
 export function taskTitle(task: TaskRecord): string {
   if (task.title.trim() !== '') return task.title;
   return task.tpl ? t(`template.tasks.${task.tpl}` as TextKey) : '';
+}
+
+/** Titel eines Programmpunkts; Vorlagen-Einträge ohne eigenen Titel zeigen den Text der Sprachdatei. */
+export function eventTitle(event: EventRecord): string {
+  if (event.title.trim() !== '') return event.title;
+  return event.tpl ? t(`program.events.${event.tpl}.title` as TextKey) : '';
+}
+
+export function listName(list: ListRecord): string {
+  if (list.name.trim() !== '') return list.name;
+  return list.tpl ? t(`lists.templates.${list.tpl}.name` as TextKey) : '';
+}
+
+export function listItemTitle(item: ListItemRecord, list: ListRecord | undefined): string {
+  if (item.title.trim() !== '') return item.title;
+  return item.tpl && list?.tpl ? t(`lists.templates.${list.tpl}.items.${item.tpl}` as TextKey) : '';
 }
 
 export async function createCategory(name: string, id?: string): Promise<CategoryRecord> {

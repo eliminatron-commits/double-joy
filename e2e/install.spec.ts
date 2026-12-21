@@ -17,11 +17,18 @@ test.describe('Safari-Tab auf dem iPhone', () => {
         locale === 'de' ? 'Auf den Home-Bildschirm legen' : 'Thêm vào Màn hình chính',
       );
       await expect(page.locator('[data-tab]')).toHaveCount(0);
+      await expect(page.getByRole('listitem')).toHaveCount(3);
       await simulateSafeArea(page);
       await expectScreenOk(page);
       await shoot(page, `${locale}/install`);
     });
   }
+
+  test('die Sprache lässt sich schon hier umschalten', async ({ page }) => {
+    await page.goto('./');
+    await page.getByRole('radio', { name: 'Tiếng Việt' }).tap();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thêm vào Màn hình chính');
+  });
 
   test('„Im Browser fortfahren“ öffnet die App mit dauerhaftem Hinweis', async ({ page }) => {
     await page.goto('./');

@@ -4,6 +4,8 @@
   import { budgetCsv, csvFile, guestsCsv, vendorsCsv, type CsvEnv } from '../../lib/export/csv';
   import ShareButton from '../../lib/export/ShareButton.svelte';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
+  import List from '../../lib/ui/List.svelte';
+  import Medal from './Medal.svelte';
 
   // Erst beim Tippen gebaut, damit Sprache und Stand der Datei dem Moment des Exports entsprechen.
   const env = (): CsvEnv => ({ t, locale: INTL_LOCALE[i18n.locale], categoryName });
@@ -55,12 +57,21 @@
 </script>
 
 <section class="group">
-  <h2>{t('exports.csv.heading')}</h2>
-  <ShareButton label={t('exports.csv.budget')} make={makeBudget} />
-  <ShareButton label={t('exports.csv.guests')} make={makeGuests} />
-  <ShareButton label={t('exports.csv.vendors')} make={makeVendors} />
+  <List heading={t('exports.csv.heading')} large>
+    <ShareButton label={t('exports.pdf.button')} make={makePdf}>
+      {#snippet leading()}<Medal icon="overview" />{/snippet}
+    </ShareButton>
+    <ShareButton label={t('exports.csv.budget')} make={makeBudget}>
+      {#snippet leading()}<Medal icon="budget" />{/snippet}
+    </ShareButton>
+    <ShareButton label={t('exports.csv.guests')} make={makeGuests}>
+      {#snippet leading()}<Medal icon="guests" />{/snippet}
+    </ShareButton>
+    <ShareButton label={t('exports.csv.vendors')} make={makeVendors}>
+      {#snippet leading()}<Medal icon="vendors" />{/snippet}
+    </ShareButton>
+  </List>
   <p class="note">{t('exports.csv.hint')}</p>
-  <ShareButton label={t('exports.pdf.button')} make={makePdf} />
 </section>
 
 <style>
@@ -70,19 +81,8 @@
     gap: 8px;
   }
 
-  /* Abschnittsüberschrift: kräftiger als die Feldbeschriftungen darunter, auf derselben linken Kante. */
-  h2 {
-    font-size: var(--fs-body);
-    font-weight: 600;
-    color: var(--c-text);
-    margin-top: 6px;
-  }
-
   .note {
     font-size: var(--fs-small);
     color: var(--c-text-muted);
-
-    /* Abstand zum PDF-Knopf: Der Hinweis gehört sichtbar zu den CSV-Knöpfen darüber. */
-    margin-bottom: 12px;
   }
 </style>

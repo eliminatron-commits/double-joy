@@ -9,8 +9,10 @@ const root = new URL('../', import.meta.url);
 const read = (name) => readFile(new URL(`assets-src/${name}`, root));
 const out = (path) => new URL(`public/${path}`, root).pathname;
 
-/** Hintergrund der Startbilder: das Rot des Kopfbands. */
+/** Grund der Icons (vom Motiv ganz verdeckt, nur für den Alphakanal). */
 const RED = '#9c1c1f';
+/** Hintergrund der Startbilder: der Lack des Kopfbands, damit der Übergang zur App nicht springt. */
+const LACK = '#7a1216';
 /** Breite des Zeichens auf dem Startbild in Punkten. */
 const MARK_POINTS = 150;
 /** 8-Bit-Palette: flache Farben ergeben sehr kleine Dateien. */
@@ -42,7 +44,7 @@ for (const device of IPHONE_CLASSES) {
   const markPng = await render(mark, 390, MARK_POINTS * device.dpr).png().toBuffer();
   for (const orientation of ORIENTATIONS) {
     const { width, height } = splashSize(device, orientation);
-    await sharp({ create: { width, height, channels: 3, background: RED } })
+    await sharp({ create: { width, height, channels: 3, background: LACK } })
       .composite([{ input: markPng, gravity: 'centre' }])
       .png(PNG)
       .toFile(out(`splash/${splashName(device, orientation)}`));

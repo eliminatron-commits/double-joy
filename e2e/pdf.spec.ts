@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { openApp, seed, setLanguage, type SeedRecord } from './helpers/app';
+import { texts } from './helpers/data';
 import { expectScreenOk, shoot, simulateSafeArea } from './helpers/layout';
 import { sharedFiles, stubShare } from './helpers/share';
 
@@ -93,6 +94,21 @@ test('„Übersicht als PDF“ gibt eine PDF-Datei an das Teilen-Menü, ohne fre
   expect(web.filter((url) => new URL(url).origin !== origin)).toEqual([]);
 });
 
+test('der Tischplan gibt dasselbe PDF aus seinem Kopf weiter', async ({ page }) => {
+  await stubShare(page);
+  await page.clock.setFixedTime(NOW);
+  await openApp(page);
+  await seed(page, RECORDS, RATE_META);
+  await page.getByRole('main').getByRole('button', { name: /^Tischplan/ }).tap();
+  await page.getByRole('button', { name: 'PDF mit Tischplan teilen' }).tap();
+  await expect.poll(async () => (await sharedFiles(page)).length).toBe(1);
+
+  const [file] = await sharedFiles(page);
+  expect(file!.name).toBe(FILE_NAME);
+  expect(file!.type).toBe('application/pdf');
+  expect(file!.bytes.slice(0, 4)).toEqual(PDF_HEAD);
+});
+
 test('ohne Teilen-Menü wird das PDF heruntergeladen', async ({ page }) => {
   await openExport(page);
   const bytes = await downloadPdf(page, 'Übersicht als PDF');
@@ -107,7 +123,7 @@ for (const locale of ['de', 'vi'] as const) {
     await openApp(page);
     await seed(page, RECORDS, RATE_META);
     await setLanguage(page, locale);
-    await page.locator('.band .icon-button').tap();
+    await page.getByRole('button', { name: texts(locale).t('settings.open'), exact: true }).tap();
     const label = locale === 'de' ? 'Übersicht als PDF' : 'Tổng quan (PDF)';
     await page.getByRole('button', { name: label }).scrollIntoViewIfNeeded();
     // Der Dateiname folgt der Sprache der App.

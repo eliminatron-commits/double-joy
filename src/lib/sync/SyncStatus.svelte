@@ -1,9 +1,16 @@
 <script lang="ts">
-  // Der Zustand des Abgleichs in einer Zeile: für die Übersicht und die Einstellungen.
+  // Der Zustand des Abgleichs als ruhige Zeile: Punkt, Wort, Zeitpunkt oder Grund.
   import { store } from '../db/store.svelte';
   import { formatDateTime } from '../i18n/format';
   import { t, tn } from '../i18n/index.svelte';
   import { sync } from './engine.svelte';
+
+  interface Props {
+    /** Steht auf Lack: helle Schrift; den Zustand zeigt dort schon das Bild, der Punkt entfällt. */
+    onLack?: boolean;
+  }
+
+  let { onLack = false }: Props = $props();
 
   const status = $derived(sync.status);
   const pending = $derived(store.pendingCount);
@@ -29,8 +36,8 @@
 </script>
 
 {#if status !== 'off'}
-  <div class="status" role="status" data-sync-status={status}>
-    <span class="dot {status}" aria-hidden="true"></span>
+  <div class="status" class:on-lack={onLack} role="status" data-sync-status={status}>
+    {#if !onLack}<span class="dot {status}" aria-hidden="true"></span>{/if}
     <span class="text">
       <span class="label">{t('sync.heading')}: {t(`sync.status.${status}`)}</span>
       {#if detail}<span class="detail">{detail}</span>{/if}
@@ -45,17 +52,16 @@
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 12px 14px;
-    background: var(--c-surface);
-    border: 1px solid var(--c-line);
-    border-radius: var(--radius);
+    min-width: 0;
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
   }
 
   .dot {
     flex: none;
-    width: 12px;
-    height: 12px;
-    margin-top: 5px;
+    width: 9px;
+    height: 9px;
+    margin-top: 6px;
     border-radius: 50%;
     background: var(--c-text-muted);
   }
@@ -80,19 +86,28 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .label {
     font-weight: 600;
+    color: var(--c-text);
   }
 
-  .detail {
-    font-size: var(--fs-small);
-    color: var(--c-text-muted);
-    overflow-wrap: anywhere;
-  }
-
-  .detail.warn {
+  .warn {
     color: var(--c-warn);
+  }
+
+  .on-lack {
+    color: var(--c-on-lack-muted);
+  }
+
+  .on-lack .label {
+    font-size: var(--fs-body);
+    color: var(--c-on-lack);
+  }
+
+  .on-lack .warn {
+    color: var(--c-gilt);
   }
 </style>

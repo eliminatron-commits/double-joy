@@ -86,7 +86,7 @@ describe('Eingefrorene Angaben der iOS-Hülle', () => {
     expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />');
     expect(html).toContain('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />');
     expect(html).toContain('<meta name="apple-mobile-web-app-capable" content="yes" />');
-    expect(html).toContain('<meta name="theme-color" content="#9c1c1f" />');
+    expect(html).toContain('<meta name="theme-color" content="#7a1216" />');
     expect(html).toContain('<link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon-180.png" />');
   });
 

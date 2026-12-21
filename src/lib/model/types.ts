@@ -46,6 +46,8 @@ export interface WeddingRecord extends Base<'wedding'> {
   /** Geburtstage des Paars; nur für den Vergleich der Tierkreiszeichen in der Tagesprüfung. */
   birthA?: Day;
   birthB?: Day;
+  /** Bis wann Gäste antworten sollen; steht auf der Einladungskarte. */
+  replyBy?: Day;
 }
 
 /** Einzelstück `setting:rate`: der manuelle Kurs (VND je 1 EUR) als Rückfall. */

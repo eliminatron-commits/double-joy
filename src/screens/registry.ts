@@ -3,8 +3,14 @@
 import type { Component } from 'svelte';
 import type { TabId } from '../lib/ui/nav.svelte';
 import { budgetModule } from './budget';
+import { calendarModule } from './calendar';
+import { cardsModule } from './cards';
+import { cultureModule } from './culture';
 import { guestsModule } from './guests';
+import { listsModule } from './lists';
 import { overviewModule } from './overview';
+import { programModule } from './program';
+import { searchModule } from './search';
 import { settingsModule } from './settings';
 import { tasksModule } from './tasks';
 import { vendorsModule } from './vendors';
@@ -38,7 +44,9 @@ export function rootOf(tab: TabId): Component {
 const pages: Record<string, PageComponent> = Object.assign(
   {},
   ...Object.values(tabModules).map((module) => module.pages),
-  settingsModule.pages,
+  ...[settingsModule, programModule, calendarModule, listsModule, cultureModule, cardsModule, searchModule].map(
+    (module) => module.pages,
+  ),
 );
 
 export function pageNamed(name: string): PageComponent | undefined {

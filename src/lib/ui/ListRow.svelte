@@ -11,18 +11,20 @@
     onclick?: () => void;
     /** Externe Adresse (Telefon, E-Mail, Karte): die Zeile wird ein Link, der außerhalb der App öffnet. */
     href?: string;
-    /** Links vor dem Text, z. B. ein Haken. */
+    /** Links vor dem Text, z. B. ein Haken oder ein Symbol. */
     leading?: Snippet;
     /** Rechts, z. B. ein Betrag. */
     trailing?: Snippet;
     /** Unter Text und Betrag über die ganze Zeilenbreite, z. B. ein Fortschrittsbalken. */
     below?: Snippet;
+    /** Eigenes Bedienelement am rechten Rand neben der tippbaren Zeile, z. B. ein Haken. */
+    action?: Snippet;
     /** Durchgestrichen und gedämpft (erledigt, abgesagt). */
     muted?: boolean;
     chevron?: boolean;
   }
 
-  let { title, subtitle, flag, onclick, href, leading, trailing, below, muted = false, chevron = true }: Props = $props();
+  let { title, subtitle, flag, onclick, href, leading, trailing, below, action, muted = false, chevron = true }: Props = $props();
 
   // Der Trenner bleibt am Zeilenende: Bricht die Unterzeile um, beginnt die neue Zeile nie mit „·“.
   const SEPARATOR = '\u00a0· ';
@@ -57,19 +59,40 @@
   {:else}
     <div class="main">{@render body()}</div>
   {/if}
+  {#if action}<span class="action">{@render action()}</span>{/if}
 </li>
 
 <style>
   .row {
+    position: relative;
     display: flex;
     align-items: stretch;
-    min-height: 52px;
+    min-height: 58px;
+    padding-left: var(--row-inset, var(--bleed-left, 14px));
+    padding-right: var(--row-inset, var(--bleed-right, 14px));
+  }
+
+  /* Haarlinie erst ab dem Text: Symbole und Haken bilden links eine ruhige Spalte. */
+  .row + :global(.row)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: var(--row-inset, var(--bleed-left, 14px));
+    right: 0;
+    border-top: 1px solid var(--c-line);
+  }
+
+  .row:has(> .leading) + :global(.row:has(> .leading))::before {
+    left: calc(var(--row-inset, var(--bleed-left, 14px)) + 52px);
   }
 
   .leading {
+    flex: none;
     display: flex;
     align-items: center;
-    padding-left: 6px;
+    justify-content: flex-start;
+    min-width: 40px;
+    margin-right: 12px;
   }
 
   .main {
@@ -79,12 +102,18 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--gap-small);
-    padding: 10px var(--row-inset, 14px);
+    padding: 11px 0;
     background: none;
     border: 0;
     text-align: left;
     color: inherit;
     text-decoration: none;
+  }
+
+  /* Rückmeldung beim Tippen über die ganze Bahn, nicht nur über den Text. */
+  .row:has(> button.main:active),
+  .row:has(> a.main:active) {
+    background: var(--c-surface-2);
   }
 
   .text {
@@ -97,6 +126,7 @@
 
   .title {
     overflow-wrap: anywhere;
+    line-height: 1.3;
   }
 
   .title.muted {
@@ -133,8 +163,16 @@
     gap: 2px;
   }
 
+  .action {
+    flex: none;
+    display: flex;
+    align-items: center;
+    margin-right: -8px;
+  }
+
   .chevron {
     display: flex;
+    margin-right: -4px;
   }
 
   /* Gold ist eine Linienfarbe, keine Textfarbe: Sie hängt am Strich des Icons. */

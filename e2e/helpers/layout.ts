@@ -120,6 +120,9 @@ export async function expectInputFontSizes(page: Page): Promise<void> {
   expect(tooSmall).toEqual([]);
 }
 
+/** Der Lack des Kopfbands (--c-lack). */
+const LACK = 'rgb(122, 18, 22)';
+
 /** Hinter Uhr und Dynamic Island liegt auf jedem Bildschirm und Sheet das tiefrote Band. */
 export async function expectBandBehindStatusBar(page: Page): Promise<void> {
   const colors = await page.evaluate(() => {
@@ -136,7 +139,7 @@ export async function expectBandBehindStatusBar(page: Page): Promise<void> {
       return 'none';
     });
   });
-  expect(colors).toEqual(['rgb(156, 28, 31)', 'rgb(156, 28, 31)', 'rgb(156, 28, 31)']);
+  expect(colors).toEqual([LACK, LACK, LACK]);
 }
 
 /**
@@ -169,13 +172,23 @@ export async function expectSolidTopEdge(page: Page): Promise<void> {
     }
     return { color: color ?? 'none', container: false };
   });
-  expect(edge).toEqual({ color: 'rgb(156, 28, 31)', container: true });
+  expect(edge).toEqual({ color: LACK, container: true });
 }
 
-/** Wartet, bis laufende Übergänge (z. B. das Einblenden eines Sheets) beendet sind. */
+/**
+ * Wartet, bis laufende Übergänge (z. B. das Einblenden eines Sheets) beendet sind. Was endlos läuft
+ * (Wasser, Laternen) oder am Scrollen hängt (Lackbild), endet nie und zählt nicht.
+ */
 export async function settled(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    const ends = (animation: Animation) =>
+      animation.timeline instanceof DocumentTimeline && Number.isFinite(animation.effect?.getComputedTiming().endTime);
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter(ends)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    );
   });
 }
 
@@ -214,7 +227,10 @@ export async function expectNoClippedText(page: Page): Promise<void> {
       if (el.scrollWidth > el.clientWidth + 1 && style.overflowX !== 'visible') {
         out.push(`abgeschnitten: „${text}“ (${el.scrollWidth} > ${el.clientWidth})`);
       }
-      if (rect.right > window.innerWidth + 1 || rect.left < -1) {
+      // In einer waagerecht wischbaren Leiste (Filter, Karten) darf Inhalt außerhalb liegen.
+      const inRail = (node: Element | null): boolean =>
+        node !== null && (['auto', 'scroll'].includes(getComputedStyle(node).overflowX) && node.scrollWidth > node.clientWidth + 1 || inRail(node.parentElement));
+      if ((rect.right > window.innerWidth + 1 || rect.left < -1) && !inRail(el.parentElement)) {
         out.push(`ragt aus dem Bildschirm: „${text}“`);
       }
     }

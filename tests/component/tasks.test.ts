@@ -4,7 +4,9 @@ import { clock } from '../../src/lib/clock.svelte';
 import { setWeddingDate, taskTitle } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import { formatOffset } from '../../src/lib/i18n/format';
+import { formatLunar } from '../../src/lib/lunar/format';
 import { MAX_LENGTH, type DataOf } from '../../src/lib/model/types';
+import { toast } from '../../src/lib/ui/toast.svelte';
 import TasksScreen from '../../src/screens/tasks/TasksScreen.svelte';
 
 let n = 0;
@@ -18,7 +20,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   clock.today = realToday;
-  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  delete (Element.prototype as Partial<Element>).animate;
 });
 
 function task(data: Partial<DataOf<'task'>>): DataOf<'task'> {
@@ -31,6 +34,23 @@ function sheet(): HTMLElement {
 
 function rows(): HTMLElement[] {
   return screen.getAllByRole('listitem');
+}
+
+function titles(): (string | null | undefined)[] {
+  return rows().map((row) => row.querySelector('.title')?.textContent);
+}
+
+function headings(): (string | null)[] {
+  return screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+}
+
+/** Die Laterne einer Zeile; ihr Name beginnt mit dem Titel der Aufgabe. */
+function check(row: HTMLElement, action: 'als erledigt markieren' | 'als offen markieren'): HTMLElement {
+  return within(row).getByRole('button', { name: new RegExp(`${action}$`) });
+}
+
+function lit(container: HTMLElement): number {
+  return container.querySelectorAll('.chain .lit').length;
 }
 
 async function openNew(): Promise<void> {
@@ -86,52 +106,143 @@ describe('Aufgaben: Formular', () => {
   });
 });
 
-describe('Aufgaben: Liste', () => {
-  it('sortiert nach Frist mit überfälligen oben und zeigt das Überfällig-Zeichen', async () => {
+describe('Aufgaben: Zeitstrahl', () => {
+  it('sortiert nach Frist mit überfälligen oben, zeigt das Überfällig-Zeichen und klappt Erledigte ein', async () => {
     await setWeddingDate('2027-06-15');
-    await store.create('task', task({ title: 'Ohne Frist' }));
+    await store.create('task', task({ title: 'Ohne Frist gemerkt' }));
     await store.create('task', task({ title: 'Relativ', due: { offsetDays: -180 } }));
     await store.create('task', task({ title: 'Später', due: { date: '2026-09-01' } }));
     await store.create('task', task({ title: 'Erledigt Eins', done: true, due: { date: '2026-05-01' } }));
-    await store.create('task', task({ title: 'Überfällig', due: { date: '2026-06-01' } }));
+    await store.create('task', task({ title: 'Zu spät', due: { date: '2026-06-01' } }));
     render(TasksScreen);
 
-    const titles = rows().map((row) => row.querySelector('.title')?.textContent);
-    expect(titles).toEqual(['Überfällig', 'Später', 'Relativ', 'Ohne Frist', 'Erledigt Eins']);
+    expect(titles()).toEqual(['Zu spät', 'Später', 'Relativ', 'Ohne Frist gemerkt']);
+    expect(headings()).toEqual(['Überfällig', 'September 2026', 'Dezember 2026', 'Eure Hochzeit', 'Ohne Frist']);
+    expect(screen.getByText('9 Monate vorher')).toBeTruthy();
 
-    const badge = within(rows()[0]!).getByText('überfällig');
-    expect(badge.classList.contains('danger')).toBe(true);
+    const flag = within(rows()[0]!).getByText('überfällig');
+    expect(flag.classList.contains('danger')).toBe(true);
     expect(screen.getAllByText('überfällig')).toHaveLength(1);
-    expect(screen.getByRole('heading', { name: 'Erledigt (1)' })).toBeTruthy();
-    expect(within(rows()[4]!).getByRole('button', { name: 'als offen markieren' })).toBeTruthy();
+
+    const toggle = screen.getByRole('button', { name: '1 erledigte Aufgabe anzeigen' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await fireEvent.click(toggle);
+    expect(titles().at(-1)).toBe('Erledigt Eins');
+    expect(check(rows().at(-1)!, 'als offen markieren')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Erledigte ausblenden' }));
+    expect(titles()).not.toContain('Erledigt Eins');
   });
 
-  it('zeigt Frist und Kategorie im Untertitel und lässt Leeres weg', async () => {
+  it('nennt den Hochzeitstag mit Datum und Monddatum', async () => {
+    await setWeddingDate('2028-03-04');
+    await store.create('task', task({ title: 'Eins' }));
+    render(TasksScreen);
+    expect(screen.getByText('Samstag, 4. März 2028')).toBeTruthy();
+    expect(screen.getByText(formatLunar('2028-03-04', 'long'))).toBeTruthy();
+  });
+
+  it('gruppiert ohne Hochzeitsdatum nach dem Abstand', async () => {
+    await store.create('task', task({ title: 'Eins', due: { offsetDays: -545 } }));
+    await store.create('task', task({ title: 'Zwei', due: { offsetDays: -90 } }));
+    render(TasksScreen);
+    expect(headings()).toEqual([formatOffset(-545), formatOffset(-90)]);
+    expect(screen.queryByText('Eure Hochzeit')).toBeNull();
+  });
+
+  it('zeigt links den Tag und in der Unterzeile nur die Kategorie', async () => {
     const category = await store.create('category', { name: 'Saal Süd', order: 1 });
     await store.create('task', task({ title: 'Voll', due: { date: '2026-09-01' }, categoryId: category.id }));
     await store.create('task', task({ title: 'Karg' }));
     render(TasksScreen);
-    const subtitles = new Map(rows().map((row) => [row.querySelector('.title')?.textContent, row.querySelector('.subtitle')?.textContent]));
-    expect(subtitles.get('Voll')).toMatch(/2026.*\u00a0· Saal Süd$/);
-    expect(subtitles.get('Karg')).toBeUndefined();
+    const [full, plain] = rows();
+    expect(full!.querySelector('.leaf .day')?.textContent).toBe('1');
+    expect(full!.querySelector('.subtitle')?.textContent?.trim()).toBe('Saal Süd');
+    expect(plain!.querySelector('.leaf')).toBeNull();
+    expect(plain!.querySelector('.subtitle')).toBeNull();
   });
 
-  it('verschiebt eine erledigte Aufgabe in die Erledigt-Liste und speichert das', async () => {
+  it('verschiebt eine erledigte Aufgabe zu den Erledigten, speichert das und lässt es zurücknehmen', async () => {
     const created = await store.create('task', task({ title: 'Einladungen drucken' }));
     render(TasksScreen);
-    expect(screen.queryByRole('heading', { name: /^Erledigt/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /erledigte/ })).toBeNull();
 
-    await fireEvent.click(within(rows()[0]!).getByRole('button', { name: 'als erledigt markieren' }));
+    await fireEvent.click(check(rows()[0]!, 'als erledigt markieren'));
     await waitFor(() => expect(store.get('task', created.id)?.done).toBe(true));
     // Aus der Datenbank neu geladen: die Änderung ist wirklich gespeichert.
     await store.init({ dbName: `tasks-${n}` });
     expect(store.get('task', created.id)?.done).toBe(true);
-    expect(screen.getByRole('heading', { name: 'Erledigt (1)' })).toBeTruthy();
-    expect(within(rows()[0]!).getByRole('button', { name: 'als offen markieren' })).toBeTruthy();
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    await fireEvent.click(screen.getByRole('button', { name: '1 erledigte Aufgabe anzeigen' }));
 
-    await fireEvent.click(within(rows()[0]!).getByRole('button', { name: 'als offen markieren' }));
+    await fireEvent.click(check(rows()[0]!, 'als offen markieren'));
     await waitFor(() => expect(store.get('task', created.id)?.done).toBe(false));
-    expect(screen.queryByRole('heading', { name: /^Erledigt/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /erledigte/i })).toBeNull();
+
+    // Und über den Hinweis am unteren Rand.
+    await fireEvent.click(check(rows()[0]!, 'als erledigt markieren'));
+    await waitFor(() => expect(store.get('task', created.id)?.done).toBe(true));
+    expect(toast.current?.actionLabel).toBe('Rückgängig');
+    toast.current?.action?.();
+    await waitFor(() => expect(store.get('task', created.id)?.done).toBe(false));
+  });
+
+  it('lässt die abgehakte Zeile kurz mit leuchtender Laterne stehen, wenn Bewegung erlaubt ist', async () => {
+    Element.prototype.animate = () => ({ finished: Promise.resolve() }) as unknown as Animation;
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const created = await store.create('task', task({ title: 'Einladungen drucken' }));
+    render(TasksScreen);
+    await fireEvent.click(check(rows()[0]!, 'als erledigt markieren'));
+    await waitFor(() => expect(store.get('task', created.id)?.done).toBe(true));
+    expect(check(rows()[0]!, 'als offen markieren')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /anzeigen$/ })).toBeNull();
+    await waitFor(() => expect(screen.queryAllByRole('listitem')).toHaveLength(0), { timeout: 2000 });
+    expect(screen.getByRole('button', { name: '1 erledigte Aufgabe anzeigen' })).toBeTruthy();
+  });
+
+  it('zeigt im Kopf offene, erledigte und überfällige Aufgaben und zündet die Laternen an', async () => {
+    await store.create('task', task({ title: 'Eins', due: { date: '2026-06-01' } }));
+    const second = await store.create('task', task({ title: 'Zwei' }));
+    await store.create('task', task({ title: 'Drei', done: true }));
+    const { container } = render(TasksScreen);
+    expect(container.querySelector('.standing .open')?.textContent?.trim()).toMatch(/^2\s+offen$/);
+    expect(screen.getByText('1 von 3 erledigt')).toBeTruthy();
+    expect(screen.getByText('1 ist überfällig.')).toBeTruthy();
+    expect(lit(container)).toBe(4);
+
+    await store.update('task', second.id, { done: true });
+    await waitFor(() => expect(lit(container)).toBe(8));
+    expect(screen.getByText('2 von 3 erledigt')).toBeTruthy();
+  });
+
+  it('filtert nach Kategorie und bietet nur Kategorien mit offenen Aufgaben an', async () => {
+    const [one, two, three] = await Promise.all(
+      ['Saal Süd', 'Mẫu Ắng', 'Leer'].map((name, order) => store.create('category', { name, order })),
+    );
+    await store.create('task', task({ title: 'Eins', categoryId: one!.id }));
+    await store.create('task', task({ title: 'Zwei', categoryId: one!.id }));
+    await store.create('task', task({ title: 'Drei', categoryId: two!.id }));
+    await store.create('task', task({ title: 'Vier' }));
+    await store.create('task', task({ title: 'Fünf', categoryId: three!.id, done: true }));
+    render(TasksScreen);
+
+    const bar = within(screen.getByRole('group', { name: 'Nach Kategorie filtern' }));
+    expect(bar.getAllByRole('button').map((chip) => chip.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Alle',
+      'Saal Süd 2',
+      'Mẫu Ắng 1',
+    ]);
+    const chip = bar.getByRole('button', { name: /^Mẫu Ắng/ });
+    await fireEvent.click(chip);
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(titles()).toEqual(['Drei']);
+
+    // Die letzte offene Aufgabe der Kategorie abgehakt: Die Auswahl springt nicht weg.
+    await fireEvent.click(check(rows()[0]!, 'als erledigt markieren'));
+    expect(await screen.findByText('Hier ist alles erledigt.')).toBeTruthy();
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+
+    await fireEvent.click(bar.getByRole('button', { name: 'Alle' }));
+    expect(titles().sort()).toEqual(['Eins', 'Vier', 'Zwei']);
   });
 
   it('zeigt den Leerzustand mit „Hinzufügen“, das das Formular öffnet', async () => {
@@ -202,22 +313,70 @@ describe('Aufgaben: Bearbeiten', () => {
     expect(store.get('task', created.id)?.due).toEqual({ date: '2026-10-05' });
   });
 
-  it('entfernt die Frist mit „Frist entfernen“', async () => {
+  it('entfernt die Frist mit „Ohne Frist“', async () => {
     const created = await store.create('task', task({ title: 'Relativ', due: { offsetDays: -90 } }));
     render(TasksScreen);
     await fireEvent.click(screen.getByText('Relativ'));
-    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Frist entfernen' }));
+    const none = within(sheet()).getByRole('button', { name: 'Ohne Frist' });
+    expect(none.getAttribute('aria-pressed')).toBe('false');
+    await fireEvent.click(none);
+    expect(none.getAttribute('aria-pressed')).toBe('true');
     expect(within(sheet()).queryByText(/Aus der Vorlage/)).toBeNull();
-    expect(within(sheet()).queryByRole('button', { name: 'Frist entfernen' })).toBeNull();
     await save();
     expect(store.get('task', created.id)?.due).toBeUndefined();
   });
 
-  it('zeigt „Frist entfernen“ nur bei Aufgaben mit Frist', async () => {
+  it('zeigt „Ohne Frist“ als gewählt, solange eine Aufgabe keine Frist hat', async () => {
     await store.create('task', task({ title: 'Ohne' }));
     render(TasksScreen);
     await fireEvent.click(screen.getByText('Ohne'));
-    expect(within(sheet()).queryByRole('button', { name: 'Frist entfernen' })).toBeNull();
+    expect(within(sheet()).getByRole('button', { name: 'Ohne Frist' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.each([
+    ['Heute', '2026-06-15'],
+    ['In einer Woche', '2026-06-22'],
+    ['In einem Monat', '2026-07-15'],
+  ])('setzt die Frist mit „%s“', async (label, date) => {
+    render(TasksScreen);
+    await openNew();
+    const form = within(sheet());
+    await fireEvent.input(form.getByLabelText('Titel'), { target: { value: 'Eins' } });
+    const chip = form.getByRole('button', { name: label });
+    await fireEvent.click(chip);
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect((form.getByLabelText('Frist') as HTMLInputElement).value).toBe(date);
+    await save();
+    expect(store.list('task')[0]?.due).toEqual({ date });
+  });
+
+  it('legt mit „Speichern und weitere“ mehrere Aufgaben an und leert dazwischen das Formular', async () => {
+    const category = await store.create('category', { name: 'Saal Süd', order: 1 });
+    render(TasksScreen);
+    await openNew();
+    const form = within(sheet());
+    const next = form.getByRole('button', { name: 'Speichern und weitere' }) as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    const title = form.getByLabelText('Titel') as HTMLInputElement;
+    await fireEvent.input(title, { target: { value: 'Eins' } });
+    await fireEvent.click(form.getByRole('button', { name: 'Heute' }));
+    await fireEvent.change(form.getByLabelText('Kategorie'), { target: { value: category.id } });
+    await fireEvent.input(form.getByLabelText('Notiz'), { target: { value: 'Notiz' } });
+    next.click();
+    next.click();
+    await waitFor(() => expect(form.getByRole('status').textContent).toBe('Gespeichert: Eins'));
+    expect(title.value).toBe('');
+    expect((form.getByLabelText('Frist') as HTMLInputElement).value).toBe('');
+    expect((form.getByLabelText('Kategorie') as HTMLSelectElement).value).toBe('');
+    expect((form.getByLabelText('Notiz') as HTMLTextAreaElement).value).toBe('');
+
+    await fireEvent.input(title, { target: { value: 'Zwei' } });
+    await save();
+    const stored = new Map(store.list('task').map((entry) => [entry.title, entry]));
+    expect(stored.size).toBe(2);
+    expect(store.list('task')).toHaveLength(2);
+    expect(stored.get('Eins')).toMatchObject({ due: { date: '2026-06-15' }, categoryId: category.id, note: 'Notiz' });
+    expect(stored.get('Zwei')?.due).toBeUndefined();
   });
 
   it('setzt „Erledigt“ im Formular', async () => {
@@ -250,20 +409,17 @@ describe('Aufgaben: Bearbeiten', () => {
     expect(store.get('task', created.id)).toMatchObject({ title: 'Saal Süd buchen', tpl: 'venue' });
   });
 
-  it('löscht nach Rückfrage und setzt die Löschmarke', async () => {
-    const created = await store.create('task', task({ title: 'Weg damit' }));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('löscht sofort und holt die Aufgabe mit „Rückgängig“ zurück', async () => {
+    const created = await store.create('task', task({ title: 'Weg damit', note: 'Notiz' }));
     render(TasksScreen);
     await fireEvent.click(screen.getByText('Weg damit'));
-
-    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Löschen' }));
-    expect(confirm).toHaveBeenCalledOnce();
-    expect(store.get('task', created.id)).toBeDefined();
-
-    confirm.mockReturnValue(true);
     await fireEvent.click(within(sheet()).getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(store.peek(created.id)?.deleted).toBe(true));
     expect(store.list('task')).toHaveLength(0);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    expect(toast.current?.actionLabel).toBe('Rückgängig');
+    toast.current?.action?.();
+    await waitFor(() => expect(store.get('task', created.id)).toMatchObject({ title: 'Weg damit', note: 'Notiz' }));
   });
 });

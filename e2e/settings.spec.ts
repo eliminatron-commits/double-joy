@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { seed, setLanguage, type SeedRecord } from './helpers/app';
 import {
-  answerConfirms,
   budgetItem,
   category,
   checkScreen,
@@ -40,31 +39,49 @@ import { RATE_RANGE } from '../src/lib/rates/sources';
 const sectionOf = (page: Page, heading: string) =>
   page.locator('section.group', { has: page.getByRole('heading', { name: heading, exact: true, level: 2 }) });
 
+/** Öffnet die Angaben zur Hochzeit über „Bearbeiten“ im Kopf. */
+async function openWedding(page: Page, x: Texts) {
+  await page.getByRole('button', { name: x.t('settings.wedding.edit'), exact: true }).tap();
+  return sheet(page, x.t('settings.wedding.title'));
+}
+
 test('Hochzeitsdatum setzen, anzeigen und wieder leeren', async ({ page }) => {
   const x = texts('de');
   await openFixed(page);
   await openSettings(page, x);
 
-  const field = page.getByLabel(x.t('settings.wedding.date'), { exact: true });
-  await expect(page.getByText(x.t('common.noDate'), { exact: true })).toBeVisible();
-  // Bis zur ersten Eingabe gibt es den Datensatz nicht.
-  expect(await recordById(page, 'setting:wedding')).toBeUndefined();
-
+  await expect(page.getByText(x.t('settings.wedding.empty'), { exact: true })).toBeVisible();
+  const form = await openWedding(page, x);
+  const field = form.getByLabel(x.t('settings.wedding.date'), { exact: true });
   await field.fill(WEDDING);
-  await expect(page.getByText(x.day(WEDDING, 'long'), { exact: true })).toBeVisible();
-  await expectRecord(page, 'setting:wedding', { date: WEDDING, deleted: false });
+  await expect(form.getByText(x.day(WEDDING, 'long'), { exact: true })).toBeVisible();
+  // Bis zum Speichern gibt es den Datensatz nicht.
+  expect(await recordById(page, 'setting:wedding')).toBeUndefined();
+  await form.getByLabel(x.t('settings.wedding.nameA'), { exact: true }).fill(VI_NAMES.one);
+  await saveSheet(form, x);
+  await expectRecord(page, 'setting:wedding', { date: WEDDING, nameA: VI_NAMES.one, deleted: false });
+  await expect(page.getByRole('main').getByText(x.day(WEDDING, 'long'))).toBeVisible();
+  await expect(page.getByText(VI_NAMES.one, { exact: true })).toBeVisible();
 
   await page.reload();
   await openSettings(page, x);
+  await openWedding(page, x);
   await expect(field).toHaveValue(WEDDING);
-
-  await page.getByRole('button', { name: x.t('common.clear'), exact: true }).tap();
+  await form.getByRole('button', { name: x.t('common.clear'), exact: true }).first().tap();
+  await saveSheet(form, x);
   await expect(page.getByText(x.t('common.noDate'), { exact: true })).toBeVisible();
   await expectNoField(page, 'setting:wedding', 'date');
 
   await tab(page, 'overview');
   await tab(page, 'overview');
   await expect(page.getByRole('button', { name: x.t('overview.setDate') })).toBeVisible();
+});
+
+test('„Nach Updates suchen“ ist ohne Scrollen zu sehen', async ({ page }) => {
+  const x = texts('de');
+  await openFixed(page);
+  await openSettings(page, x);
+  await expect(page.getByRole('button', { name: x.t('update.check'), exact: true })).toBeInViewport({ ratio: 1 });
 });
 
 test('manueller Kurs: gültig, ungültig mit Fehler, geleert – und die Wirkung auf die Kurszeile im Budget', async ({ page }) => {
@@ -135,9 +152,8 @@ test('manueller Kurs: gültig, ungültig mit Fehler, geleert – und die Wirkung
   await expect(summary.getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(1);
 });
 
-test('Kategorien hinzufügen, umbenennen, löschen', async ({ page }) => {
+test('Kategorien hinzufügen, umbenennen, ordnen, löschen', async ({ page }) => {
   const x = texts('de');
-  answerConfirms(page, true);
   await openFixed(page, [
     category('c1', 'Kategorie Eins', 1),
     category('c2', 'Kategorie Zwei', 2),
@@ -168,6 +184,20 @@ test('Kategorien hinzufügen, umbenennen, löschen', async ({ page }) => {
   await saveSheet(editing, x);
   await expect(page.getByRole('listitem')).toContainText(['Kategorie Eins', 'Kategorie Zwei (umbenannt)', 'Kategorie Drei']);
   expect(await recordById(page, 'c2')).toMatchObject({ name: 'Kategorie Zwei (umbenannt)' });
+
+  // Reihenfolge ändern: Nur die beiden getauschten Kategorien ändern sich.
+  await page.getByRole('button', { name: x.t('settings.categories.reorder'), exact: true }).tap();
+  await page.getByRole('button', { name: x.t('settings.categories.moveUp', { name: 'Kategorie Drei' }), exact: true }).tap();
+  await expect(page.getByRole('listitem')).toContainText(['Kategorie Eins', 'Kategorie Drei', 'Kategorie Zwei (umbenannt)']);
+  await page.getByRole('button', { name: x.t('common.done'), exact: true }).tap();
+
+  // Löschen geschieht sofort; „Rückgängig“ holt die Kategorie mit Namen und Platz zurück.
+  await rowOf(page, 'Kategorie Eins').getByRole('button').tap();
+  await editing.getByRole('button', { name: x.t('common.delete'), exact: true }).tap();
+  await expect(editing).toBeHidden();
+  await expect(rowOf(page, 'Kategorie Eins')).toHaveCount(0);
+  await page.getByRole('button', { name: x.t('common.undo'), exact: true }).tap();
+  await expect(page.getByRole('listitem')).toContainText(['Kategorie Eins', 'Kategorie Drei', 'Kategorie Zwei (umbenannt)']);
 
   // Löschen: Einträge der Kategorie erscheinen unter „Ohne Kategorie“, nichts wird mitgelöscht.
   await rowOf(page, 'Kategorie Eins').getByRole('button').tap();
@@ -321,9 +351,21 @@ for (const locale of ['de', 'vi'] as const) {
       category('c2', 'Kategorie Zwei', 2),
     ]);
     await openSettings(page, x);
-    await page.getByLabel(x.t('settings.wedding.date'), { exact: true }).fill(WEDDING);
-    await expect(page.getByText(x.day(WEDDING, 'long'), { exact: true })).toBeVisible();
+    await checkScreen(page, locale, 'settings-empty');
+    const wedding = await openWedding(page, x);
+    await wedding.getByLabel(x.t('settings.wedding.date'), { exact: true }).fill(WEDDING);
+    await wedding.getByLabel(x.t('settings.wedding.nameA'), { exact: true }).fill(VI_NAMES.one);
+    await wedding.getByLabel(x.t('settings.wedding.nameB'), { exact: true }).fill('Gast Eins');
+    await checkScreen(page, locale, 'settings-wedding');
+    await saveSheet(wedding, x);
     await checkScreen(page, locale, 'settings');
+
+    await page.getByRole('button', { name: x.t('install.guide'), exact: true }).tap();
+    const guide = sheet(page, x.t('install.guide'));
+    await expect(guide).toBeVisible();
+    await checkScreen(page, locale, 'settings-install');
+    await guide.getByRole('button', { name: x.t('common.done'), exact: true }).tap();
+    await expect(guide).toBeHidden();
 
     const field = page.getByLabel(x.t('settings.rate.manual'), { exact: true });
     await field.fill('27');
@@ -334,6 +376,9 @@ for (const locale of ['de', 'vi'] as const) {
     await page.getByRole('button', { name: x.t('settings.categories.manage'), exact: true }).tap();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(x.t('settings.categories.heading'));
     await checkScreen(page, locale, 'categories');
+    await page.getByRole('button', { name: x.t('settings.categories.reorder'), exact: true }).tap();
+    await checkScreen(page, locale, 'categories-reorder');
+    await page.getByRole('button', { name: x.t('common.done'), exact: true }).tap();
 
     await page.getByRole('button', { name: x.t('settings.categories.add'), exact: true }).tap();
     await expect(sheet(page, x.t('settings.categories.newTitle'))).toBeVisible();

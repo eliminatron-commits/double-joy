@@ -1,20 +1,18 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { store } from '../../src/lib/db/store.svelte';
 import { formatMoney } from '../../src/lib/i18n/format';
+import { RATE_ID } from '../../src/lib/model/ids';
 import { sumGifts } from '../../src/lib/model/selectors';
 import type { DataOf } from '../../src/lib/model/types';
-import GuestsScreen from '../../src/screens/guests/GuestsScreen.svelte';
+import { toast } from '../../src/lib/ui/toast.svelte';
+import GiftsPage from '../../src/screens/guests/GiftsPage.svelte';
 
 let n = 0;
 
 beforeEach(async () => {
   n += 1;
   await store.init({ dbName: `gifts-${n}` });
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 function guest(data: Partial<DataOf<'guest'>>): DataOf<'guest'> {
@@ -34,13 +32,26 @@ function sheet(): HTMLElement {
   return screen.getByRole('dialog');
 }
 
-async function openGifts(): Promise<void> {
-  render(GuestsScreen);
-  await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Ansicht' })).getByRole('radio', { name: 'Geschenke' }));
+function openGifts(): void {
+  render(GiftsPage);
 }
 
-/** Zellen der Summentabelle als Zeilen: Seite, EUR, VND. */
-/** Die Tabelle, wie sie vorgelesen wird: Ein leeres Feld zeigt einen Strich, genannt wird die Null. */
+/** Die Zeilen des Kopfbereichs; Intl setzt geschützte Leerzeichen, der Vergleich nimmt gewöhnliche. */
+function hero(): string[] {
+  return [...document.querySelectorAll('.hero p')].map((line) => plain(line.textContent ?? ''));
+}
+
+const plain = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/** Gast in der Auswahl des Formulars antippen. */
+async function pickGuest(name: string): Promise<void> {
+  await fireEvent.click(within(sheet()).getByRole('button', { name: new RegExp(`^${name}\\b`) }));
+}
+
+const pickerNames = (): (string | null | undefined)[] =>
+  within(sheet()).queryAllByRole('listitem').map((row) => row.querySelector('.title')?.textContent);
+
+/** Zellen der Summentabelle als Zeilen (Seite, EUR, VND). Die Tabelle, wie sie vorgelesen wird: Ein leeres Feld zeigt einen Strich, genannt wird die Null. */
 function summaryRows(): string[][] {
   return [...document.querySelectorAll('table tbody tr')].map((row) =>
     [...row.querySelectorAll('th, td')].map((cell) => {
@@ -52,7 +63,7 @@ function summaryRows(): string[][] {
 }
 
 function giftRows(): { title: string | null | undefined; subtitle: string | null | undefined; amount: string | undefined }[] {
-  return screen.getAllByRole('listitem').map((row) => ({
+  return screen.queryAllByRole('listitem').map((row) => ({
     title: row.querySelector('.title')?.textContent,
     subtitle: row.querySelector('.subtitle')?.textContent,
     amount: row.querySelector('.trailing')?.textContent?.trim(),
@@ -61,7 +72,7 @@ function giftRows(): { title: string | null | undefined; subtitle: string | null
 
 describe('Geschenke', () => {
   it('verlangt zuerst Gäste und bietet dann kein Hinzufügen an', async () => {
-    await openGifts();
+    openGifts();
     expect(screen.getByText('Zuerst Gäste anlegen')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Geschenk hinzufügen' })).toBeNull();
@@ -69,7 +80,7 @@ describe('Geschenke', () => {
 
   it('zeigt ohne Geschenke einen Leerzustand mit Hinzufügen', async () => {
     await store.create('guest', guest({}));
-    await openGifts();
+    openGifts();
     expect(screen.getByText('Noch keine Geldgeschenke')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
     expect(sheet()).toBeTruthy();
@@ -78,16 +89,16 @@ describe('Geschenke', () => {
   it('legt ein Geschenk für einen Gast an: Betrag in kleinster Einheit mit Währung', async () => {
     const first = await store.create('guest', guest({ name: 'Gast Eins' }));
     const second = await store.create('guest', guest({ name: 'Mẫu Ắng', side: 'groom' }));
-    await openGifts();
+    openGifts();
     await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
     const form = within(sheet());
     const primary = form.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
-    const select = form.getByLabelText('Gast') as HTMLSelectElement;
 
     // Ohne Vorauswahl und ohne Betrag lässt sich nicht speichern.
-    expect(select.value).toBe('');
+    expect(pickerNames()).toEqual(['Gast Eins', 'Mẫu Ắng']);
     expect(primary.disabled).toBe(true);
-    await fireEvent.change(select, { target: { value: second.id } });
+    await pickGuest('Mẫu Ắng');
+    expect(within(form.getByRole('group', { name: 'Gast' })).getByText('Mẫu Ắng')).toBeTruthy();
     expect(primary.disabled).toBe(true);
     await fireEvent.input(form.getByLabelText('Betrag'), { target: { value: '0' } });
     expect(primary.disabled).toBe(true);
@@ -112,13 +123,132 @@ describe('Geschenke', () => {
     ]);
   });
 
-  it('listet die Gäste im Auswahlfeld sortiert', async () => {
+  it('sucht den Gast ohne Tonzeichen, zeigt zuerst Gäste ohne Geschenk und lässt die Wahl ändern', async () => {
+    const early = await store.create('guest', guest({ name: 'Alpha Gast', side: 'bride' }));
     await store.create('guest', guest({ name: 'Zeta Gast' }));
-    await store.create('guest', guest({ name: 'Alpha Gast' }));
-    await openGifts();
+    await store.create('guest', guest({ name: 'Mẫu Ắng', household: 'Haus Eins' }));
+    for (let i = 1; i <= 4; i += 1) await store.create('guest', guest({ name: `Gast Nr ${i}` }));
+    await store.create('gift', { guestId: early.id, amount: 5_000, currency: 'EUR', note: '' });
+    openGifts();
     await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
-    const options = [...(within(sheet()).getByLabelText('Gast') as HTMLSelectElement).options].map((o) => o.textContent);
-    expect(options).toEqual(['Gast wählen …', 'Alpha Gast', 'Zeta Gast']);
+
+    // Fünf Zeilen, dann der Hinweis auf die übrigen; „Alpha“ hat schon ein Geschenk und steht hinten.
+    expect(pickerNames()).toEqual(['Gast Nr 1', 'Gast Nr 2', 'Gast Nr 3', 'Gast Nr 4', 'Mẫu Ắng']);
+    expect(within(sheet()).getByText('2 weitere Gäste, sucht nach dem Namen.')).toBeTruthy();
+
+    const search = within(sheet()).getByRole('searchbox', { name: 'Gast suchen' });
+    await fireEvent.input(search, { target: { value: 'alpha' } });
+    expect(pickerNames()).toEqual(['Alpha Gast']);
+    expect(plain(within(sheet()).getByRole('listitem').textContent ?? '')).toContain('Braut · schon eingetragen');
+    await fireEvent.input(search, { target: { value: 'haus eins' } });
+    expect(pickerNames()).toEqual(['Mẫu Ắng']);
+    await fireEvent.input(search, { target: { value: 'niemand' } });
+    expect(within(sheet()).getByText('Keine Treffer')).toBeTruthy();
+    await fireEvent.input(search, { target: { value: 'ang' } });
+    await pickGuest('Mẫu Ắng');
+    expect(within(sheet()).queryByRole('searchbox')).toBeNull();
+
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Ändern' }));
+    expect((within(sheet()).getByRole('searchbox') as HTMLInputElement).value).toBe('');
+  });
+
+  it('übernimmt übliche Beträge mit einem Tipp samt Währung', async () => {
+    await store.create('guest', guest({}));
+    openGifts();
+    await fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    const usual = within(within(sheet()).getByRole('group', { name: 'Übliche Beträge' })).getAllByRole('button');
+    expect(usual.map((button) => plain(button.textContent ?? ''))).toEqual([
+      '500.000 ₫',
+      '1.000.000 ₫',
+      '2.000.000 ₫',
+      '50 €',
+      '100 €',
+      '200 €',
+    ]);
+    const field = () => (within(sheet()).getByLabelText('Betrag') as HTMLInputElement).value;
+
+    await fireEvent.click(usual[1]!);
+    expect(field()).toBe('1.000.000');
+    expect(within(sheet()).getByRole('radio', { name: 'VND' }).getAttribute('aria-checked')).toBe('true');
+    expect(usual[1]!.getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(usual[4]!);
+    expect(field()).toBe('100,00');
+    expect(usual[1]!.getAttribute('aria-pressed')).toBe('false');
+    // Danach von Hand geändert: Kein Vorschlag ist mehr gewählt.
+    await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '120' } });
+    expect(usual[4]!.getAttribute('aria-pressed')).toBe('false');
+
+    await pickGuest('Gast Eins');
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.list('gift')).toMatchObject([{ amount: 12_000, currency: 'EUR' }]);
+  });
+
+  it('zählt Umschlag für Umschlag: speichert, leert das Formular und behält die Währung', async () => {
+    const first = await store.create('guest', guest({ name: 'Gast Eins' }));
+    const second = await store.create('guest', guest({ name: 'Gast Zwei' }));
+    openGifts();
+    await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
+    const next = () => within(sheet()).getByRole('button', { name: 'Speichern und nächster Umschlag' }) as HTMLButtonElement;
+    expect(next().disabled).toBe(true);
+    expect(within(sheet()).getByRole('button', { name: 'Abbrechen' })).toBeTruthy();
+
+    await pickGuest('Gast Eins');
+    await fireEvent.click(within(sheet()).getByRole('button', { name: /^500\.000/ }));
+    await fireEvent.input(within(sheet()).getByLabelText('Notiz'), { target: { value: 'Umschlag Süd' } });
+    // Ein Doppeltipp legt nur ein Geschenk an.
+    void fireEvent.click(next());
+    await fireEvent.click(next());
+    await waitFor(() => expect(plain(within(sheet()).getByRole('status').textContent ?? '')).toBe('Gespeichert: Gast Eins, 500.000 ₫'));
+    expect(store.list('gift')).toMatchObject([{ guestId: first.id, amount: 500_000, currency: 'VND', note: 'Umschlag Süd' }]);
+
+    // Leer für den nächsten; der erste steht nicht mehr vorn, VND bleibt gewählt.
+    expect(pickerNames()).toEqual(['Gast Zwei', 'Gast Eins']);
+    expect((within(sheet()).getByLabelText('Betrag') as HTMLInputElement).value).toBe('');
+    expect((within(sheet()).getByLabelText('Notiz') as HTMLTextAreaElement).value).toBe('');
+    expect(within(sheet()).getByRole('radio', { name: 'VND' }).getAttribute('aria-checked')).toBe('true');
+    expect(next().disabled).toBe(true);
+
+    await pickGuest('Gast Zwei');
+    await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '300.000' } });
+    await fireEvent.click(next());
+    await waitFor(() => expect(store.list('gift')).toHaveLength(2));
+    expect(store.list('gift').find((gift) => gift.guestId === second.id)).toMatchObject({ amount: 300_000, currency: 'VND', note: '' });
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Fertig' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('nennt im Kopf Summe und Umschläge: mit Kurs in beiden Währungen, ohne Kurs wie eingegeben', async () => {
+    const first = await store.create('guest', guest({ name: 'Gast Eins' }));
+    await store.create('gift', { guestId: first.id, amount: 10_000, currency: 'EUR', note: '' });
+    openGifts();
+    expect(hero()).toEqual(['100,00 €', '1 Umschlag']);
+
+    await store.create('gift', { guestId: first.id, amount: 2_500_000, currency: 'VND', note: '' });
+    await waitFor(() => expect(hero()).toEqual(['100,00 €', '2.500.000 ₫', '2 Umschläge']));
+
+    // 1 € = 25.000 ₫: 100 € + 2.500.000 ₫ sind 200 € oder 5.000.000 ₫.
+    await store.create('rate', { manual: 25_000 }, RATE_ID);
+    await waitFor(() => expect(hero()).toEqual(['200,00 €', '5.000.000 ₫', '2 Umschläge', 'Umgerechnet zum aktuellen Kurs']));
+  });
+
+  it('klappt die Gäste ohne Geschenk auf und öffnet das Formular gleich für den angetippten', async () => {
+    const first = await store.create('guest', guest({ name: 'Gast Eins' }));
+    const second = await store.create('guest', guest({ name: 'Gast Zwei', side: 'groom' }));
+    await store.create('gift', { guestId: first.id, amount: 10_000, currency: 'EUR', note: '' });
+    openGifts();
+    const toggle = screen.getByRole('button', { name: '1 Gast ohne Geschenk' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(giftRows().map((row) => row.title)).toEqual(['Gast Eins']);
+
+    await fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    await fireEvent.click(screen.getByRole('button', { name: /^Gast Zwei/ }));
+    await fireEvent.click(within(sheet()).getByRole('button', { name: /^50\s€$/ }));
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.list('gift').find((gift) => gift.guestId === second.id)).toMatchObject({ amount: 5_000, currency: 'EUR' });
+    expect(screen.queryByRole('button', { name: /ohne Geschenk/ })).toBeNull();
   });
 
   it('summiert je Währung und Seite wie sumGifts', async () => {
@@ -130,7 +260,7 @@ describe('Geschenke', () => {
     await store.create('gift', { guestId: bride.id, amount: 2_000_000, currency: 'VND', note: '' });
     await store.create('gift', { guestId: groom.id, amount: 3_000_000, currency: 'VND', note: '' });
     await store.create('gift', { guestId: both.id, amount: 7_500, currency: 'EUR', note: '' });
-    await openGifts();
+    openGifts();
 
     const sums = sumGifts(store.list('gift'), store.list('guest'));
     const cells = (amounts: { EUR: number; VND: number }): string[] => [
@@ -157,7 +287,7 @@ describe('Geschenke', () => {
     const goes = await store.create('guest', guest({ name: 'Geht', side: 'bride' }));
     await store.create('gift', { guestId: stays.id, amount: 10_000, currency: 'EUR', note: '' });
     await store.create('gift', { guestId: goes.id, amount: 99_900, currency: 'EUR', note: '' });
-    await openGifts();
+    openGifts();
     expect(giftRows().map((row) => row.title)).toEqual(['Bleibt', 'Geht']);
 
     await store.remove(goes.id);
@@ -176,14 +306,17 @@ describe('Geschenke', () => {
     const first = await store.create('guest', guest({ name: 'Gast Eins', side: 'bride' }));
     const second = await store.create('guest', guest({ name: 'Gast Zwei', side: 'groom' }));
     const gift = await store.create('gift', { guestId: first.id, amount: 5_000, currency: 'EUR', note: 'alt' });
-    await openGifts();
+    openGifts();
     await fireEvent.click(screen.getByText('Gast Eins'));
     const form = within(sheet());
-    expect((form.getByLabelText('Gast') as HTMLSelectElement).value).toBe(first.id);
+    expect(within(form.getByRole('group', { name: 'Gast' })).getByText('Gast Eins')).toBeTruthy();
+    // „Speichern und nächster“ gehört zum Zählen, nicht zum Ändern.
+    expect(form.queryByRole('button', { name: /nächster/ })).toBeNull();
     expect((form.getByLabelText('Betrag') as HTMLInputElement).value).toBe('50,00');
     expect((form.getByLabelText('Notiz') as HTMLTextAreaElement).value).toBe('alt');
 
-    await fireEvent.change(form.getByLabelText('Gast'), { target: { value: second.id } });
+    await fireEvent.click(form.getByRole('button', { name: 'Ändern' }));
+    await pickGuest('Gast Zwei');
     await fireEvent.input(form.getByLabelText('Betrag'), { target: { value: '75,5' } });
     await fireEvent.input(form.getByLabelText('Notiz'), { target: { value: 'neu' } });
     await fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
@@ -195,19 +328,19 @@ describe('Geschenke', () => {
     expect(summaryRows()[1]).toEqual(['Bräutigam', formatMoney(7_550, 'EUR'), formatMoney(0, 'VND')]);
   });
 
-  it('löscht ein Geschenk erst nach Rückfrage', async () => {
+  it('löscht ein Geschenk sofort und holt es mit „Rückgängig“ zurück', async () => {
     const guestRecord = await store.create('guest', guest({ name: 'Gast Eins' }));
-    await store.create('gift', { guestId: guestRecord.id, amount: 5_000, currency: 'EUR', note: '' });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-    await openGifts();
+    const gift = await store.create('gift', { guestId: guestRecord.id, amount: 5_000, currency: 'EUR', note: 'Umschlag' });
+    openGifts();
     await fireEvent.click(screen.getByText('Gast Eins'));
     await fireEvent.click(within(sheet()).getByRole('button', { name: 'Löschen' }));
-    expect(store.list('gift')).toHaveLength(1);
-
-    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(confirm).toHaveBeenCalledTimes(2);
     expect(store.list('gift')).toHaveLength(0);
     expect(screen.getByText('Noch keine Geldgeschenke')).toBeTruthy();
+
+    expect(toast.current?.actionLabel).toBe('Rückgängig');
+    toast.current!.action!();
+    await waitFor(() => expect(giftRows()).toHaveLength(1));
+    expect(store.get('gift', gift.id)).toMatchObject({ guestId: guestRecord.id, amount: 5_000, currency: 'EUR', note: 'Umschlag' });
   });
 });

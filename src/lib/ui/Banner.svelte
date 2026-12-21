@@ -21,9 +21,9 @@
     display: flex;
     align-items: center;
     gap: var(--gap-small);
-    padding: 8px 12px;
-    padding-left: calc(12px + var(--safe-left));
-    padding-right: calc(12px + var(--safe-right));
+    padding: 10px 14px;
+    padding-left: calc(var(--gap) + var(--safe-left));
+    padding-right: calc(14px + var(--safe-right));
     background: var(--c-gold-soft);
     color: var(--c-text);
     border-top: 1px solid var(--c-gold);

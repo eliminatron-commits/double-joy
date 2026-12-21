@@ -9,6 +9,7 @@
   import { ATTRIBUTION, RATE_RANGE } from '../../lib/rates/sources';
   import Button from '../../lib/ui/Button.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import Medal from './Medal.svelte';
 
   const effective = $derived(effectiveRate());
   const attribution = $derived(effective?.source ? ATTRIBUTION[effective.source] : undefined);
@@ -70,28 +71,33 @@
 </script>
 
 <section class="group">
-  <h2>{t('settings.rate.heading')}</h2>
-  <p class="rate">
-    <span>{rateText}</span>
-    {#if attribution}
-      <a href={attribution.href} target="_blank" rel="noopener noreferrer">{attribution.label}</a>
+  <h2 class="type-display">{t('settings.rate.heading')}</h2>
+  <div class="band">
+    <div class="rate">
+      <Medal icon="rate" />
+      <div class="text">
+        <p>{rateText}</p>
+        {#if attribution}
+          <a href={attribution.href} target="_blank" rel="noopener noreferrer">{attribution.label}</a>
+        {/if}
+      </div>
+    </div>
+    <TextField
+      label={t('settings.rate.manual')}
+      bind:value={() => manualText, (text: string) => (draft = text)}
+      inputmode="decimal"
+      autocomplete="off"
+      maxlength={MAX_LENGTH.short}
+      hint={t('settings.rate.manualHint')}
+      error={invalid ? t('settings.rate.invalid', { min: formatNumber(RATE_RANGE.min), max: formatNumber(RATE_RANGE.max) }) : undefined}
+      oninput={() => (invalid = false)}
+      onchange={() => void saveManual()}
+    />
+    <Button block disabled={fetching} onclick={() => void fetchNow()}>{t('settings.rate.fetch')}</Button>
+    {#if outcome}
+      <p class="note" role="status">{t(outcome === 'done' ? 'settings.rate.fetched' : 'settings.rate.failed')}</p>
     {/if}
-  </p>
-  <TextField
-    label={t('settings.rate.manual')}
-    bind:value={() => manualText, (text: string) => (draft = text)}
-    inputmode="decimal"
-    autocomplete="off"
-    maxlength={MAX_LENGTH.short}
-    hint={t('settings.rate.manualHint')}
-    error={invalid ? t('settings.rate.invalid', { min: formatNumber(RATE_RANGE.min), max: formatNumber(RATE_RANGE.max) }) : undefined}
-    oninput={() => (invalid = false)}
-    onchange={() => void saveManual()}
-  />
-  <Button block disabled={fetching} onclick={() => void fetchNow()}>{t('settings.rate.fetch')}</Button>
-  {#if outcome}
-    <p class="note" role="status">{t(outcome === 'done' ? 'settings.rate.fetched' : 'settings.rate.failed')}</p>
-  {/if}
+  </div>
 </section>
 
 <style>
@@ -101,33 +107,39 @@
     gap: 8px;
   }
 
-  /* Abschnittsüberschrift: kräftiger als die Feldbeschriftungen darunter, auf derselben linken Kante. */
-  h2 {
-    font-size: var(--fs-body);
-    font-weight: 600;
-    color: var(--c-text);
-    margin-top: 6px;
-  }
-
-  .rate,
-  .note {
-    font-size: var(--fs-small);
-    color: var(--c-text-muted);
-
-    overflow-wrap: anywhere;
+  /* Weiße Bahn wie eine Liste (List.svelte), darin das Formular. */
+  .band {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-inline: calc(-1 * var(--bleed-left)) calc(-1 * var(--bleed-right));
+    padding: 14px var(--bleed-right) 18px var(--bleed-left);
+    background: var(--c-surface);
+    border-block: 1px solid var(--c-line);
   }
 
   .rate {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    column-gap: var(--gap-small);
+    gap: 12px;
   }
 
-  .rate a {
+  .text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  a {
     display: inline-flex;
     align-items: center;
     min-height: var(--tap);
+    font-size: var(--fs-small);
     color: var(--c-accent);
+  }
+
+  .note {
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
   }
 </style>

@@ -56,9 +56,8 @@
   .segmented {
     display: flex;
     background: var(--c-surface-2);
-    border: 1px solid var(--c-line);
-    border-radius: var(--radius-small);
-    padding: 2px;
+    border-radius: 999px;
+    padding: 3px;
     gap: 2px;
   }
 
@@ -71,9 +70,10 @@
     padding: 6px 10px;
     background: none;
     border: 0;
-    border-radius: 8px;
+    border-radius: 999px;
     font-size: var(--fs-small);
-    color: var(--c-text);
+    color: var(--c-text-muted);
+    transition: background 200ms var(--ease);
     overflow-wrap: anywhere;
   }
 

@@ -1,4 +1,4 @@
-// Ablauf Dienstleister (P4-A4): Kontaktdaten und Links, Angebote mit Vergleichswerten, Vergleichsseite,
+// Ablauf Dienstleister (P4-A4): Weg zur Buchung, Kontaktdaten und Links, Angebote mit Vergleichswerten, Vergleich,
 // „gebucht“ → Budgetposten mit fester Kennung (auch bei doppeltem Tippen), Zahlung im Budget-Tab.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cachedRate, seed, setLanguage } from './helpers/app';
@@ -6,11 +6,13 @@ import {
   category,
   checkScreen,
   eurToVnd,
+  expectRecord,
   liveRecords,
   nfc,
   offer,
   openFixed,
   RATE,
+  rec,
   recordById,
   rowOf,
   saveSheet,
@@ -34,7 +36,7 @@ const ADDRESS = 'Beispielgasse 1, Musterstadt';
 const NOTES = nfc('Notiz mit Tonzeichen: Mẫu Ắng');
 
 const groupOf = (page: Page, name: string): Locator =>
-  page.locator('section.group', { has: page.getByRole('heading', { name, exact: true, level: 2 }) });
+  page.locator('section.group, section.area', { has: page.getByRole('heading', { name, exact: true, level: 2 }) });
 
 const backButton = (page: Page, x: Texts): Locator => page.getByRole('button', { name: x.t('common.back'), exact: true });
 
@@ -82,16 +84,18 @@ test('Dienstleister mit Kontaktdaten anlegen: Links öffnen außerhalb der App',
   await row.getByRole('button').tap();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anbieter Eins');
   await expect(page.getByText(NOTES)).toBeVisible();
+  // Nummern und Adresse stehen auch zum Nachlesen da.
+  for (const value of [PHONE, ZALO, EMAIL, ADDRESS]) await expect(page.getByText(value, { exact: true })).toBeVisible();
 
   // Jeder Kontakt ist ein Link, der außerhalb der App öffnet: neuer Tab, kein Zugriff auf die App.
   const expectedHrefs = [
-    { match: PHONE, href: `tel:${PHONE.replace(/[^\d+]/g, '')}` },
-    { match: ZALO, href: `https://zalo.me/${ZALO.replace(/\D/g, '')}` },
-    { match: EMAIL, href: `mailto:${EMAIL}` },
-    { match: ADDRESS, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}` },
+    { name: x.t('vendors.call'), href: `tel:${PHONE.replace(/[^\d+]/g, '')}` },
+    { name: x.t('vendors.zalo'), href: `https://zalo.me/${ZALO.replace(/\D/g, '')}` },
+    { name: x.t('vendors.email'), href: `mailto:${EMAIL}` },
+    { name: x.t('vendors.map'), href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}` },
   ];
-  for (const { match, href } of expectedHrefs) {
-    const link = page.getByRole('link').filter({ hasText: match });
+  for (const { name, href } of expectedHrefs) {
+    const link = page.getByRole('link', { name, exact: true });
     await expect(link).toHaveCount(1);
     await expect(link).toHaveAttribute('href', href);
     await expect(link).toHaveAttribute('target', '_blank');
@@ -104,7 +108,7 @@ test('Dienstleister mit Kontaktdaten anlegen: Links öffnen außerhalb der App',
   const editing = sheet(page, x.t('vendors.editTitle'));
   await editing.getByLabel(x.t('vendors.mapUrl'), { exact: true }).fill('maps.example.invalid/ort');
   await saveSheet(editing, x);
-  const mapLink = page.getByRole('link').filter({ hasText: ADDRESS });
+  const mapLink = page.getByRole('link', { name: x.t('vendors.map'), exact: true });
   await expect(mapLink).toHaveAttribute('href', 'https://maps.example.invalid/ort');
   await expect(mapLink).toHaveAttribute('target', '_blank');
   expect(await recordById(page, stored[0]!.id)).toMatchObject({ mapUrl: 'https://maps.example.invalid/ort' });
@@ -177,7 +181,7 @@ test('Angebote mit Vergleichswerten anlegen und auf der Vergleichsseite nebenein
   // Auf der Seite des Dienstleisters stehen die Werte und der Preis in beiden Währungen.
   await rowOf(page, 'Anbieter Zwei').getByRole('button').tap();
   const offerRow = rowOf(page, 'Paket Zwei');
-  await expect(offerRow).toContainText('kapazitat: 25 Tische · Parkplätze: 40');
+  await expect(offerRow).toContainText(seq('kapazitat', '25 Tische', 'Parkplätze', '40'));
   await expect(offerRow).toContainText(seq(x.money(vndToEur(60_000_000, RATE), 'EUR'), x.money(60_000_000, 'VND')));
   await backButton(page, x).tap();
 
@@ -194,17 +198,22 @@ test('Angebote mit Vergleichswerten anlegen und auf der Vergleichsseite nebenein
   await expect(headers.nth(1)).toContainText('Paket Zwei');
   await expect(table).not.toContainText('Paket Vier');
   await expect(table.getByRole('rowheader')).toHaveText([
-    x.t('vendors.compareView.priceEur'),
-    x.t('vendors.compareView.priceVnd'),
+    x.t('vendors.compareView.price'),
     'Preis pro Tisch',
     'Kapazität',
     'Parkplätze',
   ]);
 
   const dash = '–';
-  const rows: [string, string[]][] = [
-    [x.t('vendors.compareView.priceEur'), [x.money(200_000, 'EUR'), x.money(vndToEur(60_000_000, RATE), 'EUR')]],
-    [x.t('vendors.compareView.priceVnd'), [x.money(eurToVnd(200_000, RATE), 'VND'), x.money(60_000_000, 'VND')]],
+  const rows: [string, (string | RegExp)[]][] = [
+    [
+      x.t('vendors.compareView.price'),
+      [
+        // 2.000 € sind weniger als 60 Mio. ₫ (2.222,22 €): Das steht als Wort dabei.
+        seq(x.money(200_000, 'EUR'), x.money(eurToVnd(200_000, RATE), 'VND'), x.t('vendors.cheapest')),
+        seq(x.money(vndToEur(60_000_000, RATE), 'EUR'), x.money(60_000_000, 'VND')),
+      ],
+    ],
     ['Preis pro Tisch', ['120 €', dash]],
     ['Kapazität', ['30 Tische', '25 Tische']],
     ['Parkplätze', [dash, '40']],
@@ -213,6 +222,7 @@ test('Angebote mit Vergleichswerten anlegen und auf der Vergleichsseite nebenein
     const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: label, exact: true }) });
     await expect(row.getByRole('cell')).toHaveText(cells);
   }
+  await expect(table.getByText(x.t('vendors.cheapest'), { exact: true })).toHaveCount(1);
   // Dienstleister ohne Angebot stehen darunter.
   await expect(groupOf(page, x.t('vendors.compareView.withoutOffer'))).toContainText('Anbieter Drei');
 
@@ -284,6 +294,95 @@ test('Vergleich mit drei Angeboten scrollt im eigenen Bereich und verbreitert di
   expect(last!.x + last!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
 });
 
+test('Weg zur Buchung: Stationen filtern, Abgesagte stehen eingeklappt am Ende, offene Bereiche legen an', async ({ page }) => {
+  const x = texts('de');
+  await openFixed(page, [
+    rec('category', 'tpl:cat:venue', { name: '', tpl: 'venue', order: 1 }),
+    rec('category', 'tpl:cat:music', { name: '', tpl: 'music', order: 2 }),
+    vendor('v1', 'Anbieter Eins', { categoryId: 'tpl:cat:venue', status: 'booked' }),
+    vendor('v2', 'Anbieter Zwei', { categoryId: 'tpl:cat:venue', status: 'idea' }),
+    vendor('v3', 'Anbieter Drei', { categoryId: 'tpl:cat:music', status: 'cancelled' }),
+  ]);
+  await tab(page, 'vendors');
+  await expect(page.getByText(seq('1', x.tn('vendors.path.areas', 2)))).toBeVisible();
+
+  const station = (status: 'idea' | 'booked', n: number) =>
+    page.getByRole('button', {
+      name: x.t('vendors.path.station', { status: x.t(`vendors.status.${status}`), n }),
+      exact: true,
+    });
+  await station('booked', 1).tap();
+  await expect(station('booked', 1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(rowOf(page, 'Anbieter Zwei')).toHaveCount(0);
+  await expect(rowOf(page, 'Anbieter Eins')).toBeVisible();
+  await station('booked', 1).tap();
+  await expect(rowOf(page, 'Anbieter Zwei')).toBeVisible();
+
+  await expect(rowOf(page, 'Anbieter Drei')).toHaveCount(0);
+  await page.getByRole('button', { name: x.tn('vendors.showCancelled', 1), exact: true }).tap();
+  await expect(rowOf(page, 'Anbieter Drei')).toBeVisible();
+
+  // Der Bereich mit nur einer Absage ist wieder offen; Antippen wählt seine Kategorie vor.
+  const music = x.t('template.categories.music');
+  await page.getByRole('group', { name: x.t('vendors.open'), exact: true }).getByRole('button', { name: music }).tap();
+  const form = sheet(page, x.t('vendors.newTitle'));
+  await expect(form.getByLabel(x.t('common.category'), { exact: true })).toHaveValue('tpl:cat:music');
+  await form.getByLabel(x.t('common.name'), { exact: true }).fill('Anbieter Vier');
+  await saveSheet(form, x);
+  await expect(groupOf(page, music)).toContainText('Anbieter Vier');
+  await expect(station('idea', 2)).toBeVisible();
+});
+
+test('Status antippen, im Vergleich buchen und den Budgetposten über den Hinweis anlegen', async ({ page }) => {
+  const x = texts('de');
+  await openFixed(
+    page,
+    [
+      CAT_ONE,
+      vendor('v1', 'Anbieter Eins', { categoryId: 'c1' }),
+      vendor('v2', 'Anbieter Zwei', { categoryId: 'c1', status: 'offer' }),
+      offer('o1', 'v1', 'Paket Eins', 200_000, 'EUR'),
+      offer('o2', 'v2', 'Paket Zwei', 250_000, 'EUR'),
+    ],
+    cachedRate(RATE, TODAY),
+  );
+  await tab(page, 'vendors');
+  await rowOf(page, 'Anbieter Eins').getByRole('button').tap();
+  const steps = page.getByRole('radiogroup', { name: x.t('vendors.statusLabel'), exact: true });
+  await steps.getByRole('radio', { name: x.t('vendors.status.requested'), exact: true }).tap();
+  await expect(steps.getByRole('radio', { name: x.t('vendors.status.requested'), exact: true })).toBeChecked();
+  await expectRecord(page, 'v1', { status: 'requested' });
+  await backButton(page, x).tap();
+
+  await groupOf(page, 'Kategorie Eins').getByRole('button', { name: x.t('vendors.compare'), exact: true }).tap();
+  await page
+    .getByRole('button', {
+      name: x.t('vendors.compareView.bookNamed', { vendor: 'Anbieter Eins', offer: 'Paket Eins' }),
+      exact: true,
+    })
+    .tap();
+  await expectRecord(page, 'v1', { status: 'booked' });
+  expect(await liveRecords(page, 'budgetItem')).toHaveLength(0);
+  const hint = page.getByRole('status');
+  await hint.getByRole('button', { name: x.t('vendors.budget.create'), exact: true }).tap();
+  await hint.getByRole('button', { name: x.t('vendors.budget.open'), exact: true }).tap();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anbieter Eins');
+  await expectRecord(page, 'budget:v1', { plan: 200_000, currency: 'EUR', vendorId: 'v1', categoryId: 'c1' });
+});
+
+test('Dienstleister löschen und mit „Rückgängig“ samt Angebot zurückholen', async ({ page }) => {
+  const x = texts('de');
+  await openFixed(page, [vendor('v1', 'Anbieter Eins'), offer('o1', 'v1', 'Paket Eins', 200_000, 'EUR')]);
+  await tab(page, 'vendors');
+  await rowOf(page, 'Anbieter Eins').getByRole('button').tap();
+  await page.getByRole('button', { name: x.t('common.edit'), exact: true }).tap();
+  await sheet(page, x.t('vendors.editTitle')).getByRole('button', { name: x.t('common.delete'), exact: true }).tap();
+  await expect(page.getByRole('heading', { name: x.t('vendors.emptyTitle') })).toBeVisible();
+  await page.getByRole('status').getByRole('button', { name: x.t('common.undo'), exact: true }).tap();
+  await rowOf(page, 'Anbieter Eins').getByRole('button').tap();
+  await expect(rowOf(page, 'Paket Eins')).toBeVisible();
+});
+
 test('gebucht → Budgetposten anlegen: genau ein Posten mit fester Kennung, auch bei doppeltem Tippen; Zahlung erscheint beim Dienstleister', async ({ page }) => {
   const x = texts('de');
   await openFixed(
@@ -311,7 +410,7 @@ test('gebucht → Budgetposten anlegen: genau ein Posten mit fester Kennung, auc
 
   // Mit Angeboten fragt die App, welcher Preis als Soll gilt.
   await budgetSection.getByRole('button', { name: x.t('vendors.budget.create'), exact: true }).tap();
-  const picker = sheet(page, x.t('vendors.budget.pickTitle'));
+  const picker = sheet(page, x.t('vendors.budget.create'));
   await expect(picker.getByText(x.t('vendors.budget.pickText'))).toBeVisible();
   for (const choice of ['Paket Eins', 'Paket Zwei', x.t('vendors.budget.noAmount')]) {
     await expect(picker.getByRole('button', { name: choice })).toBeVisible();
@@ -323,7 +422,7 @@ test('gebucht → Budgetposten anlegen: genau ein Posten mit fester Kennung, auc
     (element as HTMLElement).click();
   });
   await expect(picker).toBeHidden();
-  await expect(budgetSection.getByText(x.t('vendors.budget.linked', { title: 'Anbieter Eins' }))).toBeVisible();
+  await expect(budgetSection.getByRole('button', { name: 'Anbieter Eins' })).toBeVisible();
   await expect(budgetSection.getByText(x.t('vendors.budget.noPayments'))).toBeVisible();
 
   let items = await liveRecords(page, 'budgetItem');
@@ -345,7 +444,7 @@ test('gebucht → Budgetposten anlegen: genau ein Posten mit fester Kennung, auc
     (element as HTMLElement).click();
     (element as HTMLElement).click();
   });
-  await expect(budgetSection.getByText(x.t('vendors.budget.linked', { title: 'Anbieter Zwei' }))).toBeVisible();
+  await expect(budgetSection.getByRole('button', { name: 'Anbieter Zwei' })).toBeVisible();
   items = await liveRecords(page, 'budgetItem');
   expect(items.map((record) => record.id).sort()).toEqual(['budget:v1', 'budget:v2']);
   expect(items.find((record) => record.id === 'budget:v2')).toMatchObject({ plan: 0, currency: 'EUR', vendorId: 'v2', categoryId: 'c1' });
@@ -368,9 +467,15 @@ test('gebucht → Budgetposten anlegen: genau ein Posten mit fester Kennung, auc
   await tab(page, 'vendors');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anbieter Eins');
   const payments = page.getByRole('region', { name: x.t('vendors.budget.heading'), exact: true });
-  await expect(payments.getByRole('listitem')).toHaveCount(1);
-  await expect(payments.getByRole('listitem')).toContainText(x.money(5_000_000, 'VND'));
-  await expect(payments.getByRole('listitem')).toContainText(`${x.day(TODAY)} · ${x.t('budget.kind.deposit')}`);
+  // Oben der Posten mit Bezahltem und Rest, darunter die eine Zahlung.
+  const entries = payments.getByRole('listitem');
+  await expect(entries).toHaveCount(2);
+  const paid = x.money(vndToEur(5_000_000, RATE), 'EUR');
+  const planned = x.money(vndToEur(60_000_000, RATE), 'EUR');
+  await expect(entries.nth(0)).toContainText(x.t('vendors.budget.paidOf', { paid, plan: planned }));
+  await expect(entries.nth(0)).toContainText(x.money(55_000_000, 'VND'));
+  await expect(entries.nth(1)).toContainText(x.money(5_000_000, 'VND'));
+  await expect(entries.nth(1)).toContainText(`${x.day(TODAY)} · ${x.t('budget.kind.deposit')}`);
   await expect(payments).toContainText(seq(x.t('vendors.budget.sum'), x.money(vndToEur(5_000_000, RATE), 'EUR'), x.money(5_000_000, 'VND')));
   const stored = await liveRecords(page, 'payment');
   expect(stored).toHaveLength(1);
@@ -384,6 +489,11 @@ for (const locale of ['de', 'vi'] as const) {
     await setLanguage(page, locale);
     await tab(page, 'vendors');
     await checkScreen(page, locale, 'vendors-empty');
+    // Mit Kategorien der Vorlage führt der leere Bildschirm über die offenen Bereiche zum ersten Eintrag.
+    await seed(page, [rec('category', 'tpl:cat:venue', { name: '', tpl: 'venue', order: 9 })]);
+    await tab(page, 'vendors');
+    await expect(page.getByRole('group', { name: x.t('vendors.open'), exact: true })).toBeVisible();
+    await checkScreen(page, locale, 'vendors-empty-areas');
 
     await seed(
       page,
@@ -402,6 +512,11 @@ for (const locale of ['de', 'vi'] as const) {
         }),
         vendor('v2', 'Anbieter Zwei', { categoryId: 'c1', status: 'offer', rating: 3 }),
         vendor('v3', 'Anbieter Drei', { categoryId: 'c2', status: 'idea' }),
+        vendor('v4', 'Anbieter Vier', { categoryId: 'c2', status: 'cancelled' }),
+        // Offene Bereiche mit den langen Namen der Vorlage.
+        rec('category', 'tpl:cat:music', { name: '', tpl: 'music', order: 3 }),
+        rec('category', 'tpl:cat:decoration', { name: '', tpl: 'decoration', order: 4 }),
+        rec('category', 'tpl:cat:traditions', { name: '', tpl: 'traditions', order: 5 }),
         offer('o1', 'v1', 'Paket Eins', 200_000, 'EUR', [
           { label: 'Preis pro Tisch', value: '120 €' },
           { label: 'Kapazität', value: '30 Tische' },
@@ -413,6 +528,22 @@ for (const locale of ['de', 'vi'] as const) {
     await tab(page, 'vendors');
     await expect(rowOf(page, 'Anbieter Zwei')).toBeVisible();
     await checkScreen(page, locale, 'vendors');
+    await page.getByRole('button', { name: x.tn('vendors.showCancelled', 1), exact: true }).tap();
+    await expect(rowOf(page, 'Anbieter Vier')).toBeVisible();
+    await page
+      .getByRole('button', {
+        name: x.t('vendors.path.station', { status: x.t('vendors.status.offer'), n: 1 }),
+        exact: true,
+      })
+      .tap();
+    await expect(rowOf(page, 'Anbieter Drei')).toHaveCount(0);
+    await checkScreen(page, locale, 'vendors-filtered');
+    await page
+      .getByRole('button', {
+        name: x.t('vendors.path.station', { status: x.t('vendors.status.offer'), n: 1 }),
+        exact: true,
+      })
+      .tap();
 
     await page.getByRole('button', { name: x.t('vendors.add'), exact: true }).tap();
     await expect(sheet(page, x.t('vendors.newTitle'))).toBeVisible();
@@ -436,9 +567,9 @@ for (const locale of ['de', 'vi'] as const) {
     await offerForm.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
 
     await page.getByRole('button', { name: x.t('vendors.budget.create'), exact: true }).tap();
-    await expect(sheet(page, x.t('vendors.budget.pickTitle'))).toBeVisible();
+    await expect(sheet(page, x.t('vendors.budget.create'))).toBeVisible();
     await checkScreen(page, locale, 'vendor-budget-pick');
-    await sheet(page, x.t('vendors.budget.pickTitle')).getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
+    await sheet(page, x.t('vendors.budget.create')).getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
 
     await backButton(page, x).tap();
     await groupOf(page, 'Kategorie Eins').getByRole('button', { name: x.t('vendors.compare'), exact: true }).tap();

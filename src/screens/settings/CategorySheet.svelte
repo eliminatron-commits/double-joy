@@ -5,9 +5,10 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { MAX_LENGTH, type CategoryRecord } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
-  import { confirmDelete } from '../../lib/ui/confirm';
+  import CategoryMark from '../../lib/ui/CategoryMark.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import { removeWithUndo } from '../../lib/ui/toast.svelte';
 
   interface Props {
     /** Die Kategorie; ohne Angabe entsteht eine neue. */
@@ -35,8 +36,9 @@
   }
 
   async function remove(): Promise<void> {
-    if (!category || !confirmDelete()) return;
-    await store.remove(category.id);
+    if (!category) return;
+    // Nur die Kategorie: Einträge behalten den Verweis und gehören nach „Rückgängig“ wieder dazu.
+    await removeWithUndo(category);
     onclose();
   }
 </script>
@@ -49,6 +51,7 @@
   onprimary={save}
   primaryDisabled={!canSave}
 >
+  {#if category}<div class="mark"><CategoryMark {category} size={72} /></div>{/if}
   <TextField label={t('common.name')} bind:value={name} maxlength={MAX_LENGTH.name} enterkeyhint="done" />
   {#if category}
     <p class="hint">{t('settings.categories.deleteHint')}</p>
@@ -57,8 +60,13 @@
 </Sheet>
 
 <style>
+  .mark {
+    display: flex;
+    justify-content: center;
+  }
+
   .hint {
-    font-size: var(--fs-caption);
+    font-size: var(--fs-small);
     color: var(--c-text-muted);
   }
 </style>

@@ -23,6 +23,8 @@
 <style>
   /* Normales Kind der Flex-Spalte, nicht position: fixed (iOS-Tastatur). */
   .tabbar {
+    position: relative;
+    z-index: 2;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     background: var(--c-surface);
@@ -33,20 +35,53 @@
   }
 
   .tab {
-    min-height: 52px;
+    position: relative;
+    min-height: 54px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
-    padding: 6px 2px 4px;
+    padding: 8px 2px 4px;
     background: none;
     border: 0;
     color: var(--c-text-muted);
   }
 
+  /* Aktiv: eine Blattgold-Kante über dem Symbol, das Symbol leicht gefüllt. */
+  .tab::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    width: 34px;
+    height: 3px;
+    margin-left: -17px;
+    border-radius: 0 0 3px 3px;
+    background: var(--c-gold);
+    transform: scaleX(0);
+    transition: transform 260ms var(--ease);
+  }
+
+  .tab.active::before {
+    transform: none;
+  }
+
+  .tab :global(svg) {
+    transition: transform 320ms var(--ease-spring);
+  }
+
   .tab.active {
     color: var(--c-accent);
+  }
+
+  .tab.active :global(svg) {
+    fill: var(--c-accent-soft);
+    transform: translateY(-1px) scale(1.06);
+  }
+
+  .tab:active :global(svg) {
+    transform: scale(0.88);
   }
 
   .label {

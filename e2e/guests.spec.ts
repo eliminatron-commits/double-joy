@@ -1,12 +1,13 @@
-// Ablauf Gäste (P4-A8): schnelles Formular, Suche ohne Tonzeichen, Filter, Zähler mit Begleitung,
-// Reisedaten, Bearbeiten und Löschen, Geschenke mit Summen je Währung und Seite, 300 Gäste.
+// Ablauf Gäste (P4-A8): schnelles Formular, mehrere einfügen, Suche ohne Tonzeichen, Filter, Status mit einem
+// Tippen, Zähler mit Begleitung, Reisedaten, Bearbeiten und Löschen, „Anreise und Essen“, Geschenke mit
+// Summen je Währung und Seite, 300 Gäste.
 // Der Tischplan gehört zu seating.spec.ts.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seed, setLanguage, type SeedRecord } from './helpers/app';
 import {
-  answerConfirms,
   checkScreen,
   dayPlus,
+  expectRecord,
   gift,
   guest,
   liveRecords,
@@ -21,6 +22,8 @@ import {
   TODAY,
   texts,
   VI_NAMES,
+  WEDDING,
+  wedding,
   type Texts,
 } from './helpers/data';
 
@@ -60,12 +63,26 @@ const sampleRecords = (samples: Sample[] = SAMPLES): SeedRecord[] =>
     }),
   );
 
-/** Zähler wie die Gästeliste sie zeigt: Personen einschließlich Begleitung, Einträge einzeln. */
-function counters(x: Texts, list: { status: Status; companions: number }[]): string {
+/** Der Kopf der Gästeliste: erwartete Personen und Antworten, jeweils einschließlich Begleitung. */
+async function expectCounters(page: Page, x: Texts, list: { status: Status; companions: number }[]): Promise<void> {
   const sum = (status: Status) =>
     list.filter((entry) => entry.status === status).reduce((total, entry) => total + 1 + entry.companions, 0);
-  return x.t('guests.counters', { confirmed: sum('yes'), open: sum('open'), declined: sum('no'), guests: list.length });
+  const main = page.getByRole('main');
+  await expect(main.locator('.expected')).toHaveText(seq(x.number(sum('yes') + sum('open')), x.tn('guests.expected', sum('yes') + sum('open'))));
+  for (const status of ['yes', 'open', 'no'] as const) {
+    await expect(main.getByText(x.t(`guests.replies.${status}`, { n: x.number(sum(status)) }), { exact: true })).toBeVisible();
+    await expect(main.locator(`.seats .${status}`)).toHaveCount(sum(status));
+  }
 }
+
+/** Öffnet das Formular über den Namen; der zweite Knopf der Zeile schaltet den Status. */
+const openGuest = (page: Page, name: string): Promise<void> => rowOf(page, name).getByRole('button').first().tap();
+const statusButton = (page: Page, x: Texts, name: string, status: Status): Locator =>
+  rowOf(page, name).getByRole('button', { name: x.t('guests.changeStatus', { status: x.t(`guests.status.${status}`), name }), exact: true });
+
+/** Ein Filter-Chip; hinter den Antworten steht die Zahl der Personen. */
+const chip = (page: Page, x: Texts, name: string): Locator =>
+  page.getByRole('group', { name: x.t('guests.filters'), exact: true }).getByRole('button', { name: new RegExp(`^${name}(\\s*\\d+)?$`) });
 
 const sideLabel = (x: Texts, side: Side): string => x.t(`common.sides.${side}`);
 
@@ -133,13 +150,49 @@ test('schnelles Formular: drei Gäste hintereinander, Enter im Namensfeld speich
   expect(byName(VI_NAMES.one)).toMatchObject({ side: 'bride', status: 'open', companions: 0 });
 
   await expectGuests(page, x, ['Gast Eins', 'Gast Zwei', VI_NAMES.one]);
-  await expect(page.getByText(/^Zusagen:/)).toHaveText(
-    counters(x, [
-      { status: 'open', companions: 0 },
-      { status: 'yes', companions: 2 },
-      { status: 'open', companions: 0 },
-    ]),
-  );
+  await expectCounters(page, x, [
+    { status: 'open', companions: 0 },
+    { status: 'yes', companions: 2 },
+    { status: 'open', companions: 0 },
+  ]);
+});
+
+test('mehrere einfügen: Vorschau, gemeinsame Angaben, Rückgängig nimmt genau die neuen zurück', async ({ page }) => {
+  const x = texts('de');
+  await openFixed(page, [guest('g1', 'Gast Eins')]);
+  await tab(page, 'guests');
+  await page.getByRole('button', { name: x.t('guests.paste.action'), exact: true }).tap();
+  const form = sheet(page, x.t('guests.paste.title'));
+  await form.getByLabel(x.t('guests.paste.names'), { exact: true }).fill(`1. Gast Eins\n2. Gast Zwei +2\n- ${VI_NAMES.one}`);
+  await expect(form.getByRole('listitem')).toHaveCount(3);
+  await expect(form.getByRole('listitem').first()).toContainText(x.t('guests.paste.exists'));
+  await group(form, x.t('guests.side')).getByRole('radio', { name: sideLabel(x, 'bride'), exact: true }).tap();
+  await form.getByLabel(x.t('guests.household'), { exact: true }).fill('Haushalt Nord');
+  await form.getByRole('button', { name: x.tn('guests.paste.create', 2), exact: true }).tap();
+  await expect(form).toBeHidden();
+
+  await expectGuests(page, x, ['Gast Eins', 'Gast Zwei', VI_NAMES.one]);
+  const stored = await liveRecords(page, 'guest');
+  expect(stored.find((record) => record.name === 'Gast Zwei')).toMatchObject({ side: 'bride', household: 'Haushalt Nord', companions: 2, status: 'open' });
+
+  await expect(page.getByText(x.tn('guests.paste.created', 2), { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: x.t('common.undo'), exact: true }).tap();
+  await expectGuests(page, x, ['Gast Eins']);
+  await expect.poll(async () => (await liveRecords(page, 'guest')).map((record) => record.id)).toEqual(['g1']);
+});
+
+test('ein Tippen schaltet den Status weiter, Rückgängig nimmt ihn zurück', async ({ page }) => {
+  const x = texts('de');
+  await openFixed(page, sampleRecords());
+  await tab(page, 'guests');
+  await statusButton(page, x, 'Gast Zwei', 'open').tap();
+  await expect(statusButton(page, x, 'Gast Zwei', 'yes')).toBeVisible();
+  await expectRecord(page, 'g2', { status: 'yes' });
+  await expectCounters(page, x, SAMPLES.map((sample) => (sample.id === 'g2' ? { ...sample, status: 'yes' as Status } : sample)));
+  await page.getByRole('button', { name: x.t('common.undo'), exact: true }).tap();
+  await expect(statusButton(page, x, 'Gast Zwei', 'open')).toBeVisible();
+  await expectRecord(page, 'g2', { status: 'open' });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('Suche ohne Tonzeichen, Filter nach Seite, Status und Anreise, Zähler mit Begleitung', async ({ page }) => {
@@ -149,13 +202,13 @@ test('Suche ohne Tonzeichen, Filter nach Seite, Status und Anreise, Zähler mit 
 
   const everyone = SAMPLES.map((sample) => sample.name);
   await expectGuests(page, x, everyone);
-  const counterLine = page.getByText(/^Zusagen:/);
-  await expect(counterLine).toHaveText(counters(x, SAMPLES));
+  await expectCounters(page, x, SAMPLES);
 
-  // Die Zeile zeigt Seite, Haushalt, Begleitung und Anreise.
+  // Gruppiert nach Haushalt; die Zeile zeigt Begleitung, Anreise und Status.
   const first = SAMPLES[0]!;
+  await expect(page.getByRole('heading', { level: 2, name: first.household, exact: true })).toBeVisible();
   await expect(rowOf(page, first.name)).toContainText(
-    [sideLabel(x, first.side), first.household, x.tn('guests.companions', first.companions), x.t('guests.fromGermanyShort')].join(' · '),
+    [x.tn('guests.companions', first.companions), x.t('guests.fromGermanyShort')].join(' · '),
   );
   await expect(rowOf(page, first.name)).toContainText(x.t('guests.status.yes'));
 
@@ -173,62 +226,49 @@ test('Suche ohne Tonzeichen, Filter nach Seite, Status und Anreise, Zähler mit 
   for (const [query, expected] of queries) {
     await search.fill(query);
     await expectGuests(page, x, expected);
-    await expect(counterLine).toHaveText(counters(x, SAMPLES));
+    await expectCounters(page, x, SAMPLES);
   }
   await search.fill('');
   await expectGuests(page, x, everyone);
 
-  // Filter liegen hinter einem Knopf.
-  const toggle = page.getByRole('button', { name: x.t('guests.filters'), exact: true });
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await toggle.tap();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-
   const names = (keep: (sample: Sample) => boolean) => SAMPLES.filter(keep).map((sample) => sample.name);
-  await group(page, x.t('guests.filterSide')).getByRole('radio', { name: sideLabel(x, 'bride'), exact: true }).tap();
+  const clear = page.getByRole('button', { name: x.t('guests.clearFilters'), exact: true });
+  await expect(clear).toHaveCount(0);
+  await chip(page, x, sideLabel(x, 'bride')).tap();
+  await expect(chip(page, x, sideLabel(x, 'bride'))).toHaveAttribute('aria-pressed', 'true');
   await expectGuests(page, x, names((sample) => sample.side === 'bride'));
 
-  await group(page, x.t('guests.filterStatus')).getByRole('radio', { name: x.t('guests.status.yes'), exact: true }).tap();
+  await chip(page, x, x.t('guests.status.yes')).tap();
   await expectGuests(page, x, names((sample) => sample.side === 'bride' && sample.status === 'yes'));
 
-  await group(page, x.t('guests.filterTravel')).getByRole('radio', { name: x.t('common.yes'), exact: true }).tap();
+  await chip(page, x, x.t('guests.fromGermanyShort')).tap();
   await expectGuests(page, x, names((sample) => sample.side === 'bride' && sample.status === 'yes' && sample.fromGermany));
-  await expect(page.getByRole('button', { name: x.tn('guests.filtersActive', 3), exact: true })).toBeVisible();
 
-  // Zähler und Filter sind unabhängig: Die Zähler zeigen weiter alle Einträge.
-  await expect(counterLine).toHaveText(counters(x, SAMPLES));
+  // Zähler und Filter sind unabhängig: Der Kopf zeigt weiter alle Gäste.
+  await expectCounters(page, x, SAMPLES);
 
-  // Filter und Suche arbeiten zusammen; die Filter bleiben beim Wechsel der Ansicht stehen.
-  await group(page, x.t('guests.filterStatus')).getByRole('radio', { name: x.t('common.all'), exact: true }).tap();
-  await group(page, x.t('guests.filterTravel')).getByRole('radio', { name: x.t('common.no'), exact: true }).tap();
-  await search.fill('nguyen');
-  await expectGuests(page, x, names((sample) => sample.side === 'bride' && !sample.fromGermany && sample.name === VI_NAMES.one));
+  // Filter und Suche arbeiten zusammen; die Filter gelten auch nach einem Besuch der Geschenke.
+  await chip(page, x, x.t('common.all')).tap();
+  await search.fill('hong');
+  await expectGuests(page, x, names((sample) => sample.side === 'bride' && sample.fromGermany && sample.name === VI_NAMES.three));
   await search.fill('');
-  await expectGuests(page, x, names((sample) => sample.side === 'bride' && !sample.fromGermany));
+  await page.getByRole('button', { name: x.t('guests.views.gifts'), exact: true }).tap();
+  await page.getByRole('button', { name: x.t('common.back'), exact: true }).tap();
+  await expectGuests(page, x, names((sample) => sample.side === 'bride' && sample.fromGermany));
 
-  await group(page, x.t('guests.views.label')).getByRole('radio', { name: x.t('guests.views.gifts'), exact: true }).tap();
-  await group(page, x.t('guests.views.label')).getByRole('radio', { name: x.t('guests.views.list'), exact: true }).tap();
-  await expectGuests(page, x, names((sample) => sample.side === 'bride' && !sample.fromGermany));
-  const active = page.getByRole('button', { name: x.tn('guests.filtersActive', 2), exact: true });
-  await expect(active).toBeVisible();
-
-  // Alles zurück auf „Alle“ (die Filterfläche ist nach dem Ansichtswechsel wieder zu).
-  await active.tap();
-  await group(page, x.t('guests.filterSide')).getByRole('radio', { name: x.t('common.all'), exact: true }).tap();
-  await group(page, x.t('guests.filterTravel')).getByRole('radio', { name: x.t('common.all'), exact: true }).tap();
+  await clear.tap();
   await expectGuests(page, x, everyone);
-  await expect(page.getByRole('button', { name: x.t('guests.filters'), exact: true })).toBeVisible();
+  await expect(clear).toHaveCount(0);
 });
 
 test('Reisedaten, Bearbeiten und Löschen eines Gasts', async ({ page }) => {
   const x = texts('de');
-  const confirms = answerConfirms(page, false);
   await openFixed(page, sampleRecords());
   await tab(page, 'guests');
 
   const arrival = dayPlus(TODAY, 250);
   const departure = dayPlus(TODAY, 262);
-  await rowOf(page, 'Gast Zwei').getByRole('button').tap();
+  await openGuest(page, 'Gast Zwei');
   const form = sheet(page, x.t('guests.editTitle'));
   await expect(form.getByLabel(x.t('common.name'), { exact: true })).toHaveValue('Gast Zwei');
   // Bearbeiten ist kein schnelles Formular: keine Statuszeile, Schließen heißt „Abbrechen“.
@@ -245,6 +285,13 @@ test('Reisedaten, Bearbeiten und Löschen eines Gasts', async ({ page }) => {
   await group(form, x.t('guests.statusField')).getByRole('radio', { name: x.t('guests.status.yes'), exact: true }).tap();
   await form.getByRole('group', { name: x.t('guests.companionsField') }).getByRole('button', { name: x.t('common.increase') }).tap();
   await form.getByLabel(x.t('guests.household'), { exact: true }).fill('Haushalt Süd');
+  // Telefon, Ernährung und Einladung: Die Kontaktknöpfe erscheinen mit der Nummer.
+  await expect(form.getByRole('link', { name: x.t('guests.call') })).toHaveCount(0);
+  await form.getByLabel(x.t('guests.phone'), { exact: true }).fill('+00 000 111 222');
+  await expect(form.getByRole('link', { name: x.t('guests.call') })).toHaveAttribute('href', 'tel:+00000111222');
+  await expect(form.getByRole('link', { name: x.t('guests.zalo') })).toHaveAttribute('href', 'https://zalo.me/00000111222');
+  await form.getByRole('button', { name: x.t('guests.dietChoices.vegan'), exact: true }).tap();
+  await form.getByRole('switch', { name: x.t('guests.invited') }).tap();
   await saveSheet(form, x);
 
   expect(await recordById(page, 'g2')).toMatchObject({
@@ -256,23 +303,25 @@ test('Reisedaten, Bearbeiten und Löschen eines Gasts', async ({ page }) => {
     status: 'yes',
     companions: 1,
     household: 'Haushalt Süd',
+    phone: '+00 000 111 222',
+    diet: x.t('guests.dietChoices.vegan'),
+    invited: TODAY,
   });
   const edited: Sample[] = SAMPLES.map((sample) =>
     sample.id === 'g2' ? { ...sample, fromGermany: true, status: 'yes', companions: 1 } : sample,
   );
   await expect(rowOf(page, 'Gast Zwei')).toContainText(
-    [sideLabel(x, 'groom'), 'Haushalt Süd', x.tn('guests.companions', 1), x.t('guests.fromGermanyShort')].join(' · '),
+    [x.tn('guests.companions', 1), x.t('guests.fromGermanyShort')].join(' · '),
   );
-  await expect(page.getByText(/^Zusagen:/)).toHaveText(counters(x, edited));
+  await expectCounters(page, x, edited);
 
   // Der Anreise-Filter findet ihn jetzt.
-  await page.getByRole('button', { name: x.t('guests.filters'), exact: true }).tap();
-  await group(page, x.t('guests.filterTravel')).getByRole('radio', { name: x.t('common.yes'), exact: true }).tap();
+  await chip(page, x, x.t('guests.fromGermanyShort')).tap();
   await expectGuests(page, x, edited.filter((sample) => sample.fromGermany).map((sample) => sample.name));
-  await group(page, x.t('guests.filterTravel')).getByRole('radio', { name: x.t('common.all'), exact: true }).tap();
+  await page.getByRole('button', { name: x.t('guests.clearFilters'), exact: true }).tap();
 
   // Die Reisedaten stehen wieder im Formular; „Anreise“ aus räumt sie beim Speichern weg.
-  await rowOf(page, 'Gast Zwei').getByRole('button').tap();
+  await openGuest(page, 'Gast Zwei');
   await expect(form.getByLabel(x.t('guests.arrival'), { exact: true })).toHaveValue(arrival);
   await expect(form.getByLabel(x.t('guests.departure'), { exact: true })).toHaveValue(departure);
   await expect(form.getByLabel(x.t('guests.lodging'), { exact: true })).toHaveValue('Hotel Beispiel');
@@ -285,32 +334,71 @@ test('Reisedaten, Bearbeiten und Löschen eines Gasts', async ({ page }) => {
   expect(cleared?.departure).toBeUndefined();
   expect(cleared?.lodging).toBeUndefined();
 
-  // Löschen: erst ablehnen, dann bestätigen.
-  await rowOf(page, 'Gast Drei').getByRole('button').tap();
-  await form.getByRole('button', { name: x.t('common.delete'), exact: true }).tap();
-  expect(confirms).toEqual([x.t('common.confirmDelete')]);
-  await expect(form).toBeVisible();
-  expect(await recordById(page, 'g3')).toMatchObject({ deleted: false, name: 'Gast Drei' });
-
-  answerConfirms(page, true);
-  await form.getByRole('button', { name: x.t('common.delete'), exact: true }).tap();
-  await expect(form).toBeHidden();
+  // Löschen wirkt sofort und lässt sich zurückholen.
   const remaining = SAMPLES.filter((sample) => sample.id !== 'g3');
-  await expectGuests(page, x, remaining.map((sample) => sample.name));
-  await expect(page.getByText(/^Zusagen:/)).toHaveText(
-    counters(
-      x,
-      remaining.map((sample) => (sample.id === 'g2' ? { ...sample, status: 'yes' as Status, companions: 1 } : sample)),
-    ),
+  const deleteThird = async (): Promise<void> => {
+    await openGuest(page, 'Gast Drei');
+    await form.getByRole('button', { name: x.t('common.delete'), exact: true }).tap();
+    await expect(form).toBeHidden();
+    await expectGuests(page, x, remaining.map((sample) => sample.name));
+  };
+  await deleteThird();
+  await page.getByRole('button', { name: x.t('common.undo'), exact: true }).tap();
+  await expectGuests(page, x, SAMPLES.map((sample) => sample.name));
+  await expectRecord(page, 'g3', { deleted: false, name: 'Gast Drei', lodging: 'Hotel Beispiel', companions: 1 });
+
+  await deleteThird();
+  await expectCounters(
+    page,
+    x,
+    remaining.map((sample) => (sample.id === 'g2' ? { ...sample, status: 'yes' as Status, companions: 1 } : sample)),
   );
-  const tombstone = await recordById(page, 'g3');
-  expect(tombstone).toMatchObject({ id: 'g3', type: 'guest', deleted: true });
-  expect(tombstone?.name).toBeUndefined();
+  await expectRecord(page, 'g3', { id: 'g3', type: 'guest', deleted: true });
+  expect((await recordById(page, 'g3'))?.name).toBeUndefined();
+});
+
+/** Reisende rund um die Hochzeit; „Gast Drei“ hat noch keine Reisedaten. */
+const travelRecords = (): SeedRecord[] => [
+  wedding(WEDDING),
+  guest('t1', 'Gast Eins', { status: 'yes', companions: 2, fromGermany: true, arrival: dayPlus(WEDDING, -2), departure: dayPlus(WEDDING, 4), lodging: 'Hotel Beispiel', diet: 'vegetarisch' }),
+  guest('t2', VI_NAMES.one, { status: 'yes', companions: 1, fromGermany: true, arrival: dayPlus(WEDDING, 1), departure: dayPlus(WEDDING, 9), lodging: 'Hotel Beispiel', diet: 'Allergie gegen Nüsse' }),
+  guest('t3', 'Gast Drei', { status: 'open', fromGermany: true }),
+  guest('t4', 'Gast Vier', { status: 'yes', diet: 'Vegetarisch' }),
+];
+
+test('Anreise und Essen: Zeitachse, Tag wählen, fehlende Daten ergänzen', async ({ page }) => {
+  const x = texts('de');
+  await openFixed(page, travelRecords());
+  await tab(page, 'guests');
+  await page.getByRole('button', { name: x.t('guests.views.travel'), exact: true }).tap();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(x.t('travel.title'));
+
+  const total = page.locator('.total');
+  await expect(total).toHaveText(seq('3', x.tn('travel.presentAtWedding', 6)));
+  const days = page.getByRole('group', { name: x.t('travel.timeline'), exact: true }).getByRole('button');
+  // Von drei Tagen vor der Hochzeit bis zur letzten Abreise.
+  await expect(days).toHaveCount(13);
+  // Der Hochzeitstag ist ohne Schieben zu sehen.
+  await expect(days.nth(3)).toBeInViewport({ ratio: 1 });
+
+  await days.nth(4).tap();
+  await expect(days.nth(4)).toHaveAttribute('aria-pressed', 'true');
+  await expect(total.locator('.number')).toHaveText('5');
+  const board = page.locator('section').filter({ has: page.getByRole('heading', { name: x.t('travel.board'), exact: true }) }).last();
+  await expect(board.getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button', { name: x.t('travel.allDays'), exact: true }).tap();
+  await expect(board.getByRole('listitem')).toHaveCount(4);
+
+  await rowOf(page, x.t('guests.lodging')).filter({ hasText: 'Gast Drei' }).getByRole('button').tap();
+  const form = sheet(page, x.t('guests.editTitle'));
+  await form.getByLabel(x.t('guests.arrival'), { exact: true }).fill(WEDDING);
+  await saveSheet(form, x);
+  await expectRecord(page, 't3', { arrival: WEDDING });
+  await expect(total.locator('.number')).toHaveText('4');
 });
 
 test('Geschenke: Summen je Währung und Seite, ein gelöschter Gast nimmt sein Geschenk mit', async ({ page }) => {
   const x = texts('de');
-  answerConfirms(page, true);
   const guests: Sample[] = [
     { id: 'gb', name: VI_NAMES.one, side: 'bride', status: 'yes', companions: 0, fromGermany: false },
     { id: 'gg', name: 'Gast Eins', side: 'groom', status: 'yes', companions: 0, fromGermany: false },
@@ -318,7 +406,7 @@ test('Geschenke: Summen je Währung und Seite, ein gelöschter Gast nimmt sein G
   ];
   await openFixed(page, sampleRecords(guests));
   await tab(page, 'guests');
-  await group(page, x.t('guests.views.label')).getByRole('radio', { name: x.t('guests.views.gifts'), exact: true }).tap();
+  await page.getByRole('button', { name: x.t('guests.views.gifts'), exact: true }).tap();
   await expect(page.getByRole('heading', { name: x.t('gifts.emptyTitle') })).toBeVisible();
 
   const gifts: { guest: string; text: string; amount: number; currency: 'EUR' | 'VND'; note: string }[] = [
@@ -336,7 +424,7 @@ test('Geschenke: Summen je Währung und Seite, ein gelöschter Gast nimmt sein G
     const form = sheet(page, x.t('gifts.newTitle'));
     const saveButton = form.getByRole('button', { name: x.t('common.save'), exact: true });
     await expect(saveButton).toBeDisabled();
-    await form.getByLabel(x.t('gifts.guest'), { exact: true }).selectOption({ label: nameOf(entry.guest) });
+    await form.getByRole('listitem').filter({ hasText: nameOf(entry.guest) }).getByRole('button').tap();
     await form.getByRole('radiogroup', { name: x.t('common.currency') }).getByRole('radio', { name: entry.currency, exact: true }).tap();
     await form.getByLabel(x.t('common.amount'), { exact: true }).fill(entry.text);
     if (entry.note) await form.getByLabel(x.t('common.note'), { exact: true }).fill(entry.note);
@@ -386,7 +474,7 @@ test('Geschenke: Summen je Währung und Seite, ein gelöschter Gast nimmt sein G
   const first = gifts[0]!;
   await rowOf(page, 'Umschlag Eins').getByRole('button').tap();
   const editing = sheet(page, x.t('gifts.editTitle'));
-  await expect(editing.getByLabel(x.t('gifts.guest'), { exact: true })).toHaveValue('gb');
+  await expect(editing.getByRole('group', { name: x.t('gifts.guest'), exact: true })).toContainText(nameOf('gb'));
   await editing.getByLabel(x.t('common.amount'), { exact: true }).fill('75');
   await saveSheet(editing, x);
   first.amount = 7_500;
@@ -394,12 +482,12 @@ test('Geschenke: Summen je Währung und Seite, ein gelöschter Gast nimmt sein G
   await expectSums(['gb', 'gg', 'gt']);
 
   // Den Gast „gg“ löschen: Seine Geschenke zählen und erscheinen nirgends mehr, die Datensätze bleiben.
-  await group(page, x.t('guests.views.label')).getByRole('radio', { name: x.t('guests.views.list'), exact: true }).tap();
-  await rowOf(page, nameOf('gg')).getByRole('button').tap();
+  await page.getByRole('button', { name: x.t('common.back'), exact: true }).tap();
+  await openGuest(page, nameOf('gg'));
   const deleting = sheet(page, x.t('guests.editTitle'));
   await deleting.getByRole('button', { name: x.t('common.delete'), exact: true }).tap();
   await expect(deleting).toBeHidden();
-  await group(page, x.t('guests.views.label')).getByRole('radio', { name: x.t('guests.views.gifts'), exact: true }).tap();
+  await page.getByRole('button', { name: x.t('guests.views.gifts'), exact: true }).tap();
   await expect(rowOf(page, nameOf('gg'))).toHaveCount(0);
   await expect(page.getByRole('listitem')).toHaveCount(gifts.filter((entry) => entry.guest !== 'gg').length);
   await expectSums(['gb', 'gt']);
@@ -422,7 +510,7 @@ test('300 Gäste: alle Zeilen werden gezeichnet, die letzte lässt sich in den S
   await tab(page, 'guests');
 
   await expect(page.getByRole('listitem')).toHaveCount(300);
-  await expect(page.getByText(/^Zusagen:/)).toHaveText(counters(x, many));
+  await expectCounters(page, x, many);
 
   const last = rowOf(page, 'Gast Nummer 300');
   await last.scrollIntoViewIfNeeded();
@@ -451,10 +539,20 @@ for (const locale of ['de', 'vi'] as const) {
     await expect(rowOf(page, 'Gast Eins')).toBeVisible();
     await checkScreen(page, locale, 'guests');
 
-    await page.getByRole('button', { name: x.t('guests.filters'), exact: true }).tap();
-    await expect(group(page, x.t('guests.filterSide'))).toBeVisible();
+    await chip(page, x, sideLabel(x, 'bride')).tap();
+    await expect(page.getByRole('button', { name: x.t('guests.clearFilters'), exact: true })).toBeVisible();
     await checkScreen(page, locale, 'guests-filters');
-    await page.getByRole('button', { name: x.t('guests.filters'), exact: true }).tap();
+    await page.getByRole('button', { name: x.t('guests.clearFilters'), exact: true }).tap();
+    await group(page, x.t('guests.grouping.label')).getByRole('radio', { name: x.t('guests.grouping.alphabet'), exact: true }).tap();
+    await checkScreen(page, locale, 'guests-alphabet');
+
+    await page.getByRole('button', { name: x.t('guests.paste.action'), exact: true }).tap();
+    const paste = sheet(page, x.t('guests.paste.title'));
+    await checkScreen(page, locale, 'guests-paste-empty');
+    await paste.getByLabel(x.t('guests.paste.names'), { exact: true }).fill(`Gast Eins\nGast Sechs +2\n${VI_NAMES.one}`);
+    await expect(paste.getByRole('listitem')).toHaveCount(3);
+    await checkScreen(page, locale, 'guests-paste');
+    await paste.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
 
     await page.getByRole('button', { name: x.t('guests.add'), exact: true }).tap();
     const fast = sheet(page, x.t('guests.newTitle'));
@@ -467,13 +565,14 @@ for (const locale of ['de', 'vi'] as const) {
     await fast.getByRole('button', { name: x.t('common.done'), exact: true }).tap();
 
     // Ein Gast mit Anreise zeigt die Reisefelder.
-    await rowOf(page, 'Gast Eins').getByRole('button').tap();
+    await openGuest(page, 'Gast Eins');
     const edit = sheet(page, x.t('guests.editTitle'));
     await expect(edit.getByLabel(x.t('guests.arrival'), { exact: true })).toBeVisible();
+    await edit.getByLabel(x.t('guests.phone'), { exact: true }).fill('+00 000 111 222');
     await checkScreen(page, locale, 'guest-edit');
     await edit.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
 
-    await group(page, x.t('guests.views.label')).getByRole('radio', { name: x.t('guests.views.gifts'), exact: true }).tap();
+    await page.getByRole('button', { name: x.t('guests.views.gifts'), exact: true }).tap();
     await expect(page.getByRole('table')).toBeVisible();
     await checkScreen(page, locale, 'gifts');
     await page.getByRole('button', { name: x.t('gifts.add'), exact: true }).tap();
@@ -483,5 +582,27 @@ for (const locale of ['de', 'vi'] as const) {
     await rowOf(page, 'Umschlag').getByRole('button').tap();
     await expect(sheet(page, x.t('gifts.editTitle'))).toBeVisible();
     await checkScreen(page, locale, 'gift-edit');
+  });
+
+  test(`Anreise und Essen ohne verdeckte Inhalte (${locale})`, async ({ page }) => {
+    const x = texts(locale);
+    await openFixed(page);
+    await setLanguage(page, locale);
+    const openTravel = async (): Promise<void> => {
+      await tab(page, 'guests');
+      await page.getByRole('button', { name: x.t('guests.views.travel'), exact: true }).tap();
+    };
+    await openTravel();
+    await expect(page.getByRole('heading', { name: x.t('travel.emptyTitle') })).toBeVisible();
+    await checkScreen(page, locale, 'travel-empty');
+
+    await seed(page, travelRecords());
+    await openTravel();
+    await expect(rowOf(page, 'Hotel Beispiel').first()).toBeVisible();
+    await checkScreen(page, locale, 'travel');
+    await page.getByRole('group', { name: x.t('travel.timeline'), exact: true }).getByRole('button').nth(4).tap();
+    await checkScreen(page, locale, 'travel-day');
+    await page.getByRole('button', { name: x.t('travel.copyText'), exact: true }).scrollIntoViewIfNeeded();
+    await checkScreen(page, locale, 'travel-food');
   });
 }

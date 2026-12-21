@@ -1,6 +1,9 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t } from '../i18n/index.svelte';
   import Button from '../ui/Button.svelte';
+  import Icon from '../ui/Icon.svelte';
+  import ListRow from '../ui/ListRow.svelte';
   import { downloadFile, shareFile, type ShareOutcome } from './share';
 
   interface Props {
@@ -10,9 +13,13 @@
     /** Wird aufgerufen, wenn die Datei geteilt oder heruntergeladen wurde. */
     ondone?: () => void;
     variant?: 'primary' | 'secondary';
+    /** Mit Symbol erscheint der Knopf als Zeile einer `List`. */
+    leading?: Snippet;
+    /** Unterzeile, nur als Zeile. */
+    subtitle?: string;
   }
 
-  let { label, make, ondone, variant = 'secondary' }: Props = $props();
+  let { label, make, ondone, variant = 'secondary', leading, subtitle }: Props = $props();
 
   let busy = $state(false);
   let outcome = $state<ShareOutcome | 'error' | undefined>();
@@ -20,6 +27,7 @@
   let ready = $state.raw<File | undefined>();
 
   async function run(): Promise<void> {
+    if (busy) return;
     busy = true;
     outcome = undefined;
     try {
@@ -45,10 +53,7 @@
   }
 </script>
 
-<div class="share">
-  <Button {variant} block onclick={() => void run()} disabled={busy}>
-    {busy ? t('exports.preparing') : label}
-  </Button>
+{#snippet result()}
   {#if outcome === 'needs-tap' && ready}
     <Button variant="primary" block onclick={() => void deliver(ready!)}>{t('exports.shareNow')}</Button>
   {:else if outcome === 'failed'}
@@ -59,13 +64,39 @@
   {:else if outcome === 'error'}
     <p class="message" role="alert">{t('exports.failed')}</p>
   {/if}
-</div>
+{/snippet}
+
+{#if leading}
+  <ListRow title={busy ? t('exports.preparing') : label} {subtitle} onclick={() => void run()} chevron={false} {leading}>
+    {#snippet trailing()}<span class="go"><Icon name="share" size={20} /></span>{/snippet}
+  </ListRow>
+  {#if outcome && outcome !== 'shared' && outcome !== 'cancelled'}
+    <li class="result">{@render result()}</li>
+  {/if}
+{:else}
+  <div class="share">
+    <Button {variant} block onclick={() => void run()} disabled={busy}>
+      {busy ? t('exports.preparing') : label}
+    </Button>
+    {@render result()}
+  </div>
+{/if}
 
 <style>
-  .share {
+  .share,
+  .result {
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .result {
+    padding: 0 var(--bleed-right, 14px) 14px calc(var(--bleed-left, 14px) + 52px);
+  }
+
+  .go {
+    display: flex;
+    color: var(--c-accent);
   }
 
   .message {

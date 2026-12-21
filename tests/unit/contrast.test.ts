@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { TEMPLATE_CATEGORIES } from '../../src/lib/template/template';
 
 const SRC = join(import.meta.dirname, '../../src');
 const css = readFileSync(join(SRC, 'app.css'), 'utf8');
@@ -62,6 +63,33 @@ describe('Text auf Grund erreicht AA (4,5:1)', () => {
     expect(contrast(token('c-on-accent'), token('c-accent'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token('c-on-accent'), token('c-accent-strong'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token('c-on-accent'), token('c-text-muted'))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('Schrift auf Lack erreicht AA', () => {
+  // Der Lack trägt Köpfe, Hero-Flächen und die Lackbahnen; --c-gilt ist die einzige goldene Schriftfarbe.
+  for (const ground of ['c-lack', 'c-lack-deep']) {
+    for (const text of ['c-on-lack', 'c-on-lack-muted', 'c-gilt']) {
+      it(`--${text} auf --${ground}`, () => {
+        expect(contrast(token(text), token(ground))).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
+describe('Kategorien', () => {
+  const names = [...css.matchAll(/--(k-\w+):/g)].map((match) => match[1]!);
+
+  it('jede Kategorie der Vorlage hat eine eigene Farbe', () => {
+    expect(names.sort()).toEqual(TEMPLATE_CATEGORIES.map((entry) => `k-${entry.key}`).sort());
+    expect(new Set(names.map(token)).size).toBe(names.length);
+  });
+
+  it('Symbol und Schrift in der Kategoriefarbe sind auf hellem Grund lesbar', () => {
+    for (const name of names) {
+      expect(contrast(token(name), token('c-surface')), name).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(token(name), token('c-bg')), name).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
 

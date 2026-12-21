@@ -1,19 +1,26 @@
 <script lang="ts">
-  import { categories } from '../../lib/data.svelte';
+  import { untrack } from 'svelte';
+  import { clock } from '../../lib/clock.svelte';
+  import { categories, categoryName, head, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDay, formatMoney, formatRate } from '../../lib/i18n/format';
+  import { formatDay, formatDistance, formatMoney, formatNumber, formatRate } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
-  import { paymentsOf, summarizeBudget } from '../../lib/model/selectors';
+  import { budgetProgress, categoryOf, inBoth, summarizeBudget } from '../../lib/model/selectors';
   import type { PaymentRecord } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import DualMoney from '../../lib/ui/DualMoney.svelte';
+  import CategoryMark from '../../lib/ui/CategoryMark.svelte';
+  import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
-  import { pop } from '../../lib/ui/nav.svelte';
+  import { pop, push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
+  import { derivation, openRest } from './amounts';
+  import DayLeaf from './DayLeaf.svelte';
+  import Figures from './Figures.svelte';
   import ItemSheet from './ItemSheet.svelte';
   import PaymentSheet from './PaymentSheet.svelte';
+  import { budgetView } from './view.svelte';
 
   interface Props {
     params: { id: string };
@@ -23,71 +30,137 @@
 
   const item = $derived(store.get('budgetItem', params.id));
   const vendor = $derived(item?.vendorId ? store.get('vendor', item.vendorId) : undefined);
-  const payments = $derived(paymentsOf(params.id, store.list('payment')));
+  const category = $derived(categoryOf(item?.categoryId, categories()));
+  // Mit ausgerechnetem Planbetrag; das Formular bekommt den gespeicherten Posten.
   const line = $derived(
-    item
-      ? summarizeBudget([item], store.list('payment'), categories(), currentRate()).groups[0]?.lines[0]
-      : undefined,
+    summarizeBudget(
+      plannedItems().filter((entry) => entry.id === params.id),
+      store.list('payment'),
+      categories(),
+      currentRate(),
+    ).groups[0]?.lines[0],
   );
+  const progress = $derived(line && budgetProgress(line.plan, line.actual));
+  const rest = $derived(item && openRest(item, store.list('payment'), head(), currentRate(), clock.today));
+  /** Ein offener Rest mit Fälligkeit steht als nächster Schritt am Ende der Zeitleiste. */
+  const dueDate = $derived(rest === 0 ? undefined : item?.dueDate);
+  const late = $derived(dueDate !== undefined && dueDate < clock.today);
+  const how = $derived(item && derivation(item, head()));
 
   let editing = $state(false);
-  // `payment` fehlt beim Anlegen.
-  let paymentSheet = $state<{ payment?: PaymentRecord }>();
+  // `payment` fehlt beim Anlegen; `settle` belegt den offenen Rest vor.
+  let paymentSheet = $state<{ payment?: PaymentRecord; settle?: boolean }>();
 
   // Wurde der Posten gelöscht (auch auf dem anderen Gerät), gibt es hier nichts mehr zu zeigen.
   $effect(() => {
-    if (!item) pop();
+    if (!item) untrack(pop);
   });
 
-  function paymentSubtitle(payment: PaymentRecord): string {
-    const params = {
-      date: formatDay(payment.date),
-      kind: t(`budget.kind.${payment.kind}`),
-    };
-    if (payment.fixedRate === undefined) return t('budget.payment.subtitle', params);
-    return t('budget.payment.subtitleFixed', {
-      ...params,
-      fixedRate: t('budget.payment.fixedRateLine', { rate: formatRate(payment.fixedRate) }),
-    });
+  /** Die Zahlung in der anderen Währung, zu ihrem fixierten Kurs, sonst zum geltenden. */
+  function converted(payment: PaymentRecord): string | undefined {
+    const both = inBoth(payment.amount, payment.currency, payment.fixedRate ?? currentRate());
+    const other = payment.currency === 'EUR' ? 'VND' : 'EUR';
+    return both ? formatMoney(both[other], other) : undefined;
   }
 </script>
 
 {#if item && line}
   <Screen title={item.title} onback={pop}>
     {#snippet actions()}
-      <button type="button" class="edit" onclick={() => (editing = true)}>{t('common.edit')}</button>
+      <button type="button" class="icon-button" onclick={() => (editing = true)} aria-label={t('common.edit')}>
+        <Icon name="edit" />
+      </button>
     {/snippet}
 
-    <div class="card" role="group" aria-label={t('budget.summary')}>
-      <div class="total">
-        <span class="label">{t('budget.plan')}</span>
-        <DualMoney totals={line.plan} strong />
+    {#snippet hero()}
+      <div class="kind">
+        <CategoryMark {category} size={36} />
+        <span class="facts">
+          <span>{categoryName(category)}</span>
+          {#if how}<span class="how">{how}</span>{/if}
+        </span>
+        {#if progress?.percent !== undefined}
+          <span class="share">{t('budget.share', { percent: formatNumber(progress.percent) })}</span>
+        {/if}
       </div>
-      <div class="total">
-        <span class="label">{t('budget.actual')}</span>
-        <DualMoney totals={line.actual} strong />
+      {#if progress}
+        <!-- Rein bildlich: Anteil und Rest stehen als Text dabei. -->
+        <div class="bar" class:over={progress.over} aria-hidden="true">
+          <span style:transform="translateX({(progress.share - 1) * 100}%)"></span>
+        </div>
+      {/if}
+      <div role="group" aria-label={t('budget.summary')}>
+        <Figures plan={line.plan} actual={line.actual} lead={budgetView.currency} />
       </div>
-      {#if vendor}
-        <p class="meta">{t('budget.item.vendor', { name: vendor.name })}</p>
-      {/if}
-      {#if item.note}
-        <p class="meta note">{item.note}</p>
-      {/if}
-    </div>
+    {/snippet}
 
-    {#if payments.length > 0}
-      <List heading={t('budget.payments')}>
-        {#each payments as payment (payment.id)}
-          <ListRow
-            title={formatMoney(payment.amount, payment.currency)}
-            subtitle={paymentSubtitle(payment)}
-            onclick={() => (paymentSheet = { payment })}
-          />
-        {/each}
+    {#if vendor}
+      <List>
+        <ListRow
+          title={vendor.name}
+          subtitle={t('budget.item.vendor')}
+          onclick={() => push('vendor', { id: vendor.id })}
+        >
+          {#snippet leading()}<span class="vendor"><Icon name="vendors" /></span>{/snippet}
+        </ListRow>
       </List>
-    {:else}
-      <p class="empty">{t('budget.noPayments')}</p>
     {/if}
+    {#if item.note}
+      <p class="note">{item.note}</p>
+    {/if}
+
+    <section class="payments">
+      <h2 class="type-display">{t('budget.payments')}</h2>
+      {#if line.payments.length > 0 || dueDate}
+        <ol>
+          {#each line.payments as payment (payment.id)}
+            {@const other = converted(payment)}
+            <li>
+              <DayLeaf day={payment.date} />
+              <span class="node" aria-hidden="true"></span>
+              <button type="button" class="entry" onclick={() => (paymentSheet = { payment })}>
+                <span class="text">
+                  <span class="amount">{formatMoney(payment.amount, payment.currency)}</span>
+                  <span class="sub">
+                    {t('budget.payment.subtitle', {
+                      date: formatDay(payment.date),
+                      kind: t(`budget.kind.${payment.kind}`),
+                    })}
+                  </span>
+                  {#if payment.fixedRate !== undefined}
+                    <span class="sub">{t('budget.payment.fixedRateLine', { rate: formatRate(payment.fixedRate) })}</span>
+                  {/if}
+                </span>
+                {#if other}<span class="sub other">{other}</span>{/if}
+                <span class="chevron"><Icon name="chevron" size={18} /></span>
+              </button>
+            </li>
+          {/each}
+          {#if dueDate}
+            <li class="due">
+              <DayLeaf day={dueDate} {late} />
+              <span class="node" aria-hidden="true"></span>
+              <button type="button" class="entry" onclick={() => (paymentSheet = { settle: true })}>
+                <span class="text">
+                  <span class="amount">
+                    {rest === undefined
+                      ? t('common.rateMissing')
+                      : t('budget.quick.rest', { amount: formatMoney(rest, item.currency) })}
+                  </span>
+                  <span class="sub">{t('budget.due.on', { date: formatDay(dueDate) })}</span>
+                  <span class="sub">
+                    {#if late}<strong>{t('budget.due.overdue')}</strong>{' · '}{/if}{formatDistance(clock.today, dueDate)}
+                  </span>
+                </span>
+                <span class="chevron"><Icon name="chevron" size={18} /></span>
+              </button>
+            </li>
+          {/if}
+        </ol>
+      {:else}
+        <p class="empty">{t('budget.noPayments')}</p>
+      {/if}
+    </section>
 
     <Button variant="primary" block onclick={() => (paymentSheet = {})}>{t('budget.addPayment')}</Button>
   </Screen>
@@ -96,55 +169,203 @@
     <ItemSheet {item} onclose={() => (editing = false)} />
   {/if}
   {#if paymentSheet}
-    <PaymentSheet {item} payment={paymentSheet.payment} onclose={() => (paymentSheet = undefined)} />
+    <PaymentSheet
+      {item}
+      payment={paymentSheet.payment}
+      settle={paymentSheet.settle}
+      onclose={() => (paymentSheet = undefined)}
+    />
   {/if}
 {/if}
 
 <style>
-  .edit {
-    min-width: var(--tap);
-    min-height: var(--tap);
-    padding: 8px 10px;
-    background: none;
-    border: 0;
-    color: inherit;
+  .kind {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--fs-small);
   }
 
-  .card {
+  .facts {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--gap-small);
-    padding: var(--gap);
-    background: var(--c-surface);
-    border: 1px solid var(--c-line);
-    border-radius: var(--radius);
-  }
-
-  .total {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--gap-small);
-  }
-
-  .label {
-    font-weight: 600;
-    color: var(--c-text-muted);
-  }
-
-  .meta {
-    font-size: var(--fs-small);
-    color: var(--c-text-muted);
+    line-height: 1.35;
     overflow-wrap: anywhere;
   }
 
+  .how {
+    color: var(--c-on-lack-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .share {
+    flex: none;
+    font-weight: 600;
+  }
+
+  .bar {
+    height: 12px;
+    margin: 14px 0 16px;
+    overflow: hidden;
+    background: var(--c-lack-well);
+    border: 1px solid var(--c-lack-line);
+    border-radius: 999px;
+  }
+
+  .bar span {
+    display: block;
+    height: 100%;
+    background: var(--c-gilt) url('./blattgold.webp') center / 160px;
+    transition: transform 600ms var(--ease);
+  }
+
+  .bar.over span {
+    background: var(--c-lantern-core);
+  }
+
+  .vendor {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--c-accent-soft);
+    color: var(--c-accent);
+  }
+
   .note {
+    color: var(--c-text-muted);
+    overflow-wrap: anywhere;
     white-space: pre-wrap;
+  }
+
+  .payments {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  ol {
+    list-style: none;
+    margin: 0 calc(-1 * var(--bleed-right)) 0 calc(-1 * var(--bleed-left));
+    padding: 0;
+    background: var(--c-surface);
+    border-block: 1px solid var(--c-line);
+  }
+
+  li {
+    display: flex;
+    align-items: stretch;
+    padding-left: var(--bleed-left);
+  }
+
+  li > :global(.leaf) {
+    padding-top: 15px;
+  }
+
+  /* Der goldene Faden der Zeitleiste: vom ersten bis zum letzten Knoten. */
+  .node {
+    position: relative;
+    flex: none;
+    width: 12px;
+    margin: 0 12px 0 10px;
+  }
+
+  .node::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 5px;
+    border-left: 2px solid var(--c-gold);
+  }
+
+  li:first-child .node::before {
+    top: 28px;
+  }
+
+  li:last-child .node::before {
+    bottom: calc(100% - 28px);
+  }
+
+  .node::after {
+    content: '';
+    position: absolute;
+    top: 22px;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    background: var(--c-gold);
+    border-radius: 50%;
+  }
+
+  /* Noch nicht gezahlt: ein offener Ring. */
+  .due .node::after {
+    background: var(--c-surface);
+    border: 2px solid var(--c-gold);
+  }
+
+  .entry {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-small);
+    min-height: 64px;
+    padding: 12px var(--bleed-right) 12px 0;
+    background: none;
+    border: 0;
+    text-align: left;
+    color: inherit;
+  }
+
+  li + li .entry {
+    border-top: 1px solid var(--c-line);
+  }
+
+  li:has(.entry:active) {
+    background: var(--c-surface-2);
+  }
+
+  .text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .amount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sub {
+    font-size: var(--fs-caption);
+    color: var(--c-text-muted);
+  }
+
+  .sub strong {
+    font-weight: 600;
+    color: var(--c-danger);
+  }
+
+  .other {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chevron {
+    display: flex;
+    margin-right: -4px;
+  }
+
+  .chevron :global(svg) {
+    stroke: var(--c-gold);
   }
 
   .empty {
     color: var(--c-text-muted);
-    text-align: center;
   }
 </style>

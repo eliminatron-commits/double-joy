@@ -101,7 +101,7 @@ Jeder Datensatz: `id` (Zeichenkette), `type`, `updatedAt` (Millisekunden), `dele
 
 | Typ | Kennung | Felder |
 |---|---|---|
-| `wedding` | fest `setting:wedding` | `date?` (Hochzeitsdatum) |
+| `wedding` | fest `setting:wedding` | `date?` (Hochzeitsdatum), seit Schema 3 `nameA?`, `nameB?`, `place?`, `birthA?`, `birthB?` |
 | `rate` | fest `setting:rate` | `manual?` (manueller Kurs, VND je 1 EUR) |
 | `profile` | fest `profile:a`, `profile:b` | seit Schema 2 nur noch Löschmarke aus Version 1 (Profile entfallen, Änderungslog 18.12.) |
 | `category` | zufällig bzw. `tpl:cat:<schlüssel>` | `name`, `tpl?`, `order` |
@@ -660,6 +660,58 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 
 ---
 
+## Phase 7 – „Sơn mài“: Gestaltung und Funktionsumfang
+
+- **Ziel:** Aus der schlichten Listen-App wird ein Planungsbuch, das man gern öffnet: eigene Gestaltung nach der vietnamesischen Lackmalerei (sơn mài), dazu die Funktionen, die einer deutsch-vietnamesischen Hochzeit fehlen.
+- **Anlass:** Auftrag des Auftraggebers vom 21.12.2026 („aktuell wirkt die App sehr simpel … visuelles und funktionales Meisterwerk“, Umfang ausdrücklich erweitert, Auslieferung auf `main` nach grüner Prüfung freigegeben).
+- **Arbeitsweise:** Gestaltungssystem, Startseite und Einladungskarten in der Hauptsitzung; Logik als Workflow mit gegnerischer Prüfung; Module parallel über `builder`; danach Kritikerrunden an Bildschirmfotos.
+
+**Gestaltung**
+
+- Lack trägt die Köpfe (`--c-lack`, Gold als Schrift `--c-gilt` nur dort), der Rest bleibt hell und ruhig. Schmuckschrift Viaoda Libre ab 24 px, Lesetext Be Vietnam Pro. Randlose weiße Bahnen statt Kästen.
+- Jeder Bildschirm hat genau ein Signaturstück: Startseite ein Lackbild der Bucht (zwei Dschunken kommen sich mit jedem Tag näher, je erledigter Aufgabe schwimmt eine Laterne, der Mond zeigt die echte Phase), Aufgaben eine Lichterkette, Budget ein Lacktablett (mứt-Schale) mit einem Fach je Kategorie, Gäste eine Sitzreihe, Tischplan der Saal, Geschenke rote Umschläge, Kalender das Mondblatt, Festprogramm der Goldfaden.
+- Bewegung nur als Antwort: Seitenwechsel als View Transition, Wischen vom linken Rand geht zurück, Sheets gleiten. `prefers-reduced-motion` schaltet alles ab.
+- Löschen ohne Rückfrage, dafür mit „Rückgängig“.
+
+**Funktionsumfang (neu)**
+
+- **Mondkalender** (Verfahren von Hồ Ngọc Đức, UTC+7) mit Can Chi, Tagesstern, guten Stunden, Tam nương/Nguyệt kỵ und Tierkreis der Brautleute; gute Tage finden; alle Termine als `.ics`.
+- **Festprogramm** über mehrere Tage mit Vorlage (Ăn hỏi, Rước dâu, Teezeremonie, Empfang) und Live-Ansicht am Festtag.
+- **Listen** (Koffer, Brautgaben, Notfallset …) mit Vorlagen, **Bräuche** beider Länder und **Sätze** mit Vorlesen.
+- **Einladungskarten** als Bild, zweisprachig, je Gast mit Namen, über das Teilen-Blatt.
+- **Anreise und Essen:** Festwoche, Unterkünfte, Ernährung für den Caterer.
+- **Sitzvorschlag**, **Mehrere Gäste einfügen**, **Suche** über alles, **Budget je Person/je Tisch** und Fälligkeiten.
+
+Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungskarten als Bild gehören jetzt dazu. Weiterhin nicht: Rückmeldungen durch Gäste, Zugang für Dritte, Fotos und Dateianhänge, Push.
+
+**Teilschritte**
+
+- [ ] **7.1 Gestaltungssystem** – Tokens, Schriften, Grundkomponenten, Navigation mit Übergängen, Toast. Dateien: `src/app.css`, `src/lib/ui/*`. Check: `tests/unit/contrast.test.ts`, Komponententests.
+- [ ] **7.2 Lackbild und Startseite** – Bildebenen aus `assets-src/*.py`, Countdown in drei Zählweisen, „Als Nächstes“, Stand, Satz des Tages, Zugänge. Check: `tests/component/overview.test.ts`, `e2e/overview.spec.ts`.
+- [ ] **7.3 Schema 3 und Logik** – neue Typen `event`, `list`, `listItem`, neue Felder; Mondkalender, Programm, Anreise, Suche, Sitzvorschlag, `.ics`. Check: `tests/unit`.
+- [ ] **7.4 Module** – Aufgaben, Budget, Dienstleister, Gäste, Tischplan, Geschenke, Einstellungen neu. Check: Komponententests, Playwright je Modul.
+- [ ] **7.5 Neue Bereiche** – Kalender, Festprogramm, Listen, Bräuche und Sätze, Einladungskarten, Anreise, Suche. Check: Komponententests, Playwright je Bereich.
+- [ ] **7.6 Prüfung** – voller Lauf, Leistung, Barrierefreiheit, Kritikerrunden an Bildschirmfotos in beiden Sprachen. Check: alle Befehle aus CLAUDE.md grün.
+- [ ] **7.7 Auslieferung** – Doku, Push auf `main`, Live-Prüfung.
+
+**Akzeptanzkriterien**
+
+- P7-A1: Startseite zeigt Countdown, Nächstes und Stand; die Boote stehen je nach Abstand zum Hochzeitstag, jede erledigte Aufgabe trägt eine Laterne bei, der Mond stimmt mit der berechneten Phase überein.
+- P7-A2: Mondkalender stimmt mit veröffentlichten Tết-Daten und Schaltmonaten überein; der Kalender zeigt je Tag Monddatum, Einordnung und Einträge.
+- P7-A3: Festprogramm: Vorlage laden, ändern, löschen; am Festtag steht, was gerade läuft und was folgt.
+- P7-A4: Listen mit Vorlagen, Bräuche und Sätze in beiden Sprachen; Vorlagen kommen beim erneuten Laden nicht doppelt.
+- P7-A5: Einladungskarte entsteht auf dem Gerät als Bild, mit Namen des Gasts, in Deutsch, Vietnamesisch oder beiden, und lässt sich teilen.
+- P7-A6: Budget rechnet „je Person“ und „je Tisch“ mit der Gästeliste; Startseite, Budget und Kalender nennen dieselben Summen und Reste.
+- P7-A7: Sitzvorschlag setzt niemanden um, trennt keinen Haushalt bis 10 Personen und lässt sich vollständig zurücknehmen.
+- P7-A8: Anreise zählt je Tag die Anwesenden; Ernährung wird zusammengefasst, verschiedene Angaben bleiben getrennt.
+- P7-A9: Suche findet über alle Bereiche ohne Tonzeichen und öffnet den Treffer.
+- P7-A10: Gelöschtes lässt sich überall mit „Rückgängig“ zurückholen.
+- P7-A11: Ein Stand aus Schema 2 wird ohne Verlust übernommen; ein Gerät mit altem Stand meldet „Update nötig“, statt Daten zu verlieren.
+- P7-A12: Alle neuen Bildschirme und Sheets bestehen `expectScreenOk` in beiden Sprachen; reduzierte Bewegung wird geachtet.
+- P7-A13: App startet und bedient sich offline vollständig, auch mit Bildern und Schmuckschrift.
+
+---
+
 ## Änderungslog
 
 | Datum | Änderung | Anlass |
@@ -701,3 +753,7 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 | 2026-12-18 | Der Titel unter der Statusleiste bleibt in der installierten App ab iOS 26 leicht weichgezeichnet; das sticky Kopfband bleibt als Farbgeber. Am Gerät bestätigt (iOS 26.2): Der Streifen unter der Tab-Leiste ist weg, der Titel blieb unscharf | Entscheidung des Auftraggebers zwischen „Titel 32 pt tiefer“ (mehr Höhe), „Statusleiste default“ (eingefroren, Neuinstallation beider iPhones, Uhr dunkel) und „so lassen“ |
 | 2026-12-18 | Profile entfallen: kein „Zuständig“ (Aufgaben, samt Filter), kein „bezahlt von“ (Zahlungen, samt CSV-Spalte), keine Profilnamen, keine Profilwahl beim Koppeln, kein eigenes Profil je Gerät. `SCHEMA_VERSION` 2 mit Migration (Felder `assignee`/`paidBy` entfernt, Profile → Löschmarke), Fixture Schema 1. Kriterium P3-A8 entfällt, P4-A7 ohne Filter. Das Erzeugen eines Codes legt das Einzelstück Hochzeitsdatum an (Zeitstempel 1), weil bisher das neue Profil den Raum auf dem Server entstehen ließ. Die Seite eines Gasts (Braut, Bräutigam, beide) bleibt | Entscheidung des Auftraggebers: „Wir machen alles zusammen. Keine Trennung.“ Die Seite des Gasts ist keine Aufteilung der Arbeit und bleibt (Rückfrage 18.12.) |
 | 2026-12-21 | Die Vorgabe „workers.dev-Subdomain ohne Namen“ (8.6 Nr. 6) entfällt; die vorhandene Subdomain des Kontos bleibt. Die Sync-Adresse steht weiter nur in der Variable `SYNC_URL`, nicht im Repo (V27) | Entscheidung des Auftraggebers; auf die Verschlüsselung und die gespeicherten Daten hat die Adresse keinen Einfluss |
+| 2026-12-21 | Phase 7 „Sơn mài“: neue Gestaltung und erweiterter Umfang (Festprogramm, Mondkalender, Listen, Bräuche und Sätze, Einladungskarten, Anreise, Suche, Sitzvorschlag, Budget je Person/je Tisch). `SCHEMA_VERSION` 3: neue Typen `event`, `list`, `listItem`, neue Felder an Hochzeit, Gast und Posten; bis beide iPhones aktualisiert sind, meldet das ältere „Update nötig“ | Auftrag des Auftraggebers; Umfang und Auslieferung freigegeben |
+| 2026-12-21 | Gold als Schriftfarbe ist auf Lack erlaubt, als eigenes Token `--c-gilt` (Kontrast über 4,5:1, Test in `tests/unit/contrast.test.ts`); auf hellem Grund bleibt Gold Flächen und Linien vorbehalten | Der Lackkopf trägt die Hauptzahl jedes Bildschirms; helles Gold auf Zinnoberrot ist gut lesbar |
+| 2026-12-21 | Löschen fragt nicht mehr nach, sondern bietet sieben Sekunden „Rückgängig“ an; das Zurückholen schreibt einen neuen Zeitstempel | Die Rückfrage unterbrach jede Löschung; ein Vertipper lässt sich jetzt auch danach noch beheben |
+| 2026-12-21 | Schmuckschrift Viaoda Libre als WOFF2 nur für die Oberfläche; das PDF nutzt weiter die TTF-Schriften | WOFF2 im PDF ergibt leere Seiten (3.7), auf dem Bildschirm spart es 70 % |

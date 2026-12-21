@@ -4,8 +4,18 @@
   import ShareButton from '../../lib/export/ShareButton.svelte';
   import { formatDateTime } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
+  import List from '../../lib/ui/List.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
+  import Medal from './Medal.svelte';
 
   let message = $state<{ text: string; ok: boolean } | undefined>();
+
+  // Ob das System den Speicher dauerhaft zugesichert hat. Fehlt die Schnittstelle, bleibt die Zeile weg.
+  let persisted = $state<boolean>();
+  void navigator.storage
+    ?.persisted?.()
+    .then((value) => (persisted = value))
+    .catch(() => undefined);
 
   function makeBackup(): File {
     return backupFile(createBackup(store.everything(), store.schemaVersion));
@@ -44,26 +54,35 @@
 </script>
 
 <section class="group">
-  <h2>{t('exports.backup.heading')}</h2>
-  <ShareButton
-    label={t('exports.backup.export')}
-    make={makeBackup}
-    ondone={() => void store.setMeta('lastBackupAt', Date.now())}
-  />
-  <p class="note">
-    {store.meta.lastBackupAt
-      ? t('exports.backup.last', { date: formatDateTime(store.meta.lastBackupAt) })
-      : t('exports.backup.never')}
-  </p>
-  <!-- Das unsichtbare Dateifeld liegt über der ganzen Fläche: Der Finger trifft es direkt, iOS öffnet
-       die Auswahl ohne nachgebildeten Klick. Ohne Einschränkung des Dateityps, weil iOS JSON-Dateien
-       je nach Version sonst ausgraut. -->
-  <label class="file-button">
-    <span aria-hidden="true">{t('exports.backup.import')}</span>
-    <input type="file" aria-label={t('exports.backup.import')} onchange={onfile} />
-  </label>
+  <List heading={t('exports.backup.heading')} large>
+    <ShareButton
+      label={t('exports.backup.export')}
+      subtitle={store.meta.lastBackupAt
+        ? t('exports.backup.last', { date: formatDateTime(store.meta.lastBackupAt) })
+        : t('exports.backup.never')}
+      make={makeBackup}
+      ondone={() => void store.setMeta('lastBackupAt', Date.now())}
+    >
+      {#snippet leading()}<Medal icon="upload" />{/snippet}
+    </ShareButton>
+    <ListRow title={t('exports.backup.import')}>
+      {#snippet leading()}<Medal icon="download" />{/snippet}
+      {#snippet action()}
+        <!-- Das unsichtbare Dateifeld liegt über der ganzen Zeile: Der Finger trifft es direkt, iOS öffnet
+             die Auswahl ohne nachgebildeten Klick. Ohne Einschränkung des Dateityps, weil iOS JSON-Dateien
+             je nach Version sonst ausgraut. -->
+        <input class="file" type="file" aria-label={t('exports.backup.import')} onchange={onfile} />
+        <span class="focus"></span>
+      {/snippet}
+    </ListRow>
+  </List>
   {#if message}
     <p class="note" class:error={!message.ok} role={message.ok ? 'status' : 'alert'}>{message.text}</p>
+  {/if}
+  {#if persisted !== undefined}
+    <p class="note" data-testid="storage-status">
+      {t(persisted ? 'settings.storage.persistent' : 'settings.storage.bestEffort')}
+    </p>
   {/if}
 </section>
 
@@ -74,40 +93,26 @@
     gap: 8px;
   }
 
-  /* Abschnittsüberschrift: kräftiger als die Feldbeschriftungen darunter, auf derselben linken Kante. */
-  h2 {
-    font-size: var(--fs-body);
-    font-weight: 600;
-    color: var(--c-text);
-    margin-top: 6px;
-  }
-
-  .file-button {
-    position: relative;
-    min-height: var(--tap);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 10px 18px;
-    border-radius: var(--radius-small);
-    border: 1px solid var(--c-line);
-    background: var(--c-surface);
-    color: var(--c-accent);
-    font-weight: 600;
-    text-align: center;
-  }
-
-  .file-button input {
+  .file,
+  .focus {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
+  }
+
+  .file {
     opacity: 0;
   }
 
-  .file-button:focus-within {
-    outline: 2px solid var(--c-accent);
-    outline-offset: 2px;
+  .focus {
+    pointer-events: none;
+  }
+
+  /* Der Rahmen liegt innen: Die Zeile reicht bis an den Bildschirmrand. */
+  .file:focus-visible + .focus {
+    outline: 3px solid var(--c-gold);
+    outline-offset: -3px;
   }
 
   .note {

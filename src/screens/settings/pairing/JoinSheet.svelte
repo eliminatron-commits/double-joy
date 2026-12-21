@@ -4,10 +4,13 @@
   import { t, tn, type TextKey } from '../../../lib/i18n/index.svelte';
   import { CODE_LENGTH, parseCode } from '../../../lib/sync/code';
   import { sync } from '../../../lib/sync/engine.svelte';
+  import PhonePair from '../../../lib/sync/PhonePair.svelte';
   import SyncStatus from '../../../lib/sync/SyncStatus.svelte';
   import Button from '../../../lib/ui/Button.svelte';
   import Sheet from '../../../lib/ui/Sheet.svelte';
   import TextField from '../../../lib/ui/TextField.svelte';
+  import Icon from '../../../lib/ui/Icon.svelte';
+  import Step from './Step.svelte';
 
   interface Props {
     onclose: () => void;
@@ -96,48 +99,60 @@
     onprimary={join}
     primaryDisabled={!('code' in parsed) || working}
   >
-    {#if scanning}
-      {#await import('./Scanner.svelte') then { default: Scanner }}
-        <Scanner
-          ontext={scanned}
-          onerror={() => {
-            scanning = false;
-            failure = 'sync.join.cameraFailed';
-          }}
-        />
-      {/await}
-      <p class="note">{t('sync.join.scanHint')}</p>
-      <Button block onclick={() => (scanning = false)}>{t('sync.join.stopScan')}</Button>
-    {:else}
-      <Button
-        block
-        variant="primary"
-        onclick={() => {
-          failure = undefined;
-          scanning = true;
-        }}
-      >
-        {t('sync.join.scan')}
-      </Button>
-    {/if}
-    <TextField
-      label={t('sync.join.codeLabel')}
-      hint={typed > 0 && typed < CODE_LENGTH ? tn('sync.join.remaining', CODE_LENGTH - typed) : t('sync.join.codeHint')}
-      error={problem ? t(problem) : undefined}
-      bind:value={input}
-      maxlength={60}
-      autocapitalize="characters"
-      autocomplete="off"
-      autocorrect="off"
-      spellcheck={false}
-      enterkeyhint="go"
-    />
-    {#if hasData}<p class="note">{t('sync.join.mergeHint')}</p>{/if}
-    {#if working}<p class="note" role="status">{t('sync.join.working')}</p>{/if}
-    {#if failure}<p class="note error" role="alert">{t(failure)}</p>{/if}
+    <ol class="steps">
+      <Step n={1} title={t('sync.join.steps.open')}>
+        <p class="note">{t('sync.join.steps.openHint')}</p>
+      </Step>
+      <Step n={2} title={t('sync.join.steps.enter')}>
+        <div class="entry">
+          {#if scanning}
+            {#await import('./Scanner.svelte') then { default: Scanner }}
+              <Scanner
+                ontext={scanned}
+                onerror={() => {
+                  scanning = false;
+                  failure = 'sync.join.cameraFailed';
+                }}
+              />
+            {/await}
+            <p class="note">{t('sync.join.scanHint')}</p>
+            <Button block onclick={() => (scanning = false)}>{t('sync.join.stopScan')}</Button>
+          {:else}
+            <Button
+              block
+              variant="primary"
+              onclick={() => {
+                failure = undefined;
+                scanning = true;
+              }}
+            >
+              <Icon name="qr" size={22} />{t('sync.join.scan')}
+            </Button>
+          {/if}
+          <TextField
+            label={t('sync.join.codeLabel')}
+            hint={typed > 0 && typed < CODE_LENGTH ? tn('sync.join.remaining', CODE_LENGTH - typed) : t('sync.join.codeHint')}
+            error={problem ? t(problem) : undefined}
+            bind:value={input}
+            maxlength={60}
+            autocapitalize="characters"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck={false}
+            enterkeyhint="go"
+          />
+          {#if failure}<p class="note error" role="alert">{t(failure)}</p>{/if}
+        </div>
+      </Step>
+      <Step n={3} title={t('sync.join.steps.pair')}>
+        {#if hasData}<p class="note">{t('sync.join.mergeHint')}</p>{/if}
+        {#if working}<p class="note" role="status">{t('sync.join.working')}</p>{/if}
+      </Step>
+    </ol>
   </Sheet>
 {:else if step === 'waiting'}
   <Sheet open title={t('sync.join.title')} {onclose} closeLabel={t('common.done')}>
+    <PhonePair status={sync.status} panel />
     <!-- Warum noch nicht abgeglichen ist, sagt der Status: offline, Update nötig oder angehalten. -->
     <SyncStatus />
     {#if sync.status === 'offline'}
@@ -149,12 +164,29 @@
   </Sheet>
 {:else}
   <Sheet open title={t('sync.join.title')} {onclose} closeLabel={t('sync.join.finish')}>
-    <p class="note" role="status">{t('sync.join.success')}</p>
+    <PhonePair status="current" panel />
+    <p role="status">{t('sync.join.success')}</p>
   </Sheet>
 {/if}
 
 <style>
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .entry {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
   .note {
+    font-size: var(--fs-small);
     color: var(--c-text-muted);
   }
 

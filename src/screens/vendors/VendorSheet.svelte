@@ -7,25 +7,29 @@
   import { MAX_LENGTH, type VendorRecord, type VendorStatus } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryField from '../../lib/ui/CategoryField.svelte';
-  import { confirmDelete } from '../../lib/ui/confirm';
+  import Icon from '../../lib/ui/Icon.svelte';
   import SelectField from '../../lib/ui/SelectField.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import { removeWithUndo } from '../../lib/ui/toast.svelte';
+  import { announceBooked } from './booking.svelte';
 
   interface Props {
     /** Kennung des Dienstleisters; ohne Angabe entsteht ein neuer. */
     vendorId?: string;
+    /** Vorgewählte Kategorie eines neuen Dienstleisters. */
+    categoryId?: string;
     onclose: () => void;
   }
 
-  let { vendorId, onclose }: Props = $props();
+  let { vendorId, categoryId: preset, onclose }: Props = $props();
 
   // Das Formular arbeitet auf einer Kopie, die beim Öffnen entsteht.
   const vendor: VendorRecord | undefined = untrack(() => store.get('vendor', vendorId));
 
   let name = $state(vendor?.name ?? '');
-  let categoryId = $state<string | undefined>(vendor?.categoryId);
+  let categoryId = $state<string | undefined>(vendor ? vendor.categoryId : untrack(() => preset));
   let status = $state<VendorStatus>(vendor?.status ?? 'idea');
   let rating = $state<number | undefined>(vendor?.rating);
   let phone = $state(vendor?.phone ?? '');
@@ -59,14 +63,18 @@
       mapUrl: map,
       notes,
     };
-    if (vendor) await store.update('vendor', vendor.id, changedFields(vendor, data));
-    else await store.create('vendor', data);
+    const saved = vendor
+      ? await store.update('vendor', vendor.id, changedFields(vendor, data))
+      : await store.create('vendor', data);
     onclose();
+    if (saved && status === 'booked' && vendor?.status !== 'booked') announceBooked(saved.id);
   }
 
   async function remove(): Promise<void> {
-    if (!vendor || !confirmDelete()) return;
-    await store.remove(vendor.id);
+    // Der Stand von jetzt, nicht der beim Öffnen: „Rückgängig“ soll nichts vom anderen Telefon verlieren.
+    const current = store.get('vendor', vendorId);
+    // Angebote bleiben bestehen, zählen ohne Dienstleister nirgends – und wieder, sobald er zurückkommt.
+    if (current) await removeWithUndo<'vendor'>(current);
     onclose();
   }
 </script>
@@ -94,7 +102,7 @@
           aria-label={t('vendors.rating.set', { n })}
           onclick={() => (rating = n)}
         >
-          {rating !== undefined && n <= rating ? '★' : '☆'}
+          <Icon name="star" size={30} filled={rating !== undefined && n <= rating} />
         </button>
       {/each}
       {#if rating !== undefined}
@@ -149,13 +157,18 @@
   }
 
   .stars button[role='radio'] {
-    min-width: var(--tap);
-    min-height: var(--tap);
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
     padding: 0;
     background: none;
     border: 0;
-    font-size: 1.75rem;
-    line-height: 1;
     color: var(--c-accent);
+    transition: transform 160ms var(--ease-spring);
+  }
+
+  .stars button[role='radio']:active {
+    transform: scale(1.18);
   }
 </style>

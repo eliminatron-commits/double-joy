@@ -8,14 +8,14 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Double Joy" />
-    <meta name="theme-color" content="#9c1c1f" />
+    <meta name="theme-color" content="#7a1216" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon-180.png" />
     <link rel="icon" type="image/png" href="%BASE_URL%icons/icon-192.png" />
     <title>Double Joy</title>
     <style>
       /* Erstes Bild: dasselbe Rot wie das Kopfband, damit die weiße Systemuhr nie auf hellem Grund steht. */
       html {
-        background: #9c1c1f;
+        background: #7a1216;
       }
       #boot-fallback {
         position: fixed;
@@ -26,8 +26,8 @@
         justify-content: center;
         gap: 16px;
         padding: 24px;
-        background: #fbf4ea;
-        color: #3a1a14;
+        background: #faf7f4;
+        color: #2a1110;
         font: 17px/1.4 system-ui, -apple-system, sans-serif;
         text-align: center;
       }
@@ -39,8 +39,7 @@
         left: 0;
         right: 0;
         height: env(safe-area-inset-top, 0px);
-        background: #9c1c1f;
-        border-bottom: 2px solid #c8a04a;
+        background: #7a1216;
       }
       #boot-fallback[hidden] {
         display: none;
@@ -48,8 +47,8 @@
       #boot-fallback button {
         min-height: 44px;
         padding: 10px 18px;
-        border: 1px solid #e6d5bc;
-        border-radius: 10px;
+        border: 0;
+        border-radius: 12px;
         background: #9c1c1f;
         color: #fff;
         font: inherit;

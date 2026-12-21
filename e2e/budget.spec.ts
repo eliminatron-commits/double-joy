@@ -1,6 +1,6 @@
 // Ablauf Budget (P4-A2, P4-A3): Posten in EUR und VND in zwei Kategorien, Zahlungen mit und ohne
-// fixierten Kurs, Soll/Ist in beiden Währungen gegen eine Rechnung im Test, Kurszeile mit gemerktem
-// Kurs, manuellem Kurs und ganz ohne Kurs.
+// fixierten Kurs, Plan und Bezahltes in beiden Währungen gegen eine Rechnung im Test, Kurszeile mit
+// gemerktem Kurs, manuellem Kurs und ganz ohne Kurs; Lacktablett, fällige Zahlungen, Beträge je Person.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cachedRate, seed, setLanguage, type SeedRecord } from './helpers/app';
 import {
@@ -9,6 +9,8 @@ import {
   checkScreen,
   dayPlus,
   eurToVnd,
+  expectRecord,
+  guest,
   liveRecords,
   manualRate,
   openFixed,
@@ -127,14 +129,19 @@ function planOf(itemIds: string[], rate: number | undefined): Sums {
   };
 }
 
-/** Haupt- und Nebenzeile einer Summe, wie die App sie zeigt. */
+/** Haupt- und Nebenzeile einer Summe, wie die App sie zeigt; ohne Kurs je Währung, in der etwas steht. */
 function shown(x: Texts, sums: Sums): string[] {
   if (sums.total) return [x.money(sums.total.EUR, 'EUR'), x.money(sums.total.VND, 'VND')];
-  return [`${x.money(sums.native.EUR, 'EUR')} + ${x.money(sums.native.VND, 'VND')}`, x.t('common.rateMissing')];
+  return [
+    (['EUR', 'VND'] as const)
+      .filter((currency) => sums.native[currency] !== 0)
+      .map((currency) => x.money(sums.native[currency], currency))
+      .join(' + '),
+  ];
 }
 
 /**
- * „Ist …“ in der Zeile eines Postens: mit Kurs in EUR wie die Summen; ohne Kurs in der Währung des
+ * Das Bezahlte in der Zeile eines Postens: mit Kurs in EUR wie die Summen; ohne Kurs in der Währung des
  * Postens, wenn fixierte Kurse das erlauben, sonst je Währung, in der gezahlt wurde.
  */
 function itemSubtitle(x: Texts, item: ItemSpec, rate: number | undefined): string {
@@ -144,16 +151,24 @@ function itemSubtitle(x: Texts, item: ItemSpec, rate: number | undefined): strin
   else if (actual.total) text = x.money(actual.total[item.currency], item.currency);
   else {
     const paid = (['EUR', 'VND'] as const).filter((currency) => actual.native[currency] !== 0);
-    text = paid.length === 0 ? x.money(0, item.currency) : paid.map((currency) => x.money(actual.native[currency], currency)).join(' + ');
+    text = paid.map((currency) => x.money(actual.native[currency], currency)).join(' + ');
   }
-  return x.t('budget.itemActual', { actual: text });
+  return x.t('budget.paid', { paid: text });
 }
 
 const summaryOf = (page: Page, x: Texts): Locator => page.getByRole('group', { name: x.t('budget.summary'), exact: true });
 const groupOf = (page: Page, name: string): Locator =>
-  page.locator('section.group', { has: page.getByRole('heading', { name, exact: true, level: 2 }) });
+  page.locator('section.category', { has: page.getByRole('heading', { name, exact: true, level: 3 }) });
+const slicesOf = (page: Page): Locator => page.locator('main .tray .slice');
 
-/** Soll und Ist des Bildschirms (oder Postens) in der Reihenfolge der Karte. */
+/** Klappt eine Kategorie auf, falls sie noch zu ist. */
+async function unfold(page: Page, name: string): Promise<void> {
+  const head = groupOf(page, name).getByRole('heading', { level: 3 }).getByRole('button');
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.tap();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Plan und Bezahltes des Bildschirms (oder Postens) in der Reihenfolge des Kopfs. */
 async function expectSummary(group: Locator, x: Texts, plan: Sums, actual: Sums): Promise<void> {
   await expect(group).toContainText(seq(x.t('budget.plan'), ...shown(x, plan), x.t('budget.actual'), ...shown(x, actual)));
 }
@@ -166,14 +181,18 @@ async function expectBudgetScreen(page: Page, x: Texts, rate: number | undefined
     ['Kategorie Zwei', ['i3']],
   ] as const) {
     const group = groupOf(page, name);
-    // Die Summen der Kategorie stehen nur da, wenn sie mehr sagen als der eine Posten darunter.
-    const head = group.getByRole('heading', { name, exact: true, level: 2 }).locator('..');
-    if (ids.length > 1) await expectSummary(head, x, planOf([...ids], rate), actualOf([...ids], rate));
-    else await expect(head).not.toContainText(x.t('budget.plan'));
+    const plan = planOf([...ids], rate);
+    const actual = actualOf([...ids], rate);
+    if (rate !== undefined) {
+      await expect(group.getByRole('heading', { level: 3 })).toContainText(
+        x.t('budget.paidOf', { paid: shown(x, actual)[0]!, plan: shown(x, plan)[0]! }),
+      );
+    }
+    await unfold(page, name);
     for (const item of ITEMS.filter((entry) => ids.some((id) => id === entry.id))) {
       const row = group.getByRole('listitem').filter({ hasText: item.title });
       await expect(row).toContainText(itemSubtitle(x, item, rate));
-      // Rechts das Soll des Postens: groß in EUR, darunter in VND (ohne Kurs wie eingegeben).
+      // Rechts der Plan des Postens: groß in EUR, darunter in VND (ohne Kurs wie eingegeben).
       await expect(row).toContainText(seq(...shown(x, planOf([item.id], rate))));
     }
   }
@@ -205,7 +224,7 @@ async function addPayment(page: Page, x: Texts, entry: PaymentSpec): Promise<voi
   await saveSheet(form, x);
 }
 
-test('Posten und Zahlungen anlegen: Soll und Ist in EUR und VND entsprechen der Rechnung mit Kurs 27.000', async ({ page }) => {
+test('Posten und Zahlungen anlegen: Plan und Bezahltes in EUR und VND entsprechen der Rechnung mit Kurs 27.000', async ({ page }) => {
   const x = texts('de');
   await openFixed(page, CATEGORIES, cachedRate(RATE, TODAY));
   await tab(page, 'budget');
@@ -229,7 +248,7 @@ test('Posten und Zahlungen anlegen: Soll und Ist in EUR und VND entsprechen der 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(item.title);
     for (const entry of PAYMENTS.filter((candidate) => candidate.itemId === item.id)) await addPayment(page, x, entry);
 
-    // Die Seite des Postens zeigt dessen Soll und Ist und jede Zahlung mit ihrem Kurs.
+    // Die Seite des Postens zeigt dessen Plan, Bezahltes und jede Zahlung mit ihrem Kurs.
     await expectSummary(summaryOf(page, x), x, planOf([item.id], RATE), actualOf([item.id], RATE));
     for (const entry of PAYMENTS.filter((candidate) => candidate.itemId === item.id)) {
       const row = page.getByRole('listitem').filter({ hasText: x.money(entry.amount, entry.currency) });
@@ -258,7 +277,7 @@ test('Posten und Zahlungen anlegen: Soll und Ist in EUR und VND entsprechen der 
   }
 
   await expectBudgetScreen(page, x, RATE);
-  await expect(summaryOf(page, x)).toContainText(x.t('budget.rate.daily', { rate: x.rate(RATE), date: x.day(TODAY) }));
+  await expect(page.getByRole('main')).toContainText(x.t('budget.rate.daily', { rate: x.rate(RATE), date: x.day(TODAY) }));
 
   // Auch nach dem Neuladen steht dasselbe da.
   await page.reload();
@@ -315,14 +334,13 @@ for (const scenario of RATE_CASES) {
     const x = texts('de');
     await openFixed(page, [...allRecords(), ...scenario.records], scenario.meta);
     await tab(page, 'budget');
-    await expect(summaryOf(page, x)).toContainText(scenario.line(x));
+    await expect(page.getByRole('main')).toContainText(scenario.line(x));
     await expectBudgetScreen(page, x, scenario.rate);
-    if (scenario.rate === undefined) {
-      // Ohne Kurs gibt es Beträge je Währung wie eingegeben, nirgends eine umgerechnete Gesamtsumme.
-      await expect(summaryOf(page, x).getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(2);
-    } else {
-      await expect(summaryOf(page, x).getByText(x.t('common.rateMissing'), { exact: true })).toHaveCount(0);
-    }
+    // Gemischte Währungen lassen sich ohne Kurs nicht vergleichen: kein Tablett, kein Rest, nichts umzuschalten.
+    const known = scenario.rate === undefined ? 0 : 1;
+    await expect(slicesOf(page)).toHaveCount(known * CATEGORIES.length);
+    await expect(summaryOf(page, x).getByTestId('budget-standing')).toHaveCount(known);
+    await expect(page.getByRole('button', { name: x.t('budget.switchCurrency', { lead: 'EUR', other: 'VND' }) })).toHaveCount(known);
   });
 }
 
@@ -338,8 +356,12 @@ for (const locale of ['de', 'vi'] as const) {
 
     await seed(page, [], cachedRate(RATE, TODAY));
     await tab(page, 'budget');
-    await expect(summaryOf(page, x)).toContainText(x.t('budget.rate.daily', { rate: x.rate(RATE), date: x.day(TODAY) }));
+    await expect(page.getByRole('main')).toContainText(x.t('budget.rate.daily', { rate: x.rate(RATE), date: x.day(TODAY) }));
     await checkScreen(page, locale, 'budget');
+    await unfold(page, 'Kategorie Eins');
+    await checkScreen(page, locale, 'budget-open');
+    await page.getByRole('button', { name: x.t('budget.switchCurrency', { lead: 'EUR', other: 'VND' }), exact: true }).tap();
+    await checkScreen(page, locale, 'budget-vnd');
 
     await page.getByRole('button', { name: x.t('budget.addItem'), exact: true }).tap();
     await expect(sheet(page, x.t('budget.item.newTitle'))).toBeVisible();
@@ -362,8 +384,8 @@ for (const locale of ['de', 'vi'] as const) {
 
   test(`Budget-Stand, wenn EUR wegen eines fixierten Kurses etwas anderes sagt (${locale})`, async ({ page }) => {
     const x = texts(locale);
-    // Soll 27.000.000 ₫ zum geltenden Kurs; bezahlt 26.500.000 ₫ zum fixierten Kurs 26.000:
-    // in VND bleibt ein Rest, in EUR liegt das Ist schon über dem Soll.
+    // Plan 27.000.000 ₫ zum geltenden Kurs; bezahlt 26.500.000 ₫ zum fixierten Kurs 26.000:
+    // in VND bleibt ein Rest, in EUR liegt das Bezahlte schon über dem Plan.
     const plan = 27_000_000;
     const paid = 26_500_000;
     const fixedRate = 26_000;
@@ -380,16 +402,86 @@ for (const locale of ['de', 'vi'] as const) {
     const split = x.t('budget.splitOver', { currency: 'EUR', amount: x.money(paidEur - planEur, 'EUR') });
 
     await tab(page, 'budget');
-    const standing = summaryOf(page, x).getByTestId('budget-standing');
-    await expect(standing).toContainText(seq(x.t('budget.rest'), x.money(plan - paid, 'VND'), split));
+    await expect(summaryOf(page, x)).toContainText(seq(x.t('budget.rest'), x.money(plan - paid, 'VND'), split));
+    await unfold(page, x.t('common.noCategory'));
     await expect(rowOf(page, 'Posten Saal')).toContainText(
-      x.t('budget.itemActual', { actual: `${x.money(paidEur, 'EUR')} · ${x.money(paid, 'VND')}` }),
+      x.t('budget.paid', { paid: `${x.money(paidEur, 'EUR')} (${x.money(paid, 'VND')})` }),
     );
     await checkScreen(page, locale, 'budget-split');
+  });
 
-    // Die Übersicht zeigt denselben Stand.
-    await tab(page, 'overview');
-    await expect(page.getByTestId('budget-standing')).toContainText(split);
-    await checkScreen(page, locale, 'overview-split');
+  test(`Lacktablett, fällige Zahlung und Betrag je Person (${locale})`, async ({ page }) => {
+    const x = texts(locale);
+    const each = 1_800;
+    const persons = 12;
+    const total = each * persons;
+    const hall = 100_000;
+    await openFixed(page);
+    await setLanguage(page, locale);
+    await seed(
+      page,
+      [
+        ...CATEGORIES,
+        category('c3', 'Kategorie Drei', 3),
+        guest('g1', 'Gast Eins', { status: 'yes', companions: 9 }),
+        guest('g2', 'Gast Zwei', { status: 'open', companions: 1 }),
+        guest('g3', 'Gast Drei', { status: 'no', companions: 3 }),
+        budgetItem('d1', 'Posten Saal', hall, 'EUR', { categoryId: 'c1', dueDate: dayPlus(TODAY, -3) }),
+        budgetItem('d2', 'Posten Menü', each, 'EUR', { categoryId: 'c2', per: 'person', dueDate: dayPlus(TODAY, 20) }),
+        payment('q1', 'd1', 25_000, 'EUR', { date: dayPlus(TODAY, -60) }),
+      ],
+      cachedRate(RATE, TODAY),
+    );
+    await tab(page, 'budget');
+
+    // Ein Fach wählen: Mitte und Zeile darunter nennen die Kategorie, sie klappt auf und kommt in Sicht.
+    const center = page.locator('main .tray .center');
+    await expect(center).toContainText(x.t('budget.paidWord'));
+    await slicesOf(page).first().dispatchEvent('click');
+    await expect(center).toContainText(x.t('budget.percent', { percent: '25' }));
+    await expect(center).toContainText('Kategorie Eins');
+    await expect(rowOf(page, 'Posten Saal').last()).toBeInViewport();
+    await checkScreen(page, locale, 'budget-picked');
+    await page.locator('main .tray .hub').dispatchEvent('click');
+    await expect(center).not.toContainText('Kategorie Eins');
+
+    // Kategorien ohne Posten stehen in einer Zeile und bieten dort einen neuen Posten an.
+    await page.getByRole('button', { name: x.t('budget.withoutItems') }).tap();
+    await expect(page.getByRole('button', { name: x.t('budget.addItemIn', { category: 'Kategorie Drei' }), exact: true })).toBeVisible();
+
+    // Herleitung und Betrag je Person.
+    await unfold(page, 'Kategorie Zwei');
+    await expect(groupOf(page, 'Kategorie Zwei').getByRole('listitem')).toContainText(`${persons} × ${x.money(each, 'EUR')}`);
+    await expect(groupOf(page, 'Kategorie Zwei').getByRole('listitem')).toContainText(x.money(total, 'EUR'));
+
+    // Fällige Zahlung: überfällig als Wort, „Bezahlt“ belegt den Rest vor.
+    const dueList = page.locator('section.group', { has: page.getByRole('heading', { name: x.t('budget.due.heading') }) });
+    const late = dueList.getByRole('listitem').first();
+    await expect(late).toContainText('Posten Saal');
+    await expect(late).toContainText(x.t('budget.due.overdue'));
+    await expect(late).toContainText(x.money(75_000, 'EUR'));
+    await late.getByRole('button', { name: x.t('budget.due.settleItem', { title: 'Posten Saal' }), exact: true }).tap();
+    const form = sheet(page, x.t('budget.payment.newTitle'));
+    await expect(form.getByText(`= ${x.money(75_000, 'EUR')}`)).toBeVisible();
+    await checkScreen(page, locale, 'payment-settle');
+    await saveSheet(form, x);
+    await expect(dueList.getByRole('listitem')).toHaveCount(1);
+    const stored = (await liveRecords(page, 'payment')).find((record) => record.amount === 75_000);
+    expect(stored).toMatchObject({ budgetItemId: 'd1', currency: 'EUR', kind: 'rest', date: TODAY });
+
+    // Der Posten je Person: Zeitleiste mit offenem Rest, Rechnung im Formular.
+    await dueList.getByRole('button', { name: /Posten Menü/ }).first().tap();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posten Menü');
+    await expect(page.getByRole('listitem')).toContainText(x.t('budget.due.on', { date: x.day(dayPlus(TODAY, 20)) }));
+    await checkScreen(page, locale, 'budget-item-due');
+    await page.getByRole('button', { name: x.t('common.edit'), exact: true }).tap();
+    const edit = sheet(page, x.t('budget.item.editTitle'));
+    await expect(edit).toContainText(
+      x.t('budget.item.sum', { count: x.tn('budget.persons', persons), amount: x.money(each, 'EUR'), total: x.money(total, 'EUR') }),
+    );
+    await checkScreen(page, locale, 'budget-item-per-person');
+    await edit.getByRole('radio', { name: x.t('budget.item.perTable'), exact: true }).tap();
+    await saveSheet(edit, x);
+    await expectRecord(page, 'd2', { per: 'table', plan: each });
   });
 }

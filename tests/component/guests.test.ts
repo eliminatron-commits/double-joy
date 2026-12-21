@@ -1,15 +1,23 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { store } from '../../src/lib/db/store.svelte';
+import { clock } from '../../src/lib/clock.svelte';
 import { applyLocale } from '../../src/lib/i18n/index.svelte';
+import { seatId } from '../../src/lib/model/ids';
+import { NO_GUEST_FILTER } from '../../src/lib/model/selectors';
 import type { DataOf } from '../../src/lib/model/types';
+import { currentPage, resetNav } from '../../src/lib/ui/nav.svelte';
+import { toast } from '../../src/lib/ui/toast.svelte';
 import GuestsScreen from '../../src/screens/guests/GuestsScreen.svelte';
+import { listView } from '../../src/screens/guests/list-view.svelte';
 
 let n = 0;
 
 beforeEach(async () => {
   n += 1;
   await store.init({ dbName: `guests-${n}` });
+  listView.filter = { ...NO_GUEST_FILTER };
+  listView.grouping = undefined;
 });
 
 afterEach(() => {
@@ -49,12 +57,34 @@ async function openNew(): Promise<void> {
   await fireEvent.click(screen.getByRole('button', { name: 'Gast hinzufügen' }));
 }
 
-async function pick(group: string, option: string): Promise<void> {
-  // Die Filter der Liste liegen hinter dem Knopf „Filter“.
-  if (!screen.queryByRole('radiogroup', { name: group })) {
-    await fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
-  }
-  await fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name: option }));
+/** Ein Filter-Chip; hinter dem Status steht die Zahl der Personen. */
+function chip(name: string): HTMLElement {
+  return within(screen.getByRole('group', { name: 'Filter' })).getByRole('button', {
+    name: (text) => text.replace(/\s*\d+$/, '') === name,
+  });
+}
+
+async function tapChip(name: string): Promise<void> {
+  await fireEvent.click(chip(name));
+}
+
+function row(name: string): HTMLElement {
+  return screen.getAllByRole('listitem').find((entry) => entry.querySelector('.title')?.textContent === name)!;
+}
+
+function subtitleOf(name: string): string | undefined {
+  // Der Trenner beginnt mit einem geschützten Leerzeichen, damit keine Zeile mit „·“ anfängt.
+  return row(name).querySelector('.subtitle')?.textContent?.replace(/\u00a0/g, ' ');
+}
+
+function headings(): (string | null)[] {
+  return screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+}
+
+/** „Rückgängig“ im Hinweis; der Hinweis selbst gehört zur App-Hülle. */
+async function undo(): Promise<void> {
+  expect(toast.current?.actionLabel).toBe('Rückgängig');
+  toast.current!.action!();
 }
 
 async function saveInSheet(): Promise<void> {
@@ -256,34 +286,86 @@ describe('Gäste: Liste', () => {
     await store.create('guest', guest({ name: 'B', status: 'yes' }));
     await store.create('guest', guest({ name: 'C', status: 'open', companions: 1 }));
     await store.create('guest', guest({ name: 'D', status: 'no', companions: 1 }));
-    render(GuestsScreen);
-    expect(screen.getByText('Zusagen: 4 · Offen: 2 · Abgesagt: 2 · Einträge: 4')).toBeTruthy();
+    const { container } = render(GuestsScreen);
+    const dots = (status: string) => container.querySelectorAll(`.seats .${status}`).length;
+    expect(screen.getByText('4 zugesagt')).toBeTruthy();
+    expect(screen.getByText('2 offen')).toBeTruthy();
+    expect(screen.getByText('2 abgesagt')).toBeTruthy();
+    expect(screen.getByText('Personen erwartet').previousElementSibling?.textContent).toBe('6');
+    expect([dots('yes'), dots('open'), dots('no')]).toEqual([4, 2, 2]);
+    expect(screen.getByText('4 Einträge')).toBeTruthy();
+    expect(chip('Zugesagt').textContent).toMatch(/4$/);
 
-    await store.update('guest', store.list('guest').find((entry) => entry.name === 'C')!.id, { status: 'yes' });
-    await waitFor(() => expect(screen.getByText('Zusagen: 6 · Offen: 0 · Abgesagt: 2 · Einträge: 4')).toBeTruthy());
+    await store.update('guest', store.list('guest').find((entry) => entry.name === 'C')!.id, { status: 'no' });
+    await waitFor(() => expect(screen.getByText('4 abgesagt')).toBeTruthy());
+    expect(screen.getByText('0 offen')).toBeTruthy();
+    expect(screen.getByText('Personen erwartet').previousElementSibling?.textContent).toBe('4');
+    expect([dots('yes'), dots('open'), dots('no')]).toEqual([4, 0, 4]);
   });
 
-  it('zeigt Seite, Haushalt, Begleitung und Anreise im Untertitel und dämpft Absagen', async () => {
+  it('zeigt höchstens zwei Angaben unter dem Namen und dämpft Absagen', async () => {
     await store.create(
       'guest',
-      guest({ name: 'Voll', side: 'groom', household: 'Haus Süd', companions: 2, fromGermany: true, status: 'yes' }),
+      guest({ name: 'Voll', companions: 2, fromGermany: true, diet: 'vegan', status: 'yes', invited: '2027-12-15' }),
     );
-    await store.create('guest', guest({ name: 'Eine Begleitung', companions: 1 }));
+    await store.create('guest', guest({ name: 'Eine Begleitung', companions: 1, diet: 'vegetarisch' }));
+    await store.create('guest', guest({ name: 'Eingeladen', companions: 1, fromGermany: true, invited: '2027-12-15' }));
     await store.create('guest', guest({ name: 'Karg', status: 'no' }));
     render(GuestsScreen);
-    const rows = new Map(
-      screen.getAllByRole('listitem').map((row) => [row.querySelector('.title')?.textContent, row]),
-    );
-    // Vor dem Trenner steht ein geschütztes Leerzeichen, damit keine Zeile mit „·“ beginnt.
-    expect(rows.get('Voll')?.querySelector('.subtitle')?.textContent).toBe(
-      'Bräutigam\u00a0· Haus Süd\u00a0· +2 Begleitpersonen\u00a0· aus Deutschland',
-    );
-    expect(within(rows.get('Voll')!).getByText('Zugesagt')).toBeTruthy();
-    expect(rows.get('Eine Begleitung')?.querySelector('.subtitle')?.textContent).toBe('Gemeinsam\u00a0· +1 Begleitperson');
-    expect(rows.get('Karg')?.querySelector('.subtitle')?.textContent).toBe('Gemeinsam');
-    expect(rows.get('Karg')?.querySelector('.title')?.classList.contains('muted')).toBe(true);
-    expect(rows.get('Voll')?.querySelector('.title')?.classList.contains('muted')).toBe(false);
-    expect(within(rows.get('Karg')!).getByText('Abgesagt')).toBeTruthy();
+    expect(subtitleOf('Voll')).toBe('+2 Begleitpersonen · aus Deutschland');
+    expect(subtitleOf('Eine Begleitung')).toBe('+1 Begleitperson · vegetarisch');
+    // Nur solange die Antwort offen ist, zählt der Tag der Einladung.
+    expect(subtitleOf('Eingeladen')).toBe('eingeladen am 15.12.27 · +1 Begleitperson');
+    expect(subtitleOf('Karg')).toBeUndefined();
+    expect(within(row('Voll')).getByText('Zugesagt')).toBeTruthy();
+    expect(within(row('Karg')).getByText('Abgesagt')).toBeTruthy();
+    expect(row('Karg').querySelector('.title')?.classList.contains('muted')).toBe(true);
+    expect(row('Voll').querySelector('.title')?.classList.contains('muted')).toBe(false);
+  });
+
+  it('schaltet den Status mit einem Tippen weiter und nimmt ihn mit „Rückgängig“ zurück', async () => {
+    const created = await store.create('guest', guest({ name: 'Gast Eins', household: 'Haus Süd' }));
+    render(GuestsScreen);
+    const tap = () => fireEvent.click(within(row('Gast Eins')).getByRole('button', { name: /Status von Gast Eins ändern/ }));
+    for (const [status, word] of [
+      ['yes', 'Zugesagt'],
+      ['no', 'Abgesagt'],
+      ['open', 'Offen'],
+      ['yes', 'Zugesagt'],
+    ] as const) {
+      await tap();
+      await waitFor(() => expect(within(row('Gast Eins')).getByText(word)).toBeTruthy());
+      expect(store.get('guest', created.id)).toMatchObject({ status, household: 'Haus Süd' });
+      expect(toast.current?.text).toBe(`Gast Eins: ${word}`);
+    }
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await undo();
+    await waitFor(() => expect(within(row('Gast Eins')).getByText('Offen')).toBeTruthy());
+    expect(toast.current).toBeUndefined();
+  });
+
+  it('gruppiert nach Haushalt, sobald einer gepflegt ist, und auf Wunsch alphabetisch', async () => {
+    await store.create('guest', guest({ name: 'Zwei Muster', household: 'Haus Süd', companions: 1 }));
+    await store.create('guest', guest({ name: 'Anna Muster', household: 'Saal Nord' }));
+    await store.create('guest', guest({ name: 'Bodo Muster' }));
+    render(GuestsScreen);
+    expect(headings()).toEqual(['Haus Süd', 'Saal Nord', 'Ohne Haushalt']);
+    expect(names()).toEqual(['Zwei Muster', 'Anna Muster', 'Bodo Muster']);
+    expect(screen.getByText('2 Personen')).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('radio', { name: 'A bis Z' }));
+    expect(headings()).toEqual(['A', 'B', 'Z']);
+    expect(names()).toEqual(['Anna Muster', 'Bodo Muster', 'Zwei Muster']);
+    await fireEvent.click(screen.getByRole('radio', { name: 'Haushalte' }));
+    expect(headings()).toEqual(['Haus Süd', 'Saal Nord', 'Ohne Haushalt']);
+  });
+
+  it('ordnet ohne Haushalte alphabetisch und bietet dann keine Gruppierung an', async () => {
+    await store.create('guest', guest({ name: 'Bodo Muster' }));
+    await store.create('guest', guest({ name: 'Anna Muster' }));
+    render(GuestsScreen);
+    expect(headings()).toEqual(['A', 'B']);
+    expect(screen.queryByRole('radiogroup', { name: 'Gruppierung' })).toBeNull();
   });
 
   it('sucht ohne Groß/Klein und ohne Tonzeichen', async () => {
@@ -311,64 +393,67 @@ describe('Gäste: Liste', () => {
     render(GuestsScreen);
     expect(names()).toHaveLength(4);
 
-    await pick('Seite', 'Braut');
+    await tapChip('Braut');
+    expect(chip('Braut').getAttribute('aria-pressed')).toBe('true');
     expect(names()).toEqual(['Braut Offen', 'Braut Zu']);
-    await pick('Seite', 'Alle');
+    // Noch einmal tippen nimmt die Seite zurück.
+    await tapChip('Braut');
+    expect(names()).toHaveLength(4);
 
-    await pick('Status', 'Zugesagt');
+    await tapChip('Zugesagt');
+    expect(chip('Alle').getAttribute('aria-pressed')).toBe('false');
     expect(names()).toEqual(['Braut Zu', 'Groom Zu']);
-    await pick('Status', 'Abgesagt');
+    await tapChip('Abgesagt');
     expect(names()).toEqual(['Gemeinsam Ab']);
-    await pick('Status', 'Offen');
+    await tapChip('Offen');
     expect(names()).toEqual(['Braut Offen']);
-    await pick('Status', 'Alle');
+    await tapChip('Alle');
 
-    await pick('Anreise aus Deutschland', 'Ja');
+    await tapChip('aus Deutschland');
     expect(names()).toEqual(['Braut Zu', 'Gemeinsam Ab']);
-    await pick('Anreise aus Deutschland', 'Nein');
-    expect(names()).toEqual(['Braut Offen', 'Groom Zu']);
 
     // Kombination mit der Suche
-    await pick('Anreise aus Deutschland', 'Ja');
-    await pick('Status', 'Zugesagt');
+    await tapChip('Zugesagt');
     expect(names()).toEqual(['Braut Zu']);
-    await pick('Seite', 'Bräutigam');
+    expect(screen.getByText('1 Eintrag')).toBeTruthy();
+    await tapChip('Bräutigam');
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.getByText('Keine Treffer')).toBeTruthy();
-    await pick('Seite', 'Braut');
+    await tapChip('Braut');
     await search('zu');
     expect(names()).toEqual(['Braut Zu']);
-    // Die Zähler zählen immer alle Gäste, nicht nur die gefilterten.
-    expect(screen.getByText('Zusagen: 2 · Offen: 1 · Abgesagt: 1 · Einträge: 4')).toBeTruthy();
+    // Die Zähler im Kopf zählen immer alle Gäste, nicht nur die gefilterten.
+    expect(screen.getByText('2 zugesagt')).toBeTruthy();
+    expect(screen.getByText('1 offen')).toBeTruthy();
+    expect(screen.getByText('1 abgesagt')).toBeTruthy();
   });
 
-  it('zeigt die Filter erst auf Tippen und nennt am Knopf, wie viele wirken', async () => {
+  it('hebt alle Filter mit einem Tippen auf und lässt die Suche stehen', async () => {
     await store.create('guest', guest({ name: 'Braut Eins', side: 'bride', status: 'yes' }));
+    await store.create('guest', guest({ name: 'Groom Eins', side: 'groom' }));
+    await store.create('guest', guest({ name: 'Groom Zwei', side: 'groom' }));
     render(GuestsScreen);
-    const toggle = screen.getByRole('button', { name: 'Filter' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('radiogroup', { name: 'Seite' })).toBeNull();
-
-    await fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    await pick('Seite', 'Braut');
-    await pick('Status', 'Zugesagt');
-    expect(screen.getByRole('button', { name: 'Filter (2 aktiv)' })).toBeTruthy();
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Filter (2 aktiv)' }));
-    expect(screen.queryByRole('radiogroup', { name: 'Seite' })).toBeNull();
-    // Eingeklappt wirken die Filter weiter.
+    expect(screen.queryByRole('button', { name: 'Filter aufheben' })).toBeNull();
+    await search('eins');
+    await tapChip('Braut');
+    await tapChip('Zugesagt');
     expect(names()).toEqual(['Braut Eins']);
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter aufheben' }));
+    expect(names()).toEqual(['Braut Eins', 'Groom Eins']);
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('eins');
+    expect(chip('Alle').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Filter aufheben' })).toBeNull();
   });
 
-  it('behält die Filter beim Wechsel der Ansicht', async () => {
+  it('behält die Filter, wenn man vom Tischplan oder den Geschenken zurückkommt', async () => {
     await store.create('guest', guest({ name: 'Braut Eins', side: 'bride' }));
     await store.create('guest', guest({ name: 'Groom Eins', side: 'groom' }));
+    const first = render(GuestsScreen);
+    await tapChip('Braut');
+    first.unmount();
     render(GuestsScreen);
-    await pick('Seite', 'Braut');
-    await pick('Ansicht', 'Geschenke');
-    await pick('Ansicht', 'Liste');
     expect(names()).toEqual(['Braut Eins']);
+    expect(chip('Braut').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('bearbeitet einen Gast und speichert mit Schließen', async () => {
@@ -421,20 +506,20 @@ describe('Gäste: Liste', () => {
     expect(stored?.lodging).toBeUndefined();
   });
 
-  it('löscht erst nach Rückfrage', async () => {
-    await store.create('guest', guest({ name: 'Gast Eins' }));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  it('löscht sofort und holt den Gast mit „Rückgängig“ vollständig zurück', async () => {
+    const created = await store.create('guest', guest({ name: 'Gast Eins', household: 'Haus Süd', companions: 2, diet: 'vegan' }));
+    const confirm = vi.spyOn(window, 'confirm');
     render(GuestsScreen);
     await fireEvent.click(screen.getByText('Gast Eins'));
     await fireEvent.click(within(sheet()).getByRole('button', { name: 'Löschen' }));
-    expect(store.list('guest')).toHaveLength(1);
-    expect(screen.getByRole('dialog')).toBeTruthy();
-
-    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(confirm).not.toHaveBeenCalled();
     expect(store.list('guest')).toHaveLength(0);
     expect(screen.getByText('Noch keine Gäste')).toBeTruthy();
+
+    await undo();
+    await waitFor(() => expect(names()).toEqual(['Gast Eins']));
+    expect(store.get('guest', created.id)).toMatchObject({ household: 'Haus Süd', companions: 2, diet: 'vegan' });
   });
 
   it('zeigt 300 Gäste als 300 Zeilen', async () => {
@@ -442,30 +527,166 @@ describe('Gäste: Liste', () => {
     for (const record of records) await store.create('guest', record);
     render(GuestsScreen);
     expect(screen.getAllByRole('listitem')).toHaveLength(300);
-    expect(screen.getByText(/Einträge: 300$/)).toBeTruthy();
+    expect(screen.getByText('300 Einträge')).toBeTruthy();
     await search('gast 150');
     expect(names()).toEqual(['Gast 150']);
   }, 30_000);
 });
 
-describe('Gäste: Ansichten und Sprache', () => {
-  it('blendet das Plus im Tischplan aus und fügt in der Geschenk-Ansicht ein Geschenk hinzu', async () => {
+describe('Gäste: Angaben im Formular', () => {
+  it('speichert Telefon, Ernährung und Einladung und leert sie für den nächsten Gast', async () => {
+    render(GuestsScreen);
+    await openNew();
+    const form = within(sheet());
+    const field = (label: string) => form.getByLabelText(label) as HTMLInputElement;
+    expect(field('Telefon').type).toBe('tel');
+    await fireEvent.input(field('Name'), { target: { value: 'Gast Eins' } });
+    await fireEvent.input(field('Telefon'), { target: { value: ' 000 111 ' } });
+    await fireEvent.input(field('Ernährung'), { target: { value: 'kein Koriander' } });
+    await fireEvent.click(form.getByRole('switch', { name: 'Einladung verschickt' }));
+    await saveInSheet();
+    await waitFor(() => expect(store.list('guest')).toHaveLength(1));
+    expect(store.list('guest')[0]).toMatchObject({ phone: '000 111', diet: 'kein Koriander', invited: clock.today });
+    expect(field('Telefon').value).toBe('');
+    expect(field('Ernährung').value).toBe('');
+    expect((form.getByRole('switch', { name: 'Einladung verschickt' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('setzt die Ernährung über Vorschläge', async () => {
+    render(GuestsScreen);
+    await openNew();
+    const form = within(sheet());
+    const field = form.getByLabelText('Ernährung') as HTMLInputElement;
+    const vegan = form.getByRole('button', { name: 'vegan' });
+    await fireEvent.click(form.getByRole('button', { name: 'vegetarisch' }));
+    expect(field.value).toBe('vegetarisch');
+    await fireEvent.click(vegan);
+    expect(field.value).toBe('vegan');
+    expect(vegan.getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(form.getByRole('button', { name: 'Allergie …' }));
+    expect(field.value).toBe('vegan, Allergie gegen ');
+    expect(document.activeElement).toBe(field);
+    await fireEvent.click(vegan);
+    expect(field.value).toBe('Allergie gegen');
+  });
+
+  it('nimmt den Tag der Einladung beim Ausschalten wieder heraus', async () => {
+    const created = await store.create('guest', guest({ name: 'Gast Eins', invited: '2027-12-15' }));
+    render(GuestsScreen);
+    await fireEvent.click(screen.getByText('Gast Eins'));
+    expect(within(sheet()).getByText('eingeladen am 15. Dezember 2027')).toBeTruthy();
+    await fireEvent.click(within(sheet()).getByRole('switch', { name: 'Einladung verschickt' }));
+    await saveInSheet();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.get('guest', created.id)?.invited).toBeUndefined();
+  });
+
+  it('bietet Anruf und Zalo nur mit Nummer an und nennt den Tisch', async () => {
+    const table = await store.create('table', { name: 'Tisch Lotus', seats: 10, order: 1 });
+    const created = await store.create('guest', guest({ name: 'Gast Eins' }));
+    await store.create('seat', { guestId: created.id, tableId: table.id }, seatId(created.id));
+    render(GuestsScreen);
+    await fireEvent.click(screen.getByText('Gast Eins'));
+    const form = within(sheet());
+    expect(form.getByText('Tisch: Tisch Lotus')).toBeTruthy();
+    expect(form.queryByRole('link')).toBeNull();
+    await fireEvent.input(form.getByLabelText('Telefon'), { target: { value: '+00 000 111 222' } });
+    expect(form.getByRole('link', { name: 'Anrufen' }).getAttribute('href')).toBe('tel:+00000111222');
+    expect(form.getByRole('link', { name: 'Zalo' }).getAttribute('href')).toBe('https://zalo.me/00000111222');
+  });
+
+  it('öffnet die Einladung des Gasts und sichert vorher, was im Formular steht', async () => {
+    const created = await store.create('guest', guest({ name: 'Gast Eins' }));
+    render(GuestsScreen);
+    await fireEvent.click(screen.getByText('Gast Eins'));
+    await fireEvent.input(within(sheet()).getByLabelText('Name'), { target: { value: 'Mẫu Ắng' } });
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Einladung erstellen' }));
+    await waitFor(() => expect(currentPage()).toMatchObject({ name: 'cards', params: { guest: created.id } }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(store.get('guest', created.id)?.name).toBe('Mẫu Ắng');
+  });
+});
+
+describe('Gäste: mehrere einfügen', () => {
+  async function paste(text: string): Promise<void> {
+    await fireEvent.click(screen.getByRole('button', { name: 'Mehrere einfügen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Namen, einer je Zeile'), { target: { value: text } });
+  }
+
+  it('zeigt eine Vorschau, legt nur neue Gäste an und nimmt genau diese zurück', async () => {
+    const known = await store.create('guest', guest({ name: 'Gast Eins', side: 'bride' }));
+    render(GuestsScreen);
+    await paste('1. Gast Eins\n2. Gast Zwei +2\n\n- Mẫu Ắng\tHaus Nord');
+    const form = within(sheet());
+    const preview = form.getAllByRole('listitem').map((entry) => entry.textContent?.replace(/\s+/g, ' ').trim());
+    expect(preview).toHaveLength(3);
+    expect(preview[0]).toContain('schon vorhanden');
+    expect(preview[1]).toContain('+2 Begleitpersonen');
+    expect(preview[2]).toContain('Haus Nord');
+
+    await fireEvent.click(form.getByRole('radio', { name: 'Bräutigam' }));
+    await fireEvent.input(form.getByLabelText('Haushalt'), { target: { value: 'Haus Süd' } });
+    await fireEvent.click(form.getByRole('switch', { name: 'Anreise aus Deutschland' }));
+    await fireEvent.click(form.getByRole('button', { name: '2 Gäste anlegen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const byName = (name: string) => store.list('guest').find((entry) => entry.name === name);
+    expect(store.list('guest')).toHaveLength(3);
+    expect(byName('Gast Zwei')).toMatchObject({
+      side: 'groom',
+      household: 'Haus Süd',
+      status: 'open',
+      companions: 2,
+      fromGermany: true,
+    });
+    // Ein Haushalt in der Zeile geht dem gemeinsamen vor.
+    expect(byName('Mẫu Ắng')).toMatchObject({ household: 'Haus Nord', companions: 0 });
+    expect(byName('Gast Eins')).toMatchObject({ side: 'bride', household: '' });
+    // Neue Gäste warten wie jede Eingabe auf den Abgleich.
+    expect(store.isPending(byName('Gast Zwei')!.id)).toBe(true);
+
+    expect(toast.current?.text).toBe('2 Gäste angelegt');
+    await undo();
+    await waitFor(() => expect(store.list('guest').map((entry) => entry.id)).toEqual([known.id]));
+  });
+
+  it('legt nichts an, wenn alle schon in der Liste stehen', async () => {
     await store.create('guest', guest({ name: 'Gast Eins' }));
     render(GuestsScreen);
-    expect(screen.getByRole('button', { name: 'Gast hinzufügen' })).toBeTruthy();
-    await pick('Ansicht', 'Tischplan');
-    expect(screen.queryByRole('button', { name: 'Gast hinzufügen' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Geschenk hinzufügen' })).toBeNull();
-    await pick('Ansicht', 'Geschenke');
-    await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
-    expect(within(sheet()).getByLabelText('Gast')).toBeTruthy();
+    await paste('gast eins');
+    expect((within(sheet()).getByRole('button', { name: '0 Gäste anlegen' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('steht auch im leeren Zustand bereit', async () => {
+    render(GuestsScreen);
+    await paste('Gast Eins');
+    await fireEvent.click(within(sheet()).getByRole('button', { name: '1 Gast anlegen' }));
+    await waitFor(() => expect(names()).toEqual(['Gast Eins']));
+  });
+});
+
+describe('Gäste: Wege und Sprache', () => {
+  it('führt zu Tischplan, Geschenken, Anreise und Einladungen, auch ohne Gäste', async () => {
+    render(GuestsScreen);
+    for (const [label, page] of [
+      ['Tischplan', 'seating'],
+      ['Geschenke', 'gifts'],
+      ['Anreise', 'travel'],
+      ['Einladungen', 'cards'],
+    ] as const) {
+      await fireEvent.click(screen.getByRole('button', { name: label }));
+      expect(currentPage()?.name).toBe(page);
+      resetNav();
+    }
   });
 
   it('zeigt die Texte auf Vietnamesisch', async () => {
-    await store.create('guest', guest({ name: 'Mẫu Ắng', status: 'yes' }));
+    await store.create('guest', guest({ name: 'Mẫu Ắng', status: 'yes', household: 'Nhà Mẫu' }));
     applyLocale('vi');
     render(GuestsScreen);
-    expect(screen.getByText('Sẽ đến: 1 · Chưa trả lời: 0 · Không đến: 0 · Số mục: 1')).toBeTruthy();
-    expect(screen.getByRole('radiogroup', { name: 'Chế độ xem' })).toBeTruthy();
+    expect(screen.getByText('1 sẽ đến')).toBeTruthy();
+    expect(screen.getByText('0 chưa trả lời')).toBeTruthy();
+    expect(screen.getByText('0 không đến')).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Cách sắp xếp' })).toBeTruthy();
   });
 });

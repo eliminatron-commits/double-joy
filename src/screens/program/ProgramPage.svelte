@@ -1,0 +1,162 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { wedding } from '../../lib/data.svelte';
+  import { store } from '../../lib/db/store.svelte';
+  import { t, tn } from '../../lib/i18n/index.svelte';
+  import { formatLunar } from '../../lib/lunar/format';
+  import { useMinute } from '../../lib/minute.svelte';
+  import { liveState } from '../../lib/model/program';
+  import type { Due } from '../../lib/model/types';
+  import { applyProgramTemplate } from '../../lib/template/program';
+  import Button from '../../lib/ui/Button.svelte';
+  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import Icon from '../../lib/ui/Icon.svelte';
+  import { pop } from '../../lib/ui/nav.svelte';
+  import Screen from '../../lib/ui/Screen.svelte';
+  import WeddingSheet from '../settings/WeddingSheet.svelte';
+  import DayStrip from './DayStrip.svelte';
+  import EventSheet from './EventSheet.svelte';
+  import { dayTitle, offsetLabel } from './labels';
+  import LiveBlock from './LiveBlock.svelte';
+  import ShareSheet from './ShareSheet.svelte';
+  import { dayKey, dayRows, liveDayKey, programDays } from './timeline';
+  import Timeline from './Timeline.svelte';
+
+  interface Props {
+    /** Die Uhr; Tests geben eine eigene vor. */
+    now?: () => Date;
+  }
+
+  let { now = () => new Date() }: Props = $props();
+
+  const minute = useMinute(untrack(() => now));
+  let sheet = $state<'new' | 'share' | 'wedding' | { eventId: string }>();
+  let chosen = $state<string>();
+  let nothingNew = $state(false);
+
+  const days = $derived(programDays(store.list('event'), wedding()));
+  const live = $derived(liveState(store.list('event'), wedding(), minute.day, minute.time));
+  const liveKey = $derived(liveDayKey(live, wedding()?.date, minute.day));
+
+  const selected = $derived(
+    days.find((day) => day.key === chosen) ??
+      days.find((day) => day.key === (liveKey ?? minute.day)) ??
+      days.find((day) => day.offset === 0) ??
+      days[0],
+  );
+  const rows = $derived(selected ? dayRows(selected, live, minute) : []);
+  const facts = $derived.by(() => {
+    if (!selected) return '';
+    const relation = selected.day && selected.offset !== undefined ? offsetLabel(selected.offset) : '';
+    return [relation, tn('program.points', selected.events.length)].filter(Boolean).join(', ');
+  });
+  /** Ein neuer Punkt beginnt am gewählten Tag. */
+  const newOn = $derived<Due>(
+    selected?.offset !== undefined ? { offsetDays: selected.offset } : selected?.day ? { date: selected.day } : { offsetDays: 0 },
+  );
+
+  async function loadTemplate(): Promise<void> {
+    nothingNew = (await applyProgramTemplate()) === 0;
+  }
+
+  function close(): void {
+    sheet = undefined;
+  }
+
+  /** Der gespeicherte Punkt soll zu sehen sein, auch wenn er an einem anderen Tag liegt. */
+  function onsaved(on: Due): void {
+    chosen = dayKey(on, wedding()?.date);
+  }
+</script>
+
+{#snippet hero()}
+  {#if selected}
+    {#if liveKey}<LiveBlock {live} />{/if}
+    <DayStrip {days} selected={selected.key} onselect={(key) => (chosen = key)} />
+    <div class="day">
+      <h2 class="type-display">{dayTitle(selected)}</h2>
+      <p>{facts}</p>
+      {#if selected.day}<p class="lunar">{formatLunar(selected.day)}</p>{/if}
+    </div>
+  {/if}
+{/snippet}
+
+<Screen title={t('program.title')} onback={pop} hero={selected && hero}>
+  {#snippet actions()}
+    {#if selected}
+      <button class="icon-button" type="button" onclick={() => (sheet = 'share')} aria-label={t('program.share.title')}>
+        <Icon name="share" />
+      </button>
+    {/if}
+    <button class="icon-button" type="button" onclick={() => (sheet = 'new')} aria-label={t('program.add')}>
+      <Icon name="plus" />
+    </button>
+  {/snippet}
+
+  {#if selected}
+    {#if !wedding()?.date}
+      <div class="missing">
+        <p>{t('program.noDateText')}</p>
+        <Button small onclick={() => (sheet = 'wedding')}>{t('program.setDate')}</Button>
+      </div>
+    {/if}
+    <Timeline {rows} time={minute.time} onopen={(eventId) => (sheet = { eventId })} />
+    {#if selected.events.some((event) => event.tpl)}
+      <p class="hint">{t('program.timesHint')}</p>
+    {/if}
+  {:else}
+    <EmptyState icon="program" title={t('program.emptyTitle')} text={t('program.emptyText')}>
+      <div class="start">
+        <Button variant="primary" block onclick={() => void loadTemplate()}>{t('program.loadTemplate')}</Button>
+        <Button block onclick={() => (sheet = 'new')}>{t('program.createOwn')}</Button>
+        <p class="hint" role="status">{nothingNew ? t('program.templateNothing') : ''}</p>
+      </div>
+    </EmptyState>
+  {/if}
+</Screen>
+
+{#if sheet === 'new'}
+  <EventSheet on={newOn} {onsaved} onclose={close} />
+{:else if sheet === 'share' && selected}
+  <ShareSheet {days} {selected} onclose={close} />
+{:else if sheet === 'wedding'}
+  <WeddingSheet onclose={close} />
+{:else if typeof sheet === 'object'}
+  <EventSheet eventId={sheet.eventId} {onsaved} onclose={close} />
+{/if}
+
+<style>
+  .day {
+    margin-top: 14px;
+    font-size: var(--fs-small);
+  }
+
+  .day h2 {
+    margin-bottom: 4px;
+  }
+
+  .lunar {
+    color: var(--c-on-lack-muted);
+  }
+
+  .missing {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .hint {
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
+    text-wrap: pretty;
+  }
+
+  .start {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(300px, 100%);
+  }
+</style>

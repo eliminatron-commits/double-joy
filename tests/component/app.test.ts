@@ -22,7 +22,7 @@ describe('App-Gerüst', () => {
       'Dienstleister',
       'Gäste',
     ]);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Übersicht');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Double Joy');
     await fireEvent.click(screen.getByRole('button', { name: 'Gäste' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Gäste');
     expect(screen.getByRole('button', { name: 'Gäste' }).getAttribute('aria-current')).toBe('page');
@@ -48,7 +48,7 @@ describe('App-Gerüst', () => {
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Einstellungen öffnen' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Übersicht');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Double Joy');
   });
 
   it('übernimmt beim Start die gespeicherte Sprache', async () => {

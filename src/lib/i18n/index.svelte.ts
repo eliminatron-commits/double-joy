@@ -27,6 +27,28 @@ export type PluralKey = TextKey extends infer K
 
 export const i18n = $state({ locale: 'de' as Locale });
 
+/** Nur während `inLocale` gesetzt. */
+let forced: Locale | undefined;
+
+/** Die Sprache, in der Texte und Formate gerade entstehen. */
+export function currentLocale(): Locale {
+  return forced ?? i18n.locale;
+}
+
+/**
+ * Führt `make` in einer festen Sprache aus, unabhängig von der Oberfläche: Eine Einladungskarte für
+ * einen Gast in Vietnam ist vietnamesisch, auch wenn das Gerät deutsch eingestellt ist. Nur synchron.
+ */
+export function inLocale<T>(locale: Locale, make: () => T): T {
+  const before = forced;
+  forced = locale;
+  try {
+    return make();
+  } finally {
+    forced = before;
+  }
+}
+
 export function detectLocale(languages: readonly string[] = navigator.languages ?? [navigator.language]): Locale {
   for (const language of languages) {
     if (language.toLowerCase().startsWith('vi')) return 'vi';
@@ -51,7 +73,7 @@ function lookup(dict: Dict, key: string): string {
 
 /** Text in der aktuellen Sprache; `{name}` wird durch `params.name` ersetzt. */
 export function t(key: TextKey, params?: Record<string, string | number>): string {
-  const text = lookup(dictionaries[i18n.locale], key);
+  const text = lookup(dictionaries[currentLocale()], key);
   if (!params) return text;
   return text.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in params ? String(params[name]) : match,
@@ -62,10 +84,11 @@ const pluralRules = new Map<Locale, Intl.PluralRules>();
 
 /** Text mit Einzahl/Mehrzahl; `{n}` steht für die Zahl. */
 export function tn(key: PluralKey, n: number, params?: Record<string, string | number>): string {
-  let rules = pluralRules.get(i18n.locale);
+  const locale = currentLocale();
+  let rules = pluralRules.get(locale);
   if (!rules) {
-    rules = new Intl.PluralRules(INTL_LOCALE[i18n.locale]);
-    pluralRules.set(i18n.locale, rules);
+    rules = new Intl.PluralRules(INTL_LOCALE[locale]);
+    pluralRules.set(locale, rules);
   }
   const form = rules.select(n) === 'one' ? 'one' : 'other';
   return t(`${key}.${form}` as TextKey, { n, ...params });

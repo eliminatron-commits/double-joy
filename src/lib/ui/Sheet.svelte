@@ -3,6 +3,12 @@
   import { t } from '../i18n/index.svelte';
   import { SHEET, type SheetContext } from './sheet-context';
 
+  /** Beim Schließen gleitet das Sheet nach unten weg. Dauer 0 überspringt die Animation ganz. */
+  function slideAway(node: Element): { duration: number; easing?: (t: number) => number; css?: (t: number) => string } {
+    if (typeof node.animate !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) return { duration: 0 };
+    return { duration: 230, easing: (t) => t * t, css: (t) => `transform: translateY(${(1 - t) * 100}%)` };
+  }
+
   interface Props {
     open: boolean;
     title: string;
@@ -45,11 +51,16 @@
     },
   });
 
+  /** Schreibt fest, was Felder bis zum Speichern zurückhalten; für eigene Knöpfe wie „Speichern und weitere“. */
+  export function commit(): void {
+    for (const step of steps) step();
+  }
+
   async function primary(): Promise<void> {
     if (busy) return;
     busy = true;
     try {
-      for (const step of steps) step();
+      commit();
       await onprimary?.();
     } finally {
       busy = false;
@@ -81,31 +92,33 @@
 </script>
 
 <!-- Sheet in voller Höhe: Eingaben bleiben über der iOS-Tastatur erreichbar. -->
-<dialog bind:this={dialog} class="sheet" aria-label={title} {oncancel}>
+<dialog bind:this={dialog} class="sheet" aria-label={title} {oncancel} out:slideAway|global>
   {#if open}
     <div class="frame">
-      <!-- Auch über Sheets liegt hinter Uhr und Dynamic Island das tiefrote Band (weiße Systemschrift). -->
-      <div class="band"></div>
-      <header class="head">
-        <button type="button" class="text-button" onclick={onclose}>
-          {closeLabel ?? t('common.cancel')}
-        </button>
-        <!-- Der Titel erhält beim Öffnen den Fokus: Hilfstechnik liest ihn vor, und kein Knopf
-             trägt ungefragt einen Fokusrahmen. Die Tastatur öffnet sich erst beim Antippen eines Felds. -->
-        <!-- svelte-ignore a11y_autofocus -->
-        <h2 tabindex="-1" autofocus>{title}</h2>
-        {#if primaryLabel}
-          <button
-            type="button"
-            class="text-button primary"
-            onclick={() => void primary()}
-            disabled={primaryDisabled || busy}
-          >
-            {primaryLabel}
+      <!-- Auch über Sheets liegt hinter Uhr und Dynamic Island der Lack (weiße Systemschrift). -->
+      <header class="band">
+        <div class="status-area"></div>
+        <div class="head">
+          <button type="button" class="text-button" onclick={onclose}>
+            {closeLabel ?? t('common.cancel')}
           </button>
-        {:else}
-          <span></span>
-        {/if}
+          <!-- Der Titel erhält beim Öffnen den Fokus: Hilfstechnik liest ihn vor, und kein Knopf
+               trägt ungefragt einen Fokusrahmen. Die Tastatur öffnet sich erst beim Antippen eines Felds. -->
+          <!-- svelte-ignore a11y_autofocus -->
+          <h2 tabindex="-1" autofocus>{title}</h2>
+          {#if primaryLabel}
+            <button
+              type="button"
+              class="text-button primary"
+              onclick={() => void primary()}
+              disabled={primaryDisabled || busy}
+            >
+              {primaryLabel}
+            </button>
+          {:else}
+            <span></span>
+          {/if}
+        </div>
       </header>
       <div class="body" data-scroll>
         {@render children()}
@@ -134,12 +147,21 @@
   }
 
   .sheet[open] {
-    animation: sheet-in 220ms ease-out;
+    animation: sheet-in 380ms var(--ease);
+  }
+
+  .sheet[open]::backdrop {
+    animation: scrim-in 380ms var(--ease);
   }
 
   @keyframes sheet-in {
     from {
-      transform: translateY(24px);
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes scrim-in {
+    from {
       opacity: 0;
     }
   }
@@ -153,26 +175,33 @@
   }
 
   .band {
-    height: var(--safe-top);
+    position: relative;
     flex-shrink: 0;
-    background: var(--c-accent);
-    border-bottom: 2px solid var(--c-gold);
+    background: var(--c-lack) url('../../assets/lack/lack.webp') top right / max(100%, 440px) auto no-repeat;
+    color: var(--c-on-lack);
+    border-bottom: 1.5px solid var(--c-gold);
+  }
+
+  .status-area {
+    height: var(--safe-top);
   }
 
   .head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    /* Die Knöpfe behalten ihre Breite; ein langer Titel bricht zwischen ihnen um. */
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);
     align-items: center;
     gap: 4px;
-    padding: 0 calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left));
-    background: var(--c-surface);
-    border-bottom: 1px solid var(--c-line);
+    min-height: 68px;
+    padding: 14px calc(12px + var(--safe-right)) 10px calc(8px + var(--safe-left));
   }
 
   h2 {
     font-size: var(--fs-body);
     font-weight: 600;
+    line-height: 1.25;
     text-align: center;
+    text-wrap: balance;
     padding: 0 4px;
     overflow-wrap: anywhere;
   }
@@ -187,19 +216,30 @@
     padding: 8px 10px;
     background: none;
     border: 0;
-    color: var(--c-accent);
+    color: inherit;
     justify-self: start;
     text-align: left;
   }
 
+  /* Die Hauptaktion ist ein heller Knopf: Auf dem Blattgold darunter bliebe reine Schrift nicht lesbar. */
   .text-button.primary {
+    padding-inline: 16px;
+    border-radius: 999px;
+    background: var(--c-on-lack);
+    color: var(--c-accent-strong);
     font-weight: 600;
     justify-self: end;
-    text-align: right;
+    text-align: center;
+    transition: transform 160ms var(--ease);
   }
 
-  .text-button:disabled {
-    opacity: 0.4;
+  .text-button.primary:active {
+    transform: scale(0.95);
+  }
+
+  .text-button.primary:disabled {
+    background: var(--c-lack-well);
+    color: var(--c-on-lack-muted);
   }
 
   .body {
@@ -208,10 +248,9 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    padding: var(--gap);
-    padding-left: calc(var(--gap) + var(--safe-left));
-    padding-right: calc(var(--gap) + var(--safe-right));
-    padding-bottom: calc(var(--gap) * 2);
+    --bleed-left: calc(var(--gap) + var(--safe-left));
+    --bleed-right: calc(var(--gap) + var(--safe-right));
+    padding: 20px var(--bleed-right) 48px var(--bleed-left);
     display: flex;
     flex-direction: column;
     gap: var(--gap);

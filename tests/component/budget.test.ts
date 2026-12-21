@@ -1,14 +1,17 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
 import { setManualRate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
 import { summarizeBudget } from '../../src/lib/model/selectors';
+import { addDays } from '../../src/lib/model/dates';
 import { MAX_LENGTH } from '../../src/lib/model/types';
 import { nav, push } from '../../src/lib/ui/nav.svelte';
+import { toast } from '../../src/lib/ui/toast.svelte';
 import BudgetItemPage from '../../src/screens/budget/BudgetItemPage.svelte';
 import BudgetScreen from '../../src/screens/budget/BudgetScreen.svelte';
+import { budgetView } from '../../src/screens/budget/view.svelte';
 
 let n = 0;
 const utcToday = () => new Date().toISOString().slice(0, 10);
@@ -24,7 +27,14 @@ const formatDay = (day: string) => flat(format.formatDay(day));
 beforeEach(async () => {
   n += 1;
   await store.init({ dbName: `budget-${n}` });
+  budgetView.currency = 'EUR';
+  budgetView.open = [];
+  // Beides kennt jsdom nicht; Bildschirme holen damit eine Kategorie in Sicht.
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  Element.prototype.scrollIntoView = vi.fn();
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 function seedRate(source = 'frankfurter', sourceDate = utcToday()) {
   return store.setMeta('rate', { rate: RATE, sourceDate, fetchedAt: Date.now(), source });
@@ -69,6 +79,13 @@ const paymentRow = (minor: number) =>
     .getByText(formatMoney(minor, 'EUR'))
     .closest('button')!;
 const summaryOf = () => screen.getByRole('group', { name: 'Zusammenfassung' });
+/** Der Kasten einer Zahl im Kopf: Beschriftung, große und kleine Währung. */
+const figure = (label: string) => within(within(summaryOf()).getByText(label).parentElement!);
+const categoryButton = (name: string) => within(screen.getByRole('heading', { name, level: 3 })).getByRole('button');
+const sectionOf = (name: string) => screen.getByRole('heading', { name, level: 3 }).closest('section')!;
+const rowOf = (title: string) => within(screen.getByText(title).closest('li')!);
+const unfold = (...names: string[]) => Promise.all(names.map((name) => fireEvent.click(categoryButton(name))));
+const slices = () => [...document.querySelectorAll('.slice')];
 
 function expected() {
   return summarizeBudget(store.list('budgetItem'), store.list('payment'), [...store.list('category')], RATE);
@@ -80,7 +97,7 @@ describe('Budget-Übersicht', () => {
     render(BudgetScreen);
     await fireEvent.click(screen.getByRole('button', { name: 'Posten hinzufügen' }));
     await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Dekoration' } });
-    await fireEvent.input(screen.getByLabelText('Geplanter Betrag (Soll)'), { target: { value: '120' } });
+    await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '120' } });
     const note = screen.getByLabelText('Notiz') as HTMLTextAreaElement;
     expect(note.maxLength).toBe(MAX_LENGTH.note);
     await fireEvent.change(screen.getByLabelText('Kategorie'), { target: { value: hall.id } });
@@ -101,7 +118,7 @@ describe('Budget-Übersicht', () => {
       render(BudgetScreen);
       await fireEvent.click(screen.getByRole('button', { name: 'Posten hinzufügen' }));
       await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Dekoration' } });
-      await fireEvent.input(screen.getByLabelText('Geplanter Betrag (Soll)'), { target: { value: '120' } });
+      await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '120' } });
       await fireEvent.change(screen.getByLabelText('Kategorie'), { target: { value: '\u0000new' } });
       const input = screen.getByPlaceholderText('Neue Kategorie …') as HTMLInputElement;
       input.focus();
@@ -155,9 +172,9 @@ describe('Budget-Übersicht', () => {
     await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Fotograf Mẫu Ắng' } });
     expect(save.disabled).toBe(true);
     await fireEvent.click(screen.getByRole('radio', { name: 'VND' }));
-    await fireEvent.input(screen.getByLabelText('Geplanter Betrag (Soll)'), { target: { value: '0' } });
+    await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '0' } });
     expect(save.disabled).toBe(false);
-    await fireEvent.input(screen.getByLabelText('Geplanter Betrag (Soll)'), { target: { value: '30.000.000' } });
+    await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '30.000.000' } });
     await fireEvent.input(screen.getByLabelText('Notiz'), { target: { value: 'Ganztags' } });
     await fireEvent.click(save);
 
@@ -174,7 +191,7 @@ describe('Budget-Übersicht', () => {
     expect(screen.getByText('Fotograf Mẫu Ắng')).toBeTruthy();
   });
 
-  it('zeigt Soll und Ist genau wie die Auswertung, mit fixiertem Kurs je Zahlung', async () => {
+  it('zeigt Plan und Bezahltes genau wie die Auswertung, mit fixiertem Kurs je Zahlung', async () => {
     await seedRate();
     await seedBudget();
     render(BudgetScreen);
@@ -182,11 +199,13 @@ describe('Budget-Übersicht', () => {
     const sums = expected();
     expect(sums.plan.total).not.toBeNull();
     expect(sums.actual.total).not.toBeNull();
-    const card = within(summaryOf());
-    expect(card.getByText(formatMoney(sums.plan.total!.EUR, 'EUR'))).toBeTruthy();
-    expect(card.getByText(formatMoney(sums.plan.total!.VND, 'VND'))).toBeTruthy();
-    expect(card.getByText(formatMoney(sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
-    expect(card.getByText(formatMoney(sums.actual.total!.VND, 'VND'))).toBeTruthy();
+    for (const [label, totals] of [
+      ['Plan', sums.plan],
+      ['Bezahlt', sums.actual],
+    ] as const) {
+      expect(figure(label).getByText(formatMoney(totals.total!.EUR, 'EUR')).classList.contains('main')).toBe(true);
+      expect(figure(label).getByText(formatMoney(totals.total!.VND, 'VND')).classList.contains('sub')).toBe(true);
+    }
 
     // Die 500 € der ersten Zahlung zählen zu ihrem fixierten Kurs 25.000, nicht zum geltenden.
     const fixed = 12_500_000;
@@ -199,29 +218,28 @@ describe('Budget-Übersicht', () => {
     const { rooms, flowers } = await seedBudget();
     render(BudgetScreen);
 
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.querySelector('.name')!.textContent);
     expect(headings).toEqual(['Saal Süd', 'Ohne Kategorie']);
+    // Zugeklappt nennt die Zeile Bezahltes, Plan und Zahl der Posten; die Posten selbst stehen nicht da.
+    expect(categoryButton('Saal Süd').getAttribute('aria-expanded')).toBe('false');
+    expect(within(sectionOf('Saal Süd')).getByText('1 Posten')).toBeTruthy();
+    expect(screen.queryByText('Saalmiete')).toBeNull();
 
+    await unfold('Saal Süd', 'Ohne Kategorie');
     const sums = expected();
-    const hallGroup = sums.groups[0]!;
-    const section = screen.getByRole('heading', { name: 'Saal Süd' }).closest('section')!;
-    expect(within(section).getByText('Saalmiete')).toBeTruthy();
-    expect(within(section).queryByText('Blumen')).toBeNull();
-    // Eine Kategorie mit nur einem Posten wiederholt dessen Zahlen nicht als eigene Summe.
-    const head = within(screen.getByRole('heading', { name: 'Saal Süd' }).parentElement!);
-    expect(head.queryByText('Soll')).toBeNull();
-    expect(head.queryByText('Ist')).toBeNull();
-    // Zeile: links das Ist, rechts das Soll – groß in derselben Hauptwährung wie die Summen oben,
-    // darunter umgerechnet. So bleibt die Spalte der großen Zahlen vergleichbar.
-    const line = hallGroup.lines[0]!;
-    const row = within(within(section).getByText('Saalmiete').closest('li')!);
-    expect(row.getByText(`Ist ${formatMoney(line.actual.total!.EUR, 'EUR')}`)).toBeTruthy();
+    expect(within(sectionOf('Saal Süd')).getByText('Saalmiete')).toBeTruthy();
+    expect(within(sectionOf('Saal Süd')).queryByText('Blumen')).toBeNull();
+    // Zeile: links das Bezahlte, rechts der Plan – groß in derselben Hauptwährung wie die Summen
+    // oben, darunter umgerechnet. So bleibt die Spalte der großen Zahlen vergleichbar.
+    const line = sums.groups[0]!.lines[0]!;
+    const row = rowOf('Saalmiete');
+    expect(row.getByText(`${formatMoney(line.actual.total!.EUR, 'EUR')} bezahlt`)).toBeTruthy();
     expect(row.getByText(formatMoney(rooms.plan, 'EUR')).classList.contains('main')).toBe(true);
     expect(row.getByText(formatMoney(line.plan.total!.VND, 'VND')).classList.contains('sub')).toBe(true);
     // Auch ein Posten, der in VND eingegeben ist: der eingegebene Betrag steht als zweite Zeile da.
     const flowerLine = sums.groups[1]!.lines[0]!;
-    const flowerRow = within(screen.getByText('Blumen').closest('li')!);
-    expect(flowerRow.getByText(`Ist ${formatMoney(flowerLine.actual.total!.EUR, 'EUR')}`)).toBeTruthy();
+    const flowerRow = rowOf('Blumen');
+    expect(flowerRow.getByText(`${formatMoney(flowerLine.actual.total!.EUR, 'EUR')} bezahlt`)).toBeTruthy();
     expect(flowerRow.getByText(formatMoney(flowerLine.plan.total!.EUR, 'EUR')).classList.contains('main')).toBe(true);
     expect(flowerRow.getByText(formatMoney(flowers.plan, 'VND')).classList.contains('sub')).toBe(true);
 
@@ -229,21 +247,21 @@ describe('Budget-Übersicht', () => {
     expect(nav.stacks[nav.tab].at(-1)).toEqual({ name: 'budgetItem', params: { id: flowers.id } });
   });
 
-  it('nennt den Rest zum Soll und – wenn mehr bezahlt als geplant ist – die Überschreitung in Worten', async () => {
+  it('nennt den Rest zum Plan und – wenn mehr bezahlt als geplant ist – die Überschreitung in Worten', async () => {
     await seedRate();
     const { rooms } = await seedBudget();
     const view = render(BudgetScreen);
     const sums = expected();
     const standing = within(within(summaryOf()).getByTestId('budget-standing'));
     expect(standing.getByText('Rest')).toBeTruthy();
-    // Was der Balken misst, steht darunter.
+    // Was das Gold im Tablett misst, steht in dessen Mitte.
     const percent = Math.floor((sums.actual.total!.EUR / sums.plan.total!.EUR) * 100);
-    expect(standing.getByText(`${percent} % des Solls bezahlt`)).toBeTruthy();
+    expect(document.querySelector('.center .percent')!.textContent).toBe(`${percent}\u00a0%`);
     expect(standing.getByText(formatMoney(sums.plan.total!.EUR - sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
     expect(standing.getByText(formatMoney(sums.plan.total!.VND - sums.actual.total!.VND, 'VND'))).toBeTruthy();
     view.unmount();
 
-    // Eine Zahlung, die das ganze Soll übersteigt.
+    // Eine Zahlung, die den ganzen Plan übersteigt.
     await store.create('payment', {
       budgetItemId: rooms.id,
       amount: sums.plan.total!.EUR + 12_345,
@@ -255,11 +273,11 @@ describe('Budget-Übersicht', () => {
     const after = expected();
     const over = within(within(summaryOf()).getByTestId('budget-standing'));
     expect(over.queryByText('Rest')).toBeNull();
-    expect(over.getByText('Über dem Soll')).toBeTruthy();
+    expect(over.getByText('Über dem Plan')).toBeTruthy();
     expect(over.getByText(formatMoney(after.actual.total!.EUR - after.plan.total!.EUR, 'EUR'))).toBeTruthy();
   });
 
-  it('zeigt in der Kopfzeile jeder Gruppe deren Soll und Ist', async () => {
+  it('zeigt in der Zeile jeder Kategorie deren Plan und Bezahltes', async () => {
     await seedRate();
     const { hall } = await seedBudget();
     // Zweite und dritte Position, damit die Gruppensummen von jeder Einzelzeile abweichen.
@@ -283,13 +301,15 @@ describe('Budget-Übersicht', () => {
     const sums = expected();
     expect(sums.groups).toHaveLength(2);
     for (const group of sums.groups) {
-      const heading = screen.getByRole('heading', { name: group.category?.name ?? 'Ohne Kategorie' });
-      const head = within(heading.parentElement!);
-      for (const totals of [group.plan, group.actual]) {
-        expect(totals.total).not.toBeNull();
-        expect(head.getByText(formatMoney(totals.total!.EUR, 'EUR'))).toBeTruthy();
-        expect(head.getByText(formatMoney(totals.total!.VND, 'VND'))).toBeTruthy();
-      }
+      const head = within(categoryButton(group.category?.name ?? 'Ohne Kategorie'));
+      const text = (currency: 'EUR' | 'VND') =>
+        `${formatMoney(group.actual.total![currency], currency)} von ${formatMoney(group.plan.total![currency], currency)} bezahlt`;
+      expect(head.getByText(text('EUR'))).toBeTruthy();
+      expect(head.getByText('2 Posten')).toBeTruthy();
+      budgetView.currency = 'VND';
+      expect(await head.findByText(text('VND'))).toBeTruthy();
+      budgetView.currency = 'EUR';
+      await head.findByText(text('EUR'));
     }
     // Die Gruppensumme ist mehr als jede Einzelzeile.
     const hallGroup = sums.groups[0]!;
@@ -324,16 +344,17 @@ describe('Budget-Übersicht', () => {
       kind: 'deposit',
     });
     render(BudgetScreen);
+    await unfold('Ohne Kategorie');
 
-    // Nicht „Ist 0,00 €“: die Zahlung in der anderen Währung darf nicht verschwinden – und eine
+    // Nicht „0,00 € bezahlt“: die Zahlung in der anderen Währung darf nicht verschwinden – und eine
     // leere Währung steht nicht als „+ 0“ daneben.
-    expect(within(screen.getByText('Torte Mẫu').closest('li')!).getByText(`Ist ${formatMoney(5_000_000, 'VND')}`)).toBeTruthy();
-    expect(screen.getByText(`Ist ${formatMoney(10_000, 'EUR')}`)).toBeTruthy();
-    // Mit fixiertem Kurs lässt sich das Ist in der Währung des Postens nennen, neben dessen Soll.
-    expect(within(screen.getByText('Kuchen').closest('li')!).getByText(`Ist ${formatMoney(20_000, 'EUR')}`)).toBeTruthy();
+    expect(rowOf('Torte Mẫu').getByText(`${formatMoney(5_000_000, 'VND')} bezahlt`)).toBeTruthy();
+    expect(screen.getByText(`${formatMoney(10_000, 'EUR')} bezahlt`)).toBeTruthy();
+    // Mit fixiertem Kurs lässt sich das Bezahlte in der Währung des Postens nennen, neben dessen Plan.
+    expect(rowOf('Kuchen').getByText(`${formatMoney(20_000, 'EUR')} bezahlt`)).toBeTruthy();
   });
 
-  it('nennt ohne Kurs das Ist eines VND-Postens mit fixiertem Kurs in VND, nicht in EUR', async () => {
+  it('nennt ohne Kurs das Bezahlte eines VND-Postens mit fixiertem Kurs in VND, nicht in EUR', async () => {
     const hall = await store.create('budgetItem', { title: 'Saal', plan: 27_000_000, currency: 'VND', note: '' });
     await store.create('payment', {
       budgetItemId: hall.id,
@@ -344,13 +365,15 @@ describe('Budget-Übersicht', () => {
       fixedRate: 26_000,
     });
     render(BudgetScreen);
-    const row = within(screen.getByText('Saal').closest('li')!);
-    expect(row.getByText(`Ist ${formatMoney(26_500_000, 'VND')}`)).toBeTruthy();
+    await unfold('Ohne Kategorie');
+    expect(rowOf('Saal').getByText(`${formatMoney(26_500_000, 'VND')} bezahlt`)).toBeTruthy();
     // Verglichen wird in der einen Währung des Postens: Es bleibt ein Rest, keine Überschreitung.
     const standing = within(within(summaryOf()).getByTestId('budget-standing'));
     expect(standing.getByText('Rest')).toBeTruthy();
     expect(standing.getByText(formatMoney(500_000, 'VND'))).toBeTruthy();
-    expect(standing.getByText('98 % des Solls bezahlt')).toBeTruthy();
+    expect(document.querySelector('.center .percent')!.textContent).toBe('98\u00a0%');
+    // Ohne Kurs gibt es nichts umzuschalten.
+    expect(screen.queryByRole('button', { name: /wechseln zu/ })).toBeNull();
   });
 
   it('sagt mit Kurs ausdrücklich, wenn EUR wegen eines fixierten Kurses etwas anderes sagt als der Balken', async () => {
@@ -366,41 +389,43 @@ describe('Budget-Übersicht', () => {
     });
     const view = render(BudgetScreen);
     const sums = expected();
-    // In VND fehlt noch etwas, in EUR liegt das Ist schon über dem Soll.
+    // In VND fehlt noch etwas, in EUR liegt das Bezahlte schon über dem Plan.
     expect(sums.actual.total!.EUR).toBeGreaterThan(sums.plan.total!.EUR);
     const beyond = formatMoney(sums.actual.total!.EUR - sums.plan.total!.EUR, 'EUR');
 
-    // Die Zeile nennt neben dem Ist in EUR das Ist in VND, an dem der Balken misst.
-    const row = within(screen.getByText('Saal').closest('li')!);
-    expect(row.getByText(`Ist ${formatMoney(sums.actual.total!.EUR, 'EUR')} · ${formatMoney(26_500_000, 'VND')}`)).toBeTruthy();
+    // Die Zeile nennt neben dem Bezahlten in EUR das in VND, an dem der Balken misst.
+    await unfold('Ohne Kategorie');
+    expect(
+      rowOf('Saal').getByText(`${formatMoney(sums.actual.total!.EUR, 'EUR')} (${formatMoney(26_500_000, 'VND')}) bezahlt`),
+    ).toBeTruthy();
     const standing = within(within(summaryOf()).getByTestId('budget-standing'));
     expect(standing.getByText('Rest')).toBeTruthy();
     expect(standing.getByText(formatMoney(500_000, 'VND'))).toBeTruthy();
-    expect(standing.getByText(`In EUR gerechnet: ${beyond} über dem Soll`)).toBeTruthy();
+    expect(within(summaryOf()).getByText(`In EUR gerechnet: ${beyond} über dem Plan`)).toBeTruthy();
     view.unmount();
 
-    // Ohne fixierten Kurs sagen beide Währungen dasselbe: keine zusätzliche Zeile, Ist nur in EUR.
+    // Ohne fixierten Kurs sagen beide Währungen dasselbe: keine zusätzliche Zeile, Bezahltes nur in EUR.
     await store.update('payment', deposit.id, { fixedRate: undefined });
     render(BudgetScreen);
     const plain = expected();
-    expect(within(screen.getByText('Saal').closest('li')!).getByText(`Ist ${formatMoney(plain.actual.total!.EUR, 'EUR')}`)).toBeTruthy();
+    expect(rowOf('Saal').getByText(`${formatMoney(plain.actual.total!.EUR, 'EUR')} bezahlt`)).toBeTruthy();
     expect(within(summaryOf()).queryByText(/gerechnet/)).toBeNull();
   });
 
-  it('zeigt keinen zusätzlichen Hinweis, wenn EUR nur durch Rundung vom Soll abweicht', async () => {
+  it('zeigt keinen zusätzlichen Hinweis, wenn EUR nur durch Rundung vom Plan abweicht', async () => {
     await seedRate();
     const hall = await store.create('budgetItem', { title: 'Saal', plan: 27_000_000, currency: 'VND', note: '' });
-    // Genau das Soll in zwei Raten: Jede wird einzeln auf Cent gerundet, das Soll als Summe.
+    // Genau der Plan in zwei Raten: Jede wird einzeln auf Cent gerundet, der Plan als Summe.
     for (const amount of [13_500_135, 13_499_865]) {
       await store.create('payment', { budgetItemId: hall.id, amount, currency: 'VND', date: '2026-03-01', kind: 'deposit' });
     }
     render(BudgetScreen);
     const sums = expected();
     expect(sums.actual.total!.EUR).not.toBe(sums.plan.total!.EUR);
-    expect(within(screen.getByText('Saal').closest('li')!).getByText(`Ist ${formatMoney(sums.actual.total!.EUR, 'EUR')}`)).toBeTruthy();
-    const standing = within(within(summaryOf()).getByTestId('budget-standing'));
-    expect(standing.getByText('100 % des Solls bezahlt')).toBeTruthy();
-    expect(standing.queryByText(/gerechnet/)).toBeNull();
+    await unfold('Ohne Kategorie');
+    expect(rowOf('Saal').getByText(`${formatMoney(sums.actual.total!.EUR, 'EUR')} bezahlt`)).toBeTruthy();
+    expect(document.querySelector('.center .percent')!.textContent).toBe('100\u00a0%');
+    expect(within(summaryOf()).queryByText(/gerechnet/)).toBeNull();
   });
 
   it('zeigt ohne Kurs die Summen je Währung und „Kurs fehlt“', async () => {
@@ -417,6 +442,9 @@ describe('Budget-Übersicht', () => {
       card.getByText(`${formatMoney(sums.actual.native.EUR, 'EUR')} + ${formatMoney(sums.actual.native.VND, 'VND')}`),
     ).toBeTruthy();
     expect(card.getByText('Kurs fehlt – in den Einstellungen eintragen')).toBeTruthy();
+    // Gemischte Währungen lassen sich ohne Kurs nicht vergleichen: kein Rest, kein Tablett.
+    expect(card.queryByTestId('budget-standing')).toBeNull();
+    expect(slices()).toHaveLength(0);
   });
 
   it('beschreibt Tageskurs, manuellen Kurs und älteren Tageskurs', async () => {
@@ -453,7 +481,7 @@ describe('Budget-Übersicht', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('zählt Zahlungen gelöschter Posten nicht im Gesamt-Ist', async () => {
+  it('zählt Zahlungen gelöschter Posten nicht in der Gesamtsumme', async () => {
     await seedRate();
     const { rooms, flowers } = await seedBudget();
     await store.remove(rooms.id);
@@ -487,7 +515,7 @@ describe('Budgetposten', () => {
     await waitFor(() => expect(nav.stacks[nav.tab]).toHaveLength(0));
   });
 
-  it('zeigt Plan, Ist, Notiz und den verknüpften Dienstleister', async () => {
+  it('zeigt Plan, Notiz und den verknüpften Dienstleister', async () => {
     await seedRate();
     const vendor = await store.create('vendor', {
       name: 'Saal Eins',
@@ -506,13 +534,14 @@ describe('Budgetposten', () => {
       vendorId: vendor.id,
     });
     render(BudgetItemPage, { params: { id: item.id } });
-    expect(screen.getByText('Dienstleister: Saal Eins')).toBeTruthy();
     expect(screen.getByText('Mit Technik')).toBeTruthy();
     expect(screen.getByText('Noch keine Zahlungen')).toBeTruthy();
-    expect(within(summaryOf()).getByText(formatMoney(100_000 * (RATE / 100), 'VND'))).toBeTruthy();
+    expect(figure('Plan').getByText(formatMoney(100_000 * (RATE / 100), 'VND'))).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: /Saal Eins/ }));
+    expect(nav.stacks[nav.tab].at(-1)).toEqual({ name: 'vendor', params: { id: vendor.id } });
   });
 
-  it('legt eine Anzahlung in VND mit fixiertem Kurs an und rechnet das Ist damit', async () => {
+  it('legt eine Anzahlung in VND mit fixiertem Kurs an und rechnet das Bezahlte damit', async () => {
     await seedRate();
     const item = await seedItem();
     render(BudgetItemPage, { params: { id: item.id } });
@@ -541,15 +570,17 @@ describe('Budgetposten', () => {
     const sums = summarizeBudget([item], store.list('payment'), [], RATE);
     // 5.400.000 ₫ zu 25.000 ergeben 216 €; zum geltenden Kurs wären es weniger.
     expect(sums.actual.total!.EUR).toBe(21_600);
-    const card = within(summaryOf());
-    expect(card.getByText(formatMoney(sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
+    expect(figure('Bezahlt').getByText(formatMoney(sums.actual.total!.EUR, 'EUR'))).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull());
-    expect(screen.getAllByText(formatMoney(5_400_000, 'VND')).length).toBeGreaterThan(1);
-    expect(
-      screen.getByText(
-        `${formatDay(clock.today)} · Anzahlung · Kurs fixiert: ${formatRate(25_000)}`,
-      ),
-    ).toBeTruthy();
+    expect(figure('Bezahlt').getByText(formatMoney(5_400_000, 'VND'))).toBeTruthy();
+    const entry = within(
+      within(screen.getByRole('heading', { name: 'Zahlungen' }).closest('section')!).getByRole('listitem'),
+    );
+    expect(entry.getByText(formatMoney(5_400_000, 'VND'))).toBeTruthy();
+    expect(entry.getByText(`${formatDay(clock.today)} · Anzahlung`)).toBeTruthy();
+    expect(entry.getByText(`Kurs fixiert: ${formatRate(25_000)}`)).toBeTruthy();
+    // Umgerechnet zu ihrem fixierten Kurs, nicht zum geltenden.
+    expect(entry.getByText(formatMoney(21_600, 'EUR'))).toBeTruthy();
   });
 
   it('sperrt das Speichern bei ungültigem fixierten Kurs', async () => {
@@ -609,26 +640,25 @@ describe('Budgetposten', () => {
     expect(store.list('payment')).toHaveLength(1);
   });
 
-  it('löscht eine Zahlung erst nach der Rückfrage', async () => {
+  it('löscht eine Zahlung sofort; „Rückgängig“ holt sie zurück', async () => {
     const item = await seedItem();
-    await store.create('payment', {
+    const payment = await store.create('payment', {
       budgetItemId: item.id,
       amount: 10_000,
       currency: 'EUR',
       date: '2026-04-01',
       kind: 'rest',
     });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(BudgetItemPage, { params: { id: item.id } });
     await fireEvent.click(paymentRow(10_000));
     await fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
-    expect(store.list('payment')).toHaveLength(1);
-    await fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(store.list('payment')).toHaveLength(0));
-    expect(confirm).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(toast.current?.actionLabel).toBe('Rückgängig'));
+    toast.current!.action!();
+    await waitFor(() => expect(store.get('payment', payment.id)).toMatchObject({ amount: 10_000, kind: 'rest', date: '2026-04-01' }));
   });
 
-  it('überschreibt beim Speichern nicht, was der Partner währenddessen am Soll geändert hat', async () => {
+  it('überschreibt beim Speichern nicht, was der Partner währenddessen am Plan geändert hat', async () => {
     const item = await seedItem();
     push('budgetItem', { id: item.id });
     render(BudgetItemPage, { params: { id: item.id } });
@@ -651,7 +681,6 @@ describe('Budgetposten', () => {
       date: '2026-04-01',
       kind: 'deposit',
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     push('budgetItem', { id: item.id });
     render(BudgetItemPage, { params: { id: item.id } });
 
@@ -668,5 +697,209 @@ describe('Budgetposten', () => {
     await waitFor(() => expect(store.get('budgetItem', item.id)).toBeUndefined());
     expect(store.list('payment')).toHaveLength(1);
     await waitFor(() => expect(nav.stacks[nav.tab]).toHaveLength(0));
+
+    await waitFor(() => expect(toast.current?.actionLabel).toBe('Rückgängig'));
+    toast.current!.action!();
+    await waitFor(() => expect(store.get('budgetItem', item.id)).toMatchObject({ title: 'Torte Neu', plan: 80_000 }));
+  });
+
+  const seedGuests = async () => {
+    const base = { side: 'both', household: '', note: '', fromGermany: false } as const;
+    await store.create('guest', { ...base, name: 'Gast Eins', status: 'yes', companions: 10 });
+    await store.create('guest', { ...base, name: 'Gast Zwei', status: 'open', companions: 1 });
+    await store.create('guest', { ...base, name: 'Gast Drei', status: 'no', companions: 4 });
+  };
+
+  it('rechnet einen Betrag je Person oder je Tisch schon beim Tippen aus und speichert die Bezugsgröße', async () => {
+    await seedGuests();
+    const item = await seedItem();
+    render(BudgetItemPage, { params: { id: item.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'je Person' }));
+    await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '18' } });
+    // Zusagen und Offene mit Begleitung: 11 + 2 Personen, also 2 Tische.
+    expect(screen.getByText(`13 Personen × ${formatMoney(1_800, 'EUR')} = ${formatMoney(23_400, 'EUR')}`)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('radio', { name: 'je Tisch' }));
+    expect(screen.getByText(`2 Tische × ${formatMoney(1_800, 'EUR')} = ${formatMoney(3_600, 'EUR')}`)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('radio', { name: 'je Person' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(store.get('budgetItem', item.id)).toMatchObject({ plan: 1_800, per: 'person' }));
+    // Die Seite rechnet mit der Gästeliste, die Herleitung steht dabei.
+    expect(figure('Plan').getByText(formatMoney(23_400, 'EUR'))).toBeTruthy();
+    expect(screen.getByText(`13 × ${formatMoney(1_800, 'EUR')}`)).toBeTruthy();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'gesamt' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.get('budgetItem', item.id)?.per).toBeUndefined());
+    expect(store.get('budgetItem', item.id)?.plan).toBe(1_800);
+  });
+
+  it('sagt bei leerer Gästeliste, warum „je Person“ noch nichts ergibt', async () => {
+    const item = await seedItem();
+    render(BudgetItemPage, { params: { id: item.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'je Person' }));
+    expect(screen.getByText(/Gästeliste ist noch leer/)).toBeTruthy();
+    expect(screen.queryByText(/0 Personen/)).toBeNull();
+  });
+
+  it('zeigt den offenen Rest mit Fälligkeit am Ende der Zeitleiste und belegt damit die Zahlung vor', async () => {
+    const item = await seedItem();
+    await store.create('payment', { budgetItemId: item.id, amount: 30_000, currency: 'EUR', date: '2026-04-01', kind: 'deposit' });
+    render(BudgetItemPage, { params: { id: item.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    const due = addDays(clock.today, -3);
+    await fireEvent.input(screen.getByLabelText('Fällig am (optional)'), { target: { value: due } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.get('budgetItem', item.id)?.dueDate).toBe(due));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const last = within(screen.getAllByRole('listitem').at(-1)!);
+    expect(last.getByText('überfällig')).toBeTruthy();
+    expect(last.getByText(`Fällig am ${formatDay(due)}`)).toBeTruthy();
+    await fireEvent.click(last.getByText(`Rest: ${formatMoney(50_000, 'EUR')}`));
+    expect((screen.getByLabelText('Betrag') as HTMLInputElement).value).toBe('500,00');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.list('payment')).toHaveLength(2));
+    expect(store.list('payment').find((payment) => payment.kind === 'rest')).toMatchObject({ amount: 50_000, date: clock.today });
+    // Bezahlt: Der Hinweis auf die Fälligkeit ist weg.
+    await waitFor(() => expect(screen.queryByText('überfällig')).toBeNull());
+  });
+
+  it('füllt den Betrag über die Schnellwahl und bietet keinen Anteil über dem Rest an', async () => {
+    const item = await seedItem();
+    await store.create('payment', { budgetItemId: item.id, amount: 50_000, currency: 'EUR', date: '2026-04-01', kind: 'deposit' });
+    render(BudgetItemPage, { params: { id: item.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+    const quick = within(screen.getByRole('group', { name: /Schnellwahl/ }));
+    // Offen sind 300 €: Die Hälfte des Plans (400 €) wäre schon zu viel, 30 % (240 €) nicht.
+    expect(quick.queryByRole('button', { name: 'Hälfte' })).toBeNull();
+    await fireEvent.click(screen.getByRole('radio', { name: 'VND' }));
+    await fireEvent.click(quick.getByRole('button', { name: /^30/ }));
+    expect((screen.getByLabelText('Betrag') as HTMLInputElement).value).toBe('240,00');
+    expect(screen.getByRole('radio', { name: 'EUR' }).getAttribute('aria-checked')).toBe('true');
+    await fireEvent.click(quick.getByText(`Rest: ${formatMoney(30_000, 'EUR')}`));
+    expect((screen.getByLabelText('Betrag') as HTMLInputElement).value).toBe('300,00');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.list('payment')).toHaveLength(2));
+    expect(store.list('payment').find((payment) => payment.amount === 30_000)).toMatchObject({ currency: 'EUR', kind: 'rest' });
+  });
+});
+
+describe('Lacktablett und Kategorien', () => {
+  const center = () => document.querySelector('.center')!.textContent!.replace(/\s+/g, ' ').trim();
+
+  it('wählt ein Fach, klappt die Kategorie auf und hebt die Auswahl beim zweiten Tippen oder in der Mitte auf', async () => {
+    await seedRate();
+    await seedBudget();
+    render(BudgetScreen);
+    const [hall] = expected().groups;
+    const whole = center();
+    expect(whole).toContain('bezahlt');
+    expect(slices()).toHaveLength(2);
+
+    await fireEvent.click(slices()[0]!);
+    const percent = Math.floor((hall!.actual.total!.EUR / hall!.plan.total!.EUR) * 100);
+    await waitFor(() => expect(center()).toBe(`${percent} % Saal Süd`));
+    expect(slices()[0]!.classList.contains('selected')).toBe(true);
+    expect(categoryButton('Saal Süd').getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1));
+    const caption = `${formatMoney(hall!.actual.total!.EUR, 'EUR')} von ${formatMoney(hall!.plan.total!.EUR, 'EUR')} bezahlt`;
+    // Einmal unter dem Tablett, einmal in der Liste.
+    expect(screen.getAllByText(caption)).toHaveLength(2);
+
+    await fireEvent.click(slices()[0]!);
+    await waitFor(() => expect(center()).toBe(whole));
+    await fireEvent.click(slices()[1]!);
+    await waitFor(() => expect(center()).toContain('Ohne Kategorie'));
+    await fireEvent.click(document.querySelector('.hub')!);
+    await waitFor(() => expect(center()).toBe(whole));
+  });
+
+  it('wählt dasselbe Fach auch über die Liste', async () => {
+    await seedRate();
+    await seedBudget();
+    render(BudgetScreen);
+    await unfold('Saal Süd');
+    expect(center()).toContain('Saal Süd');
+    await unfold('Saal Süd');
+    expect(center()).not.toContain('Saal Süd');
+    expect(screen.queryByText('Saalmiete')).toBeNull();
+  });
+
+  it('stellt auf VND um, ohne etwas zu speichern, und nennt die Kosten je Person', async () => {
+    await seedRate();
+    await seedBudget();
+    await store.create('guest', {
+      name: 'Gast Eins', side: 'both', household: '', status: 'yes', companions: 3, note: '', fromGermany: false,
+    });
+    const before = JSON.stringify(store.everything());
+    render(BudgetScreen);
+    const sums = expected();
+    expect(screen.getByText(`${formatMoney(Math.round(sums.plan.total!.EUR / 4), 'EUR')} je Person bei 4 Personen`)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Beträge groß in EUR, wechseln zu VND' }));
+    expect(figure('Plan').getByText(formatMoney(sums.plan.total!.VND, 'VND')).classList.contains('main')).toBe(true);
+    expect(figure('Plan').getByText(formatMoney(sums.plan.total!.EUR, 'EUR')).classList.contains('sub')).toBe(true);
+    expect(screen.getByText(`${formatMoney(Math.round(sums.plan.total!.VND / 4), 'VND')} je Person bei 4 Personen`)).toBeTruthy();
+    expect(JSON.stringify(store.everything())).toBe(before);
+  });
+
+  it('nennt fällige Zahlungen mit Rest; „Bezahlt“ belegt das Formular mit dem Rest vor', async () => {
+    const { rooms, flowers } = await seedBudget();
+    render(BudgetScreen);
+    expect(screen.queryByRole('heading', { name: 'Fällige Zahlungen' })).toBeNull();
+    await store.update('budgetItem', rooms.id, { dueDate: addDays(clock.today, 5) });
+    await store.update('budgetItem', flowers.id, { dueDate: addDays(clock.today, -1) });
+
+    const heading = await screen.findByRole('heading', { name: 'Fällige Zahlungen' });
+    const rows = within(heading.closest('section')!).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText('Blumen')).toBeTruthy();
+    expect(within(rows[0]!).getByText('überfällig')).toBeTruthy();
+    expect(within(rows[0]!).getByText(formatMoney(12_000_000, 'VND'))).toBeTruthy();
+    expect(within(rows[1]!).queryByText('überfällig')).toBeNull();
+    expect(within(rows[1]!).getByText('in 5 Tagen')).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Zahlung eintragen: Blumen' }));
+    expect((screen.getByLabelText('Betrag') as HTMLInputElement).value).toBe('12.000.000');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.list('payment')).toHaveLength(3));
+    expect(store.list('payment').find((payment) => payment.amount === 12_000_000)).toMatchObject({
+      budgetItemId: flowers.id, currency: 'VND', kind: 'rest', date: clock.today,
+    });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Zahlung eintragen: Blumen' })).toBeNull());
+  });
+
+  it('fasst Kategorien ohne Posten in einer Zeile zusammen und legt dort einen Posten an', async () => {
+    await seedBudget();
+    const music = await store.create('category', { name: 'Musik', order: 2 });
+    await store.create('category', { name: 'Einladungen', order: 3 });
+    render(BudgetScreen);
+    expect(screen.queryByRole('heading', { name: 'Musik' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: /Noch ohne Posten.*Musik, Einladungen/s }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Posten in Musik hinzufügen' }));
+    await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Band Mẫu' } });
+    await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '900' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.list('budgetItem')).toHaveLength(3));
+    expect(store.list('budgetItem').find((item) => item.title === 'Band Mẫu')?.categoryId).toBe(music.id);
+    // Die Kategorie ist jetzt da und zeigt den neuen Posten.
+    expect(await screen.findByRole('heading', { name: 'Musik', level: 3 })).toBeTruthy();
+    expect(await screen.findByText('Band Mẫu')).toBeTruthy();
+  });
+
+  it('zeigt bei Posten je Person die Herleitung und rechnet mit der Gästeliste', async () => {
+    await store.create('guest', {
+      name: 'Gast Eins', side: 'both', household: '', status: 'open', companions: 9, note: '', fromGermany: false,
+    });
+    await store.create('budgetItem', { title: 'Menü', plan: 1_800, per: 'person', currency: 'EUR', note: '' });
+    render(BudgetScreen);
+    expect(figure('Plan').getByText(formatMoney(18_000, 'EUR'))).toBeTruthy();
+    await unfold('Ohne Kategorie');
+    expect(rowOf('Menü').getByText(`10 × ${formatMoney(1_800, 'EUR')} · noch nichts bezahlt`)).toBeTruthy();
+    expect(rowOf('Menü').getByText(formatMoney(18_000, 'EUR'))).toBeTruthy();
   });
 });

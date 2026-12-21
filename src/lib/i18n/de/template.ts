@@ -1,8 +1,10 @@
 // ENTWURF – vom Auftraggeber noch gegenzulesen. Die Schlüssel entsprechen `lib/template/template.ts`.
 export const template = {
   offer: {
-    title: 'Vorlage laden',
-    text: 'Rund 30 Aufgaben und die Budget-Kategorien für eure Hochzeit – alles lässt sich ändern oder löschen.',
+    title: 'Mit einer Vorlage beginnen',
+    text: 'Sie kennt die Schritte einer Hochzeit in Vietnam, von der Saalsuche bis zum Dank an die Gäste. Alles lässt sich ändern oder löschen.',
+    tasks: 'Aufgaben mit Fristen',
+    categories: 'Kategorien fürs Budget',
     load: 'Vorlage laden',
     skip: 'Ohne Vorlage beginnen',
   },

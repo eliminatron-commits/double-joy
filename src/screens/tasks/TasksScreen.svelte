@@ -1,61 +1,136 @@
 <script lang="ts">
-  import { categoryName, taskTitle, weddingDate } from '../../lib/data.svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import { clock } from '../../lib/clock.svelte';
+  import { categories, categoryName, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDue } from '../../lib/i18n/format';
-  import { t } from '../../lib/i18n/index.svelte';
-  import { isTaskOverdue, sortTasks } from '../../lib/model/selectors';
+  import { formatMonth, formatNumber, formatOffset } from '../../lib/i18n/format';
+  import { t, tn } from '../../lib/i18n/index.svelte';
+  import { countTasks, sortTasks, taskDay } from '../../lib/model/selectors';
   import type { TaskRecord } from '../../lib/model/types';
+  import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import CategoryMark from '../../lib/ui/CategoryMark.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
-  import ListRow from '../../lib/ui/ListRow.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
-  import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
+  import { showToast } from '../../lib/ui/toast.svelte';
+  import Chip from '../../lib/ui/Chip.svelte';
+  import LanternChain from './LanternChain.svelte';
+  import TaskRow from './TaskRow.svelte';
   import TaskSheet from './TaskSheet.svelte';
+  import { timeline, type TimelineGroup } from './timeline';
+  import WeddingBand from './WeddingBand.svelte';
+
+  /** So lange bleibt eine abgehakte Aufgabe stehen, damit man ihre Laterne angehen sieht. */
+  const HOLD_MS = 600;
 
   /** undefined = Formular zu; { id: undefined } = neue Aufgabe. */
   let sheet = $state<{ id: string | undefined } | undefined>();
+  /** Gewählte Kategorie; undefined = alle. */
+  let filter = $state<string>();
+  let showDone = $state(false);
+  /** Schon als erledigt gespeichert, steht aber noch im Zeitstrahl. */
+  const held = new SvelteSet<string>();
 
   const all = $derived(store.list('task'));
-  const sorted = $derived(sortTasks(all, weddingDate()));
+  const counts = $derived(countTasks(all, weddingDate(), clock.today));
 
-  function subtitle(task: TaskRecord): string {
-    const category = store.get('category', task.categoryId);
-    return [task.due ? formatDue(task.due, weddingDate()) : '', category ? categoryName(category) : '']
-      .filter((part) => part !== '')
-      .join(' · ');
+  // Die gewählte Kategorie bleibt stehen, auch wenn ihre letzte offene Aufgabe gerade abgehakt wurde.
+  const chips = $derived(
+    categories()
+      .map((category) => ({
+        category,
+        open: all.filter((task) => !task.done && task.categoryId === category.id).length,
+      }))
+      .filter(({ category, open }) => open > 0 || category.id === filter),
+  );
+  const active = $derived(chips.some(({ category }) => category.id === filter) ? filter : undefined);
+  const visible = $derived(active ? all.filter((task) => task.categoryId === active) : all);
+
+  const groups = $derived(
+    timeline(
+      visible.map((task) => (held.has(task.id) ? { ...task, done: false } : task)),
+      weddingDate(),
+      clock.today,
+    ),
+  );
+  const nothingOpen = $derived(groups.every((group) => group.kind === 'wedding'));
+  const doneTasks = $derived(sortTasks(visible, weddingDate()).done.filter((task) => !held.has(task.id)));
+
+  function heading(group: Exclude<TimelineGroup, { kind: 'wedding' }>): string {
+    switch (group.kind) {
+      case 'overdue':
+        return t('tasks.overdueHeading');
+      case 'month':
+        return formatMonth(group.month);
+      case 'offset':
+        return formatOffset(group.offsetDays);
+      default:
+        return t('common.noDue');
+    }
   }
 
-  function toggle(task: TaskRecord): void {
-    void store.update('task', task.id, { done: !task.done });
+  /** Abstand des Monats zur Hochzeit, z. B. „14 Monate vorher“. */
+  function monthDistance(months: number): string {
+    if (months === 0) return t('tasks.weddingMonth');
+    return tn(months < 0 ? 'tasks.monthsBefore' : 'tasks.monthsAfter', Math.abs(months));
+  }
+
+  /** Steht die Aufgabe am selben Tag wie die davor? */
+  function repeats(tasks: readonly TaskRecord[], index: number): boolean {
+    const day = taskDay(tasks[index]!, weddingDate());
+    return index > 0 && day !== undefined && day === taskDay(tasks[index - 1]!, weddingDate());
+  }
+
+  function setOpen(id: string): void {
+    held.delete(id);
+    void store.update('task', id, { done: false });
+  }
+
+  function toggle(task: TaskRecord, row: HTMLElement): void {
+    if (task.done || held.has(task.id)) {
+      setOpen(task.id);
+      return;
+    }
+    if (typeof row.animate === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      held.add(task.id);
+      setTimeout(() => void release(task.id, row), HOLD_MS);
+    }
+    void store.update('task', task.id, { done: true });
+    showToast(t('tasks.lantern'), t('common.undo'), () => setOpen(task.id));
+  }
+
+  /** Die Zeile schließt sich, erst dann wandert die Aufgabe zu den erledigten. */
+  async function release(id: string, row: HTMLElement): Promise<void> {
+    if (!held.has(id)) return;
+    const height = `${row.offsetHeight}px`;
+    await row.animate(
+      [
+        { height, minHeight: 0, overflow: 'hidden' },
+        { height: 0, minHeight: 0, overflow: 'hidden', opacity: 0 },
+      ],
+      { duration: 240, easing: 'ease-in-out' },
+    ).finished;
+    held.delete(id);
   }
 </script>
 
-{#snippet row(task: TaskRecord)}
-  <ListRow
-    title={taskTitle(task)}
-    subtitle={subtitle(task)}
-    muted={task.done}
-    flag={isTaskOverdue(task, weddingDate(), clock.today) ? t('tasks.overdue') : undefined}
-    onclick={() => (sheet = { id: task.id })}
-  >
-    {#snippet leading()}
-      <button
-        type="button"
-        class="check"
-        class:checked={task.done}
-        aria-label={task.done ? t('tasks.markOpen') : t('tasks.markDone')}
-        onclick={() => toggle(task)}
-      >
-        <span class="ring">{#if task.done}<Icon name="check" size={18} />{/if}</span>
-      </button>
-    {/snippet}
-  </ListRow>
+{#snippet hero()}
+  <LanternChain done={counts.done} total={all.length} />
+  <div class="standing">
+    <p class="open">
+      <span class="number type-display">{formatNumber(counts.open)}</span>
+      {t('tasks.open')}
+    </p>
+    <p class="progress">
+      {t('tasks.progress', { done: formatNumber(counts.done), all: formatNumber(all.length) })}
+    </p>
+  </div>
+  {#if counts.overdue > 0}<p>{tn('tasks.overdueCount', counts.overdue)}</p>{/if}
 {/snippet}
 
-<Screen title={t('common.tabs.tasks')}>
+<Screen title={t('common.tabs.tasks')} hero={all.length > 0 ? hero : undefined}>
   {#snippet actions()}
     <button class="icon-button" type="button" aria-label={t('tasks.add')} onclick={() => (sheet = { id: undefined })}>
       <Icon name="plus" />
@@ -63,25 +138,74 @@
   {/snippet}
 
   {#if all.length === 0}
-    <EmptyState title={t('tasks.emptyTitle')} text={t('tasks.emptyText')}>
+    <EmptyState icon="tasks" title={t('tasks.emptyTitle')} text={t('tasks.emptyText')}>
       <Button variant="primary" onclick={() => (sheet = { id: undefined })}>{t('common.add')}</Button>
     </EmptyState>
     <TemplateOffer />
   {:else}
-    {#if sorted.open.length > 0}
-      <List>
-        {#each sorted.open as task (task.id)}
-          {@render row(task)}
+    {#if chips.length > 0}
+      <div class="filter" role="group" aria-label={t('tasks.filter')}>
+        <Chip pressed={!active} onclick={() => (filter = undefined)}>{t('common.all')}</Chip>
+        {#each chips as { category, open } (category.id)}
+          <Chip pressed={active === category.id} onclick={() => (filter = category.id)}>
+            <CategoryMark {category} size={28} />
+            <span>{categoryName(category)}</span>
+            <span class="count">{formatNumber(open)}</span>
+          </Chip>
         {/each}
-      </List>
+      </div>
     {/if}
 
-    {#if sorted.done.length > 0}
-      <List heading={t('tasks.doneHeading', { n: sorted.done.length })}>
-        {#each sorted.done as task (task.id)}
-          {@render row(task)}
-        {/each}
-      </List>
+    {#if nothingOpen}<p>{t('tasks.allDone')}</p>{/if}
+
+    <div class="timeline">
+      {#each groups as group, index (group.key)}
+        {#if group.kind === 'wedding'}
+          <div class="wedding" class:first={index === 0}><WeddingBand day={group.day} /></div>
+        {:else}
+          {@const thread = group.kind !== 'none'}
+          <div class="head" class:first={index === 0} class:thread>
+            <h2 class="type-display">{heading(group)}</h2>
+            {#if group.kind === 'month' && group.distance !== undefined}
+              <p class="distance">{monthDistance(group.distance)}</p>
+            {/if}
+          </div>
+          <List>
+            {#each group.tasks as task, position (task.id)}
+              <TaskRow
+                {task}
+                {thread}
+                done={held.has(task.id)}
+                late={group.kind === 'overdue'}
+                weekday={group.kind === 'month'}
+                repeat={repeats(group.tasks, position)}
+                onopen={() => (sheet = { id: task.id })}
+                ontoggle={(row) => toggle(task, row)}
+              />
+            {/each}
+          </List>
+        {/if}
+      {/each}
+    </div>
+
+    {#if doneTasks.length > 0}
+      <div class="finished">
+        <Button block aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+          {showDone ? t('tasks.hideDone') : tn('tasks.showDone', doneTasks.length)}
+        </Button>
+        {#if showDone}
+          <List>
+            {#each doneTasks as task (task.id)}
+              <TaskRow
+                {task}
+                done
+                onopen={() => (sheet = { id: task.id })}
+                ontoggle={(row) => toggle(task, row)}
+              />
+            {/each}
+          </List>
+        {/if}
+      </div>
     {/if}
   {/if}
 </Screen>
@@ -93,30 +217,123 @@
 {/if}
 
 <style>
-  .check {
-    width: var(--tap);
-    min-height: var(--tap);
+  .standing {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    background: none;
-    border: 0;
-    padding: 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 20px;
   }
 
-  .ring {
-    width: 26px;
-    height: 26px;
+  .number {
+    margin-right: 6px;
+    font-size: 4.5rem;
+    line-height: 1;
+    color: var(--c-gilt);
+  }
+
+  .progress {
+    font-size: var(--fs-small);
+    color: var(--c-on-lack-muted);
+  }
+
+  /* Läuft bis an beide Bildschirmkanten; der erste Chip steht trotzdem auf der Textkante. */
+  .filter {
+    display: flex;
+    gap: 8px;
+    margin-inline: calc(-1 * var(--bleed-left)) calc(-1 * var(--bleed-right));
+    padding: 4px var(--bleed-right) 4px var(--bleed-left);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .filter::-webkit-scrollbar {
+    display: none;
+  }
+
+  .count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+  }
+
+  /* Die Monate hängen an einer goldenen Linie; sie läuft durch die Spalte der Kalenderblätter. */
+  .head {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 30px 0 12px;
+  }
+
+  .head.first {
+    padding-top: 4px;
+  }
+
+  .head.thread {
+    padding-left: 52px;
+  }
+
+  .head.thread::before,
+  .wedding:not(.first)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 19.25px;
+    width: 1.5px;
+    height: 100%;
+    background: var(--c-gold);
+  }
+
+  /* Der Zeitstrahl beginnt am ersten Knoten. */
+  .head.first.thread::before {
+    top: 18px;
+    height: calc(100% - 18px);
+  }
+
+  .head.thread::after {
+    content: '';
+    position: absolute;
+    top: 40px;
+    left: 14px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--c-gold);
     border-radius: 50%;
-    border: 2px solid var(--c-text-muted);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--c-on-accent);
+    background: var(--c-bg);
   }
 
-  .checked .ring {
-    /* Derselbe Ring, gefüllt: klar erledigt, aber gedämpft statt im kräftigen Rot. */
-    background: var(--c-text-muted);
+  .head.first.thread::after {
+    top: 14px;
+  }
+
+  /* „tháng 1 năm 2027“ und „ca. 6 Monate …“ stehen hier als Überschrift. */
+  h2::first-letter {
+    text-transform: uppercase;
+  }
+
+  .distance {
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
+  }
+
+  .wedding {
+    position: relative;
+  }
+
+  .wedding:not(.first) {
+    padding-top: 28px;
+  }
+
+  .wedding:not(.first)::before {
+    height: 28px;
+  }
+
+  .finished {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    margin-top: 12px;
   }
 </style>

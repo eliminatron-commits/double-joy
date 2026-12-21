@@ -1,4 +1,36 @@
 import type { travel as de } from '../de/travel';
 
 export const travel: typeof de = {
+  title: 'Đi lại và ăn uống',
+  emptyTitle: 'Chưa có ai đi từ Đức',
+  emptyText: 'Bật “Đi từ Đức sang” ở từng khách mời, ở đây sẽ hiện ai có mặt vào ngày nào.',
+  toGuests: 'Đến danh sách khách',
+  arriving: { one: 'người từ Đức sang', other: 'người từ Đức sang' },
+  presentAtWedding: {
+    one: 'trên {n} người từ Đức sang có mặt vào ngày cưới',
+    other: 'trên {n} người từ Đức sang có mặt vào ngày cưới',
+  },
+  presentOn: {
+    one: 'trên {n} người từ Đức sang có mặt vào {day}',
+    other: 'trên {n} người từ Đức sang có mặt vào {day}',
+  },
+  timeline: 'Số người có mặt mỗi ngày',
+  dayLabel: { one: '{day}: {n} người có mặt', other: '{day}: {n} người có mặt' },
+  weddingDay: '{label}, ngày cưới',
+  board: 'Ngày đến và ngày về',
+  allDays: 'Xem tất cả các ngày',
+  noneOnDay: 'Ngày này không có ai đến hoặc về.',
+  noDates: 'Chưa có ai điền ngày đi lại.',
+  lodgings: 'Chỗ ở',
+  range: '{from} đến {to}',
+  from: 'từ {day}',
+  until: 'đến {day}',
+  missing: 'Chưa đủ thông tin đi lại',
+  missingFields: 'Còn thiếu: {fields}',
+  diet: 'Ăn uống',
+  dietNone: 'Chưa có thông tin. Hãy điền chế độ ăn và dị ứng ở từng khách mời.',
+  dietHint: 'Đã tính cả người đi cùng.',
+  copyText: 'Sao chép nội dung',
+  copyHead: { one: 'Suất ăn cho {n} người dự kiến đến', other: 'Suất ăn cho {n} người dự kiến đến' },
+  copyLine: '{label}: {persons} ({names})',
 };

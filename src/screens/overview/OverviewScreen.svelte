@@ -1,245 +1,306 @@
 <script lang="ts">
   import { clock } from '../../lib/clock.svelte';
-  import { categories, taskTitle, weddingDate } from '../../lib/data.svelte';
+  import { agendaInput, categories, coupleNames, head, plannedItems, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDay, formatDue } from '../../lib/i18n/format';
+  import { formatDay, formatMoney, formatNumber } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
-  import { diffDays } from '../../lib/model/dates';
-  import {
-    countGuests,
-    countTasks,
-    isTaskOverdue,
-    nextTasks,
-    summarizeBudget,
-  } from '../../lib/model/selectors';
+  import { agenda, overdue, type AgendaEntry } from '../../lib/model/agenda';
+  import { addDays, diffDays } from '../../lib/model/dates';
+  import { costPerPerson } from '../../lib/model/headcount';
+  import { countGuests, countTasks, summarizeBudget, taskDay, type Totals } from '../../lib/model/selectors';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import SyncStatus from '../../lib/sync/SyncStatus.svelte';
-  import Standing from '../budget/Standing.svelte';
   import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
-  import Badge from '../../lib/ui/Badge.svelte';
-  import DualMoney from '../../lib/ui/DualMoney.svelte';
+  import Button from '../../lib/ui/Button.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
-  import List from '../../lib/ui/List.svelte';
-  import ListRow from '../../lib/ui/ListRow.svelte';
   import { push, selectTab } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
+  import { traySlices } from '../budget/slices';
+  import Tray from '../budget/Tray.svelte';
+  import AgendaList from '../calendar/AgendaList.svelte';
+  import ReplyBar from '../guests/ReplyBar.svelte';
+  import WeddingSheet from '../settings/WeddingSheet.svelte';
+  import Countdown from './Countdown.svelte';
+  import DailyPhrase from './DailyPhrase.svelte';
+  import FestDay from './FestDay.svelte';
+  import Painting from './Painting.svelte';
+  import QuickAdd from './QuickAdd.svelte';
+  import Tools from './Tools.svelte';
 
-  const date = $derived(weddingDate());
+  let editing = $state(false);
+  let adding = $state(false);
+
+  const date = $derived(wedding()?.date);
+  const days = $derived(date ? diffDays(clock.today, date) : undefined);
+  const names = $derived(coupleNames());
   const allTasks = $derived(store.list('task'));
-  const taskCounts = $derived(countTasks(allTasks, date, clock.today));
-  const upcoming = $derived(nextTasks(allTasks, date, 5));
+  const counts = $derived(countTasks(allTasks, date, clock.today));
+  const done = $derived(allTasks.length - counts.open);
+
+  /** Überfälliges zuerst, dann was in den nächsten Monaten ansteht. */
+  const upcoming = $derived.by((): AgendaEntry[] => {
+    const late = overdue(allTasks, wedding(), clock.today)
+      .slice(0, 3)
+      .map((task): AgendaEntry => ({ kind: 'task', day: taskDay(task, date)!, task }));
+    const next = agenda(agendaInput(), clock.today, addDays(clock.today, 120)).filter((entry) => entry.kind !== 'wedding');
+    return [...late, ...next].slice(0, 6);
+  });
+
   // Dieselbe Rechnung wie auf dem Budget-Bildschirm, damit die Zahlen übereinstimmen.
   const budget = $derived(
-    summarizeBudget(store.list('budgetItem'), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
+    summarizeBudget(plannedItems(), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
   );
-  const guestCounts = $derived(countGuests(store.list('guest')));
+  const slices = $derived(traySlices(budget));
+  const guests = $derived(countGuests(store.list('guest')));
+  const each = $derived(budget.plan.total ? costPerPerson(budget.plan.total.EUR, head().expected) : undefined);
 
-  const countdown = $derived.by(() => {
-    if (!date) return undefined;
-    const days = diffDays(clock.today, date);
-    if (days > 0) return tn('overview.countdown.until', days);
-    if (days === 0) return t('overview.countdown.today');
-    return tn('overview.countdown.since', -days);
-  });
+  /** Die Hauptwährung der Anzeige: EUR mit Kurs, sonst die einzige eingegebene Währung. */
+  function lead(totals: Totals): string {
+    if (totals.total) return formatMoney(totals.total.EUR, 'EUR');
+    if (totals.native.EUR === 0) return formatMoney(totals.native.VND, 'VND');
+    return formatMoney(totals.native.EUR, 'EUR');
+  }
 </script>
 
-<Screen title={t('common.tabs.overview')}>
-  {#snippet actions()}
-    <button class="icon-button" type="button" onclick={() => push('settings')} aria-label={t('settings.open')}>
-      <Icon name="settings" />
-    </button>
+<Screen title={names ?? t('common.appName')}>
+  {#snippet picture()}
+    <Painting {days} {done}>
+      <div class="top">
+        <p class="names type-display">{names ?? t('common.appName')}</p>
+        <button class="icon-button" type="button" onclick={() => push('search')} aria-label={t('search.title')}>
+          <Icon name="search" />
+        </button>
+        <button class="icon-button" type="button" onclick={() => push('settings')} aria-label={t('settings.open')}>
+          <Icon name="settings" />
+        </button>
+      </div>
+      {#if days !== undefined && date}
+        <Countdown {days} {date} />
+        <p class="when">{formatDay(date, 'full')}{#if wedding()?.place}<br />{wedding()?.place}{/if}</p>
+      {:else}
+        <p class="ask type-display">{t('overview.noDate')}</p>
+        <p class="when">{t('overview.noDateText')}</p>
+        <div class="set">
+          <Button variant="secondary" onclick={() => (editing = true)}>{t('overview.setDate')}</Button>
+        </div>
+      {/if}
+      {#snippet caption()}
+        {done > 0 ? tn('overview.lanterns', done) : t('overview.lanternsNone')}
+      {/snippet}
+    </Painting>
   {/snippet}
-
-  {#if date}
-    <section class="card countdown">
-      <p class="big">{countdown}</p>
-      <p class="muted">{formatDay(date, 'long')}</p>
-    </section>
-  {:else}
-    <List>
-      <ListRow title={t('overview.setDate')} onclick={() => push('settings')} />
-    </List>
-  {/if}
 
   <!-- Auf einem zweiten Gerät kommen die Daten des Partners per Abgleich, `onboarded` aber ist gerätelokal. -->
   {#if !store.meta.onboarded && allTasks.length === 0 && store.list('budgetItem').length === 0}
     <TemplateOffer dismissable />
   {/if}
 
-  <section class="card">
-    <h2 class="heading">
-      <button type="button" class="head" onclick={() => selectTab('tasks')}>
-        <span>{t('common.tabs.tasks')}</span>
-        <span class="chevron"><Icon name="chevron" size={18} /></span>
-      </button>
-    </h2>
-    <p class="counts">
-      <span>{t('overview.tasks.open', { n: taskCounts.open })}</span>
-      {#if taskCounts.overdue > 0}
-        <Badge label={t('overview.tasks.overdue', { n: taskCounts.overdue })} tone="danger" />
-      {/if}
-    </p>
+  <FestDay />
+
+  <div class="section">
+    <div class="heading">
+      <h2 class="type-display">{t('overview.next')}</h2>
+      <Button variant="secondary" small onclick={() => (adding = true)} aria-label={t('overview.quickAdd')}>
+        <Icon name="plus" size={18} />{t('common.add')}
+      </Button>
+    </div>
     {#if upcoming.length > 0}
-      <List plain>
-        {#each upcoming as task (task.id)}
-          <ListRow
-            title={taskTitle(task)}
-            subtitle={formatDue(task.due, date)}
-            flag={isTaskOverdue(task, date, clock.today) ? t('tasks.overdue') : undefined}
-            onclick={() => selectTab('tasks')}
-          />
-        {/each}
-      </List>
+      <AgendaList entries={upcoming} />
     {:else}
-      <p class="muted">{t('overview.tasks.none')}</p>
+      <p class="muted">{t('overview.nextNone')}</p>
     {/if}
-  </section>
+    <div class="links">
+      <Button variant="plain" small onclick={() => selectTab('tasks')}>{t('overview.allTasks')}</Button>
+      <Button variant="plain" small onclick={() => push('calendar')}>{t('overview.toCalendar')}</Button>
+    </div>
+  </div>
 
-  <button type="button" class="card tap" onclick={() => selectTab('budget')}>
-    <span class="heading head">
-      <span>{t('common.tabs.budget')}</span>
+  <div class="section">
+    <h2 class="type-display">{t('overview.standing')}</h2>
+    <button type="button" class="glance" onclick={() => selectTab('budget')}>
+      <span class="picture"><Tray {slices} /></span>
+      <span class="facts">
+        <span class="label">{t('common.tabs.budget')}</span>
+        {#if budget.groups.length > 0}
+          <span class="value">{lead(budget.actual)}</span>
+          <span class="muted">{t('overview.budgetPaid', { plan: lead(budget.plan) })}</span>
+          {#if each !== undefined}
+            <span class="muted">{t('overview.perPerson', { amount: formatMoney(each, 'EUR') })}</span>
+          {/if}
+        {:else}
+          <span class="muted">{t('overview.budgetNone')}</span>
+        {/if}
+      </span>
       <span class="chevron"><Icon name="chevron" size={18} /></span>
-    </span>
-    <span class="total">
-      <span class="label">{t('budget.plan')}</span>
-      <DualMoney totals={budget.plan} strong />
-    </span>
-    <span class="total">
-      <span class="label">{t('budget.actual')}</span>
-      <DualMoney totals={budget.actual} strong />
-    </span>
-    <Standing plan={budget.plan} actual={budget.actual} />
-  </button>
-
-  <button type="button" class="card tap" onclick={() => selectTab('guests')}>
-    <span class="heading head">
-      <span>{t('common.tabs.guests')}</span>
+    </button>
+    <button type="button" class="glance" onclick={() => selectTab('guests')}>
+      <span class="facts">
+        <span class="label">{t('common.tabs.guests')}</span>
+        {#if guests.guests > 0}
+          <ReplyBar confirmed={guests.confirmed} open={guests.open} declined={guests.declined} />
+          <span class="muted replies">
+            <span class="yes">{t('overview.guestsYes', { n: formatNumber(guests.confirmed) })}</span>
+            <span class="open">{t('overview.guestsOpen', { n: formatNumber(guests.open) })}</span>
+            <span class="no">{t('overview.guestsNo', { n: formatNumber(guests.declined) })}</span>
+          </span>
+        {:else}
+          <span class="muted">{t('overview.guestsNone')}</span>
+        {/if}
+      </span>
       <span class="chevron"><Icon name="chevron" size={18} /></span>
-    </span>
-    <span class="stats">
-      <span class="stat">
-        <span class="number">{guestCounts.confirmed}</span>
-        <span class="label">{t('guests.status.yes')}</span>
-      </span>
-      <span class="stat">
-        <span class="number">{guestCounts.open}</span>
-        <span class="label">{t('guests.status.open')}</span>
-      </span>
-      <span class="stat">
-        <span class="number">{guestCounts.declined}</span>
-        <span class="label">{t('guests.status.no')}</span>
-      </span>
-    </span>
-    <span class="muted">{tn('overview.guests.entries', guestCounts.guests)}</span>
-  </button>
+    </button>
+  </div>
 
+  <DailyPhrase />
+  <Tools />
   <SyncStatus />
 </Screen>
 
+{#if editing}
+  <WeddingSheet onclose={() => (editing = false)} />
+{/if}
+{#if adding}
+  <QuickAdd onclose={() => (adding = false)} />
+{/if}
+
 <style>
-  .card {
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 18px;
+  }
+
+  .names {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--fs-display);
+    overflow-wrap: anywhere;
+  }
+
+  .ask {
+    max-width: 60%;
+    margin-top: 10px;
+    font-size: var(--fs-display);
+    color: var(--c-gilt);
+  }
+
+  .when {
+    max-width: 62%;
+    margin-top: 6px;
+    font-size: var(--fs-small);
+    line-height: 1.35;
+  }
+
+  .set {
+    margin-top: 14px;
+  }
+
+  .section {
     display: flex;
     flex-direction: column;
-    gap: var(--gap-small);
-    padding: var(--gap);
-    background: var(--c-surface);
-    border: 1px solid var(--c-line);
-    border-radius: var(--radius);
-    color: inherit;
-    text-align: left;
-    font: inherit;
+    gap: 12px;
   }
 
-  .tap {
-    width: 100%;
+  .section + .section {
+    margin-top: 14px;
   }
 
-  .countdown {
-    align-items: center;
-    text-align: center;
-    border-color: var(--c-gold);
-  }
-
-  .big {
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: var(--c-accent);
-  }
-
-  .muted {
-    color: var(--c-text-muted);
-    font-size: var(--fs-small);
-  }
-
-  .head {
+  .heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--gap-small);
+  }
+
+  .links {
+    display: flex;
+    gap: 14px;
+    margin-left: -8px;
+  }
+
+  .glance {
+    display: flex;
+    align-items: center;
+    gap: 16px;
     width: 100%;
     min-height: var(--tap);
     padding: 0;
     background: none;
     border: 0;
-    color: inherit;
-    font: inherit;
     text-align: left;
+    color: inherit;
   }
 
-  /* Nach `.head`, damit dessen `font: inherit` die Stärke nicht zurücksetzt. */
-  .heading {
-    font-size: var(--fs-body);
+  .glance + .glance {
+    margin-top: 6px;
+    padding-top: 16px;
+    border-top: 1px solid var(--c-line);
+  }
+
+  .picture {
+    flex: none;
+    width: 108px;
+  }
+
+  .facts {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .label {
     font-weight: 600;
+  }
+
+  .value {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-accent);
+  }
+
+  .muted {
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
+  }
+
+  .replies {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+  }
+
+  .replies > span::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--c-line);
+  }
+
+  .replies .yes::before {
+    background: var(--c-ok);
+  }
+
+  .replies .open::before {
+    background: var(--c-gold);
+  }
+
+  .replies .no::before {
+    background: var(--c-text-muted);
   }
 
   .chevron {
     display: flex;
   }
 
-  /* Gold ist eine Linienfarbe, keine Textfarbe: Sie hängt am Strich des Icons. */
   .chevron :global(svg) {
     stroke: var(--c-gold);
-  }
-
-  .counts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--gap-small);
-    color: var(--c-text-muted);
-    font-size: var(--fs-small);
-  }
-
-  .total {
-    display: flex;
-    flex-wrap: wrap;
-    /* Die Beschriftung steht auf der Grundlinie der großen Zahl, nicht an deren Oberkante. */
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--gap-small);
-  }
-
-  .label {
-    font-weight: 600;
-    color: var(--c-text-muted);
-  }
-
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--gap-small);
-  }
-
-  .stat {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-
-  .number {
-    font-size: var(--fs-title);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
   }
 </style>

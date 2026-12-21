@@ -68,8 +68,8 @@ export default defineConfig({
         orientation: 'portrait',
         scope: BASE,
         start_url: BASE,
-        background_color: '#fbf4ea',
-        theme_color: '#9c1c1f',
+        background_color: '#faf7f4',
+        theme_color: '#7a1216',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -78,7 +78,7 @@ export default defineConfig({
       },
       injectManifest: {
         // Schriften (ttf) und Medien gehören in den Precache; Startbilder lädt iOS selbst.
-        globPatterns: ['**/*.{js,css,html,ttf,png,svg,webp,jpg,ico}'],
+        globPatterns: ['**/*.{js,css,html,ttf,woff2,png,svg,webp,jpg,ico}'],
         globIgnores: ['splash/**'],
       },
       devOptions: { enabled: false },

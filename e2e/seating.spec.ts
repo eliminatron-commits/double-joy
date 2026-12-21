@@ -1,7 +1,7 @@
-// Tischplan: Zuweisen per Tippen und per Ziehen, Menge, Layout und zwei Geräte.
+// Tischplan: Zuweisen per Tippen und per Ziehen, Sitzvorschlag, Menge, Layout und zwei Geräte.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openApp, readRecords, seed, setLanguage, type SeedRecord } from './helpers/app';
-import { expectScreenOk, shoot, simulateSafeArea } from './helpers/layout';
+import { expectScreenOk, settled, shoot, simulateSafeArea } from './helpers/layout';
 import { goOffline, goOnline, joinWithCode, createCode, newPhone, syncNow, type Phone } from './helpers/sync';
 import { center, realTouch, synthTouch } from './helpers/touch';
 
@@ -56,10 +56,15 @@ function crowd(): SeedRecord[] {
   return [...tables, ...guests, ...seats];
 }
 
+/** Über die Übersicht: Der zweite Tipp auf den Tab führt von einer Unterseite zurück zu ihr. */
 async function openSeating(page: Page, locale: 'de' | 'vi' = 'de'): Promise<void> {
-  await page.locator('[data-tab="guests"]').tap();
-  await page.getByRole('radio', { name: locale === 'de' ? 'Tischplan' : 'Sơ đồ bàn' }).tap();
+  const overview = page.locator('[data-tab="overview"]');
+  await overview.tap();
+  await overview.tap();
+  await page.getByRole('main').getByRole('button', { name: locale === 'de' ? /^Tischplan/ : /^Sơ đồ bàn/ }).tap();
   await expect(view(page)).toBeVisible();
+  // Erst nach dem Seitenwechsel stimmen die gemessenen Punkte mit dem Bild überein.
+  await settled(page);
 }
 
 const view = (page: Page): Locator => page.locator('[data-drag-state]');
@@ -68,6 +73,7 @@ const tableButton = (page: Page, name: string): Locator =>
   view(page).getByRole('button', { name: new RegExp(`^${escape(name)}:`) });
 const guestButton = (page: Page, name: string): Locator =>
   view(page).getByRole('button', { name: new RegExp(`^${escape(name)} `) });
+const hero = (page: Page): Locator => page.locator('.hero');
 const area = (page: Page, id: string): Locator => page.locator(`section[data-drop-id="${id}"]`);
 const handleOf = (page: Page, name: string): Locator =>
   view(page)
@@ -88,8 +94,10 @@ test.describe('Tischplan', () => {
     await seed(page, SMALL);
     await openSeating(page);
 
-    // Gast Eins bringt eine Begleitung mit: zwei Einträge ohne Tisch sind drei Personen.
-    await expect(page.getByText('Belegt: 1 von 13 Plätzen · Personen ohne Tisch: 3')).toBeVisible();
+    // Gast Eins bringt eine Begleitung mit: zwei Gäste ohne Platz sind drei Personen.
+    await expect(hero(page)).toContainText('1 von 4 Personen haben einen Platz');
+    await expect(hero(page)).toContainText('Noch 12 Plätze frei');
+    await expect(area(page, 'none').getByText('3 Personen', { exact: true })).toBeVisible();
     await expect(view(page).getByText('Gast Abgesagt')).toHaveCount(0);
 
     await guestButton(page, 'Gast Eins').tap();
@@ -177,7 +185,7 @@ test.describe('Tischplan', () => {
 
     // Loslassen neben jedem Ziel bricht ebenfalls ab.
     from = await center(handleOf(page, 'Gast Zwei'));
-    const beside = await center(page.getByText('Belegt:', { exact: false }));
+    const beside = await center(hero(page));
     await synth.drag(from, beside);
     await expect.poll(() => dragState(page)).toBe('idle');
     expect(await readRecords(page)).toEqual(before);
@@ -251,9 +259,12 @@ test.describe('Tischplan', () => {
         expect(overlap, `Tisch ${i + 1} und Tisch ${j + 1} überlappen`).toBe(false);
       }
     }
-    // Drei Spalten auf 440 Punkten Breite.
-    expect(new Set(boxes.map((box) => Math.round(box.left))).size).toBe(3);
-    await expect(area(page, 'none').getByRole('heading', { name: 'Ohne Tisch · Einträge: 50' })).toBeAttached();
+    // Zwei Spalten auf 440 Punkten Breite, dazwischen der Gang zur Bühne.
+    expect(new Set(boxes.map((box) => Math.round(box.left))).size).toBe(2);
+    // 50 Gäste ohne Platz, sieben davon mit Begleitung.
+    await expect(area(page, 'none').getByRole('heading', { name: 'Ohne Platz' })).toBeAttached();
+    await expect(area(page, 'none').getByText('57 Personen', { exact: true })).toBeAttached();
+    await expect(area(page, 'none').getByRole('listitem')).toHaveCount(50);
 
     await simulateSafeArea(page, 'portrait');
     await expectScreenOk(page);
@@ -285,33 +296,122 @@ test.describe('Tischplan', () => {
     await expectScreenOk(page);
   });
 
+  test('Sitzvorschlag: Übernehmen legt fehlende Tische an und setzt alle, „Rückgängig“ stellt den Stand davor her', async ({ page }) => {
+    await openApp(page);
+    await seed(page, [
+      table('t1', 'Tisch 1', 4, 1),
+      guest('g1', 'Gast Eins', { household: 'Haus Eins' }),
+      guest('g2', 'Gast Zwei', { household: 'Haus Eins', companions: 1 }),
+      guest('g3', 'Gast Drei', { side: 'bride', companions: 7 }),
+      seat('g1', 't1'),
+    ]);
+    await openSeating(page);
+    const plan = async (): Promise<Record<string, unknown>> => {
+      const live = (await readRecords(page)).filter((record) => !record.deleted);
+      return {
+        tables: live.filter((record) => record.type === 'table').map((record) => record.name).sort(),
+        seats: live.filter((record) => record.type === 'seat').map((record) => record.guestId).sort(),
+      };
+    };
+    const before = await plan();
+
+    await page.getByRole('button', { name: 'Sitzplan vorschlagen' }).tap();
+    const sheet = page.getByRole('dialog', { name: 'Sitzvorschlag' });
+    await expect(sheet.getByRole('switch', { name: '1 Tisch anlegen' })).toBeChecked();
+    await expect(sheet.getByRole('listitem').filter({ hasText: 'Tisch 1' })).toContainText('Gast Zwei (+1)');
+    await expect(sheet.getByRole('listitem').filter({ hasText: 'Tisch 2' })).toContainText('Gast Drei (+7)');
+    expect(await plan()).toEqual(before);
+
+    await sheet.getByRole('button', { name: 'Übernehmen' }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(hero(page)).toContainText('11 von 11 Personen haben einen Platz');
+    // Wer schon saß, sitzt noch da; der Haushalt ist beisammen.
+    for (const id of ['g1', 'g2']) expect(await tableOf(page, id)).toEqual({ count: 1, tableId: 't1' });
+    expect(await plan()).toEqual({ tables: ['Tisch 1', 'Tisch 2'], seats: ['g1', 'g2', 'g3'] });
+
+    await page.getByRole('button', { name: 'Rückgängig' }).tap();
+    await expect(hero(page)).toContainText('1 von 11 Personen haben einen Platz');
+    await expect.poll(plan).toEqual(before);
+  });
+
+  test('Löschen eines Tisches geschieht ohne Rückfrage; „Rückgängig“ bringt ihn samt Gästen zurück', async ({ page }) => {
+    await openApp(page);
+    await seed(page, SMALL);
+    await openSeating(page);
+    await tableButton(page, 'Tisch Eins').tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'Tisch bearbeiten' }).tap();
+    await page.getByRole('dialog', { name: 'Tisch bearbeiten' }).getByRole('button', { name: 'Löschen' }).tap();
+    await expect(tableButton(page, 'Tisch Eins')).toHaveCount(0);
+    await expect(area(page, 'none').getByText('Gast Drei')).toBeVisible();
+    await page.getByRole('button', { name: 'Rückgängig' }).tap();
+    await expect(area(page, 't1').getByText('Gast Drei')).toBeVisible();
+  });
+
   for (const locale of ['de', 'vi'] as const) {
     test(`Layout von Tischplan, Tisch-Sheet und Tisch-Details (${locale})`, async ({ page }) => {
       const texts = {
-        de: { add: 'Tisch hinzufügen', edit: 'Tisch bearbeiten', table: 'Tisch Eins', cancel: 'Abbrechen' },
-        vi: { add: 'Thêm bàn', edit: 'Sửa bàn', table: 'Bàn Một', cancel: 'Hủy' },
+        de: {
+          add: 'Tisch hinzufügen',
+          edit: 'Tisch bearbeiten',
+          table: 'Tisch Eins',
+          cancel: 'Abbrechen',
+          count: 'Anzahl der Tische',
+          more: 'Mehr',
+          suggest: 'Sitzplan vorschlagen',
+        },
+        vi: {
+          add: 'Thêm bàn',
+          edit: 'Sửa bàn',
+          table: 'Bàn Một',
+          cancel: 'Hủy',
+          count: 'Số bàn',
+          more: 'Tăng',
+          suggest: 'Gợi ý xếp chỗ',
+        },
       }[locale];
+      const check = async (name: string): Promise<void> => {
+        await simulateSafeArea(page, 'portrait');
+        await expectScreenOk(page);
+        await shoot(page, `${locale}/${name}`);
+      };
       await openApp(page);
       await setLanguage(page, locale);
+      await openSeating(page, locale);
+      await check('seating-empty');
       await seed(page, [
         table('t1', texts.table, 2, 1),
         table('t2', 'Tisch Mẫu Ắng mit einem sehr langen Namen für den Kreis', 8, 2),
         guest('g1', 'Mẫu Ắng', { side: 'bride', companions: 2 }),
         guest('g2', 'Gast Zwei', { side: 'groom' }),
         guest('g3', 'Gast Drei'),
+        guest('g5', 'Mẫu Nguyễn Thị Hồng Ắng mit einem sehr langen Namen für den Chip', { companions: 11 }),
         seat('g1', 't1'),
+        seat('g3', 't2'),
       ]);
       await openSeating(page, locale);
+      await check('seating-small');
 
-      await simulateSafeArea(page, 'portrait');
-      await expectScreenOk(page);
-      await shoot(page, `${locale}/seating-small`);
+      // Mit gewähltem Gast liegt die Anweisung über dem Saal und verdeckt keinen Tisch.
+      await guestButton(page, 'Gast Zwei').tap();
+      const bar = (await page.getByRole('status').filter({ hasText: 'Gast Zwei' }).locator('.bar').boundingBox())!;
+      const name = (await tableButton(page, texts.table).locator('.name').boundingBox())!;
+      expect(bar.y + bar.height).toBeLessThanOrEqual(name.y);
+      await check('seating-selected');
+      await guestButton(page, 'Gast Zwei').tap();
+
+      await page.getByRole('button', { name: texts.suggest }).tap();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await check('seating-suggest');
+      await page.getByRole('dialog').getByRole('button', { name: texts.cancel, exact: true }).tap();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
 
       await view(page).getByRole('button', { name: texts.add }).tap();
       await expect(page.getByRole('dialog')).toBeVisible();
       await simulateSafeArea(page, 'portrait');
       await expectScreenOk(page);
       await shoot(page, `${locale}/seating-table-sheet`);
+      await page.getByRole('group', { name: texts.count }).getByRole('button', { name: texts.more }).tap();
+      await check('seating-tables-sheet');
       await page.getByRole('dialog').getByRole('button', { name: texts.cancel, exact: true }).tap();
       await expect(page.getByRole('dialog')).toHaveCount(0);
 

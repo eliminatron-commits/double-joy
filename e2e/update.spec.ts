@@ -101,13 +101,13 @@ test('Netz aus und neu laden: die App läuft samt Schrift aus dem Precache', asy
   await control('/__down?on=1');
   await page.reload();
   await expect(page.locator('[data-tab="overview"]')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Übersicht');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Double Joy');
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
-    await Promise.all([document.fonts.load('400 16px "Be Vietnam Pro"'), document.fonts.load('600 16px "Be Vietnam Pro"')]);
+    await Promise.all([document.fonts.load('400 16px "Be Vietnam Pro"'), document.fonts.load('600 16px "Be Vietnam Pro"'), document.fonts.load('400 24px "Viaoda Libre"')]);
     return [...document.fonts].filter((face) => face.status === 'loaded').map((face) => `${face.family} ${face.weight}`).sort();
   });
-  expect(fonts.map((name) => name.replace(/"/g, ''))).toEqual(['Be Vietnam Pro 400', 'Be Vietnam Pro 600']);
+  expect(fonts.map((name) => name.replace(/"/g, ''))).toEqual(['Be Vietnam Pro 400', 'Be Vietnam Pro 600', 'Viaoda Libre 400']);
 
   await openSettings(page);
   await page.getByRole('button', { name: 'Nach Updates suchen' }).tap();

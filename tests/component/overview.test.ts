@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
 import { categories, setWeddingDate, taskTitle, weddingDate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
-import { applyLocale } from '../../src/lib/i18n/index.svelte';
+import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
 import { addDays } from '../../src/lib/model/dates';
 import { templateTaskId } from '../../src/lib/model/ids';
 import { countGuests, countTasks, summarizeBudget } from '../../src/lib/model/selectors';
@@ -13,8 +13,10 @@ import { currentRate } from '../../src/lib/rates/rates.svelte';
 import { applyTemplate, declineTemplate } from '../../src/lib/template/apply';
 import { TEMPLATE_CATEGORIES, TEMPLATE_TASKS } from '../../src/lib/template/template';
 import { nav, resetNav } from '../../src/lib/ui/nav.svelte';
+import { toast } from '../../src/lib/ui/toast.svelte';
 import BudgetScreen from '../../src/screens/budget/BudgetScreen.svelte';
 import OverviewScreen from '../../src/screens/overview/OverviewScreen.svelte';
+import { pageNamed } from '../../src/screens/registry';
 import TasksScreen from '../../src/screens/tasks/TasksScreen.svelte';
 
 let n = 0;
@@ -56,55 +58,109 @@ const guest = (data: Partial<DataOf<'guest'>>): DataOf<'guest'> => ({
   ...data,
 });
 
-/** Die Karte, deren Überschrift den Text trägt. */
-function card(heading: string): HTMLElement {
-  return screen.getByText(heading, { selector: 'span' }).closest('section, button.card') as HTMLElement;
-}
+/** Der Zugang im Abschnitt „Wo ihr steht“, dessen Beschriftung den Text trägt. */
+const glance = (label: string): HTMLElement =>
+  screen.getByText(label, { selector: '.glance .label' }).closest('button') as HTMLElement;
 
-describe('Übersicht: Countdown', () => {
+/** Die Zeilen unter „Als Nächstes“. */
+const nextRows = (): HTMLElement[] => screen.queryAllByRole('listitem');
+const titlesOf = (rows: HTMLElement[]) => rows.map((row) => row.querySelector('.title')?.textContent);
+
+/** Der Countdown als gesprochener Satz; sichtbar stehen Zahl und Einheit getrennt. */
+const spokenCountdown = () => screen.getByTestId('countdown').textContent;
+
+describe('Startseite: Festtag', () => {
+  const event = (title: string, start: string, end: string, offsetDays = 0): DataOf<'event'> => ({
+    title, on: { offsetDays }, start, end, place: '', dress: '', note: '',
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('zeigt am Festtag den laufenden und die nächsten Punkte und führt ins Programm', async () => {
+    await setWeddingDate(TODAY);
+    for (const [title, start, end] of [['Früh', '07:00', '08:00'], ['Tee', '09:00', '10:00'], ['Foto', '10:00', '11:00'], ['Essen', '11:00', '12:00'], ['Tanz', '20:00', '21:00']] as const) {
+      await store.create('event', event(title, start, end));
+    }
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${TODAY}T09:30:00`) });
+    render(OverviewScreen);
+    const block = within(screen.getByTestId('fest-day'));
+    const items = block.getAllByRole('listitem');
+    expect(items.map((item) => item.querySelector('.title')?.textContent)).toEqual(['Tee', 'Foto', 'Essen']);
+    expect(items[0]!.getAttribute('aria-current')).toBe('time');
+    await fireEvent.click(block.getByRole('button', { name: t('overview.wholeProgram') }));
+    expect(nav.stacks.overview.at(-1)?.name).toBe('program');
+  });
+
+  it('fehlt an gewöhnlichen Tagen', async () => {
+    await setWeddingDate(addDays(TODAY, 1));
+    await store.create('event', event('Tee', '09:00', '10:00'));
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${TODAY}T09:30:00`) });
+    render(OverviewScreen);
+    expect(screen.queryByTestId('fest-day')).toBeNull();
+  });
+});
+
+describe('Startseite: Countdown', () => {
   it('zählt vor dem Hochzeitstag die Tage herunter und zeigt das Datum darunter', async () => {
     const date = addDays(TODAY, 10);
     await setWeddingDate(date);
     render(OverviewScreen);
-    expect(screen.getByText('Noch 10 Tage')).toBeTruthy();
-    expect(screen.getByText(flat(format.formatDay(date, 'long')))).toBeTruthy();
+    expect(spokenCountdown()).toBe('Noch 10 Tage');
+    expect(screen.getByText(flat(format.formatDay(date, 'full')))).toBeTruthy();
   });
 
   it('benutzt die Einzahl bei einem Tag', async () => {
     await setWeddingDate(addDays(TODAY, 1));
     render(OverviewScreen);
-    expect(screen.getByText('Noch 1 Tag')).toBeTruthy();
+    expect(spokenCountdown()).toBe('Noch 1 Tag');
   });
 
   it('ruft am Hochzeitstag „Heute!“ aus', async () => {
     await setWeddingDate(TODAY);
     render(OverviewScreen);
-    expect(screen.getByText('Heute!')).toBeTruthy();
+    expect(spokenCountdown()).toBe('Heute!');
   });
 
   it('zählt danach die vergangenen Tage', async () => {
     await setWeddingDate(addDays(TODAY, -5));
     render(OverviewScreen);
-    expect(screen.getByText('Vor 5 Tagen')).toBeTruthy();
+    expect(spokenCountdown()).toBe('Vor 5 Tagen');
   });
 
   it('zeigt den Countdown in der Sprache des Geräts', async () => {
     await setWeddingDate(addDays(TODAY, 10));
     applyLocale('vi');
     render(OverviewScreen);
-    expect(screen.getByText('Còn 10 ngày')).toBeTruthy();
+    expect(spokenCountdown()).toBe('Còn 10 ngày');
   });
 
-  it('zeigt ohne Datum nur eine ruhige Zeile, die die Einstellungen öffnet', async () => {
+  it('wechselt beim Tippen zwischen Tagen, Wochen und Monaten', async () => {
+    await setWeddingDate('2027-08-20');
     render(OverviewScreen);
-    expect(screen.queryByText(/^Noch \d+ Tage?$/)).toBeNull();
-    expect(screen.queryByText('Heute!')).toBeNull();
+    const button = screen.getByRole('button', { name: 'Zählweise wechseln' });
+    const read = () => [...button.querySelectorAll('.part')].map((part) => flat(part.textContent ?? '').trim()).join(' ');
+    expect(read()).toBe('66 Tage');
+    await fireEvent.click(button);
+    expect(read()).toBe('9 Wochen 3 Tage');
+    await fireEvent.click(button);
+    expect(read()).toBe('2 Monate 5 Tage');
+    await fireEvent.click(button);
+    expect(read()).toBe('66 Tage');
+  });
+
+  it('fragt ohne Datum danach und nimmt es gleich an', async () => {
+    render(OverviewScreen);
+    expect(screen.queryByTestId('countdown')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Hochzeitsdatum festlegen' }));
-    expect(nav.stacks.overview.at(-1)?.name).toBe('settings');
+    const date = addDays(TODAY, 30);
+    await fireEvent.input(screen.getByLabelText('Hochzeitsdatum'), { target: { value: date } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(weddingDate()).toBe(date));
+    await waitFor(() => expect(spokenCountdown()).toBe('Noch 30 Tage'));
   });
 });
 
-describe('Übersicht: Karten', () => {
+describe('Startseite: Stand der Planung', () => {
   async function seed() {
     await setWeddingDate(addDays(TODAY, 100));
     await store.create('task', task({ title: 'Überfällige Aufgabe', due: { date: addDays(TODAY, -3) } }));
@@ -142,59 +198,53 @@ describe('Übersicht: Karten', () => {
     await store.create('guest', guest({ name: 'Gast Vier', status: 'yes' }));
   }
 
-  it('zeigt Zähler und nächste Aufgaben wie die Auswertung', async () => {
+  it('nennt Überfälliges zuerst, dann was ansteht; Erledigtes und Fristloses bleibt weg', async () => {
     await seed();
-    const counts = countTasks(store.list('task'), weddingDate(), TODAY);
-    expect(counts.overdue).toBeGreaterThan(0);
     render(OverviewScreen);
-    const tasks = within(card('Aufgaben'));
-    expect(tasks.getByText(`${counts.open} offen`)).toBeTruthy();
-    expect(tasks.getByText(`${counts.overdue} überfällig`)).toBeTruthy();
-    // Nächste: überfällige zuerst, Aufgaben ohne Frist erscheinen nicht.
-    const titles = tasks.getAllByRole('listitem').map((row) => row.querySelector('.title')?.textContent);
-    expect(titles).toEqual(['Überfällige Aufgabe', 'Nächste Aufgabe']);
-    expect(within(tasks.getAllByRole('listitem')[0]!).getByText('überfällig')).toBeTruthy();
+    const rows = nextRows();
+    expect(titlesOf(rows)).toEqual(['Überfällige Aufgabe', 'Nächste Aufgabe']);
+    expect(within(rows[0]!).getByText('überfällig')).toBeTruthy();
+    expect(within(rows[1]!).queryByText('überfällig')).toBeNull();
   });
 
-  it('zeigt höchstens fünf nächste Aufgaben', async () => {
+  it('zeigt höchstens sechs Einträge, davon höchstens drei überfällige', async () => {
     for (let i = 1; i <= 7; i += 1) {
       await store.create('task', task({ title: `Aufgabe ${i}`, due: { date: addDays(TODAY, i) } }));
+      await store.create('task', task({ title: `Versäumt ${i}`, due: { date: addDays(TODAY, -i) } }));
     }
     render(OverviewScreen);
-    expect(within(card('Aufgaben')).getAllByRole('listitem')).toHaveLength(5);
+    const titles = titlesOf(nextRows());
+    expect(titles).toHaveLength(6);
+    expect(titles.filter((title) => title?.startsWith('Versäumt'))).toHaveLength(3);
+    expect(titles.slice(3)).toEqual(['Aufgabe 1', 'Aufgabe 2', 'Aufgabe 3']);
   });
 
-  it('zeigt Soll und Ist wie der Budget-Bildschirm', async () => {
+  it('zündet für jede erledigte Aufgabe eine Laterne an; Rückgängig löscht sie wieder', async () => {
+    await seed();
+    render(OverviewScreen);
+    const { open } = countTasks(store.list('task'), weddingDate(), TODAY);
+    const done = store.list('task').length - open;
+    expect(screen.getByText(flat(tn('overview.lanterns', done)))).toBeTruthy();
+    const next = store.list('task').find((entry) => entry.title === 'Nächste Aufgabe')!;
+    await fireEvent.click(within(nextRows()[1]!).getByRole('button', { name: 'Nächste Aufgabe: ' + t('tasks.markDone') }));
+    await waitFor(() => expect(store.get('task', next.id)?.done).toBe(true));
+    expect(await screen.findByText(flat(tn('overview.lanterns', done + 1)))).toBeTruthy();
+    toast.current!.action!();
+    await waitFor(() => expect(store.get('task', next.id)?.done).toBe(false));
+    expect(await screen.findByText(flat(tn('overview.lanterns', done)))).toBeTruthy();
+  });
+
+  it('zeigt Plan und Bezahltes aus derselben Rechnung wie der Budget-Bildschirm', async () => {
     await seed();
     const summary = summarizeBudget(store.list('budgetItem'), store.list('payment'), categories(), currentRate());
-    expect(summary.plan.total).not.toBeNull();
-    // Soll und Ist müssen sich unterscheiden, sonst bewiese der Vergleich nichts.
-    expect(summary.plan.total!.EUR).not.toBe(summary.actual.total!.EUR);
-    const amountsOf = (totals: typeof summary.plan) => [
-      formatMoney(totals.total!.EUR, 'EUR'),
-      formatMoney(totals.total!.VND, 'VND'),
-    ];
-    /** Betragszeile hinter einer Beschriftung („Soll“, „Ist“). */
-    const rowOf = (scope: HTMLElement, label: string) => flat(within(scope).getByText(label).parentElement!.textContent ?? '');
-    const expectRows = (scope: HTMLElement) => {
-      const planRow = rowOf(scope, 'Soll');
-      const actualRow = rowOf(scope, 'Ist');
-      for (const amount of amountsOf(summary.plan)) {
-        expect(planRow).toContain(amount);
-        expect(actualRow).not.toContain(amount);
-      }
-      for (const amount of amountsOf(summary.actual)) {
-        expect(actualRow).toContain(amount);
-        expect(planRow).not.toContain(amount);
-      }
-    };
-
-    const overview = render(OverviewScreen);
-    expectRows(card('Budget'));
-    overview.unmount();
-
-    render(BudgetScreen);
-    expectRows(screen.getByRole('group', { name: 'Zusammenfassung' }));
+    const plan = formatMoney(summary.plan.total!.EUR, 'EUR');
+    const paid = formatMoney(summary.actual.total!.EUR, 'EUR');
+    // Plan und Bezahltes müssen sich unterscheiden, sonst bewiese der Vergleich nichts.
+    expect(plan).not.toBe(paid);
+    render(OverviewScreen);
+    const budget = glance('Budget');
+    expect(budget.querySelector('.value')?.textContent).toSatisfy((text: string) => flat(text) === paid);
+    expect(within(budget).getByText(`bezahlt von ${plan}`)).toBeTruthy();
   });
 
   it('zeigt Zusagen, Offene und Absagen als Personen samt Begleitung', async () => {
@@ -202,38 +252,49 @@ describe('Übersicht: Karten', () => {
     const counts = countGuests(store.list('guest'));
     expect(counts.confirmed).not.toBe(store.list('guest').filter((g) => g.status === 'yes').length);
     render(OverviewScreen);
-    const guests = within(card('Gäste'));
-    for (const [label, value] of [
-      ['Zugesagt', counts.confirmed],
-      ['Offen', counts.open],
-      ['Abgesagt', counts.declined],
-    ] as const) {
-      const stat = guests.getByText(label).parentElement!;
-      expect(stat.querySelector('.number')?.textContent).toBe(String(value));
-    }
-    expect(guests.getByText(`${counts.guests} Einträge in der Gästeliste`)).toBeTruthy();
+    const guests = within(glance('Gäste'));
+    expect(guests.getByText(`${counts.confirmed} zugesagt`)).toBeTruthy();
+    expect(guests.getByText(`${counts.open} offen`)).toBeTruthy();
+    expect(guests.getByText(`${counts.declined} abgesagt`)).toBeTruthy();
   });
 
-  it('wechselt beim Tippen auf eine Karte den Tab', async () => {
+  it('führt in die Tabs und Einstellungen', async () => {
     await seed();
     render(OverviewScreen);
-    await fireEvent.click(within(card('Aufgaben')).getByRole('button', { name: 'Aufgaben' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Alle Aufgaben' }));
     expect(nav.tab).toBe('tasks');
     resetNav();
-    await fireEvent.click(within(card('Aufgaben')).getByText('Nächste Aufgabe'));
-    expect(nav.tab).toBe('tasks');
-    resetNav();
-    await fireEvent.click(card('Budget'));
+    await fireEvent.click(glance('Budget'));
     expect(nav.tab).toBe('budget');
     resetNav();
-    await fireEvent.click(card('Gäste'));
+    await fireEvent.click(glance('Gäste'));
     expect(nav.tab).toBe('guests');
-  });
-
-  it('öffnet die Einstellungen über das Zahnrad', async () => {
-    render(OverviewScreen);
+    resetNav();
     await fireEvent.click(screen.getByRole('button', { name: 'Einstellungen öffnen' }));
     expect(nav.stacks.overview.at(-1)?.name).toBe('settings');
+  });
+
+  it('öffnet jeden Bereich ohne eigenen Tab als Seite', async () => {
+    const pages = ['program', 'calendar', 'cards', 'lists', 'seating', 'travel', 'gifts', 'culture'];
+    const { container } = render(OverviewScreen);
+    const tools = [...container.querySelectorAll<HTMLElement>('.tool')];
+    expect(tools).toHaveLength(pages.length);
+    for (const [index, tool] of tools.entries()) {
+      resetNav();
+      await fireEvent.click(tool);
+      expect(nav.stacks.overview.at(-1)?.name).toBe(pages[index]);
+      // Ohne angemeldeten Bildschirm bliebe die Seite leer.
+      expect(pageNamed(pages[index]!)).toBeTruthy();
+    }
+  });
+
+  it('fügt über „Hinzufügen“ von hier aus eine Aufgabe an', async () => {
+    render(OverviewScreen);
+    await fireEvent.click(screen.getByRole('button', { name: 'Schnell hinzufügen' }));
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aufgabe' }));
+    await fireEvent.input(await screen.findByLabelText('Titel'), { target: { value: 'Schnell notiert' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.list('task').map((entry) => entry.title)).toEqual(['Schnell notiert']));
   });
 });
 

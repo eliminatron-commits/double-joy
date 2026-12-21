@@ -27,6 +27,9 @@ async function pair(browser: Parameters<typeof newPhone>[0]): Promise<{ a: Phone
   return { a, b, code };
 }
 
+/** Code zeigen, umziehen und lösen liegen hinter „Code und Kopplung“. */
+const openDetails = (page: Phone['page']) => page.getByRole('button', { name: 'Code und Kopplung' }).tap();
+
 const guestRow = (phone: Phone, name: string) => phone.page.getByRole('listitem').filter({ hasText: name });
 
 async function showGuests(phone: Phone): Promise<void> {
@@ -157,6 +160,7 @@ test('ein Tippfehler im Code wird auf dem Gerät erkannt; ein unbekannter Code l
   // Ein gültiger, aber fremder Code: Der Raum ist leer.
   const c = await newPhone(browser);
   const other = await createCode(c.page);
+  await openDetails(c.page);
   await c.page.getByRole('button', { name: 'Kopplung lösen' }).tap();
   expect(other).not.toBe(code);
   const unknown = await c.page.evaluate(async () => {
@@ -174,7 +178,7 @@ test('ein Tippfehler im Code wird auf dem Gerät erkannt; ein unbekannter Code l
   await b.page.getByLabel('Paar-Code').fill(unknown);
   await b.page.getByRole('button', { name: 'Koppeln', exact: true }).tap();
   await expect(b.page.getByText('Unter diesem Code liegt nichts')).toBeVisible();
-  await expect(b.page.locator('[data-sync-status]')).toHaveCount(0);
+  await expect(status(b.page)).toHaveAttribute('data-sync-status', 'unpaired');
 });
 
 test('die Datenbank des Servers enthält keinen Klartext', async ({ browser }) => {
@@ -277,6 +281,7 @@ test('Umzug: Nach einem neuen Code hält das andere Gerät an, bis es den neuen 
   await syncNow(a.page);
 
   a.page.once('dialog', (dialog) => void dialog.accept());
+  await openDetails(a.page);
   await a.page.getByRole('button', { name: 'Neuen Code erzeugen' }).tap();
   const fresh = ((await a.page.getByTestId('pair-code').textContent()) ?? '').trim();
   expect(fresh).not.toBe(code);
@@ -329,6 +334,12 @@ for (const locale of ['de', 'vi'] as const) {
     await simulateSafeArea(a.page, 'portrait');
     await expectScreenOk(a.page);
     await shoot(a.page, `${locale}/settings-paired`);
+
+    await a.page.getByRole('button', { name: label('Code und Kopplung', 'Mã và ghép đôi') }).tap();
+    await expect(a.page.getByRole('button', { name: label('Kopplung lösen', 'Hủy ghép đôi') })).toBeVisible();
+    await simulateSafeArea(a.page, 'portrait');
+    await expectScreenOk(a.page);
+    await shoot(a.page, `${locale}/sync-details`);
   });
 }
 

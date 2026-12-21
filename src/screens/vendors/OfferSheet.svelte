@@ -1,17 +1,18 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
-  import { knownOfferLabels } from '../../lib/model/selectors';
+  import { i18n, inLocale, INTL_LOCALE, LOCALES, t } from '../../lib/i18n/index.svelte';
+  import { categoryOf, knownOfferLabels } from '../../lib/model/selectors';
   import { MAX_LENGTH, type Currency, type OfferRecord } from '../../lib/model/types';
   import AmountField from '../../lib/ui/AmountField.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import { confirmDelete } from '../../lib/ui/confirm';
   import Icon from '../../lib/ui/Icon.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import { removeWithUndo } from '../../lib/ui/toast.svelte';
+  import { offersInCategory, offerSuggestions, type SuggestionKey } from './vendor-logic';
 
   interface Props {
     vendorId: string;
@@ -40,13 +41,38 @@
 
   const listId = $props.id();
   const labels = $derived(knownOfferLabels(store.list('offer'), INTL_LOCALE[i18n.locale]));
+  const suggestions = $derived.by(() => {
+    const categories = store.list('category');
+    const categoryId = store.get('vendor', vendorId)?.categoryId;
+    const related = offersInCategory(categoryId, store.list('offer'), store.list('vendor'), categories);
+    return offerSuggestions(
+      categoryOf(categoryId, categories),
+      knownOfferLabels(related, INTL_LOCALE[i18n.locale]),
+      rows.map((row) => row.label),
+      wordings,
+    );
+  });
   /** Ein Wert ohne Bezeichnung ließe sich nicht vergleichen; statt ihn zu verwerfen, wird er angemahnt. */
   const unlabeled = (row: Row): boolean => row.label.trim() === '' && row.value.trim() !== '';
   const canSave = $derived(title.trim() !== '' && price !== null && !rows.some(unlabeled));
 
-  function addRow(): void {
+  let section: HTMLElement;
+
+  /** Ein Vorschlag in allen Sprachen, die eigene zuerst. */
+  function wordings(key: SuggestionKey): string[] {
+    return [t(`vendors.suggest.${key}`), ...LOCALES.map((locale) => inLocale(locale, () => t(`vendors.suggest.${key}`)))];
+  }
+
+  function addRow(label = ''): void {
     if (rows.length >= MAX_LENGTH.offerValues) return;
-    rows.push({ key: nextKey++, label: '', value: '' });
+    rows.push({ key: nextKey++, label, value: '' });
+  }
+
+  /** Die Bezeichnung steht schon da: Weiter geht es im Feld für den Wert. */
+  async function addSuggested(label: string): Promise<void> {
+    addRow(label);
+    await tick();
+    [...section.querySelectorAll('input')].at(-1)?.focus();
   }
 
   function removeRow(key: number): void {
@@ -72,8 +98,9 @@
   }
 
   async function remove(): Promise<void> {
-    if (!offer || !confirmDelete()) return;
-    await store.remove(offer.id);
+    // Der Stand von jetzt, nicht der beim Öffnen: „Rückgängig“ soll nichts vom anderen Telefon verlieren.
+    const current = store.get('offer', offerId);
+    if (current) await removeWithUndo<'offer'>(current);
     onclose();
   }
 </script>
@@ -89,7 +116,7 @@
   <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} enterkeyhint="next" />
   <AmountField label={t('vendors.offer.price')} bind:amount={price} bind:currency />
 
-  <section class="values" aria-label={t('vendors.offer.values')}>
+  <section class="values" bind:this={section} aria-label={t('vendors.offer.values')}>
     <h3>{t('vendors.offer.values')}</h3>
     <datalist id={listId}>
       {#each labels as label (label)}
@@ -118,7 +145,17 @@
         </button>
       </div>
     {/each}
-    <Button variant="secondary" disabled={rows.length >= MAX_LENGTH.offerValues} onclick={addRow}>
+    {#if suggestions.length > 0 && rows.length < MAX_LENGTH.offerValues}
+      <div class="suggestions" role="group" aria-label={t('vendors.offer.suggestions')}>
+        {#each suggestions as label (label)}
+          <button type="button" class="chip" onclick={() => void addSuggested(label)}>
+            <Icon name="plus" size={16} />
+            <span>{label}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+    <Button variant="secondary" disabled={rows.length >= MAX_LENGTH.offerValues} onclick={() => addRow()}>
       {t('vendors.offer.addValue')}
     </Button>
   </section>
@@ -159,6 +196,37 @@
     display: flex;
     flex-direction: column;
     gap: var(--gap-small);
+  }
+
+  .suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--tap);
+    min-width: var(--tap);
+    padding: 6px 16px 6px 12px;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: 999px;
+    font-size: var(--fs-small);
+    text-align: left;
+    overflow-wrap: anywhere;
+    transition: transform 160ms var(--ease);
+  }
+
+  .chip:active {
+    transform: scale(0.96);
+  }
+
+  .chip :global(svg) {
+    flex: none;
+    color: var(--c-accent);
   }
 
   .remove {

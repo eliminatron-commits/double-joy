@@ -25,25 +25,34 @@
     align-items: center;
     justify-content: center;
     gap: var(--gap-small);
-    padding: 10px 18px;
-    border-radius: var(--radius-small);
+    padding: 10px 20px;
+    border-radius: 999px;
     border: 1px solid transparent;
     font-weight: 600;
     text-align: center;
+    transition: transform 160ms var(--ease);
+  }
+
+  .button:active:not(:disabled) {
+    transform: scale(0.96);
   }
 
   .block {
     display: flex;
     width: 100%;
+    min-height: 50px;
   }
 
   .small {
     font-size: var(--fs-small);
+    padding-inline: 16px;
   }
 
   .primary {
     background: var(--c-accent);
     color: var(--c-on-accent);
+    /* Feine Goldlinie im roten Lack. */
+    box-shadow: inset 0 0 0 1.5px var(--c-accent), inset 0 0 0 2.5px var(--c-lack-line);
   }
 
   .secondary {
@@ -53,9 +62,8 @@
   }
 
   .danger {
-    background: var(--c-surface);
+    background: none;
     color: var(--c-danger);
-    border-color: var(--c-line);
   }
 
   .plain {

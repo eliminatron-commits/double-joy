@@ -21,7 +21,8 @@
     display: block;
     block-size: 6px;
     border-radius: 3px;
-    background: var(--c-surface-2);
+    /* Auf Lack gibt der Aufrufer eine dunkle Bahn vor. */
+    background: var(--track, var(--c-surface-2));
     overflow: hidden;
   }
 
@@ -29,7 +30,8 @@
     display: block;
     block-size: 100%;
     border-radius: 3px;
-    background: var(--c-gold);
+    transition: inline-size 600ms var(--ease);
+    background: linear-gradient(90deg, var(--c-gold), var(--c-gilt) 60%, var(--c-gold));
   }
 
   .over .fill {

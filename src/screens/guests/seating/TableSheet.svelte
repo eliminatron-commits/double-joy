@@ -6,13 +6,14 @@
   import { nextTableOrder } from '../../../lib/model/selectors';
   import { DEFAULT_TABLE_SEATS, MAX_LENGTH } from '../../../lib/model/types';
   import Button from '../../../lib/ui/Button.svelte';
-  import { confirmDelete } from '../../../lib/ui/confirm';
   import Sheet from '../../../lib/ui/Sheet.svelte';
   import Stepper from '../../../lib/ui/Stepper.svelte';
   import TextField from '../../../lib/ui/TextField.svelte';
+  import { removeWithUndo } from '../../../lib/ui/toast.svelte';
+  import { nextTableNames } from './table-names';
 
   interface Props {
-    /** Kennung des Tisches; ohne Angabe entsteht ein neuer. */
+    /** Kennung des Tisches; ohne Angabe entstehen neue. */
     tableId?: string;
     onclose: () => void;
   }
@@ -22,32 +23,35 @@
   // Stand beim Öffnen: Gespeichert werden nur die Felder, die hier geändert wurden.
   const table = untrack(() => store.get('table', tableId));
 
-  // Ein neuer Tisch bekommt einen Vorschlag, den man nur bestätigen muss – nie den Namen eines
-  // vorhandenen Tisches (nach dem Löschen eines Tisches wäre „Anzahl + 1“ schon vergeben).
-  function suggestName(): string {
-    const tables = store.list('table');
-    const used = new Set(tables.map((entry) => entry.name));
-    let n = tables.length + 1;
-    while (used.has(t('seating.defaultName', { n }))) n += 1;
-    return t('seating.defaultName', { n });
+  function freeNames(count: number): string[] {
+    return nextTableNames(store.list('table').map((entry) => entry.name), count, (n) => t('seating.defaultName', { n }));
   }
 
-  let name = $state(table?.name ?? untrack(suggestName));
+  // Ein neuer Tisch bekommt einen Vorschlag, den man nur bestätigen muss.
+  let name = $state(table?.name ?? untrack(() => freeNames(1)[0]!));
   let seats = $state(table?.seats ?? DEFAULT_TABLE_SEATS);
+  let count = $state(1);
 
-  const canSave = $derived(name.trim() !== '');
+  const names = $derived(freeNames(count));
+  const canSave = $derived(count > 1 || name.trim() !== '');
 
   async function save(): Promise<void> {
     if (!canSave) return;
-    if (table) await store.update('table', table.id, changedFields(table, { name: name.trim(), seats }));
-    else await store.create('table', { name: name.trim(), seats, order: nextTableOrder(store.list('table')) });
+    if (table) {
+      await store.update('table', table.id, changedFields(table, { name: name.trim(), seats }));
+    } else {
+      const order = nextTableOrder(store.list('table'));
+      const wanted = count > 1 ? names : [name.trim()];
+      await Promise.all(wanted.map((entry, index) => store.create('table', { name: entry, seats, order: order + index })));
+    }
     onclose();
   }
 
-  // Die Gäste des Tisches werden nicht angefasst: Ihr Sitzplatz an einem gelöschten Tisch gilt als „ohne Tisch“.
+  // Die Gäste des Tisches werden nicht angefasst: Ihr Sitzplatz an einem gelöschten Tisch gilt als „ohne
+  // Tisch“, und mit „Rückgängig“ sitzen sie wieder da.
   async function remove(): Promise<void> {
-    if (!table || !confirmDelete()) return;
-    await store.remove(table.id);
+    if (!table) return;
+    await removeWithUndo(store.get('table', table.id) ?? table);
     onclose();
   }
 </script>
@@ -57,21 +61,35 @@
   title={table ? t('seating.editTitle') : t('seating.newTitle')}
   {onclose}
   primaryLabel={t('common.save')}
-  onprimary={() => void save()}
+  onprimary={save}
   primaryDisabled={!canSave}
 >
-  <TextField
-    label={t('seating.name')}
-    bind:value={name}
-    maxlength={MAX_LENGTH.name}
-    required
-    autocomplete="off"
-    enterkeyhint="done"
-    error={canSave ? undefined : t('common.required')}
-  />
+  {#if !table}
+    <Stepper label={t('seating.count')} bind:value={count} min={1} max={30} />
+  {/if}
+  {#if count === 1}
+    <TextField
+      label={t('seating.name')}
+      bind:value={name}
+      maxlength={MAX_LENGTH.name}
+      required
+      autocomplete="off"
+      enterkeyhint="done"
+      error={canSave ? undefined : t('common.required')}
+    />
+  {:else}
+    <p class="names" role="status">{t('seating.countNames', { first: names[0]!, last: names.at(-1)! })}</p>
+  {/if}
   <Stepper label={t('seating.seats')} bind:value={seats} min={1} max={30} />
 
   {#if table}
     <Button variant="danger" block onclick={() => void remove()}>{t('common.delete')}</Button>
   {/if}
 </Sheet>
+
+<style>
+  .names {
+    color: var(--c-text-muted);
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -1,34 +1,28 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { categoryName } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDay, formatMoney } from '../../lib/i18n/format';
+  import { formatMoney } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
-  import { budgetIdForVendor } from '../../lib/model/ids';
-  import {
-    categoryOf,
-    inBoth,
-    linkedBudgetItem,
-    mailLink,
-    mapLink,
-    offersOf,
-    phoneLink,
-    sumPayments,
-    vendorPayments,
-    zaloLink,
-  } from '../../lib/model/selectors';
-  import type { OfferRecord, PaymentRecord } from '../../lib/model/types';
+  import { categoryOf, mailLink, mapLink, offersOf, phoneLink, zaloLink } from '../../lib/model/selectors';
+  import type { VendorStatus } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import DualMoney from '../../lib/ui/DualMoney.svelte';
-  import Icon from '../../lib/ui/Icon.svelte';
+  import CategoryMark from '../../lib/ui/CategoryMark.svelte';
+  import Icon, { type IconName } from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { pop } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
+  import { announceBooked, booking, createBudgetItem } from './booking.svelte';
+  import BookingPath from './BookingPath.svelte';
   import OfferSheet from './OfferSheet.svelte';
+  import Price from './Price.svelte';
   import Stars from './Stars.svelte';
-  import { STATUS_TONE } from './status';
+  import { cheapest } from './vendor-logic';
+  import VendorBudget from './VendorBudget.svelte';
   import VendorSheet from './VendorSheet.svelte';
 
   interface Props {
@@ -38,159 +32,136 @@
   let { params }: Props = $props();
 
   const vendor = $derived(store.get('vendor', params.id));
+  const category = $derived(categoryOf(vendor?.categoryId, store.list('category')));
   const offers = $derived(offersOf(params.id, store.list('offer'), INTL_LOCALE[i18n.locale]));
-  const budgetItems = $derived(store.list('budgetItem'));
-  const linked = $derived(linkedBudgetItem(params.id, budgetItems));
-  const payments = $derived(vendorPayments(params.id, budgetItems, store.list('payment')));
-  const rate = $derived(currentRate());
+  const best = $derived(offers.length > 1 ? cheapest(offers, currentRate()) : []);
 
   let editing = $state(false);
   /** undefined = Formular zu; { id: undefined } = neues Angebot. */
   let offerSheet = $state<{ id: string | undefined }>();
-  let picking = $state(false);
 
   // Wurde der Dienstleister gelöscht (auch auf dem anderen Gerät), gibt es hier nichts mehr zu zeigen.
   $effect(() => {
-    if (!vendor) pop();
+    if (!vendor) untrack(pop);
   });
 
-  function valuesLine(offer: OfferRecord): string {
-    return offer.values
-      .filter((entry) => entry.label.trim() !== '')
-      .map((entry) => `${entry.label}: ${entry.value}`)
-      .join(' · ');
-  }
+  /** Zum Antippen; undefined, wo nichts (oder keine Nummer bzw. Adresse) eingetragen ist. */
+  const links = $derived.by(() => {
+    if (!vendor) return [];
+    const all: { icon: IconName | 'zalo'; label: string; href: string | undefined }[] = [
+      { icon: 'phone', label: t('vendors.call'), href: phoneLink(vendor.phone) },
+      { icon: 'zalo', label: t('vendors.zalo'), href: zaloLink(vendor.zalo) },
+      { icon: 'mail', label: t('vendors.email'), href: mailLink(vendor.email) },
+      { icon: 'map', label: t('vendors.map'), href: mapLink(vendor) },
+    ];
+    return all.filter((link) => link.href);
+  });
+  const details = $derived(
+    (['phone', 'zalo', 'email', 'address'] as const)
+      .map((key) => ({ label: t(`vendors.${key}`), value: vendor?.[key].trim() ?? '' }))
+      .filter((detail) => detail.value !== ''),
+  );
 
-  // Feste Kennung: Auch bei doppeltem Tippen oder auf zwei Telefonen entsteht genau ein Posten.
-  async function createItem(offer: OfferRecord | undefined): Promise<void> {
-    picking = false;
-    if (!vendor || linkedBudgetItem(vendor.id, store.list('budgetItem'))) return;
-    await store.create(
-      'budgetItem',
-      {
-        title: vendor.name,
-        // Eine gelöschte Kategorie bleibt nicht als hängende Kennung am Posten.
-        categoryId: categoryOf(vendor.categoryId, store.list('category'))?.id,
-        plan: offer?.price ?? 0,
-        currency: offer?.currency ?? 'EUR',
-        note: '',
-        vendorId: vendor.id,
-      },
-      budgetIdForVendor(vendor.id),
-    );
-  }
-
-  function onCreate(): void {
-    if (offers.length > 0) picking = true;
-    else void createItem(undefined);
-  }
-
-  function paymentSubtitle(payment: PaymentRecord): string {
-    return `${formatDay(payment.date)} · ${t(`budget.kind.${payment.kind}`)}`;
+  async function setStatus(status: VendorStatus): Promise<void> {
+    if (!vendor || vendor.status === status) return;
+    const { id } = vendor;
+    await store.update('vendor', id, { status });
+    if (status === 'booked') announceBooked(id);
   }
 </script>
 
-{#snippet price(offer: OfferRecord)}
-  {@const both = inBoth(offer.price, offer.currency, rate)}
-  {#if both}
-    <span class="main">{formatMoney(both.EUR, 'EUR')}</span>
-    <span>{formatMoney(both.VND, 'VND')}</span>
-  {:else}
-    <span class="main">{formatMoney(offer.price, offer.currency)}</span>
-  {/if}
-{/snippet}
-
 {#if vendor}
-  {@const phone = vendor.phone.trim()}
-  {@const zalo = vendor.zalo.trim()}
-  {@const email = vendor.email.trim()}
-  {@const address = vendor.address.trim()}
-  {@const map = mapLink(vendor)}
   <Screen title={vendor.name} onback={pop}>
     {#snippet actions()}
-      <button type="button" class="edit" onclick={() => (editing = true)}>{t('common.edit')}</button>
+      <button type="button" class="icon-button" aria-label={t('common.edit')} onclick={() => (editing = true)}>
+        <Icon name="edit" />
+      </button>
     {/snippet}
 
-    <div class="card">
-      <Badge label={t(`vendors.status.${vendor.status}`)} tone={STATUS_TONE[vendor.status]} />
-      {#if vendor.rating}<Stars rating={vendor.rating} />{/if}
-    </div>
+    {#snippet hero()}
+      <div class="kind">
+        <CategoryMark {category} />
+        <span class="category">{categoryName(category)}</span>
+        {#if vendor.rating}<Stars rating={vendor.rating} size={18} />{/if}
+      </div>
+      <BookingPath label={t('vendors.statusLabel')} value={vendor.status} onselect={(status) => void setStatus(status)} />
+    {/snippet}
 
-    {#if phone || zalo || email || address || map}
-      <List heading={t('vendors.contact')}>
-        {#if phone}
-          <ListRow title={phone} subtitle={t('vendors.phone')} href={phoneLink(phone)}>
-            {#snippet leading()}<Icon name="phone" size={20} />{/snippet}
-          </ListRow>
-        {/if}
-        {#if zalo}
-          <ListRow title={zalo} subtitle={t('vendors.zalo')} href={zaloLink(zalo)}>
-            {#snippet leading()}<Icon name="phone" size={20} />{/snippet}
-          </ListRow>
-        {/if}
-        {#if email}
-          <ListRow title={email} subtitle={t('vendors.email')} href={mailLink(email)}>
-            {#snippet leading()}<Icon name="mail" size={20} />{/snippet}
-          </ListRow>
-        {/if}
-        {#if address || map}
-          <ListRow title={address || t('vendors.openMap')} subtitle={t('vendors.address')} href={map}>
-            {#snippet leading()}<Icon name="map" size={20} />{/snippet}
-          </ListRow>
-        {/if}
-      </List>
-    {/if}
-
-    {#if vendor.notes.trim() !== ''}
-      <div class="card block">
-        <h2>{t('vendors.notes')}</h2>
-        <p class="notes">{vendor.notes}</p>
+    {#if links.length > 0}
+      <div class="contacts">
+        {#each links as link (link.icon)}
+          <a href={link.href} target="_blank" rel="noopener noreferrer">
+            <span class="disc">
+              {#if link.icon === 'zalo'}
+                <!-- Sprechblase mit Z, im Stil der übrigen Symbole. -->
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path
+                    d="M12 4.5c-4.7 0-8.5 3-8.5 6.9 0 2.2 1.2 4.1 3.1 5.4L6 20l3.6-1.9c.8.1 1.6.2 2.4.2 4.7 0 8.5-3 8.5-6.9S16.7 4.5 12 4.5ZM9.7 9h4.6l-4.6 5h4.6"
+                  />
+                </svg>
+              {:else}
+                <Icon name={link.icon} />
+              {/if}
+            </span>
+            <span>{link.label}</span>
+          </a>
+        {/each}
       </div>
     {/if}
 
-    {#if offers.length > 0}
-      <List heading={t('vendors.offers')}>
-        {#each offers as offer (offer.id)}
-          <ListRow
-            title={offer.title}
-            subtitle={valuesLine(offer)}
-            onclick={() => (offerSheet = { id: offer.id })}
-          >
-            {#snippet trailing()}{@render price(offer)}{/snippet}
-          </ListRow>
-        {/each}
-      </List>
-    {:else}
-      <p class="empty">{t('vendors.noOffers')}</p>
-    {/if}
-    <Button variant="secondary" block onclick={() => (offerSheet = { id: undefined })}>
-      {t('vendors.addOffer')}
-    </Button>
+    <section class="block">
+      <h2 class="type-display">{t('vendors.offers')}</h2>
+      {#if offers.length > 0}
+        <ul class="offers">
+          {#each offers as offer (offer.id)}
+            <li>
+              <button type="button" class="offer" onclick={() => (offerSheet = { id: offer.id })}>
+                <span class="head">
+                  <span class="title">{offer.title}</span>
+                  {#if best.includes(offer)}<Badge label={t('vendors.cheapest')} tone="ok" />{/if}
+                </span>
+                <Price {offer} large />
+                {#if offer.values.length > 0}
+                  <span class="facts">
+                    {#each offer.values as fact, index (index)}
+                      <span class="fact">
+                        <span class="label">{fact.label}</span>
+                        <span class="value">{fact.value.trim() || t('vendors.noValue')}</span>
+                      </span>
+                    {/each}
+                  </span>
+                {/if}
+                {#if offer.note.trim() !== ''}<span class="remark">{offer.note}</span>{/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty">{t('vendors.noOffers')}</p>
+      {/if}
+      <Button block onclick={() => (offerSheet = { id: undefined })}>{t('vendors.addOffer')}</Button>
+    </section>
 
-    {#if vendor.status === 'booked'}
-      <section class="budget" aria-label={t('vendors.budget.heading')}>
-        {#if linked}
-          <p class="linked">{t('vendors.budget.linked', { title: linked.title })}</p>
-          {#if payments.length > 0}
-            <List heading={t('vendors.budget.payments')}>
-              {#each payments as payment (payment.id)}
-                <ListRow
-                  title={formatMoney(payment.amount, payment.currency)}
-                  subtitle={paymentSubtitle(payment)}
-                  chevron={false}
-                />
-              {/each}
-            </List>
-            <div class="card sum">
-              <span class="label">{t('vendors.budget.sum')}</span>
-              <DualMoney totals={sumPayments(payments, rate)} strong />
+    {#if vendor.status === 'booked'}<VendorBudget vendorId={vendor.id} />{/if}
+
+    {#if vendor.notes.trim() !== ''}
+      <section class="block">
+        <h2 class="type-display">{t('vendors.notes')}</h2>
+        <p class="notes">{vendor.notes}</p>
+      </section>
+    {/if}
+
+    {#if details.length > 0}
+      <section class="block">
+        <h2 class="type-display">{t('vendors.contact')}</h2>
+        <dl>
+          {#each details as detail (detail.label)}
+            <div>
+              <dt>{detail.label}</dt>
+              <dd>{detail.value}</dd>
             </div>
-          {:else}
-            <p class="empty">{t('vendors.budget.noPayments')}</p>
-          {/if}
-        {:else}
-          <Button variant="primary" block onclick={onCreate}>{t('vendors.budget.create')}</Button>
-        {/if}
+          {/each}
+        </dl>
       </section>
     {/if}
   </Screen>
@@ -203,54 +174,166 @@
       <OfferSheet vendorId={vendor.id} offerId={offerSheet.id} onclose={() => (offerSheet = undefined)} />
     {/key}
   {/if}
-  {#if picking}
-    <Sheet open title={t('vendors.budget.pickTitle')} onclose={() => (picking = false)}>
+  {#if booking.picking === vendor.id}
+    <Sheet open title={t('vendors.budget.create')} onclose={() => (booking.picking = undefined)}>
       <p class="empty">{t('vendors.budget.pickText')}</p>
       <List>
         {#each offers as offer (offer.id)}
-          <ListRow title={offer.title} subtitle={formatMoney(offer.price, offer.currency)} onclick={() => void createItem(offer)} />
+          <ListRow
+            title={offer.title}
+            subtitle={formatMoney(offer.price, offer.currency)}
+            onclick={() => void createBudgetItem(params.id, offer)}
+          />
         {/each}
-        <ListRow title={t('vendors.budget.noAmount')} onclick={() => void createItem(undefined)} />
+        <ListRow title={t('vendors.budget.noAmount')} onclick={() => void createBudgetItem(params.id, undefined)} />
       </List>
     </Sheet>
   {/if}
 {/if}
 
 <style>
-  .edit {
-    min-width: var(--tap);
-    min-height: var(--tap);
-    padding: 8px 10px;
+  .kind {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .category {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .contacts {
+    display: flex;
+    justify-content: space-evenly;
+    gap: 6px;
+  }
+
+  .contacts a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 64px;
+    color: inherit;
+    font-size: var(--fs-small);
+    text-align: center;
+    text-decoration: none;
+    transition: transform 160ms var(--ease);
+  }
+
+  .contacts a:active {
+    transform: scale(0.94);
+  }
+
+  .disc {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--c-accent);
+    /* Feine Goldlinie im roten Lack, wie beim Hauptknopf. */
+    box-shadow:
+      inset 0 0 0 3px var(--c-accent),
+      inset 0 0 0 4px var(--c-lack-line);
+    color: var(--c-on-accent);
+  }
+
+  .disc svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .offers {
+    list-style: none;
+    margin: 0 calc(-1 * var(--bleed-right)) 0 calc(-1 * var(--bleed-left));
+    padding: 0;
+    background: var(--c-surface);
+    border-block: 1px solid var(--c-line);
+  }
+
+  .offers li + li {
+    border-top: 1px solid var(--c-line);
+  }
+
+  .offer {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+    padding: 18px var(--bleed-right) 18px var(--bleed-left);
     background: none;
     border: 0;
     color: inherit;
+    text-align: left;
   }
 
-  .card {
+  .offer:active {
+    background: var(--c-surface-2);
+  }
+
+  .head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--gap-small);
-    padding: var(--gap);
-    background: var(--c-surface);
-    border: 1px solid var(--c-line);
-    border-radius: var(--radius);
-  }
-
-  .card.block {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .card.sum {
     justify-content: space-between;
+    gap: 4px 12px;
   }
 
-  h2,
-  .label {
-    font-size: var(--fs-small);
+  .title {
+    min-width: 0;
     font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .facts {
+    display: flex;
+    flex-direction: column;
+    margin-top: 6px;
+    font-size: var(--fs-small);
+  }
+
+  .fact {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 7px 0;
+    border-top: 1px solid var(--c-line);
+  }
+
+  .label {
+    flex: 0 1 45%;
+    min-width: 0;
     color: var(--c-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .value {
+    flex: 0 1 auto;
+    min-width: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .remark {
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .notes {
@@ -260,22 +343,30 @@
 
   .empty {
     color: var(--c-text-muted);
-    text-align: center;
   }
 
-  .budget {
+  dl {
+    margin: 0;
+  }
+
+  dl div {
     display: flex;
-    flex-direction: column;
-    gap: var(--gap);
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-top: 1px solid var(--c-line);
   }
 
-  .linked {
-    font-weight: 600;
+  dt {
+    flex: none;
+    color: var(--c-text-muted);
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    text-align: right;
     overflow-wrap: anywhere;
-  }
-
-  .main {
-    color: var(--c-text);
-    font-weight: 600;
+    white-space: pre-wrap;
   }
 </style>

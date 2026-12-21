@@ -43,6 +43,11 @@
     color: var(--c-accent);
     font-size: 1.375rem;
     line-height: 1;
+    transition: transform 160ms var(--ease);
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.9);
   }
 
   button:disabled {

@@ -5,6 +5,8 @@
   import { formatCode } from '../../../lib/sync/code';
   import { sync } from '../../../lib/sync/engine.svelte';
   import Button from '../../../lib/ui/Button.svelte';
+  import Icon from '../../../lib/ui/Icon.svelte';
+  import ShowSteps from './ShowSteps.svelte';
 
   interface Props {
     code: string;
@@ -27,6 +29,9 @@
     }
   }
 
+  // Dieselben Vierergruppen wie beim Kopieren; der Trennstrich gehört zum Text, zu sehen sind nur die Blöcke.
+  const groups = $derived(formatCode(code).split('-'));
+
   const qr = $derived(import('../../../lib/sync/qr').then((module) => module.qrSvg(code)));
 
   async function copy(): Promise<void> {
@@ -36,7 +41,7 @@
 </script>
 
 {#if !roomReady}
-  <div class="code-view">
+  <div class="waiting">
     {#if sync.status === 'stopped'}
       <!-- Ohne Speicher gibt es keinen Abgleich; den Grund und den Ausweg nennt die Meldung über der Tab-Leiste. -->
       <p class="hint error" role="alert">{t('sync.detail.stopped')}</p>
@@ -49,50 +54,74 @@
     {/if}
   </div>
 {:else}
-<div class="code-view">
-  {#await qr then svg}
-    <!-- Das SVG stammt aus dem eigenen QR-Baustein und enthält nur Rechtecke. -->
-    <div class="qr" role="img" aria-label={t('sync.code.qrLabel')}>{@html svg}</div>
-  {/await}
-  <p class="code" data-testid="pair-code">{formatCode(code)}</p>
-  <Button onclick={() => void copy()}>{copied ? t('sync.code.copied') : t('sync.code.copy')}</Button>
-  <p class="hint">{t('sync.code.scanHint')}</p>
+  <div class="plate">
+    <div class="qr">
+      {#await qr then svg}
+        <!-- Das SVG stammt aus dem eigenen QR-Baustein und enthält nur Rechtecke. -->
+        <div class="modules" role="img" aria-label={t('sync.code.qrLabel')}>{@html svg}</div>
+      {/await}
+    </div>
+    <p class="code" data-testid="pair-code">
+      {#each groups as group, index (index)}<span class="block">{group}{#if index < groups.length - 1}<span class="visually-hidden">-</span>{/if}</span>{/each}
+    </p>
+    <Button onclick={() => void copy()}>
+      <Icon name={copied ? 'check' : 'copy'} size={20} />{copied ? t('sync.code.copied') : t('sync.code.copy')}
+    </Button>
+  </div>
+  <ShowSteps created />
   <p class="hint">{t('sync.code.secretHint')}</p>
-</div>
 {/if}
 
 <style>
-  .code-view {
+  .waiting {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  /* Weiße Bahn über die ganze Breite: Der QR-Code steht auf reinem Weiß, ohne Rahmen in seiner Ruhezone. */
+  .plate {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
-    text-align: center;
-  }
-
-  .qr {
-    width: min(260px, 70vw);
-    aspect-ratio: 1;
-    padding: 8px;
+    gap: 16px;
+    margin: -20px calc(-1 * var(--bleed-right)) 6px calc(-1 * var(--bleed-left));
+    padding: 14px var(--bleed-right) 22px var(--bleed-left);
     background: var(--c-qr-ground);
-    border: 1px solid var(--c-line);
-    border-radius: var(--radius-small);
+    border-bottom: 1px solid var(--c-line);
   }
 
-  .qr :global(svg) {
+  /* Der Platz steht vorab fest, damit beim Nachladen nichts springt. */
+  .qr {
+    width: min(320px, 100%);
+    aspect-ratio: 1;
+  }
+
+  .modules :global(svg) {
     display: block;
     width: 100%;
     height: 100%;
   }
 
   .code {
-    font-size: 1.125rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 8px;
     user-select: all;
     -webkit-user-select: all;
+  }
+
+  .block {
+    position: relative;
+    padding: 6px 10px;
+    border-radius: var(--radius-small);
+    background: var(--c-surface-2);
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
 
   .hint {

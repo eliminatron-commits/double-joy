@@ -1,15 +1,21 @@
 <script lang="ts">
   import { categoryName } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatMoney } from '../../lib/i18n/format';
-  import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
-  import { categoryOf, compareVendors } from '../../lib/model/selectors';
+  import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
+  import { categoryOf, compareVendors, type ComparisonColumn } from '../../lib/model/selectors';
   import { currentRate } from '../../lib/rates/rates.svelte';
+  import Badge from '../../lib/ui/Badge.svelte';
+  import Button from '../../lib/ui/Button.svelte';
+  import CategoryMark from '../../lib/ui/CategoryMark.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { pop, push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
+  import { announceBooked } from './booking.svelte';
+  import Price from './Price.svelte';
+  import Seal from './Seal.svelte';
+  import { cheapest } from './vendor-logic';
 
   interface Props {
     /** Leer = ohne Kategorie. */
@@ -29,20 +35,53 @@
       store.list('category'),
     ),
   );
-  const hasRate = $derived(comparison.columns.every((column) => column.price !== null));
-  const NO_VALUE = '–';
+  const columns = $derived(comparison.columns);
+  const hasRate = $derived(columns.every((column) => column.price !== null));
+  const best = $derived.by(() => {
+    if (columns.length < 2) return [];
+    const offers = cheapest(columns.map((column) => column.offer), currentRate());
+    return columns.filter((column) => offers.includes(column.offer));
+  });
+
+  async function book({ vendor, offer }: ComparisonColumn): Promise<void> {
+    await store.update('vendor', vendor.id, { status: 'booked' });
+    announceBooked(vendor.id, offer);
+  }
 </script>
 
-<Screen title={t('vendors.compareView.title', { category: categoryName(category) })} onback={pop}>
-  {#if comparison.columns.length === 0}
-    <EmptyState title={t('vendors.compareView.emptyTitle')} text={t('vendors.compareView.emptyText')} />
+{#snippet hero()}
+  <div class="summary">
+    <CategoryMark {category} size={44} />
+    <div>
+      {#if best.length === 1}
+        <p>{t('vendors.compareView.cheapest')}</p>
+        <p class="winner type-display">{best[0]!.vendor.name}</p>
+      {/if}
+      <p class="count">{tn('vendors.standing.offers', columns.length)}</p>
+    </div>
+  </div>
+{/snippet}
+
+<Screen
+  title={t('vendors.compareView.title', { category: categoryName(category) })}
+  onback={pop}
+  hero={columns.length > 0 ? hero : undefined}
+>
+  {#if columns.length === 0}
+    <EmptyState
+      icon="vendors"
+      title={t('vendors.compareView.emptyTitle')}
+      text={t('vendors.compareView.emptyText')}
+    />
   {:else}
-    <div class="scroller" role="region" aria-label={t('vendors.compareView.table')}>
+    <!-- Der Bereich scrollt seitlich und muss dafür auch mit der Tastatur erreichbar sein. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="scroller" role="region" aria-label={t('vendors.compareView.table')} tabindex="0">
       <table>
         <thead>
           <tr>
             <td class="corner"></td>
-            {#each comparison.columns as column (column.offer.id)}
+            {#each columns as column (column.offer.id)}
               <th scope="col">
                 <span class="vendor">{column.vendor.name}</span>
                 <span class="offer">{column.offer.title}</span>
@@ -51,36 +90,49 @@
           </tr>
         </thead>
         <tbody>
-          {#if hasRate}
-            <tr>
-              <th scope="row">{t('vendors.compareView.priceEur')}</th>
-              {#each comparison.columns as column (column.offer.id)}
-                <td>{formatMoney(column.price!.EUR, 'EUR')}</td>
-              {/each}
-            </tr>
-            <tr>
-              <th scope="row">{t('vendors.compareView.priceVnd')}</th>
-              {#each comparison.columns as column (column.offer.id)}
-                <td>{formatMoney(column.price!.VND, 'VND')}</td>
-              {/each}
-            </tr>
-          {:else}
-            <tr>
-              <th scope="row">{t('vendors.compareView.price')}</th>
-              {#each comparison.columns as column (column.offer.id)}
-                <td>{formatMoney(column.offer.price, column.offer.currency)}</td>
-              {/each}
-            </tr>
-          {/if}
+          <tr>
+            <th scope="row">{t('vendors.compareView.price')}</th>
+            {#each columns as column (column.offer.id)}
+              <td class:best={best.includes(column)}>
+                <Price offer={column.offer} />
+                {#if best.includes(column)}
+                  <span class="tag"><Badge label={t('vendors.cheapest')} tone="ok" /></span>
+                {/if}
+              </td>
+            {/each}
+          </tr>
           {#each comparison.labels as label, index (label)}
             <tr>
               <th scope="row">{label}</th>
-              {#each comparison.columns as column (column.offer.id)}
-                <td>{column.values[index] ?? NO_VALUE}</td>
+              {#each columns as column (column.offer.id)}
+                <td>{column.values[index] ?? t('vendors.noValue')}</td>
               {/each}
             </tr>
           {/each}
         </tbody>
+        <tfoot>
+          <tr>
+            <td class="corner"></td>
+            {#each columns as column (column.offer.id)}
+              <td>
+                {#if column.vendor.status === 'booked'}
+                  <span class="booked"><Seal station="booked" size={26} />{t('vendors.status.booked')}</span>
+                {:else}
+                  <Button
+                    small
+                    aria-label={t('vendors.compareView.bookNamed', {
+                      vendor: column.vendor.name,
+                      offer: column.offer.title,
+                    })}
+                    onclick={() => void book(column)}
+                  >
+                    {t('vendors.compareView.book')}
+                  </Button>
+                {/if}
+              </td>
+            {/each}
+          </tr>
+        </tfoot>
       </table>
     </div>
     {#if !hasRate}
@@ -98,16 +150,42 @@
 </Screen>
 
 <style>
+  .summary {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .summary div {
+    min-width: 0;
+  }
+
+  .winner {
+    color: var(--c-gilt);
+    overflow-wrap: anywhere;
+  }
+
+  .count {
+    font-size: var(--fs-small);
+    color: var(--c-on-lack-muted);
+  }
+
+  /* Randlos: Angeschnittene Spalten zeigen, dass es seitlich weitergeht. */
   .scroller {
-    max-width: 100%;
+    margin: 0 calc(-1 * var(--bleed-right)) 0 calc(-1 * var(--bleed-left));
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
     background: var(--c-surface);
-    border: 1px solid var(--c-line);
-    border-radius: var(--radius);
+    border-block: 1px solid var(--c-line);
+  }
+
+  .scroller:focus-visible {
+    outline-offset: -3px;
   }
 
   table {
+    min-width: 100%;
     border-collapse: separate;
     border-spacing: 0;
     font-variant-numeric: tabular-nums;
@@ -115,12 +193,18 @@
 
   th,
   td {
-    min-width: 140px;
-    padding: 10px 12px;
+    min-width: 158px;
+    max-width: 220px;
+    padding: 12px;
     text-align: left;
     vertical-align: top;
+    overflow-wrap: anywhere;
     border-bottom: 1px solid var(--c-line);
     background: var(--c-surface);
+  }
+
+  tfoot td {
+    border-bottom: 0;
   }
 
   /* Die Zeilenbeschriftung bleibt beim seitlichen Wischen stehen. */
@@ -129,29 +213,47 @@
     position: sticky;
     left: 0;
     z-index: 1;
-    min-width: 110px;
-    font-weight: 600;
+    min-width: calc(96px + var(--bleed-left));
+    max-width: calc(116px + var(--bleed-left));
+    padding-left: var(--bleed-left);
+    font-size: var(--fs-small);
+    font-weight: 400;
     color: var(--c-text-muted);
     border-right: 1px solid var(--c-line);
-  }
-
-  thead th {
-    background: var(--c-surface-2);
   }
 
   .vendor,
   .offer {
     display: block;
-    overflow-wrap: anywhere;
   }
 
   .vendor {
     font-weight: 600;
+    line-height: 1.3;
   }
 
   .offer {
+    margin-top: 2px;
     font-size: var(--fs-caption);
+    font-weight: 400;
     color: var(--c-text-muted);
+  }
+
+  td.best {
+    background: var(--c-ok-soft);
+  }
+
+  .tag {
+    display: block;
+    margin-top: 6px;
+  }
+
+  .booked {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--tap);
+    font-weight: 600;
   }
 
   .note {

@@ -1,5 +1,5 @@
-/* Gestaltungs-Tokens und Grundlayout. Festlich vietnamesisch in zurückhaltender Form:
-   tiefes Rot als Akzent, warmer heller Grund, Text in dunklem Rotbraun, Gold nur für Flächen und Linien. */
+/* Gestaltungs-Tokens und Grundlayout. Vorbild ist die vietnamesische Lackmalerei (sơn mài): zinnoberroter
+   Lack, Blattgold, Eierschalen-Einlage. Lack trägt die Köpfe, der Rest bleibt hell und ruhig. */
 
 @font-face {
   font-family: 'Be Vietnam Pro';
@@ -17,6 +17,15 @@
   font-display: swap;
 }
 
+/* Nur Überschriften ab etwa 24 px: Bei Lesegröße verschwimmen die feinen Haarstriche. Ohne ₫. */
+@font-face {
+  font-family: 'Viaoda Libre';
+  src: url('./assets/fonts/ViaodaLibre-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* Einzige Stelle mit env(): Tests überschreiben diese vier Variablen. */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -24,31 +33,67 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 
-  --c-bg: #fbf4ea;
-  --c-surface: #fffdf9;
-  --c-surface-2: #f4e9d8;
-  --c-line: #e6d5bc;
-  --c-text: #3a1a14;
-  --c-text-muted: #6e4b42;
+  /* Grund: Eierschale; Flächen: Weiß. */
+  --c-bg: #faf7f4;
+  --c-surface: #ffffff;
+  --c-surface-2: #f2ece7;
+  --c-line: #e6ddd6;
+  --c-text: #2a1110;
+  --c-text-muted: #6b5450;
   --c-accent: #9c1c1f;
-  --c-accent-strong: #7a1215;
+  --c-accent-strong: #7a1216;
+  --c-accent-soft: #f7e6e3;
   --c-on-accent: #ffffff;
   --c-gold: #c8a04a;
-  --c-gold-soft: #f1e2bc;
-  --c-danger: #a3211b;
-  --c-ok: #2c6238;
+  --c-gold-soft: #f5e8ca;
+  --c-danger: #ab340f;
+  --c-ok: #1d5c50;
   --c-warn: #7d5200;
   /* Getönte Flächen für Marken (zugesagt, überfällig, Hinweis). */
-  --c-ok-soft: #e2efe0;
-  --c-danger-soft: #f7e1dd;
-  --c-warn-soft: #f6ead0;
+  --c-ok-soft: #dcece6;
+  --c-danger-soft: #fae5dc;
+  --c-warn-soft: #f7ead0;
+
+  /* Lack: Kopfband und alles, was darauf steht. --c-gilt ist die einzige goldene Schriftfarbe, nur hier. */
+  --c-lack: #7a1216;
+  --c-lack-deep: #3b0a0d;
+  --c-on-lack: #fff6e8;
+  --c-on-lack-muted: #f0cdb8;
+  --c-gilt: #f5d692;
+  --c-lack-well: rgb(48 6 8 / 46%);
+  --c-lack-line: rgb(245 214 146 / 42%);
+  --c-moon-glow: rgb(255 226 160 / 55%);
+  --c-moon-dark: rgb(74 10 13 / 80%);
+  --c-night: rgb(26 6 30 / 38%);
+
+  /* Seidenlaterne: erledigt heißt angezündet. */
+  --c-lantern: #c9371f;
+  --c-lantern-core: #f08a35;
+  --c-lantern-glow: rgb(240 138 53 / 40%);
+
+  /* Farbe je Kategorie: Symbol, Segment im Budget und Markierung sprechen überall dieselbe Farbe. */
+  --k-venue: #b3301f;
+  --k-catering: #a85a14;
+  --k-attire: #ae3f69;
+  --k-photoVideo: #3a5a8c;
+  --k-music: #704088;
+  --k-decoration: #2b7561;
+  --k-traditions: #8a6713;
+  --k-travel: #1f7089;
+  --k-invitations: #7f4430;
+  --k-other: #6b5c58;
+
   /* Abdunklung hinter einem Sheet. */
-  --c-scrim: rgb(58 26 20 / 40%);
+  --c-scrim: rgb(42 17 16 / 45%);
   /* QR-Codes brauchen reines Weiß als Grund, das Kamerabild reines Schwarz. */
   --c-qr-ground: #ffffff;
   --c-camera-ground: #000000;
 
   --font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Viaoda Libre', 'Be Vietnam Pro', serif;
+  --fs-hero: 2.75rem;
+  --fs-display: 2.125rem;
+  --fs-heading: 1.625rem;
   --fs-title: 1.25rem;
   --fs-body: 1.0625rem;
   --fs-small: 0.9375rem;
@@ -56,12 +101,18 @@
   --fs-tab: 0.6875rem;
 
   --tap: 44px;
-  --radius: 14px;
-  --radius-small: 10px;
-  --gap: 16px;
+  --radius: 18px;
+  --radius-small: 12px;
+  --gap: 18px;
   --gap-small: 8px;
-  --shadow: 0 1px 2px rgb(58 26 20 / 8%), 0 4px 14px rgb(58 26 20 / 6%);
-  --shadow-small: 0 1px 2px rgb(58 26 20 / 18%);
+  /* Abstand zwischen Abschnitten eines Bildschirms. */
+  --gap-section: 30px;
+  --shadow: 0 1px 2px rgb(59 10 13 / 7%), 0 10px 28px -8px rgb(59 10 13 / 16%);
+  --shadow-small: 0 1px 2px rgb(59 10 13 / 16%), 0 2px 6px rgb(59 10 13 / 8%);
+
+  /* Bewegung wie bei iOS: schnell los, weich aus. */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: linear(0, 0.33 9%, 0.72 20%, 1.02 33%, 1.09 43%, 1.05 56%, 0.99 74%, 1);
 
   color-scheme: light;
 }
@@ -74,7 +125,7 @@
 
 /* Hinter allem liegt das Rot des Kopfbands: So steht die weiße Systemuhr nie auf hellem Grund. */
 html {
-  background: var(--c-accent);
+  background: var(--c-lack);
 }
 
 html,
@@ -107,7 +158,7 @@ body {
    der Reststreifen die Farbe der Tab-Leiste: Rot liegt dann nur in der oberen Hälfte, hinter der Uhr. */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   html {
-    background: var(--c-surface) linear-gradient(var(--c-accent), var(--c-accent)) top / 100% 50% no-repeat;
+    background: var(--c-surface) linear-gradient(var(--c-lack), var(--c-lack)) top / 100% 50% no-repeat;
   }
 
   html,
@@ -125,6 +176,16 @@ h2,
 h3,
 p {
   margin: 0;
+}
+
+/* Große Überschriften in der Schmuckschrift; sie hat nur einen Schnitt. */
+.type-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--fs-heading);
+  line-height: 1.12;
+  letter-spacing: 0;
+  text-wrap: balance;
 }
 
 button,
@@ -147,6 +208,14 @@ button {
   touch-action: manipulation;
 }
 
+/* Lange drücken soll kein Kontextmenü und keine Textauswahl an Bedienelementen auslösen. */
+button,
+nav {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 :focus-visible {
   outline: 3px solid var(--c-gold);
   outline-offset: 2px;
@@ -161,7 +230,89 @@ button {
   white-space: nowrap;
 }
 
+/* Seitenwechsel innerhalb eines Tabs: Die neue Seite schiebt sich von rechts herein, zurück umgekehrt.
+   Nur die alte Seite ist eine eigene Ebene (`page`, siehe nav.svelte.ts). Die neue bewegt sich selbst im
+   stehenden Rest, zu dem auch die Tab-Leiste gehört: Neue benannte Ebenen zeichnet nicht jedes WebKit.
+   Weil die alte Ebene über allem liegt, gibt sie beim Hineinschieben rechts den Platz frei. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(page) {
+  animation: none;
+}
+
+::view-transition-old(page) {
+  animation: 340ms var(--ease) both;
+  mix-blend-mode: normal;
+}
+
+[data-leaving] .screen {
+  view-transition-name: page;
+}
+
+[data-nav='push']::view-transition-old(page) {
+  animation-name: page-covered;
+}
+
+[data-nav='push'] .screen {
+  animation: page-in 340ms var(--ease) both;
+}
+
+[data-nav='pop']::view-transition-old(page) {
+  animation-name: page-out;
+}
+
+[data-nav='pop'] .screen {
+  animation: page-uncovered 340ms var(--ease) both;
+}
+
+@keyframes page-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes page-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Die neue Kante steht bei (1 − p) der Breite, die alte Seite ist um 28 % · p gerückt: 72 % · p abschneiden. */
+@keyframes page-covered {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    transform: translateX(-28%);
+    clip-path: inset(0 72% 0 0);
+    filter: brightness(0.82);
+  }
+}
+
+@keyframes page-uncovered {
+  from {
+    transform: translateX(-28%);
+    filter: brightness(0.82);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

@@ -5,18 +5,21 @@ import {
   categoryName,
   manualRate,
   setManualRate,
+  updateWedding,
+  wedding,
   weddingDate,
 } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
 import { t } from '../../src/lib/i18n/index.svelte';
 import { nav } from '../../src/lib/ui/nav.svelte';
+import { toast } from '../../src/lib/ui/toast.svelte';
 import { categoryOf } from '../../src/lib/model/selectors';
 import { MAX_SOURCE_AGE_DAYS, RATE_RANGE } from '../../src/lib/rates/sources';
 import { refreshRate } from '../../src/lib/rates/rates.svelte';
 import CategoriesPage from '../../src/screens/settings/CategoriesPage.svelte';
 import SettingsScreen from '../../src/screens/settings/SettingsScreen.svelte';
-import TemplateSection from '../../src/screens/settings/TemplateSection.svelte';
+import PlanningSection from '../../src/screens/settings/PlanningSection.svelte';
 
 let n = 0;
 const utcToday = () => new Date().toISOString().slice(0, 10);
@@ -77,14 +80,49 @@ describe('Einstellungen: Speicherstatus', () => {
 });
 
 describe('Einstellungen: Hochzeit', () => {
-  it('setzt das Hochzeitsdatum und entfernt es wieder', async () => {
-    render(SettingsScreen);
-    expect(weddingDate()).toBeUndefined();
-    await fireEvent.input(screen.getByLabelText('Hochzeitsdatum'), { target: { value: '2027-05-08' } });
-    await waitFor(() => expect(weddingDate()).toBe('2027-05-08'));
+  const edit = () => fireEvent.click(screen.getByRole('button', { name: 'Angaben bearbeiten' }));
+  const save = async () => {
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  };
 
+  it('setzt das Hochzeitsdatum über „Bearbeiten“, zeigt es im Kopf und entfernt es wieder', async () => {
+    render(SettingsScreen);
+    expect(screen.getByText(t('settings.wedding.empty'))).toBeTruthy();
+    await edit();
+    await fireEvent.input(screen.getByLabelText('Hochzeitsdatum'), { target: { value: '2027-05-08' } });
+    await save();
+    expect(weddingDate()).toBe('2027-05-08');
+    expect(screen.getByText(flat(format.formatDay('2027-05-08', 'full')))).toBeTruthy();
+
+    await edit();
     await fireEvent.click(screen.getByRole('button', { name: 'Leeren' }));
-    await waitFor(() => expect(weddingDate()).toBeUndefined());
+    await save();
+    expect(weddingDate()).toBeUndefined();
+  });
+
+  it('zeigt Namen und Ort im Kopf', async () => {
+    await updateWedding({ nameA: 'Mẫu Ắng', nameB: 'Gast Eins', place: 'Musterstadt' });
+    render(SettingsScreen);
+    expect(screen.getByText('Mẫu Ắng & Gast Eins')).toBeTruthy();
+    expect(screen.getByText('Musterstadt')).toBeTruthy();
+    expect(screen.getByText(t('common.noDate'))).toBeTruthy();
+  });
+
+  it('speichert nur Geändertes: Was inzwischen vom anderen Gerät kam, bleibt', async () => {
+    await updateWedding({ nameA: 'Mẫu Ắng', place: 'Musterstadt' });
+    render(SettingsScreen);
+    await edit();
+    await updateWedding({ place: 'Neustadt' });
+    await fireEvent.input(screen.getByLabelText('Hochzeitsdatum'), { target: { value: '2027-05-08' } });
+    await save();
+    expect(wedding()).toMatchObject({ date: '2027-05-08', nameA: 'Mẫu Ắng', place: 'Neustadt' });
+
+    // Ohne Änderung entsteht kein neuer Zeitstempel.
+    const before = wedding()!.updatedAt;
+    await edit();
+    await save();
+    expect(wedding()!.updatedAt).toBe(before);
   });
 });
 
@@ -286,7 +324,7 @@ describe('Einstellungen: Kategorien', () => {
     expect(store.get('category', category.id)?.name).toBe('Gast Eins Saal');
   });
 
-  it('löscht erst nach Rückfrage; Einträge zeigen danach „Ohne Kategorie“', async () => {
+  it('löscht ohne Rückfrage; Einträge zeigen „Ohne Kategorie“, bis „Rückgängig“ alles zurückholt', async () => {
     const category = await store.create('category', { name: 'Saal Süd', order: 1 });
     const task = await store.create('task', {
       title: 'Aufgabe',
@@ -294,20 +332,40 @@ describe('Einstellungen: Kategorien', () => {
       note: '',
       categoryId: category.id,
     });
-    expect(categoryName(categoryOf(task.categoryId, categories()))).toBe('Saal Süd');
+    const shown = () => categoryName(categoryOf(store.get('task', task.id)?.categoryId, categories()));
+    expect(shown()).toBe('Saal Süd');
     render(CategoriesPage);
     await fireEvent.click(screen.getByText('Saal Süd'));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Löschen' }));
-    expect(confirm).toHaveBeenCalledOnce();
-    expect(store.get('category', category.id)).toBeTruthy();
-
-    confirm.mockReturnValue(true);
+    const confirm = vi.spyOn(window, 'confirm');
     await fireEvent.click(within(sheet()).getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(confirm).not.toHaveBeenCalled();
     expect(categories()).toHaveLength(0);
     expect(store.get('task', task.id)?.categoryId).toBe(category.id);
-    expect(categoryName(categoryOf(task.categoryId, categories()))).toBe(t('common.noCategory'));
+    expect(shown()).toBe(t('common.noCategory'));
+
+    expect(toast.current?.actionLabel).toBe('Rückgängig');
+    toast.current!.action!();
+    await waitFor(() => expect(shown()).toBe('Saal Süd'));
+    expect(categories()).toMatchObject([{ id: category.id, order: 1 }]);
+  });
+
+  it('ändert die Reihenfolge und schreibt nur die beiden getauschten Kategorien', async () => {
+    const [one, two, three] = [
+      await store.create('category', { name: 'Saal Süd', order: 1 }),
+      await store.create('category', { name: 'Blumen', order: 2 }),
+      await store.create('category', { name: 'Musik', order: 3 }),
+    ] as const;
+    render(CategoriesPage);
+    await fireEvent.click(screen.getByRole('button', { name: 'Reihenfolge ändern' }));
+    expect((screen.getByRole('button', { name: 'Saal Süd nach oben' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Musik nach unten' }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Musik nach oben' }));
+    await waitFor(() => expect(categories().map((entry) => entry.id)).toEqual([one.id, three.id, two.id]));
+    expect(store.get('category', one.id)?.updatedAt).toBe(one.updatedAt);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent?.trim())).toEqual(['Saal Süd', 'Musik', 'Blumen']);
   });
 
   it('öffnet die Unterseite über die Zeile in den Einstellungen', async () => {
@@ -319,7 +377,7 @@ describe('Einstellungen: Kategorien', () => {
 
 describe('Einstellungen: Vorlage laden', () => {
   it('sagt beim zweiten Laden, dass nichts Neues angelegt wurde – auch gelöschte Einträge bleiben gelöscht', async () => {
-    render(TemplateSection);
+    render(PlanningSection);
     await fireEvent.click(screen.getByRole('button', { name: 'Vorlage laden' }));
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Einträge angelegt\.$/));
 
