@@ -31,9 +31,19 @@ export const LANTERN_SPOTS = CORDS.map((cord, index) => {
   };
 });
 
-/** Wie viele Laternen brennen: ab der ersten erledigten Aufgabe mindestens eine, alle erst am Ziel. */
-export function litLanterns(done: number, total: number): number {
+/** So hell glimmt eine Laterne mindestens, sonst bliebe die erste bei vielen Aufgaben dunkel. */
+const MIN_GLOW = 0.35;
+
+/**
+ * Wie hell die Laterne an der Stelle `index` brennt (0 aus, 1 voll). Die ganzen Laternen brennen voll, die
+ * nächste glimmt nach ihrem Anteil – so antwortet die Kette auf jedes Häkchen. Alle brennen erst am Ziel.
+ */
+export function lanternGlow(done: number, total: number, index: number): number {
   if (done === 0) return 0;
-  if (done === total) return LANTERNS;
-  return Math.min(LANTERNS - 1, Math.max(1, Math.round((done / total) * LANTERNS)));
+  // Erst malnehmen: So bleiben glatte Anteile wie ein Drittel auch in Gleitkommazahlen glatt.
+  const value = (done * LANTERNS) / total;
+  const full = Math.floor(value);
+  if (index < full) return 1;
+  const rest = value - full;
+  return index === full && rest > 0 ? MIN_GLOW + (1 - MIN_GLOW) * rest : 0;
 }

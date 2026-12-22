@@ -38,6 +38,15 @@ describe('Tage des Programms', () => {
     ]);
   });
 
+  it('lässt Termine aus, auch wenn sie den einzigen Eintrag eines Tages bilden', () => {
+    const withAppointments = [
+      ...events,
+      event('besichtigung', { on: { date: '2027-01-05' }, appointment: true }),
+      event('probeessen', { appointment: true }),
+    ];
+    expect(programDays(withAppointments, wedding)).toEqual(programDays(events, wedding));
+  });
+
   it('findet den Tag eines Punkts über denselben Schlüssel', () => {
     for (const date of ['2028-03-01', undefined]) {
       for (const day of programDays(events, { date })) {
@@ -137,7 +146,7 @@ describe('Beschriftungen', () => {
     expect([35, 120, 95].map(durationText)).toEqual(['35 Min.', '2 Std.', '1 Std. 35 Min.']);
     expect([-2, -1, 0, 1].map(offsetLabel)).toEqual(['2 Tage vorher', '1 Tag vorher', 'Hochzeitstag', '1 Tag nachher']);
     applyLocale('vi');
-    expect(durationText(95)).toBe('1 giờ 35 phút');
+    expect(durationText(95)).toBe('1 tiếng 35 phút');
     expect(offsetLabel(-2)).toBe('Trước 2 ngày');
   });
 });

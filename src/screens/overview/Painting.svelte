@@ -72,6 +72,19 @@
       <img class="layer water" src={water} alt="" />
       <img class="layer glint" src={glint1} alt="" />
       <img class="layer glint second" src={glint2} alt="" />
+      <div class="lane left" style:--p={progress}>
+        <div class="boat">
+          <img src={boatA} alt="" />
+          <img class="mirror" src={boatA} alt="" />
+        </div>
+      </div>
+      <div class="lane right" style:--p={progress}>
+        <div class="boat">
+          <img src={boatB} alt="" />
+          <img class="mirror" src={boatB} alt="" />
+        </div>
+      </div>
+      <!-- Nach den Booten: Alle Laternen schwimmen näher am Betrachter, also vor Rumpf und Spiegelung. -->
       {#each lanterns as group, index (index)}
         <div class="drift drift-{index}">
           {#each group as spot (spot.id)}
@@ -86,18 +99,6 @@
           {/each}
         </div>
       {/each}
-      <div class="lane left" style:--p={progress}>
-        <div class="boat">
-          <img src={boatA} alt="" />
-          <img class="mirror" src={boatA} alt="" />
-        </div>
-      </div>
-      <div class="lane right" style:--p={progress}>
-        <div class="boat">
-          <img src={boatB} alt="" />
-          <img class="mirror" src={boatB} alt="" />
-        </div>
-      </div>
       <div class="dusk"></div>
     </div>
     <div class="text">{@render children()}</div>
@@ -261,11 +262,11 @@
     }
   }
 
-  /* Spiegelung: dasselbe Bild kopfüber, unterhalb der Wasserlinie des Rumpfs (352 von 400). */
+  /* Spiegelung: dasselbe Bild kopfüber. Der gespiegelte Kiel trifft die Unterkante des Rumpfs (353 von 400). */
   .boat .mirror {
     position: absolute;
     left: 0;
-    top: 76.5%;
+    top: 65.8%;
     opacity: 0.4;
     transform: scaleY(-0.72);
     transform-origin: 50% 50%;

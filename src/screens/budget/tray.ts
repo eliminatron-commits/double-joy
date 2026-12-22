@@ -1,8 +1,12 @@
 // Geometrie des Lacktabletts. Winkel im Uhrzeigersinn ab 12 Uhr, Radien in den Einheiten der Zeichnung.
 
+import type { IconName } from '../../lib/ui/Icon.svelte';
+
 export interface TraySlice {
   key: string;
   color: string;
+  /** Zeichen der Kategorie, dasselbe wie in der Liste darunter. */
+  icon?: IconName;
   /** Planbetrag und bezahlter Betrag in derselben Währung. */
   plan: number;
   paid: number;
@@ -11,6 +15,7 @@ export interface TraySlice {
 export interface TraySegment {
   key: string;
   color: string;
+  icon?: IconName;
   /** Winkel des Fachs samt halbem Steg auf beiden Seiten. */
   from: number;
   to: number;
@@ -22,6 +27,9 @@ export interface TraySegment {
 
 export const INNER = 53;
 export const OUTER = 95;
+/** Die Zeichen sitzen nahe dem Außenrand; schmalere Bögen als `SIGN_ROOM` fassen keines. */
+const SIGN_RADIUS = 83;
+const SIGN_ROOM = 22;
 /** Steg zwischen zwei Fächern, als Breite am äußeren Rand. */
 const GAP = 2.4;
 
@@ -46,6 +54,13 @@ export function fillRadius(share: number): number {
   return Math.sqrt(INNER ** 2 + part * (OUTER ** 2 - INNER ** 2));
 }
 
+/** Mitte für das Zeichen eines Fachs; undefined, wenn das Fach dafür zu schmal ist. */
+export function signPoint({ from, to }: { from: number; to: number }): { x: number; y: number } | undefined {
+  if ((to - from) * SIGN_RADIUS < SIGN_ROOM) return undefined;
+  const middle = (from + to) / 2;
+  return { x: Math.sin(middle) * SIGN_RADIUS, y: -Math.cos(middle) * SIGN_RADIUS };
+}
+
 export function traySegments(slices: readonly TraySlice[]): TraySegment[] {
   // Was ohne Plan bezahlt ist, bekommt ein Fach in Höhe der Zahlung: Es fehlt sonst im Bild.
   const weighted = slices
@@ -68,6 +83,7 @@ export function traySegments(slices: readonly TraySlice[]): TraySegment[] {
     return {
       key: slice.key,
       color: slice.color,
+      icon: slice.icon,
       from,
       to,
       well: sector(from, to, INNER, OUTER),

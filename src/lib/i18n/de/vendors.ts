@@ -25,6 +25,11 @@ export const vendors = {
   newTitle: 'Neuer Dienstleister',
   editTitle: 'Dienstleister bearbeiten',
   statusLabel: 'Status',
+  markCancelled: 'Als abgesagt markieren',
+  book: 'Als gebucht eintragen',
+  alreadyBooked: 'Schon gebucht: {name}',
+  appointments: 'Termine',
+  addAppointment: 'Termin eintragen',
   status: {
     idea: 'Idee',
     requested: 'Angefragt',

@@ -128,6 +128,49 @@ describe('Kalender: Monatsblatt', () => {
     resetNav();
   });
 
+  it('legt neben Aufgaben auch einen Termin am gewählten Tag an', async () => {
+    render(CalendarPage, { params: { day: WEDDING } });
+    await fireEvent.click(button(t('calendar.addAppointment')));
+    const dialog = within(screen.getByRole('dialog'));
+    await fireEvent.input(dialog.getByLabelText(t('common.title')), { target: { value: 'Besichtigung' } });
+    await fireEvent.click(dialog.getByRole('button', { name: t('common.save') }));
+    await waitFor(() => expect(store.list('event')).toHaveLength(1));
+    expect(store.list('event')[0]).toMatchObject({ title: 'Besichtigung', appointment: true, on: { date: WEDDING } });
+  });
+
+  it('öffnet einen Termin direkt im Formular statt im Festprogramm', async () => {
+    await store.create('event', {
+      title: 'Probeessen', on: { date: WEDDING }, place: '', dress: '', note: '', appointment: true,
+    });
+    push('calendar');
+    render(CalendarPage, { params: { day: WEDDING } });
+    await fireEvent.click(screen.getByRole('button', { name: /^Probeessen/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect((dialog.getByLabelText(t('common.title')) as HTMLInputElement).value).toBe('Probeessen');
+    expect(currentPage()?.name).toBe('calendar');
+    resetNav();
+  });
+
+  it('gibt nur Aufgaben eine Haken-Spalte, damit die Pfeile übrig bleibender Zeilen bündig stehen', async () => {
+    await store.create('task', task({ due: { date: WEDDING } }));
+    await store.create('event', { title: 'Probe', on: { date: WEDDING }, place: '', dress: '', note: '' });
+    render(CalendarPage, { params: { day: WEDDING } });
+    const row = (title: string) => screen.getByText(title).closest('li')!;
+    expect(row('Aufgabe Eins').querySelector('.action')).not.toBeNull();
+    // Eine leere Hülle zöge mit ihrem negativen Außenabstand die ganze Zeile nach rechts.
+    expect(row('Probe').querySelector('.action')).toBeNull();
+  });
+
+  it('nennt an Neujahr Tết statt 1/1', async () => {
+    render(CalendarPage, { params: { day: '2028-01-26' } });
+    expect(cell('2028-01-26').querySelector('.lunar')!.textContent!.trim()).toBe(t('lunar.label.tet'));
+    expect(panel().getByText(t('lunar.explain.tet'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t('calendar.adopt.action') })).toBeNull();
+    // Andere Monatserste bleiben Zahlen.
+    await fireEvent.click(button(t('calendar.next')));
+    expect(cell('2028-02-25').querySelector('.lunar')!.textContent!.trim()).toBe('1/2');
+  });
+
   it('zeigt alles in der Sprache des Geräts', () => {
     applyLocale('vi');
     render(CalendarPage, { params: { day: WEDDING } });
@@ -183,6 +226,48 @@ describe('Kalender: Tagesprüfung', () => {
     await fireEvent.click(button(t('calendar.wedding')));
     expect(screen.queryByTestId('wedding-check')).toBeNull();
     expect(panel().getByText(t('calendar.yourDay'))).toBeTruthy();
+  });
+});
+
+describe('Kalender: Vorbehalte zur Zeit im Jahr und zum Alter', () => {
+  it('nennt den 7. Mondmonat als Grund', () => {
+    render(CalendarPage, { params: { day: '2027-08-10' } });
+    expect(panel().getByText(t('lunar.label.month7'))).toBeTruthy();
+    expect(panel().getByText(t('lunar.explain.month7'))).toBeTruthy();
+    expect(panel().queryByText(t('lunar.rating.good'))).toBeNull();
+  });
+
+  it('prüft Kim Lâu nur beim Hochzeitstag und vor dem Übernehmen', async () => {
+    // Braut 1996: im Mondjahr 2028 nach vietnamesischer Zählung 33, also Kim Lâu.
+    await updateWedding({ birthA: '1996-06-01' });
+    const affected = t('lunar.kimLau.affected', { year: 2028, n: 33 });
+    render(CalendarPage, { params: { day: WEDDING } });
+    expect(panel().queryByText(affected)).toBeNull();
+
+    await fireEvent.click(button(t('calendar.adopt.action')));
+    const dialog = within(screen.getByRole('dialog', { name: t('calendar.adopt.title') }));
+    expect(dialog.getByText(affected)).toBeTruthy();
+    await fireEvent.click(dialog.getByRole('button', { name: t('calendar.adopt.primary') }));
+    await waitFor(() => expect(panel().getByText(affected)).toBeTruthy());
+
+    await fireEvent.click(cell('2028-03-05'));
+    expect(panel().queryByText(affected)).toBeNull();
+    expect(within(screen.getByTestId('wedding-check')).getByText(affected)).toBeTruthy();
+  });
+
+  it('sagt auch, wenn die Braut nicht im Kim-Lâu-Alter ist', async () => {
+    await updateWedding({ birthA: '1998-06-01' });
+    await setWeddingDate(WEDDING);
+    render(CalendarPage, { params: { day: WEDDING } });
+    expect(panel().getByText(t('lunar.kimLau.free', { n: 31 }))).toBeTruthy();
+  });
+
+  it('nennt beim Gegenzeichen auf Vietnamesisch die Zweige statt der Tiere', async () => {
+    // 10. März 2028 steht gegen die Ratte (Tý) von 1996.
+    await updateWedding({ birthA: '1996-06-01' });
+    applyLocale('vi');
+    render(CalendarPage, { params: { day: '2028-03-10' } });
+    expect(panel().getByText(t('calendar.clashText', { day: t('lunar.chi.horse'), birth: t('lunar.chi.rat') }))).toBeTruthy();
   });
 });
 

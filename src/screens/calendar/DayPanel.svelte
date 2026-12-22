@@ -3,7 +3,7 @@
   import { formatDay } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import type { BirthDays, DayCheck } from '../../lib/lunar/day-check';
-  import { formatCanChi, formatLunar, formatZodiac } from '../../lib/lunar/format';
+  import { formatLunar, formatNamedCanChi } from '../../lib/lunar/format';
   import { CHI } from '../../lib/lunar/lunar';
   import Button from '../../lib/ui/Button.svelte';
   import WeddingSheet from '../settings/WeddingSheet.svelte';
@@ -22,8 +22,6 @@
 
   let editing = $state(false);
   let adopting = $state(false);
-
-  const dayName = $derived(check.canChi.day);
 </script>
 
 <section class="panel" data-testid="day-panel">
@@ -31,10 +29,10 @@
     {#if isWedding}<p class="wedding">{t('calendar.yourDay')}</p>{/if}
     <h2 class="type-display">{formatDay(check.day, 'full')}</h2>
     <p class="lunar">{formatLunar(check.day)}</p>
-    <p class="lunar">{t('calendar.dayName', { name: formatCanChi(dayName), animal: formatZodiac(dayName.chi) })}</p>
+    <p class="lunar">{t('calendar.dayName', { name: formatNamedCanChi(check.canChi.day) })}</p>
   </div>
 
-  <Verdict {check} {births} />
+  <Verdict {check} {births} wholeYear={isWedding} />
 
   {#if adoptable}
     <Button block onclick={() => (adopting = true)}>{t('calendar.adopt.action')}</Button>
@@ -91,6 +89,11 @@
   .lunar {
     margin-top: 4px;
     color: var(--c-text-muted);
+  }
+
+  /* Vietnamesisch beginnt das Monddatum klein („mùng 9 tháng 2“); allein in der Zeile gehört es groß. */
+  .lunar::first-letter {
+    text-transform: uppercase;
   }
 
   .small {

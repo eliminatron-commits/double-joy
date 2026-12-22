@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyLocale, dictionaries } from '../../src/lib/i18n/index.svelte';
-import { birthChi, checkDay, nextGoodDays, STARS } from '../../src/lib/lunar/day-check';
-import { formatCanChi, formatLunar, formatZodiac } from '../../src/lib/lunar/format';
+import { birthChi, checkDay, kimLau, nextGoodDays, STARS } from '../../src/lib/lunar/day-check';
+import { formatCanChi, formatLunar, formatNamedCanChi, formatSign, formatZodiac } from '../../src/lib/lunar/format';
 import {
   canChiDay,
   canChiMonth,
@@ -269,10 +269,54 @@ describe('Tagesprüfung', () => {
   it('ordnet nach der Zahl der Vorbehalte ein', () => {
     for (const day of daysBetween('2026-01-01', '2027-12-31')) {
       const { auspicious, flags, rating } = checkDay(day);
-      const taboo = flags.tamNuong || flags.nguyetKy;
-      const expected = auspicious && !taboo ? 'good' : !auspicious && taboo ? 'avoid' : 'mixed';
-      expect(rating, day).toBe(expected);
+      const concerns = [!auspicious, flags.tamNuong, flags.nguyetKy, flags.tet || flags.month7].filter(Boolean).length;
+      expect(rating, day).toBe(concerns === 0 ? 'good' : concerns === 1 ? 'mixed' : 'avoid');
     }
+  });
+
+  it('zählt die Tage um Tết vom 28.12. bis zum 5.1. des Mondkalenders', () => {
+    const tet = lunarToSolar({ day: 1, month: 1, year: 2028, leap: false })!;
+    const flagged = daysBetween(addDays(tet, -10), addDays(tet, 10)).filter((day) => checkDay(day).flags.tet);
+    const expected = daysBetween(addDays(tet, -10), addDays(tet, 10)).filter((day) => {
+      const lunar = solarToLunar(day);
+      return (lunar.month === 12 && lunar.day >= 28) || (lunar.month === 1 && lunar.day <= 5);
+    });
+    expect(flagged).toEqual(expected);
+    expect(flagged).toContain(tet);
+    expect(flagged).not.toContain(addDays(tet, 5));
+  });
+
+  it('schlägt weder Neujahr noch den 7. Mondmonat vor', () => {
+    // 26. und 29. Januar 2028 sind mùng 1 und mùng 4: hoàng đạo, aber niemand heiratet dann.
+    for (const day of ['2028-01-26', '2028-01-29']) {
+      expect(checkDay(day), day).toMatchObject({ auspicious: true, flags: { tet: true }, rating: 'mixed' });
+      expect(nextGoodDays(day, 1)[0]!.day, day).not.toBe(day);
+    }
+    const month7 = daysBetween('2027-08-02', '2027-08-31').map((day) => checkDay(day));
+    expect(month7.every((check) => check.flags.month7 && check.rating !== 'good')).toBe(true);
+    expect(checkDay('2027-08-01').flags.month7).toBe(false);
+    expect(checkDay('2027-09-01').flags.month7).toBe(false);
+    expect(nextGoodDays('2027-08-02', 1)[0]!.day > '2027-08-31').toBe(true);
+  });
+
+  it.each([
+    ['1995-06-15', 34, false],
+    ['1996-06-15', 33, true],
+    ['1998-06-15', 31, false],
+    ['1999-06-15', 30, true],
+    ['2000-06-15', 29, false],
+    ['2001-06-15', 28, true],
+    // Vor Tết 1999 geboren: Es zählt noch das Mondjahr 1998.
+    ['1999-01-20', 31, false],
+  ] as const)('prüft Kim Lâu der Braut, geboren am %s, für 2028', (bride, age, affected) => {
+    expect(kimLau(bride, '2028-03-04')).toEqual({ age, affected });
+  });
+
+  it('lässt Kim Lâu aus dem Urteil über den Tag heraus', () => {
+    expect(kimLau('1996-06-15', '2028-03-04').affected).toBe(true);
+    expect(checkDay('2028-03-04', { birthA: '1995-06-15' }).rating).toBe(
+      checkDay('2028-03-04', { birthA: '1999-06-15' }).rating,
+    );
   });
 
   it('schlägt die nächsten guten Tage lückenlos vor', () => {
@@ -300,9 +344,9 @@ describe('Mondkalender: Texte', () => {
   it('schreibt das Monddatum auf Deutsch', () => {
     const day = lunarToSolar({ day: 9, month: 2, year: 1968, leap: false })!;
     expect(formatLunar(day)).toBe('9. Tag im 2. Mondmonat, Jahr Mậu Thân (Affe)');
-    expect(formatLunar(day, 'short')).toBe('9.2. âm lịch');
+    expect(formatLunar(day, 'short')).toBe('9. Tag im 2. Mondmonat');
     expect(formatLunar('2023-03-22')).toBe('1. Tag im 2. Mondmonat (Schaltmonat), Jahr Quý Mão (Katze)');
-    expect(formatLunar('2023-03-22', 'short')).toBe('1.2. âm lịch (Schaltmonat)');
+    expect(formatLunar('2023-03-22', 'short')).toBe('1. Tag im 2. Mondmonat (Schaltmonat)');
   });
 
   it('schreibt das Monddatum auf Vietnamesisch', () => {
@@ -315,6 +359,15 @@ describe('Mondkalender: Texte', () => {
     expect(formatLunar(on(9), 'short')).toBe('9/2 ÂL');
     expect(formatLunar('2023-03-22')).toBe('mùng 1 tháng 2 nhuận năm Quý Mão');
     expect(formatLunar('2023-03-22', 'short')).toBe('1/2 nhuận ÂL');
+  });
+
+  it('nennt beim Tagewählen auf Deutsch das Tier, auf Vietnamesisch den Zweig', () => {
+    const day = canChiYear(2025);
+    expect(formatNamedCanChi(day)).toBe('Ất Tỵ (Schlange)');
+    expect(formatSign(day.chi)).toBe('Schlange');
+    applyLocale('vi');
+    expect(formatNamedCanChi(day)).toBe('Ất Tỵ');
+    expect(formatSign(day.chi)).toBe('Tỵ');
   });
 
   it('nennt das vierte Tierkreiszeichen Katze, nicht Hase', () => {

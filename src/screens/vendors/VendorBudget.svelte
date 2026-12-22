@@ -1,10 +1,12 @@
 <script lang="ts">
   // Der Budgetposten eines gebuchten Dienstleisters mit seinen Zahlungen – oder der Knopf, ihn anzulegen.
-  import { categories, plannedItems } from '../../lib/data.svelte';
+  import { clock } from '../../lib/clock.svelte';
+  import { categories, head, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { budgetProgress, linkedBudgetItem, sumPayments, summarizeBudget } from '../../lib/model/selectors';
+  import type { PaymentRecord } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import DualMoney from '../../lib/ui/DualMoney.svelte';
@@ -12,7 +14,8 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import Meter from '../../lib/ui/Meter.svelte';
   import { push } from '../../lib/ui/nav.svelte';
-  import { planAndPaid, restText } from '../budget/amounts';
+  import { openRest, planAndPaid, restText } from '../budget/amounts';
+  import PaymentSheet from '../budget/PaymentSheet.svelte';
   import { requestBudgetItem } from './booking.svelte';
 
   interface Props {
@@ -31,6 +34,16 @@
   const texts = $derived(line && planAndPaid(line.plan, line.actual, 'EUR'));
   /** „Ohne Betrag“ angelegt: Dann gibt es weder Rest noch Überschreitung zu melden. */
   const planned = $derived(line !== undefined && line.item.plan > 0);
+
+  /** Der gespeicherte Posten, nicht die Kopie mit ausgerechnetem Planbetrag: Nur ihn kennt das Blatt. */
+  const stored = $derived(line && store.get('budgetItem', line.item.id));
+  const dueDate = $derived(
+    stored && openRest(stored, store.list('payment'), head(), currentRate(), clock.today) !== 0
+      ? stored.dueDate
+      : undefined,
+  );
+  /** undefined = Blatt zu; ohne `payment` entsteht eine neue Zahlung. */
+  let paymentSheet = $state<{ payment?: PaymentRecord }>();
 </script>
 
 {#snippet meter()}
@@ -59,12 +72,14 @@
         {/snippet}
       </ListRow>
     </List>
+    {#if dueDate}<p>{t('budget.due.on', { date: formatDay(dueDate) })}</p>{/if}
     {#if line.payments.length > 0}
       <List heading={t('vendors.budget.payments')}>
         {#each line.payments as payment (payment.id)}
           <ListRow
             title={formatMoney(payment.amount, payment.currency)}
             subtitle={`${formatDay(payment.date)} · ${t(`budget.kind.${payment.kind}`)}`}
+            onclick={() => (paymentSheet = { payment })}
           />
         {/each}
       </List>
@@ -75,11 +90,16 @@
     {:else}
       <p>{t('vendors.budget.noPayments')}</p>
     {/if}
+    <Button variant="primary" block onclick={() => (paymentSheet = {})}>{t('budget.addPayment')}</Button>
   {:else}
     <p>{t('vendors.budget.createHint')}</p>
     <Button variant="primary" block onclick={() => requestBudgetItem(vendorId)}>{t('vendors.budget.create')}</Button>
   {/if}
 </section>
+
+{#if paymentSheet && stored}
+  <PaymentSheet item={stored} payment={paymentSheet.payment} onclose={() => (paymentSheet = undefined)} />
+{/if}
 
 <style>
   section {

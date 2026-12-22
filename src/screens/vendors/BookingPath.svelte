@@ -30,8 +30,8 @@
   <span class="word" aria-hidden={counts ? 'true' : undefined}>{t(`vendors.status.${station}`)}</span>
 {/snippet}
 
-<div class="path" role={counts ? 'group' : 'radiogroup'} aria-label={label}>
-  <div class="stations">
+<div class="path">
+  <div class="stations" role={counts ? 'group' : 'radiogroup'} aria-label={label}>
     {#each PATH as station, index (station)}
       {#if counts}
         <button
@@ -59,16 +59,16 @@
       {/if}
     {/each}
   </div>
+  <!-- Außerhalb der Auswahlgruppe: Eine gefüllte Kapsel „Abgesagt“ läse sich als Stand. Zurück geht
+       es über ein Siegel. -->
   {#if !counts}
-    <button
-      type="button"
-      class="cancelled"
-      role="radio"
-      aria-checked={value === 'cancelled'}
-      onclick={() => onselect('cancelled')}
-    >
-      {t('vendors.status.cancelled')}
-    </button>
+    {#if value === 'cancelled'}
+      <p class="cancelled">{t('vendors.status.cancelled')}</p>
+    {:else}
+      <button type="button" class="cancel" onclick={() => onselect('cancelled')}>
+        {t('vendors.markCancelled')}
+      </button>
+    {/if}
   {/if}
 </div>
 
@@ -163,22 +163,24 @@
     transform: scale(1.1);
   }
 
-  .cancelled {
+  .cancel {
     min-height: var(--tap);
-    padding: 6px 20px;
-    background: var(--c-lack-well);
-    border: 1px solid var(--c-lack-line);
-    border-radius: 999px;
-    color: var(--c-on-lack);
+    padding: 6px 12px;
+    background: none;
+    border: 0;
+    color: var(--c-on-lack-muted);
     font-size: var(--fs-small);
-    transition:
-      background 260ms var(--ease),
-      color 260ms var(--ease);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
-  .cancelled[aria-checked='true'] {
+  .cancelled {
+    margin: 0;
+    padding: 6px 20px;
     background: var(--c-on-lack);
+    border-radius: 999px;
     color: var(--c-accent-strong);
+    font-size: var(--fs-small);
     font-weight: 600;
   }
 </style>

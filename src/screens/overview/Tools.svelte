@@ -32,7 +32,7 @@
     return { tables: plan.tables.length, seated: plan.occupied, total: plan.occupied + plan.unassignedPersons };
   });
   const gifts = $derived(sumGifts(store.list('gift'), guests).count);
-  const events = $derived(store.list('event').length);
+  const events = $derived(store.list('event').filter((event) => !event.appointment).length);
 
   interface Tool {
     page: string;

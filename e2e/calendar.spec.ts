@@ -76,6 +76,13 @@ test('Monatsblatt: Blättern mit Knopf und Wischen, Sprünge, Einträge des gew�
   }
 });
 
+test('nur Überfälliges hebt sich am Kalenderblatt farblich ab', async ({ page }) => {
+  await openFixed(page, records());
+  const text = await page.locator('body').evaluate((el) => getComputedStyle(el).color);
+  const leaf = page.getByRole('listitem').filter({ hasText: 'Aufgabe Zwei' }).locator('.leaf');
+  await expect(leaf).toHaveCSS('color', text);
+});
+
 test('guter Tag wird gefunden, nach Rückfrage übernommen und rückgängig gemacht', async ({ page }) => {
   const x = texts('de');
   await openFixed(page, records());
@@ -133,6 +140,11 @@ for (const locale of ['de', 'vi'] as const) {
     await checkScreen(page, locale, 'calendar-wedding');
     await main(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await checkScreen(page, locale, 'calendar-day');
+    await button(page, x.t('calendar.addAppointment')).tap();
+    const appointment = sheet(page, x.t('program.appointment.newTitle'));
+    await checkScreen(page, locale, 'calendar-appointment');
+    await appointment.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
+    await expect(appointment).toBeHidden();
 
     await main(page).getByRole('button', { name: x.t('calendar.find.title') }).tap();
     const find = sheet(page, x.t('calendar.find.title'));

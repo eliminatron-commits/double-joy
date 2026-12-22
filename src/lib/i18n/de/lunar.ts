@@ -72,8 +72,8 @@ export const lunar = {
     month: '{n}. Mondmonat',
     monthLeap: '{n}. Mondmonat (Schaltmonat)',
     long: '{day} im {month}, Jahr {year}',
-    short: '{day}.{month}. âm lịch',
-    shortLeap: '{day}.{month}. âm lịch (Schaltmonat)',
+    short: '{day}. Tag im {month}. Mondmonat',
+    shortLeap: '{day}. Tag im {month}. Mondmonat (Schaltmonat)',
   },
   rating: {
     good: 'Günstiger Tag',
@@ -81,7 +81,7 @@ export const lunar = {
     avoid: 'Eher meiden',
   },
   ratingHint: {
-    good: 'Hoàng đạo, und kein traditioneller Vorbehalt spricht dagegen.',
+    good: 'Hoàng đạo, und am Tag selbst spricht kein Vorbehalt dagegen.',
     mixed: 'Ein traditioneller Vorbehalt spricht gegen diesen Tag.',
     avoid: 'Nach altem Brauch würde man für eine Hochzeit einen anderen Tag wählen.',
   },
@@ -93,6 +93,15 @@ export const lunar = {
     tamNuong: 'Tam-Nương-Tag',
     nguyetKy: 'Nguyệt-Kỵ-Tag',
     clash: 'Xung tuổi (Gegenzeichen)',
+    tet: 'Tết',
+    month7: '7. Mondmonat',
+    kimLau: 'Kim Lâu',
+  },
+  /** Alter der Braut nach vietnamesischer Zählung; gilt für ein ganzes Mondjahr. */
+  kimLau: {
+    affected:
+      'Die Braut ist im Mondjahr {year} nach vietnamesischer Zählung {n}. Das gilt für das ganze Jahr. Viele Familien achten darauf und kennen Auswege, fragt eure Eltern.',
+    free: 'Kein Kim-Lâu-Alter der Braut ({n})',
   },
   explain: {
     calendar:
@@ -109,8 +118,12 @@ export const lunar = {
       'Der 5., 14. und 23. Tag des Mondmonats gelten als Tage, die man meidet. Ihre Ziffern ergeben jeweils fünf. Der Volksmund rät dann von Reisen und Geschäften ab.',
     clash:
       'Im Tierkreis steht jedem Zeichen eines gegenüber, etwa der Ratte das Pferd. Trägt der Tag das Gegenzeichen eures Geburtsjahres, spricht man von xung tuổi. Es zählt das Mondjahr: Wer im Januar oder Februar vor Tết geboren ist, gehört zum Vorjahr.',
+    tet: 'Die Familien sind unter sich, vieles ist geschlossen.',
+    month7: 'Viele Familien heiraten dann nicht.',
+    kimLau:
+      'Kim Lâu betrifft das Alter der Braut. Man zählt tuổi mụ: Mondjahr der Hochzeit minus Mondjahr der Geburt, plus eins. Bleibt beim Teilen durch 9 der Rest 1, 3, 6 oder 8, gilt das ganze Jahr als ungünstig. In das Urteil über einzelne Tage fließt das nicht ein.',
     rating:
-      'Günstig: ein Hoàng-đạo-Tag ohne Vorbehalt. Mit Vorbehalt: hắc đạo, Tam Nương oder Nguyệt Kỵ. Eher meiden: zwei dieser Punkte zugleich oder ein Gegenzeichen zu einem von euch.',
+      'Günstig: ein Hoàng-đạo-Tag ohne Vorbehalt. Mit Vorbehalt: hắc đạo, Tam Nương, Nguyệt Kỵ, die Tage um Tết (28.12. bis 5.1. im Mondkalender) oder der 7. Mondmonat. Eher meiden: zwei dieser Punkte zugleich oder ein Gegenzeichen zu einem von euch.',
   },
   tradition:
     'Tradition, keine Vorschrift. Familien und Kalender gewichten diese Regeln unterschiedlich. Fragt eure Eltern, was euch gemeinsam wichtig ist.',

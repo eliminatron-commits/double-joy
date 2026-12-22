@@ -380,6 +380,15 @@ test('Anreise und Essen: Zeitachse, Tag wählen, fehlende Daten ergänzen', asyn
   await expect(days).toHaveCount(13);
   // Der Hochzeitstag ist ohne Schieben zu sehen.
   await expect(days.nth(3)).toBeInViewport({ ratio: 1 });
+  // Am Rand steht ein angeschnittener Tag: So ist zu sehen, dass sich die Achse schieben lässt.
+  const cut = await page.locator('.strip').evaluate((strip) => {
+    const edge = strip.getBoundingClientRect().right;
+    return [...strip.children].some((day) => {
+      const box = day.getBoundingClientRect();
+      return box.left < edge - 4 && box.right > edge + 4;
+    });
+  });
+  expect(cut).toBe(true);
 
   await days.nth(4).tap();
   await expect(days.nth(4)).toHaveAttribute('aria-pressed', 'true');

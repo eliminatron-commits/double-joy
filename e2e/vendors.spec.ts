@@ -166,6 +166,10 @@ test('Angebote mit Vergleichswerten anlegen und auf der Vergleichsseite nebenein
     { label: 'Parkplätze', value: '40' },
   ]);
 
+  // Mit dem ersten Angebot rückt der Status von selbst auf „Angebot“.
+  await expectRecord(page, 'v1', { status: 'offer' });
+  await expectRecord(page, 'v2', { status: 'offer' });
+
   const offers = await liveRecords(page, 'offer');
   expect(offers.filter((record) => record.vendorId !== 'v4')).toHaveLength(2);
   expect(offers.find((record) => record.title === 'Paket Eins')).toMatchObject({

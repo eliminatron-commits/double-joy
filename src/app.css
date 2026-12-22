@@ -17,13 +17,15 @@
   font-display: swap;
 }
 
-/* Nur Überschriften ab etwa 24 px: Bei Lesegröße verschwimmen die feinen Haarstriche. Ohne ₫. */
+/* Nur Überschriften ab etwa 24 px: Bei Lesegröße verschwimmen die feinen Haarstriche. Ohne „…“ (sieht hier wie ein
+   einzelner Punkt aus) und ohne ₫; beide kommen dann aus der Leseschrift. */
 @font-face {
   font-family: 'Viaoda Libre';
   src: url('./assets/fonts/ViaodaLibre-Regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
+  unicode-range: U+0-2025, U+2027-20AA, U+20AC-FFFF;
 }
 
 :root {
@@ -61,6 +63,8 @@
   --c-on-lack-muted: #f0cdb8;
   --c-gilt: #f5d692;
   --c-lack-well: rgb(48 6 8 / 46%);
+  /* Runde Knöpfe auf Lack: deckend, damit das Blattgold dahinter nicht durchscheint. */
+  --c-lack-knob: #580d10;
   --c-lack-line: rgb(245 214 146 / 42%);
   --c-moon-glow: rgb(255 226 160 / 55%);
   --c-moon-dark: rgb(74 10 13 / 80%);

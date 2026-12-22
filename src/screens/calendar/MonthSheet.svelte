@@ -38,6 +38,12 @@
 
   const legend = $derived(MARKS.filter((mark) => cells.some((cell) => cell.marks.includes(mark))));
 
+  /** Unter dem Sonnentag: der Mondtag, am Ersten mit Monat; Neujahr heißt beim Namen. */
+  function lunarMark({ lunar }: MonthCell): string {
+    if (lunar.day !== 1) return String(lunar.day);
+    return lunar.month === 1 && !lunar.leap ? t('lunar.label.tet') : `1/${lunar.month}`;
+  }
+
   function label(cell: MonthCell): string {
     return [
       formatDay(cell.day, 'full'),
@@ -72,7 +78,7 @@
         <span class="disc" aria-hidden="true">
           <span class="day type-display">{Number(cell.day.slice(8))}</span>
           <span class="lunar" class:good={cell.good}>
-            {cell.lunar.day === 1 ? `1/${cell.lunar.month}` : cell.lunar.day}
+            {lunarMark(cell)}
           </span>
         </span>
         {#if cell.moonDay}<span class="full"></span>{/if}

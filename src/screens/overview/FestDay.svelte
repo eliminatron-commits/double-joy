@@ -7,6 +7,7 @@
   import { liveState } from '../../lib/model/program';
   import Button from '../../lib/ui/Button.svelte';
   import { push } from '../../lib/ui/nav.svelte';
+  import PlaceLinks from '../program/PlaceLinks.svelte';
   import { dayRows, liveDayKey, programDays, upcomingRows } from '../program/timeline';
   import Timeline from '../program/Timeline.svelte';
 
@@ -17,6 +18,8 @@
     const shown = key && programDays(store.list('event'), wedding()).find((day) => day.key === key);
     return shown ? upcomingRows(dayRows(shown, live, minute), 3) : [];
   });
+  /** Wohin es gerade geht: der laufende, sonst der nächste Punkt. */
+  const point = $derived(live.current ?? live.next);
 </script>
 
 {#if rows.length > 0}
@@ -26,6 +29,7 @@
       <Button variant="secondary" small onclick={() => push('program')}>{t('overview.wholeProgram')}</Button>
     </div>
     <Timeline {rows} time={minute.time} onopen={() => push('program')} customs={false} />
+    <PlaceLinks place={point?.place ?? ''} named />
   </section>
 {/if}
 

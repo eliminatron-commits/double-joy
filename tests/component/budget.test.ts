@@ -4,13 +4,15 @@ import { clock } from '../../src/lib/clock.svelte';
 import { setManualRate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
-import { summarizeBudget } from '../../src/lib/model/selectors';
+import { headcount, openPayments } from '../../src/lib/model/headcount';
+import { inBoth, summarizeBudget } from '../../src/lib/model/selectors';
 import { addDays } from '../../src/lib/model/dates';
 import { MAX_LENGTH } from '../../src/lib/model/types';
 import { nav, push } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
 import BudgetItemPage from '../../src/screens/budget/BudgetItemPage.svelte';
 import BudgetScreen from '../../src/screens/budget/BudgetScreen.svelte';
+import Tray from '../../src/screens/budget/Tray.svelte';
 import { budgetView } from '../../src/screens/budget/view.svelte';
 
 let n = 0;
@@ -769,6 +771,50 @@ describe('Budgetposten', () => {
     await waitFor(() => expect(screen.queryByText('überfällig')).toBeNull());
   });
 
+  it('fragt nach der Fälligkeit des Rests und führt ihn danach unter den offenen Zahlungen', async () => {
+    const item = await seedItem();
+    render(BudgetItemPage, { params: { id: item.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+    const due = () => screen.queryByLabelText('Rest fällig am (optional)');
+    const amount = (value: string) => fireEvent.input(screen.getByLabelText('Betrag'), { target: { value } });
+    expect(due()).toBeNull();
+    // Was alles deckt, lässt nichts offen.
+    await amount('800');
+    expect(due()).toBeNull();
+    await amount('240');
+    const day = addDays(clock.today, 30);
+    await fireEvent.input(due()!, { target: { value: day } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(store.get('budgetItem', item.id)?.dueDate).toBe(day));
+    expect(store.list('payment')).toMatchObject([{ amount: 24_000 }]);
+    const open = openPayments(store.list('budgetItem'), store.list('payment'), headcount([]), undefined);
+    expect(open).toMatchObject([{ dueDate: day, rest: 56_000 }]);
+
+    // Mit Fälligkeit am Posten ist nichts mehr zu fragen.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+    await amount('10');
+    expect(due()).toBeNull();
+  });
+
+  it('speichert keine Fälligkeit, wenn der Betrag am Ende doch alles deckt, und fragt nicht beim Ändern', async () => {
+    const item = await seedItem();
+    render(BudgetItemPage, { params: { id: item.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+    await fireEvent.input(screen.getByLabelText('Betrag'), { target: { value: '100' } });
+    await fireEvent.input(screen.getByLabelText('Rest fällig am (optional)'), { target: { value: addDays(clock.today, 9) } });
+    await fireEvent.input(screen.getByLabelText('Betrag'), { target: { value: '800' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.list('payment')).toHaveLength(1));
+    expect(store.get('budgetItem', item.id)?.dueDate).toBeUndefined();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await fireEvent.click(paymentRow(80_000));
+    await fireEvent.input(screen.getByLabelText('Betrag'), { target: { value: '100' } });
+    expect(screen.queryByLabelText('Rest fällig am (optional)')).toBeNull();
+  });
+
   it('füllt den Betrag über die Schnellwahl und bietet keinen Anteil über dem Rest an', async () => {
     const item = await seedItem();
     await store.create('payment', { budgetItemId: item.id, amount: 50_000, currency: 'EUR', date: '2026-04-01', kind: 'deposit' });
@@ -871,6 +917,44 @@ describe('Lacktablett und Kategorien', () => {
       budgetItemId: flowers.id, currency: 'VND', kind: 'rest', date: clock.today,
     });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Zahlung eintragen: Blumen' })).toBeNull());
+  });
+
+  it('nennt bei fälligen Zahlungen in der anderen Währung den Gegenwert in der gewählten', async () => {
+    const { rooms, flowers } = await seedBudget();
+    await store.update('budgetItem', rooms.id, { dueDate: addDays(clock.today, 5) });
+    await store.update('budgetItem', flowers.id, { dueDate: addDays(clock.today, 1) });
+    render(BudgetScreen);
+    const rows = () =>
+      within(screen.getByRole('heading', { name: 'Fällige Zahlungen' }).closest('section')!).getAllByRole('listitem');
+    // Ohne Kurs lässt sich nichts umrechnen.
+    expect(screen.queryByText(/^≈/)).toBeNull();
+
+    await seedRate();
+    const about = (minor: number, from: 'EUR' | 'VND', to: 'EUR' | 'VND') =>
+      `≈ ${formatMoney(inBoth(minor, from, RATE)![to], to)}`;
+    // Blumen ist in VND zu zahlen, groß steht EUR; der Saal ist schon in EUR und braucht keine zweite Zeile.
+    await waitFor(() => expect(within(rows()[0]!).getByText(about(12_000_000, 'VND', 'EUR'))).toBeTruthy());
+    expect(within(rows()[0]!).getByText(formatMoney(12_000_000, 'VND'))).toBeTruthy();
+    expect(within(rows()[1]!).queryByText(/^≈/)).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Beträge groß in EUR, wechseln zu VND' }));
+    expect(within(rows()[0]!).queryByText(/^≈/)).toBeNull();
+    expect(within(rows()[1]!).getByText(about(150_000, 'EUR', 'VND'))).toBeTruthy();
+  });
+
+  it('setzt die Zeichen der Kategorien in die Fächer und erklärt darunter das Bild', async () => {
+    await seedRate();
+    await seedBudget();
+    render(BudgetScreen);
+    expect(document.querySelectorAll('.slice .sign')).toHaveLength(slices().length);
+    expect(screen.getByText('Breite heißt geplant, Gold heißt bezahlt. Tippt auf ein Fach für die Kategorie.')).toBeTruthy();
+  });
+
+  it('lässt das Tablett ohne Antippen ohne Zeichen', () => {
+    // So steht es auf der Startseite: dort ist es reines Bild.
+    render(Tray, { slices: [{ key: 'a', color: 'red', icon: 'venue', plan: 1, paid: 0 }] });
+    expect(slices()).toHaveLength(1);
+    expect(document.querySelector('.slice .sign')).toBeNull();
   });
 
   it('fasst Kategorien ohne Posten in einer Zeile zusammen und legt dort einen Posten an', async () => {

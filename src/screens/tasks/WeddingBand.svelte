@@ -55,4 +55,9 @@
     font-size: var(--fs-small);
     color: var(--c-on-lack-muted);
   }
+
+  /* Vietnamesisch beginnt das Monddatum klein („ngày 9 …“); hier steht es für sich. */
+  .lunar::first-letter {
+    text-transform: uppercase;
+  }
 </style>

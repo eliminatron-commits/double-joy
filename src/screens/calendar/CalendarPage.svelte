@@ -16,6 +16,7 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { currentPage, pop } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
+  import EventSheet from '../program/EventSheet.svelte';
   import TaskSheet from '../tasks/TaskSheet.svelte';
   import AgendaList from './AgendaList.svelte';
   import DayPanel from './DayPanel.svelte';
@@ -33,7 +34,7 @@
   let { params = {} }: Props = $props();
 
   let day = $state<Day>(untrack(() => params.day ?? clock.today));
-  let sheet = $state<'find' | 'share' | 'task'>();
+  let sheet = $state<'find' | 'share' | 'task' | 'appointment'>();
   let top = $state<HTMLElement>();
 
   // Der gewählte Tag steht auch im Seitenstapel: Wer von einem Eintrag zurückkommt, landet wieder dort.
@@ -114,9 +115,14 @@
   <section class="section">
     <div class="heading">
       <h2 class="type-display">{t('calendar.onThisDay')}</h2>
-      <Button small onclick={() => (sheet = 'task')} aria-label={t('calendar.addTask')}>
-        <Icon name="plus" size={18} />{t('calendar.kinds.task')}
-      </Button>
+      <div class="add">
+        <Button small onclick={() => (sheet = 'task')} aria-label={t('calendar.addTask')}>
+          <Icon name="plus" size={18} />{t('calendar.kinds.task')}
+        </Button>
+        <Button small onclick={() => (sheet = 'appointment')} aria-label={t('calendar.addAppointment')}>
+          <Icon name="plus" size={18} />{t('calendar.appointment')}
+        </Button>
+      </div>
     </div>
     {#if today.length > 0}
       <AgendaList entries={today} sameDay />
@@ -145,10 +151,10 @@
         <Moon day={date} size="56px" />
         <div>
           <p class="date">{formatDay(date, 'full')}</p>
-          <p class="muted">{formatLunar(date)}</p>
+          <p class="muted lunar">{formatLunar(date)}</p>
         </div>
       </div>
-      <Verdict check={checkDay(date, births)} {births} />
+      <Verdict check={checkDay(date, births)} {births} wholeYear />
     </section>
   {/if}
 
@@ -164,6 +170,8 @@
   <IcsSheet onclose={() => (sheet = undefined)} />
 {:else if sheet === 'task'}
   <TaskSheet {day} onclose={() => (sheet = undefined)} />
+{:else if sheet === 'appointment'}
+  <EventSheet on={{ date: day }} appointment onclose={() => (sheet = undefined)} />
 {/if}
 
 <style>
@@ -184,9 +192,10 @@
     color: var(--c-gilt);
   }
 
-  /* Vietnamesisch beginnt der Monatsname klein („tháng 3“). */
+  /* Vietnamesisch beginnen Monatsname („tháng 3“) und Monddatum („mùng 9“) klein. */
   .month::first-letter,
-  .chosen::first-letter {
+  .chosen::first-letter,
+  .lunar::first-letter {
     text-transform: uppercase;
   }
 
@@ -238,6 +247,12 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: var(--gap-small);
+  }
+
+  .add {
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--gap-small);
   }
 

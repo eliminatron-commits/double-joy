@@ -54,6 +54,7 @@ export const TEMPLATE_TASKS: readonly TemplateTask[] = [
   { key: 'rings', offsetDays: -180, category: 'attire' },
   { key: 'menuTasting', offsetDays: -120, category: 'catering' },
   { key: 'invitationsSend', offsetDays: -120, category: 'invitations' },
+  { key: 'marriageRegistration', offsetDays: -120, category: 'other' },
   { key: 'hairMakeup', offsetDays: -90, category: 'attire' },
   { key: 'teaCeremony', offsetDays: -90, category: 'traditions' },
   { key: 'transport', offsetDays: -90, category: 'travel' },

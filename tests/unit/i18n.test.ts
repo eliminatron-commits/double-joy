@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  dayParts,
   formatAmountInput,
+  formatDateTime,
   formatDay,
+  formatDayHeading,
+  formatDayIntl,
   formatDue,
   formatDistance,
   formatMoney,
@@ -100,8 +104,28 @@ describe('Formate folgen der Sprache', () => {
     expect(formatDay('2028-02-05')).toBe('05.02.2028');
     expect(formatDay('2028-02-05', 'long')).toBe('5. Februar 2028');
     applyLocale('vi');
-    expect(formatDay('2028-02-05')).toBe('5 thg 2, 2028');
-    expect(formatDay('2028-02-05', 'long')).toBe('5 tháng 2, 2028');
+    expect(formatDay('2028-03-04', 'full')).toBe('Thứ Bảy, ngày 4 tháng 3 năm 2028');
+    expect(formatDayHeading('2028-03-04')).toBe('Thứ Bảy, ngày 4 tháng 3');
+    // Ohne „ngày“: Sätze wie „Tạo ngày {date}“ bringen das Wort selbst mit.
+    expect(formatDay('2028-03-04', 'long')).toBe('4 tháng 3 năm 2028');
+    expect(formatDay('2028-03-04')).toBe('4/3/2028');
+    expect(plain(formatDateTime(new Date(2026, 11, 22, 1, 52).getTime()))).toBe('22/12/2026, 01:52');
+  });
+
+  it('lässt den Einladungskarten die bisherige vietnamesische Datumsform', () => {
+    applyLocale('vi');
+    const intl = (dateStyle: 'full' | 'long') =>
+      new Intl.DateTimeFormat('vi-VN', { dateStyle }).format(new Date(2028, 2, 4, 12));
+    expect(formatDayIntl('2028-03-04', 'full')).toBe(intl('full'));
+    expect(formatDayIntl('2028-03-04', 'long')).toBe(intl('long'));
+  });
+
+  it('nennt den Wochentag so, dass er nicht wie ein Monat aussieht', () => {
+    // 6. März 2028 ist ein Montag.
+    const week = () => Array.from({ length: 7 }, (_, i) => dayParts(addDays('2028-03-06', i)).weekday);
+    expect(week()).toEqual(['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']);
+    applyLocale('vi');
+    expect(week()).toEqual(['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN']);
   });
 
   it('nennt den Abstand zu heute in Wochen und Monaten, ohne den falschen Monat zu behaupten', () => {
@@ -110,7 +134,10 @@ describe('Formate folgen der Sprache', () => {
     expect([13, 14, 59, 60, 90, 120].map(at)).toEqual(['in 13 Tagen', 'in 2 Wochen', 'in 8 Wochen', 'in 2 Monaten', 'in 3 Monaten', 'in 4 Monaten']);
     expect(at(-60)).toBe('vor 2 Monaten');
     applyLocale('vi');
-    expect(at(60)).toBe('sau 2 tháng nữa');
+    expect([3, 14, 60].map(at)).toEqual(['3 ngày nữa', '2 tuần nữa', '2 tháng nữa']);
+    // Der Abstand steht mitten in der Zeile („quá hạn · hôm qua“).
+    expect([-1, 0, 1].map(at)).toEqual(['hôm qua', 'hôm nay', 'ngày mai']);
+    expect(at(-3)).toBe('3 ngày trước');
   });
 
   it('beschreibt relative Fristen in Worten', () => {

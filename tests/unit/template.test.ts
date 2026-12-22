@@ -47,6 +47,17 @@ describe('Vorlage: Inhalt', () => {
     expect(TEMPLATE_TASKS.length).toBeLessThanOrEqual(34);
   });
 
+  it('führt die rechtliche Eheschließung als eigene Aufgabe vor dem Fest', () => {
+    const task = TEMPLATE_TASKS.find((entry) => entry.key === 'marriageRegistration')!;
+    expect(task.category).toBe('other');
+    // Nach den Unterlagen, aber vor der Hochzeit: Manche Nachweise gelten nur wenige Monate.
+    const paperwork = TEMPLATE_TASKS.find((entry) => entry.key === 'marriagePaperwork')!;
+    expect(task.offsetDays).toBeGreaterThan(paperwork.offsetDays!);
+    expect(task.offsetDays).toBeLessThan(0);
+    expect(dictionaries.de.template.tasks.marriageRegistration).toMatch(/Standesamt.*đăng ký kết hôn/);
+    expect(dictionaries.vi.template.tasks.marriageRegistration).toMatch(/đăng ký kết hôn/);
+  });
+
   it('verweist nur auf vorhandene Kategorien, und angelegte Aufgaben zeigen auf angelegte Kategorien', async () => {
     const known = new Set(TEMPLATE_CATEGORIES.map((category) => category.key));
     for (const task of TEMPLATE_TASKS) {

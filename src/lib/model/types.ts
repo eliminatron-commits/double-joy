@@ -181,6 +181,8 @@ export interface EventRecord extends Base<'event'> {
   /** Kleidung, z. B. „Áo dài“. */
   dress: string;
   note: string;
+  /** Ein Termin, etwa mit einem Dienstleister: Er steht im Kalender, gehört aber nicht zum Festprogramm. */
+  appointment?: boolean;
 }
 
 /** Eine Liste zum Abhaken (Koffer, Brautgaben, Fotos …). */

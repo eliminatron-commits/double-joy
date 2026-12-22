@@ -10,6 +10,7 @@
     { title: 'lunar.label.star', texts: ['lunar.explain.star'] },
     { title: 'lunar.label.hours', texts: ['lunar.explain.hours'] },
     { title: 'lunar.label.clash', texts: ['lunar.explain.clash'] },
+    { title: 'lunar.label.kimLau', texts: ['lunar.explain.kimLau'] },
   ] as const;
 
   let open = $state<string>();

@@ -10,6 +10,10 @@ export const overview = {
     married: 'verheiratet',
   },
   setDate: 'Hochzeitsdatum festlegen',
+  otherPhone: 'Auf dem anderen iPhone schon begonnen?',
+  scan: 'Code scannen',
+  pair: 'iPhones koppeln',
+  countGifts: 'Umschläge zählen',
   noDate: 'Wann heiratet ihr?',
   noDateText: 'Mit dem Datum bekommen Aufgaben ihre Fristen, und die beiden Boote segeln los.',
   moon: 'Mond heute',
@@ -51,6 +55,7 @@ export const overview = {
   phraseMore: 'Alle Sätze',
   quickAdd: 'Schnell hinzufügen',
   quick: {
+    gift: 'Umschlag',
     task: 'Aufgabe',
     guest: 'Gast',
     budget: 'Budgetposten',

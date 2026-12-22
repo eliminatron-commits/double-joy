@@ -1,14 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setWeddingDate } from '../../src/lib/data.svelte';
+import { agendaInput, setWeddingDate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import { applyLocale } from '../../src/lib/i18n/index.svelte';
+import { agenda } from '../../src/lib/model/agenda';
 import { addDays } from '../../src/lib/model/dates';
 import { templateEventId } from '../../src/lib/model/ids';
 import type { DataOf } from '../../src/lib/model/types';
 import { applyProgramTemplate, PROGRAM_TEMPLATE } from '../../src/lib/template/program';
 import { currentPage, push, resetNav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
+import FestDay from '../../src/screens/overview/FestDay.svelte';
 import EventSheet from '../../src/screens/program/EventSheet.svelte';
 import ProgramPage from '../../src/screens/program/ProgramPage.svelte';
 
@@ -374,6 +376,179 @@ describe('Programm teilen', () => {
     await openShare();
     expect(screen.queryByRole('button', { name: 'Als Kalenderdatei teilen' })).toBeNull();
     expect(screen.getByText(/fehlt noch das Hochzeitsdatum/)).toBeTruthy();
+  });
+});
+
+describe('Termine', () => {
+  beforeEach(async () => {
+    await setWeddingDate(WEDDING);
+  });
+
+  it('beginnen mit festem Datum und ohne die Felder des Festprogramms', async () => {
+    const onclose = vi.fn();
+    render(EventSheet, { on: { date: '2027-01-05' }, appointment: true, place: 'Saal Süd', onclose });
+    expect(screen.getByRole('dialog', { name: 'Neuer Termin' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Abstand zur Hochzeit' })).toBeNull();
+    expect(screen.queryByLabelText('Kleidung')).toBeNull();
+    expect(input('Datum').value).toBe('2027-01-05');
+    expect(input('Ort').value).toBe('Saal Süd');
+    await type('Titel', 'Saal ansehen');
+    await type('Beginn', '11:00');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(store.list('event')[0]).toMatchObject({
+      title: 'Saal ansehen', on: { date: '2027-01-05' }, start: '11:00', place: 'Saal Süd', appointment: true,
+    });
+  });
+
+  it('verlangen ohne vorgegebenen Tag ein Datum', async () => {
+    render(EventSheet, { appointment: true, onclose: () => {} });
+    await type('Titel', 'Anprobe');
+    expect(input('Datum').value).toBe('');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' }).disabled).toBe(true);
+  });
+
+  it('öffnen sich als Termin und bleiben es beim Ändern', async () => {
+    const entry = await store.create('event', event({ title: 'Probeessen', on: { date: '2027-01-05' }, appointment: true }));
+    const onclose = vi.fn();
+    render(EventSheet, { eventId: entry.id, onclose });
+    expect(screen.getByRole('dialog', { name: 'Termin bearbeiten' })).toBeTruthy();
+    expect(screen.queryByLabelText('Kleidung')).toBeNull();
+    await type('Ort', 'Saal Eins');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(store.get('event', entry.id)).toMatchObject({ place: 'Saal Eins', appointment: true });
+  });
+
+  it('heißen auf Vietnamesisch Lịch hẹn', () => {
+    applyLocale('vi');
+    render(EventSheet, { appointment: true, onclose: () => {} });
+    expect(screen.getByRole('dialog', { name: 'Lịch hẹn mới' })).toBeTruthy();
+  });
+
+  it('fehlen im Festprogramm und beim Teilen aller Tage, stehen aber im Kalender', async () => {
+    await store.create('event', event({ title: 'Trauung', start: '09:00' }));
+    await store.create('event', event({ title: 'Probe', on: { offsetDays: -1 } }));
+    await store.create('event', event({ title: 'Saal ansehen', on: { date: '2027-01-05' }, start: '11:00', appointment: true }));
+    const share = vi.fn(async (_data: ShareData) => {});
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    render(ProgramPage, { now: at('10:00', '2027-01-05') });
+    expect(leaves()).toHaveLength(2);
+    expect(titles()).toEqual(['Trauung']);
+    await fireEvent.click(screen.getByRole('button', { name: 'Programm teilen' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Alle Tage' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Als Text teilen' }));
+    expect(share.mock.calls[0]![0].text).toContain('Probe');
+    expect(share.mock.calls[0]![0].text).not.toContain('Saal ansehen');
+    expect(agenda(agendaInput(), '2027-01-05', '2027-01-05').map((entry) => entry.kind)).toEqual(['event']);
+  });
+});
+
+describe('Festprogramm: Monat in der Tagesleiste', () => {
+  it('unterscheidet zwei Tage mit gleicher Zahl', async () => {
+    await setWeddingDate(WEDDING);
+    await store.create('event', event({ title: 'Ăn hỏi', on: { date: '2028-02-05' } }));
+    await store.create('event', event({ title: 'Trauung' }));
+    await store.create('event', event({ title: 'Besuch', on: { offsetDays: 1 } }));
+    render(ProgramPage, { now: at('10:00', '2027-06-15') });
+    const shown = leaves().map((leaf) => [leaf.querySelector('.number')!.textContent, leaf.querySelector('.month')!.textContent]);
+    expect(shown).toEqual([['5', 'Feb'], ['4', 'Mär'], ['5', 'Mär']]);
+  });
+});
+
+describe('Programmpunkt: günstige Stunden', () => {
+  const list = 'Günstige Stunden an diesem Tag: 05–07, 11–13, 15–17, 17–19 Uhr.';
+
+  beforeEach(async () => {
+    await applyProgramTemplate();
+  });
+
+  it('nennt sie bei einer Zeremonie und bestätigt einen Beginn darin', async () => {
+    await setWeddingDate(WEDDING);
+    render(EventSheet, { eventId: templateEventId('vuQuy'), onclose: () => {} });
+    expect(screen.getByText(list)).toBeTruthy();
+    await type('Beginn', '11:30');
+    expect(screen.getByText('Liegt in einer günstigen Stunde (11–13 Uhr).')).toBeTruthy();
+    expect(screen.queryByText(list)).toBeNull();
+    // Das Ende der Stunde gehört schon zur nächsten.
+    await type('Beginn', '13:00');
+    expect(screen.getByText(list)).toBeTruthy();
+  });
+
+  it.each(['ancestors', 'bridalJourney', 'thanhHon'])('nennt sie auch bei %s', async (key) => {
+    await setWeddingDate(WEDDING);
+    render(EventSheet, { eventId: templateEventId(key), onclose: () => {} });
+    expect(screen.getByText(list)).toBeTruthy();
+  });
+
+  it('schweigt bei anderen Punkten', async () => {
+    await setWeddingDate(WEDDING);
+    render(EventSheet, { eventId: templateEventId('tea'), onclose: () => {} });
+    expect(screen.queryByText(/günstigen? Stunde/i)).toBeNull();
+  });
+
+  it('schweigt, solange der Tag nicht feststeht', () => {
+    render(EventSheet, { eventId: templateEventId('vuQuy'), onclose: () => {} });
+    expect(screen.queryByText(/günstigen? Stunde/i)).toBeNull();
+  });
+});
+
+describe('Ort und Dienstleister', () => {
+  const vendor = (data: Partial<DataOf<'vendor'>>) =>
+    store.create('vendor', { name: 'Saal Süd', phone: '+84 000 0000001', zalo: '0000000001', email: '', address: 'Beispielstraße 1', status: 'booked', notes: '', ...data });
+  const links = () => screen.queryAllByRole('link').map((link) => [link.textContent!.trim(), link.getAttribute('href')]);
+
+  it('schlägt Dienstleister und schon benutzte Orte einmal vor, abgesagte nicht', async () => {
+    await vendor({});
+    await vendor({ name: 'Studio Eins', status: 'cancelled' });
+    await store.create('event', event({ place: 'saal sud' }));
+    await store.create('event', event({ place: 'Elternhaus der Braut ' }));
+    await store.create('event', event({ place: '' }));
+    render(EventSheet, { onclose: () => {} });
+    const options = [...document.getElementById(input('Ort').getAttribute('list')!)!.querySelectorAll('option')];
+    expect(options.map((option) => option.value)).toEqual(['Saal Süd', 'Elternhaus der Braut']);
+  });
+
+  it('bietet im Formular Anruf, Zalo und Karte, sobald der Ort einen Dienstleister nennt', async () => {
+    await vendor({});
+    render(EventSheet, { onclose: () => {} });
+    await type('Ort', 'saal sued');
+    expect(links()).toEqual([]);
+    await type('Ort', 'Saal Sud');
+    expect(links().map(([name]) => name)).toEqual(['Anrufen', 'Zalo', 'Karte']);
+    expect(links()[0]![1]).toBe('tel:+840000000001');
+    for (const link of screen.getAllByRole('link')) {
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+  });
+
+  it('zeigt nur vorhandene Angaben und nichts von abgesagten', async () => {
+    await vendor({ zalo: '', address: '' });
+    await vendor({ name: 'Studio Eins', status: 'cancelled' });
+    render(EventSheet, { onclose: () => {} });
+    await type('Ort', 'Saal Süd');
+    expect(links().map(([name]) => name)).toEqual(['Anrufen']);
+    await type('Ort', 'Studio Eins');
+    expect(links()).toEqual([]);
+  });
+
+  it('steht am Festtag beim laufenden Punkt, in der Pause beim nächsten', async () => {
+    await setWeddingDate(WEDDING);
+    await vendor({});
+    await vendor({ name: 'Studio Eins', phone: '+84 000 0000002', zalo: '', address: '' });
+    await store.create('event', event({ title: 'Fotos', start: '09:00', end: '10:00', place: 'Studio Eins' }));
+    await store.create('event', event({ title: 'Bankett', start: '18:00', place: 'Saal Süd' }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: at('09:30')() });
+    render(FestDay);
+    const block = () => screen.getByTestId('fest-day');
+    expect(links()).toEqual([['Anrufen', 'tel:+840000000002']]);
+    expect(block().querySelector('.place p')!.textContent).toBe('Studio Eins');
+    // Nicht in der Knopfzeile der Zeitachse: Ein Verweis in einem Knopf wäre nicht antippbar.
+    expect(screen.getByRole('link', { name: 'Anrufen' }).closest('button')).toBeNull();
+    await vi.advanceTimersByTimeAsync(3 * 3_600_000);
+    expect(links().map(([name]) => name)).toEqual(['Anrufen', 'Zalo', 'Karte']);
+    expect(block().querySelector('.place p')!.textContent).toBe('Saal Süd');
   });
 });
 

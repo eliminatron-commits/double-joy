@@ -1,5 +1,5 @@
 import type { BudgetSummary, Totals } from '../../lib/model/selectors';
-import { categoryColor } from '../../lib/ui/category-style';
+import { categoryColor, categoryIcon } from '../../lib/ui/category-style';
 import type { TraySlice } from './tray';
 
 /**
@@ -18,6 +18,7 @@ export function traySlices(summary: BudgetSummary): TraySlice[] {
   return summary.groups.map((group) => ({
     key: group.category?.id ?? '',
     color: categoryColor(group.category),
+    icon: categoryIcon(group.category),
     plan: value(group.plan),
     paid: value(group.actual),
   }));

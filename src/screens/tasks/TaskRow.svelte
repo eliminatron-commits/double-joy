@@ -69,7 +69,8 @@
     flex-direction: column;
     align-items: center;
     width: 40px;
-    color: var(--c-accent);
+    /* Rot bleibt dem Überfälligen: Wären alle Zahlen rot, fiele die eine nicht auf. */
+    color: var(--c-text);
     line-height: 1;
   }
 

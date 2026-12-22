@@ -131,7 +131,9 @@ test.describe('Tischplan', () => {
     await expect(sheet.getByText('Gast Eins')).toHaveCount(0);
     expect(await tableOf(page, 'g1')).toEqual({ count: 1, tableId: 't2' });
     await sheet.getByRole('button', { name: 'Gast Zwei vom Tisch entfernen' }).tap();
-    await expect(sheet.getByText('Gast Zwei')).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Gast Zwei vom Tisch entfernen' })).toHaveCount(0);
+    // Wer keinen Platz mehr hat, steht im selben Blatt wieder unter „Hierher setzen“.
+    await expect(sheet.getByRole('button', { name: /^Gast Zwei/ })).toBeVisible();
     expect((await tableOf(page, 'g2')).tableId).toBeUndefined();
     await sheet.getByRole('button', { name: 'Fertig' }).tap();
     await expect(area(page, 'none').getByText('Gast Zwei')).toBeVisible();

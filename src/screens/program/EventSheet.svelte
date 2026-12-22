@@ -3,8 +3,10 @@
   import { eventTitle, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { t } from '../../lib/i18n/index.svelte';
+  import { checkDay } from '../../lib/lunar/day-check';
   import { changedFields } from '../../lib/model/changes';
-  import { addDays, diffDays } from '../../lib/model/dates';
+  import { addDays, diffDays, effectiveDay } from '../../lib/model/dates';
+  import { samePlace } from '../../lib/model/places';
   import { MAX_LENGTH, type Day, type Due, type Time } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import DateField from '../../lib/ui/DateField.svelte';
@@ -15,6 +17,7 @@
   import { removeWithUndo } from '../../lib/ui/toast.svelte';
   import DayStep from './DayStep.svelte';
   import { templateOf } from './labels';
+  import PlaceLinks from './PlaceLinks.svelte';
   import TimeField from './TimeField.svelte';
 
   interface Props {
@@ -22,27 +25,41 @@
     eventId?: string;
     /** Vorbelegter Tag eines neuen Punkts; Standard ist der Hochzeitstag. */
     on?: Due;
+    /** Legt einen Termin an; bei einem bestehenden Punkt zählt, was gespeichert ist. */
+    appointment?: boolean;
+    /** Vorbelegter Ort eines neuen Punkts. */
+    place?: string;
     /** Meldet den Tag, an dem der gespeicherte Punkt liegt. */
     onsaved?: (on: Due) => void;
     onclose: () => void;
   }
 
-  let { eventId, on: presetOn = { offsetDays: 0 }, onsaved, onclose }: Props = $props();
+  let {
+    eventId,
+    on: presetOn = { offsetDays: 0 },
+    appointment: presetAppointment = false,
+    place: presetPlace = '',
+    onsaved,
+    onclose,
+  }: Props = $props();
+  const placesId = $props.id();
 
   // Das Formular arbeitet auf einer Kopie, die beim Öffnen entsteht.
   const event = untrack(() => store.get('event', eventId));
   const initialOn: Due = untrack(() => event?.on ?? presetOn);
+  const appointment = untrack(() => (event ? event.appointment === true : presetAppointment));
   const template = templateOf(event);
   // Die Erklärung gehört zum Vorlagen-Titel; mit eigenem Titel meint der Punkt vielleicht etwas anderes.
   const explained = event?.title.trim() === '' ? template : undefined;
 
   let title = $state(event ? eventTitle(event) : '');
-  let mode = $state<'relative' | 'fixed'>('date' in initialOn ? 'fixed' : 'relative');
+  // Ein Termin hängt nicht am Hochzeitstag: Er hat immer ein festes Datum.
+  let mode = $state<'relative' | 'fixed'>(appointment || 'date' in initialOn ? 'fixed' : 'relative');
   let offset = $state('date' in initialOn ? 0 : initialOn.offsetDays);
   let date = $state<Day | undefined>('date' in initialOn ? initialOn.date : undefined);
   let start = $state<Time | undefined>(event?.start);
   let end = $state<Time | undefined>(event?.end);
-  let place = $state(event?.place ?? '');
+  let place = $state(untrack(() => event?.place ?? presetPlace));
   let dress = $state(event?.dress ?? '');
   let note = $state(event?.note ?? '');
 
@@ -53,6 +70,36 @@
   const on = $derived<Due | undefined>(mode === 'relative' ? { offsetDays: offset } : date ? { date } : undefined);
   const canSave = $derived(title.trim() !== '' && on !== undefined);
   const endsNextDay = $derived(start !== undefined && end !== undefined && end < start);
+
+  /** Zeremonien, die man gern in eine günstige Stunde legt (siehe Kalender). */
+  const CEREMONIES = ['vuQuy', 'ancestors', 'bridalJourney', 'thanhHon'];
+
+  const hoursHint = $derived.by(() => {
+    const day = on && effectiveDay(on, weddingDate());
+    if (!day || !template || !CEREMONIES.includes(template.key)) return undefined;
+    // Nur Stunden am Tag; die Stunde Tý beginnt schon um 23 Uhr und fällt so mit heraus.
+    const good = checkDay(day).hours.filter((hour) => hour.good && hour.start >= '05:00' && hour.start < '19:00');
+    const span = (hour: (typeof good)[number]) => `${hour.start.slice(0, 2)}–${hour.end.slice(0, 2)}`;
+    const current = good.find((hour) => start !== undefined && hour.start <= start && start < hour.end);
+    return current
+      ? t('program.form.inGoodHour', { hours: span(current) })
+      : t('program.form.goodHours', { hours: good.map(span).join(', ') });
+  });
+
+  /** Vorschläge fürs Ortsfeld: Dienstleister und alles, was schon einmal eingetragen wurde. */
+  const places = $derived(
+    [
+      ...store.list('vendor').filter((vendor) => vendor.status !== 'cancelled').map((vendor) => vendor.name),
+      ...store.list('event').map((entry) => entry.place),
+    ]
+      .filter((name, index, all) => all.findIndex((other) => samePlace(other, name)) === index)
+      .map((name) => name.trim()),
+  );
+
+  const heading = $derived.by(() => {
+    if (appointment) return event ? t('program.appointment.editTitle') : t('program.appointment.newTitle');
+    return event ? t('program.editTitle') : t('program.newTitle');
+  });
 
   /** Beim Wechsel der Angabe bleibt der Tag derselbe, soweit das Hochzeitsdatum bekannt ist. */
   function switchMode(next: 'relative' | 'fixed'): void {
@@ -71,7 +118,16 @@
 
   function data(day: Due) {
     // Ein Ende ohne Beginn hat keine Bedeutung.
-    return { title: titleToSave(), on: day, start, end: start && end, place: place.trim(), dress: dress.trim(), note };
+    return {
+      title: titleToSave(),
+      on: day,
+      start,
+      end: start && end,
+      place: place.trim(),
+      dress: dress.trim(),
+      note,
+      ...(appointment && { appointment }),
+    };
   }
 
   async function save(): Promise<void> {
@@ -117,7 +173,7 @@
 
 <Sheet
   open
-  title={event ? t('program.editTitle') : t('program.newTitle')}
+  title={heading}
   {onclose}
   primaryLabel={t('common.save')}
   onprimary={save}
@@ -135,16 +191,18 @@
   </div>
 
   <div class="day">
-    <Segmented
-      label={t('program.form.day')}
-      showLabel
-      options={[
-        { value: 'relative', label: t('program.form.dayRelative') },
-        { value: 'fixed', label: t('program.form.dayFixed') },
-      ]}
-      bind:value={mode}
-      onchange={switchMode}
-    />
+    {#if !appointment}
+      <Segmented
+        label={t('program.form.day')}
+        showLabel
+        options={[
+          { value: 'relative', label: t('program.form.dayRelative') },
+          { value: 'fixed', label: t('program.form.dayFixed') },
+        ]}
+        bind:value={mode}
+        onchange={switchMode}
+      />
+    {/if}
     {#if mode === 'relative'}
       <DayStep bind:offset />
     {:else}
@@ -152,7 +210,7 @@
     {/if}
   </div>
 
-  <TimeField label={t('program.form.start')} bind:value={start} />
+  <TimeField label={t('program.form.start')} bind:value={start} hint={hoursHint} />
   {#if start}
     <TimeField
       label={t('program.form.end')}
@@ -161,14 +219,22 @@
     />
   {/if}
 
-  <TextField label={t('program.form.place')} bind:value={place} maxlength={MAX_LENGTH.short} autocomplete="off" />
-  <TextField
-    label={t('program.form.dress')}
-    bind:value={dress}
-    hint={template && t('program.dressSuggestion', { dress: t(`program.dress.${template.key}`) })}
-    maxlength={MAX_LENGTH.short}
-    autocomplete="off"
-  />
+  <TextField label={t('program.form.place')} bind:value={place} maxlength={MAX_LENGTH.short} list={placesId} autocomplete="off" />
+  <datalist id={placesId}>
+    {#each places as option (option)}
+      <option value={option}></option>
+    {/each}
+  </datalist>
+  <PlaceLinks {place} />
+  {#if !appointment}
+    <TextField
+      label={t('program.form.dress')}
+      bind:value={dress}
+      hint={template && t('program.dressSuggestion', { dress: t(`program.dress.${template.key}`) })}
+      maxlength={MAX_LENGTH.short}
+      autocomplete="off"
+    />
+  {/if}
   <TextArea label={t('common.note')} bind:value={note} />
 
   {#if event}

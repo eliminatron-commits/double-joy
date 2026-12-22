@@ -1,7 +1,7 @@
 <script lang="ts">
   // Die Festwoche als Balken: je Tag, wie viele Angereiste vor Ort sind. Tippen wählt einen Tag.
   import { onMount } from 'svelte';
-  import { dayParts, formatDayHeading, formatNumber } from '../../lib/i18n/format';
+  import { dayParts, formatDay, formatDayHeading, formatNumber } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import type { Day } from '../../lib/model/types';
   import Icon from '../../lib/ui/Icon.svelte';
@@ -16,6 +16,12 @@
   let { days, wedding, selected, onselect }: Props = $props();
 
   const most = $derived(Math.max(1, ...days.map((entry) => entry.persons)));
+  // Die Achse ist breiter als der Bildschirm: Die Spanne sagt, was links und rechts noch kommt.
+  const range = $derived(
+    days.length > 0
+      ? t('travel.range', { from: formatDay(days[0]!.day, 'long'), to: formatDay(days.at(-1)!.day, 'long') })
+      : '',
+  );
   let strip = $state<HTMLElement>();
 
   // Bei mehr Tagen als auf den Bildschirm passen, steht der Hochzeitstag in der Mitte.
@@ -30,8 +36,9 @@
   }
 </script>
 
+<p class="range">{range}</p>
 <div class="strip" role="group" aria-label={t('travel.timeline')} bind:this={strip} data-scroll-x>
-  {#each days as entry (entry.day)}
+  {#each days as entry, index (entry.day)}
     {@const parts = dayParts(entry.day)}
     <button
       type="button"
@@ -46,12 +53,25 @@
       </span>
       <span class="day" aria-hidden="true">{parts.day}</span>
       <span class="weekday" aria-hidden="true">{parts.weekday}</span>
-      <span class="mark">{#if entry.day === wedding}<Icon name="heart" size={16} filled />{/if}</span>
+      <!-- Der Monat steht nur, wo er beginnt; am Hochzeitstag bleibt das Herz. -->
+      <span class="mark" aria-hidden="true">
+        {#if entry.day === wedding}
+          <Icon name="heart" size={16} filled />
+        {:else if index === 0 || parts.day === '1'}
+          <span class="month">{parts.month}</span>
+        {/if}
+      </span>
     </button>
   {/each}
 </div>
 
 <style>
+  .range {
+    margin-bottom: 6px;
+    font-size: var(--fs-small);
+    color: var(--c-on-lack-muted);
+  }
+
   .strip {
     position: relative;
     display: flex;
@@ -67,7 +87,8 @@
   }
 
   button {
-    flex: 1 0 48px;
+    /* Die Breite folgt dem Bildschirm: Am Rand steht so ein angeschnittener Balken, der zum Wischen einlädt. */
+    flex: 1 0 clamp(44px, 12.5vw, 56px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -133,5 +154,11 @@
     height: 20px;
     align-items: center;
     color: var(--c-gilt);
+  }
+
+  .month {
+    font-size: var(--fs-caption);
+    color: var(--c-on-lack-muted);
+    white-space: nowrap;
   }
 </style>

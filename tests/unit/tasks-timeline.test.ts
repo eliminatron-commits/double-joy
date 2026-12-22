@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { TaskRecord } from '../../src/lib/model/types';
 import { sameDayNextMonth } from '../../src/screens/tasks/due';
-import { LANTERN_SPOTS, LANTERNS, litLanterns } from '../../src/screens/tasks/lanterns';
+import { LANTERN_SPOTS, LANTERNS, lanternGlow } from '../../src/screens/tasks/lanterns';
 import { timeline } from '../../src/screens/tasks/timeline';
 
 const TODAY = '2026-12-21';
@@ -114,12 +116,24 @@ describe('Frist in einem Monat', () => {
 });
 
 describe('Lichterkette', () => {
+  const glows = (done: number, total: number) => LANTERN_SPOTS.map((_, index) => lanternGlow(done, total, index));
+  const sum = (done: number, total: number) => glows(done, total).reduce((all, glow) => all + glow, 0);
+  const full = (done: number, total: number) => glows(done, total).filter((glow) => glow === 1).length;
+
   it('zündet mit der ersten Aufgabe eine Laterne an und alle erst am Ziel', () => {
-    expect(litLanterns(0, 32)).toBe(0);
-    expect(litLanterns(1, 400)).toBe(1);
-    expect(litLanterns(16, 32)).toBe(6);
-    expect(litLanterns(399, 400)).toBe(11);
-    expect(litLanterns(32, 32)).toBe(12);
+    expect(sum(0, 32)).toBe(0);
+    expect(sum(0, 0)).toBe(0);
+    expect(lanternGlow(1, 400, 0)).toBeGreaterThanOrEqual(0.35);
+    expect(lanternGlow(1, 400, 1)).toBe(0);
+    expect(full(16, 32)).toBe(6);
+    expect(lanternGlow(399, 400, LANTERNS - 1)).toBeLessThan(1);
+    expect(full(32, 32)).toBe(LANTERNS);
+  });
+
+  it('wird mit jedem Häkchen heller', () => {
+    for (const total of [3, 12, 32, 400]) {
+      for (let done = 1; done <= total; done++) expect(sum(done, total)).toBeGreaterThan(sum(done - 1, total));
+    }
   });
 
   it('hängt zwölf Laternen von links nach rechts in gleichmäßigem Abstand auf', () => {
@@ -127,5 +141,16 @@ describe('Lichterkette', () => {
     const gaps = LANTERN_SPOTS.slice(1).map((spot, index) => spot.x - LANTERN_SPOTS[index]!.x);
     // 390 pt Breite: mindestens eine Laternenbreite (26 px) Abstand, also keine Überlappung.
     expect(Math.min(...gaps) * 3.9).toBeGreaterThan(26);
+  });
+});
+
+describe('Kalenderblatt der Aufgaben', () => {
+  const source = readFileSync(join(import.meta.dirname, '../../src/screens/tasks/TaskRow.svelte'), 'utf8');
+  const color = (selector: string) =>
+    new RegExp(`\\n  ${selector.replaceAll('.', '\\.')} \\{[^}]*?\\scolor: var\\((--[a-z-]+)\\)`).exec(source)?.[1];
+
+  it('färbt nur das überfällige Blatt rot, damit es zwischen den anderen auffällt', () => {
+    expect(color('.leaf')).toBe('--c-text');
+    expect(color('.leaf.late')).toBe('--c-danger');
   });
 });

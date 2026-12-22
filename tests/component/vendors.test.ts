@@ -1,7 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { store } from '../../src/lib/db/store.svelte';
-import { formatMoney } from '../../src/lib/i18n/format';
+import { clock } from '../../src/lib/clock.svelte';
+import { formatDay, formatMoney } from '../../src/lib/i18n/format';
+import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
+import { addDays } from '../../src/lib/model/dates';
+import { headcount, openPayments } from '../../src/lib/model/headcount';
 import { budgetIdForVendor } from '../../src/lib/model/ids';
 import { mailLink, mapLink, phoneLink, zaloLink } from '../../src/lib/model/selectors';
 import type { DataOf } from '../../src/lib/model/types';
@@ -245,6 +249,33 @@ describe('Dienstleister: Liste und Formular', () => {
     expect(columns).toEqual(listed);
   });
 
+  it('stellt nach oben, wer am weitesten ist, und nimmt neben dem Gebuchten die übrigen Preise zurück', async () => {
+    const category = await store.create('category', { name: 'Location', order: 1 });
+    const other = await store.create('category', { name: 'Foto', order: 2 });
+    for (const [name, status] of [
+      ['Saal A', 'idea'],
+      ['Saal B', 'offer'],
+      ['Saal C', 'booked'],
+      ['Saal D', 'requested'],
+    ] as const) {
+      const entry = await store.create('vendor', vendor({ name, status, categoryId: category.id }));
+      await store.create('offer', offer(entry.id));
+    }
+    const photo = await store.create('vendor', vendor({ name: 'Foto Eins', status: 'offer', categoryId: other.id }));
+    await store.create('offer', offer(photo.id));
+    render(VendorsScreen);
+    const row = (name: string) => screen.getByText(name).closest('li')!;
+    expect([...document.querySelectorAll('li .name')].map((element) => element.textContent)).toEqual([
+      'Saal C',
+      'Saal B',
+      'Saal D',
+      'Saal A',
+      'Foto Eins',
+    ]);
+    const quiet = (name: string) => row(name).querySelector('.price')!.classList.contains('quiet');
+    expect(['Saal A', 'Saal B', 'Saal C', 'Saal D', 'Foto Eins'].map(quiet)).toEqual([true, true, false, true, false]);
+  });
+
   it('bietet den Vergleich ab zwei Dienstleistern mit Angebot an, auch „ohne Kategorie“', async () => {
     const category = await store.create('category', { name: 'Location', order: 1 });
     const one = await store.create('vendor', vendor({ name: 'Eins', categoryId: category.id }));
@@ -309,7 +340,7 @@ describe('Dienstleister: Seite', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('ändert den Status durch Antippen der Schritte, „Abgesagt“ steht daneben', async () => {
+  it('ändert den Status durch Antippen der Schritte; abgesagt wird über einen leisen Knopf darunter', async () => {
     const created = await store.create('vendor', vendor());
     render(VendorPage, { params: { id: created.id } });
     const steps = within(screen.getByRole('radiogroup', { name: 'Status' }));
@@ -318,10 +349,109 @@ describe('Dienstleister: Seite', () => {
     await fireEvent.click(steps.getByRole('radio', { name: 'Angebot' }));
     await waitFor(() => expect(checked().map((step) => norm(step.textContent))).toEqual(['Angebot']));
     expect(store.get('vendor', created.id)?.status).toBe('offer');
-    await fireEvent.click(steps.getByRole('radio', { name: 'Abgesagt' }));
-    await waitFor(() => expect(checked().map((step) => norm(step.textContent))).toEqual(['Abgesagt']));
+    // Solange nicht abgesagt ist, steht das Wort „Abgesagt“ nirgends: Es läse sich als Stand.
+    expect(steps.getAllByRole('radio')).toHaveLength(4);
+    expect(screen.queryByText('Abgesagt')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Als abgesagt markieren' }));
+    await waitFor(() => expect(screen.getByText('Abgesagt').tagName).toBe('P'));
+    expect(checked()).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Als abgesagt markieren' })).toBeNull();
     expect(store.get('vendor', created.id)?.status).toBe('cancelled');
     expect(toast.current).toBeUndefined();
+    // Zurück geht es über ein Siegel.
+    await fireEvent.click(steps.getByRole('radio', { name: 'Idee' }));
+    await waitFor(() => expect(screen.queryByText('Abgesagt')).toBeNull());
+  });
+
+  it('bietet „Als gebucht eintragen“ an, sobald es etwas zu buchen gibt', async () => {
+    const created = await store.create('vendor', vendor({ status: 'requested' }));
+    render(VendorPage, { params: { id: created.id } });
+    const book = () => screen.queryByRole('button', { name: 'Als gebucht eintragen' });
+    expect(book()).toBeNull();
+    for (const status of ['idea', 'cancelled', 'booked'] as const) {
+      await store.update('vendor', created.id, { status });
+      expect(book()).toBeNull();
+    }
+    // Ein Angebot genügt, auch wenn der Status noch zurückliegt.
+    await store.update('vendor', created.id, { status: 'idea' });
+    await store.create('offer', offer(created.id));
+    await waitFor(() => expect(book()).toBeTruthy());
+    await fireEvent.click(book()!);
+    await waitFor(() => expect(toast.current?.text).toBe('Gebucht'));
+    expect(store.get('vendor', created.id)?.status).toBe('booked');
+    expect(book()).toBeNull();
+  });
+
+  it('nennt, wer im selben Bereich schon gebucht ist', async () => {
+    const category = await store.create('category', { name: 'Location', order: 1 });
+    const booked = await store.create('vendor', vendor({ name: 'Saal Süd', status: 'booked', categoryId: category.id }));
+    const other = await store.create('vendor', vendor({ name: 'Saal am See', status: 'offer', categoryId: category.id }));
+    const loose = await store.create('vendor', vendor({ name: 'Ohne Bereich', status: 'offer' }));
+    for (const id of [booked.id, loose.id]) {
+      const page = render(VendorPage, { params: { id } });
+      expect(screen.queryByText(/Schon gebucht/)).toBeNull();
+      page.unmount();
+    }
+    render(VendorPage, { params: { id: other.id } });
+    expect(screen.getByText('Schon gebucht: Saal Süd')).toBeTruthy();
+  });
+
+  it('rückt mit dem ersten Angebot von „Idee“ und „Angefragt“ auf „Angebot“, sonst bleibt der Status', async () => {
+    const expected = { idea: 'offer', requested: 'offer', offer: 'offer', booked: 'booked', cancelled: 'cancelled' } as const;
+    for (const [status, after] of Object.entries(expected) as [keyof typeof expected, string][]) {
+      const created = await store.create('vendor', vendor({ status }));
+      const page = render(VendorPage, { params: { id: created.id } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
+      await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: 'Paket Eins' } });
+      await fireEvent.input(within(sheet()).getByLabelText('Preis'), { target: { value: '100' } });
+      await save();
+      expect(store.get('vendor', created.id)?.status, status).toBe(after);
+      page.unmount();
+    }
+  });
+
+  it('ändert den Status nicht, wenn ein bestehendes Angebot bearbeitet wird', async () => {
+    const created = await store.create('vendor', vendor({ status: 'requested' }));
+    await store.create('offer', offer(created.id));
+    render(VendorPage, { params: { id: created.id } });
+    await fireEvent.click(screen.getByText('Paket Eins'));
+    await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: 'Paket Neu' } });
+    await save();
+    expect(store.get('vendor', created.id)?.status).toBe('requested');
+  });
+
+  it('trägt einen Termin mit dem Namen als Ort ein und zeigt nur kommende Termine an diesem Ort', async () => {
+    const created = await store.create('vendor', vendor({ name: 'Saal Süd' }));
+    const event = { place: 'Saal Süd', dress: '', note: '' };
+    const past = addDays(clock.today, -1);
+    const later = addDays(clock.today, 20);
+    await store.create('event', { ...event, title: 'Vorbei', on: { date: past }, appointment: true });
+    await store.create('event', { ...event, title: 'Trauung', on: { date: later } });
+    await store.create('event', { ...event, title: 'Woanders', place: 'Saal Nord', on: { date: later }, appointment: true });
+    // Groß/Klein, Tonzeichen und Leerraum am Rand trennen den Ort nicht vom Namen.
+    await store.create('event', { ...event, title: 'Probeessen', place: ' saal sud ', on: { date: later }, start: '18:00', appointment: true });
+    render(VendorPage, { params: { id: created.id } });
+    const section = () => within(screen.getByRole('heading', { name: 'Termine' }).closest('section')!);
+    const rows = () => section().queryAllByRole('listitem').map((row) => norm(row.textContent));
+    expect(rows()).toEqual([`Probeessen ${formatDay(later)}\u00a0· 18:00`].map(norm));
+
+    await fireEvent.click(section().getByRole('button', { name: 'Termin eintragen' }));
+    const form = within(sheet());
+    expect((form.getByLabelText('Ort') as HTMLInputElement).value).toBe('Saal Süd');
+    await fireEvent.input(form.getByLabelText('Titel'), { target: { value: 'Besichtigung' } });
+    const soon = addDays(clock.today, 3);
+    await fireEvent.input(form.getByLabelText('Datum'), { target: { value: soon } });
+    await save();
+    expect(store.list('event').find((entry) => entry.title === 'Besichtigung')).toMatchObject({
+      appointment: true,
+      place: 'Saal Süd',
+      on: { date: soon },
+    });
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]).toContain('Besichtigung');
+
+    await fireEvent.click(section().getByText('Probeessen'));
+    expect(within(sheet()).getByRole('heading', { name: 'Termin bearbeiten' })).toBeTruthy();
   });
 
   it('benennt das günstigste von mehreren Angeboten', async () => {
@@ -468,6 +598,24 @@ describe('Dienstleister: Seite', () => {
     await waitFor(() => expect(store.get('vendor', created.id)?.name).toBe('Saal Süd'));
     render(VendorPage, { params: { id: created.id } });
     expect(screen.getByText('Paket Neu')).toBeTruthy();
+  });
+});
+
+describe('Dienstleister: Wortlaut auf Vietnamesisch', () => {
+  it('sagt „von“ nicht mit „trên“ vor einer Zahl und nennt leere Bereiche nicht „frei“', () => {
+    try {
+      applyLocale('vi');
+      // „trên 8“ liest sich als „über 8“, „Còn trống“ als „noch buchbar“.
+      expect(tn('vendors.path.areas', 8)).toBe('trong số 8 hạng mục đã đặt');
+      for (const key of ['vendors.budget.paidOf', 'budget.paidOf'] as const) {
+        expect(t(key, { paid: '1', plan: '2' })).toBe('Đã trả 1 / 2');
+      }
+      expect(t('vendors.open')).toBe('Chưa có nhà cung cấp');
+      // Im Budget heißt die Kategorie wie in den Formularen.
+      expect(t('budget.categories')).toBe(t('common.category'));
+    } finally {
+      applyLocale('de');
+    }
   });
 });
 
@@ -777,6 +925,45 @@ describe('Dienstleister: Budgetposten', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Budgetposten anlegen' }));
     await waitFor(() => expect(store.list('budgetItem')).toHaveLength(1));
     expect(store.list('budgetItem')[0]?.categoryId).toBeUndefined();
+  });
+
+  it('lässt Zahlungen direkt beim Dienstleister eintragen und ändern; der Rest bleibt mit Fälligkeit sichtbar', async () => {
+    const created = await store.create('vendor', vendor({ status: 'booked' }));
+    // Je Person: Der gespeicherte Betrag (50 €) ist nicht der Plan (200 €).
+    await store.create('guest', {
+      name: 'Gast Eins',
+      side: 'both',
+      household: '',
+      status: 'yes',
+      companions: 3,
+      note: '',
+      fromGermany: false,
+    });
+    const item = await store.create(
+      'budgetItem',
+      { title: 'Saal Süd', plan: 5000, per: 'person', currency: 'EUR', note: '', vendorId: created.id },
+      budgetIdForVendor(created.id),
+    );
+    render(VendorPage, { params: { id: created.id } });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '60' } });
+    const due = addDays(clock.today, 14);
+    await fireEvent.input(within(sheet()).getByLabelText('Rest fällig am (optional)'), { target: { value: due } });
+    await save();
+
+    const open = openPayments(store.list('budgetItem'), store.list('payment'), headcount(store.list('guest')), undefined);
+    expect(open).toMatchObject([{ item: { id: item.id, plan: 5000 }, dueDate: due, rest: 14000 }]);
+    expect(screen.getByText(`Fällig am ${formatDay(due)}`)).toBeTruthy();
+
+    const row = within(screen.getByRole('heading', { name: 'Zahlungen' }).closest('section')!).getByRole('button');
+    await fireEvent.click(row);
+    expect((within(sheet()).getByLabelText('Betrag') as HTMLInputElement).value).toBe('60,00');
+    await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '200' } });
+    await save();
+    expect(store.list('payment')).toMatchObject([{ amount: 20000 }]);
+    // Alles bezahlt: Die Fälligkeit hat nichts mehr zu sagen.
+    expect(screen.queryByText(/Fällig am/)).toBeNull();
   });
 
   it('zeigt die Zahlungen des verknüpften Postens mit Summe in beiden Währungen', async () => {

@@ -2,13 +2,15 @@
   import { store } from '../../lib/db/store.svelte';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
   import { giftsOf } from '../../lib/model/selectors';
+  import { MAX_LENGTH, type Side } from '../../lib/model/types';
   import Avatar from '../../lib/ui/Avatar.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import SearchField from '../../lib/ui/SearchField.svelte';
+  import Segmented from '../../lib/ui/Segmented.svelte';
   import { giftCandidates } from './gift-logic';
-  import { sideLabel, sideTone } from './labels';
+  import { sideLabel, sideOptions, sideTone } from './labels';
 
   interface Props {
     /** Kennung des gewählten Gasts; leer, solange keiner gewählt ist. */
@@ -21,6 +23,8 @@
   const LIMIT = 5;
 
   let query = $state('');
+  let side = $state<Side>('both');
+  let creating = false;
 
   const guest = $derived(store.get('guest', guestId || undefined));
   const gifts = $derived(store.list('gift'));
@@ -29,6 +33,29 @@
   function choose(id: string): void {
     guestId = id;
     query = '';
+  }
+
+  /** Wer ohne Eintrag einen Umschlag bringt, wird gleich hier angelegt; der Betrag bleibt stehen. */
+  async function createGuest(): Promise<void> {
+    const name = query.trim().slice(0, MAX_LENGTH.name);
+    // Ein zweites Tippen während des Speicherns legt keinen Doppelgänger an.
+    if (creating || name === '') return;
+    creating = true;
+    try {
+      // Abgesagt: Wer nur einen Umschlag gibt, zählt weder im Budget je Person noch im Tischplan.
+      const created = await store.create('guest', {
+        name,
+        side,
+        household: '',
+        status: 'no',
+        companions: 0,
+        note: '',
+        fromGermany: false,
+      });
+      choose(created.id);
+    } finally {
+      creating = false;
+    }
   }
 </script>
 
@@ -60,6 +87,10 @@
       {#if candidates.more > 0}<p class="note">{tn('gifts.moreGuests', candidates.more)}</p>{/if}
     {:else}
       <p class="note">{t('gifts.noMatches')}</p>
+      {#if query.trim() !== ''}
+        <Segmented label={t('guests.side')} showLabel options={sideOptions()} bind:value={side} />
+        <Button block onclick={() => void createGuest()}>{t('gifts.createGuest', { name: query.trim() })}</Button>
+      {/if}
     {/if}
   {/if}
 </div>

@@ -367,4 +367,18 @@ describe('CSV: Sprache', () => {
       applyLocale('de');
     }
   });
+
+  it('nennt auf Vietnamesisch Posten und Bezahltes wie die App selbst', () => {
+    try {
+      applyLocale('vi');
+      // Ein Posten heißt überall „khoản“, das Bezahlte „Đã trả“ – nicht im Export plötzlich anders.
+      expect(t('exports.csv.columns.item')).toBe('Khoản');
+      expect(t('exports.pdf.columns.item')).toBe('Khoản');
+      expect(t('exports.csv.columns.budgetItem')).toBe('Khoản ngân sách');
+      expect(t('exports.pdf.noItems')).toBe('Chưa có khoản ngân sách nào.');
+      expect(t('exports.pdf.actual')).toBe(t('budget.actual'));
+    } finally {
+      applyLocale('de');
+    }
+  });
 });

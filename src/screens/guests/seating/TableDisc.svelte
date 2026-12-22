@@ -22,7 +22,8 @@
   {#each ring.chairs as chair, index (index)}
     <g class="chair {chair.side ?? 'free'}" class:extra={chair.extra} transform="translate({chair.x} {chair.y})">
       {#if chair.side === 'groom'}
-        <rect x={-r * 0.9} y={-r * 0.9} width={r * 1.8} height={r * 1.8} rx={r * 0.25} transform="rotate({chair.angle})" />
+        <!-- Steht immer gerade: Gekippt würde das Quadrat zur Raute, dem Zeichen für „Gemeinsam“. -->
+        <rect x={-r * 0.85} y={-r * 0.85} width={r * 1.7} height={r * 1.7} rx={r * 0.25} />
       {:else if chair.side === 'both'}
         <rect x={-r * 0.76} y={-r * 0.76} width={r * 1.52} height={r * 1.52} rx={r * 0.2} transform="rotate(45)" />
       {:else}

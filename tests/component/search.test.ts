@@ -122,6 +122,18 @@ describe('Suche: Ergebnisse', () => {
     expect(rows()[1]!.textContent!.length).toBeLessThan(200);
   });
 
+  it('nennt eine Kategorie nur einmal, wenn sie zugleich die Fundstelle ist', async () => {
+    const category = await store.create('category', { name: 'Muster Blumen', order: 1 });
+    await store.create('vendor', {
+      name: 'Studio Eins', phone: '', zalo: '', email: '', address: '', status: 'idea', notes: '', categoryId: category.id,
+    });
+    render(SearchPage);
+    await search('muster blumen');
+    const row = rows().find((entry) => entry.textContent!.includes('Studio Eins'))!;
+    expect(row.textContent!.split('Muster Blumen')).toHaveLength(2);
+    expect(row.textContent).toContain('Idee');
+  });
+
   it('sagt, wenn eine Gruppe gekürzt ist', async () => {
     for (let i = 0; i < SEARCH_LIMIT + 3; i += 1) await store.create('guest', guest({ name: `Gast ${i}` }));
     render(SearchPage);
@@ -129,7 +141,7 @@ describe('Suche: Ergebnisse', () => {
     // Auch Bräuche und Sätze nennen Gäste; gezählt wird die Gruppe der Gäste.
     const group = screen.getByRole('heading', { name: 'Gäste' }).closest('section')!;
     expect(within(group).getAllByRole('listitem')).toHaveLength(SEARCH_LIMIT);
-    expect(screen.getByText(`Die ersten ${SEARCH_LIMIT} von ${SEARCH_LIMIT + 3}`)).toBeTruthy();
+    expect(within(group).getByText(`Die ersten ${SEARCH_LIMIT} von ${SEARCH_LIMIT + 3}`)).toBeTruthy();
   });
 
   it('gibt ohne Treffer den Tipp mit den Tonzeichen, in beiden Sprachen', async () => {

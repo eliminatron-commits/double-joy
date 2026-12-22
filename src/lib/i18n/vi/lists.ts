@@ -73,7 +73,7 @@ export const lists: typeof de = {
     },
     documents: {
       name: 'Giấy tờ',
-      hint: 'Danh sách tham khảo chung, không phải tư vấn pháp lý. Hai bạn nên hỏi sớm cơ quan hộ tịch ở Đức, cơ quan đại diện của Đức và cơ quan có thẩm quyền ở Việt Nam để biết chính xác cần những gì.',
+      hint: 'Danh sách tham khảo chung, không phải tư vấn pháp lý. Hai bạn nên hỏi sớm cơ quan hộ tịch ở Đức, cơ quan đại diện của Đức và cơ quan có thẩm quyền ở Việt Nam để biết chính xác cần những gì. Lễ cưới không thay cho việc đăng ký kết hôn. Một số giấy tờ chỉ có giá trị trong thời gian ngắn, thường là sáu tháng.',
       items: {
         passports: 'Hộ chiếu, đã kiểm tra thời hạn',
         visa: 'Visa hoặc quy định nhập cảnh, đã kiểm tra',
@@ -81,6 +81,8 @@ export const lists: typeof de = {
         marriageEligibility: 'Giấy xác nhận đủ điều kiện kết hôn (giấy xác nhận tình trạng hôn nhân)',
         residence: 'Giấy tờ chứng minh nơi cư trú',
         formerMarriages: 'Nếu có: giấy tờ về cuộc hôn nhân trước',
+        registryOffice: 'Cơ quan có thẩm quyền và lịch hẹn đăng ký kết hôn',
+        medicalCertificate: 'Giấy khám sức khỏe, nếu được yêu cầu',
         translations: 'Bản dịch theo đúng hình thức được yêu cầu',
         certification: 'Chứng thực: cơ quan yêu cầu hình thức nào?',
         insurance: 'Bảo hiểm y tế khi đi nước ngoài',

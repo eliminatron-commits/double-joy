@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { beforeEach, describe, expect, it } from 'vitest';
 import { store } from '../../src/lib/db/store.svelte';
 import { formatMoney } from '../../src/lib/i18n/format';
+import { headcount, openPayments } from '../../src/lib/model/headcount';
 import { RATE_ID } from '../../src/lib/model/ids';
 import { sumGifts } from '../../src/lib/model/selectors';
 import type { DataOf } from '../../src/lib/model/types';
@@ -266,7 +267,59 @@ describe('Geschenke', () => {
 
     // 1 € = 25.000 ₫: 100 € + 2.500.000 ₫ sind 200 € oder 5.000.000 ₫.
     await store.create('rate', { manual: 25_000 }, RATE_ID);
-    await waitFor(() => expect(hero()).toEqual(['200,00 €', '5.000.000 ₫', '2 Umschläge', 'Umgerechnet zum aktuellen Kurs']));
+    // Eine Summe, nicht zwei: die zweite Währung steht mit „≈“ gleich beim Hinweis auf die Umrechnung.
+    await waitFor(() => expect(hero()).toEqual(['200,00 €', '≈ 5.000.000 ₫', 'Umgerechnet zum aktuellen Kurs', '2 Umschläge']));
+    expect(document.querySelectorAll('.hero .figure')).toHaveLength(1);
+  });
+
+  it('legt bei einer Suche ohne Treffer den Gast an, ohne Betrag zu verlieren oder die Personenzahl zu ändern', async () => {
+    await store.create('guest', guest({ name: 'Gast Eins', status: 'yes' }));
+    await store.create('budgetItem', { title: 'Essen', categoryId: 'c1', plan: 5_000, currency: 'EUR', per: 'person', dueDate: '2028-03-01', note: '' });
+    const head = () => headcount(store.list('guest'));
+    const rest = () => openPayments(store.list('budgetItem'), [], head(), undefined).map((payment) => payment.rest);
+    const before = { head: head(), rest: rest() };
+    openGifts();
+    await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '50' } });
+    const search = within(sheet()).getByRole('searchbox');
+    // Solange jemand passt oder nichts gesucht wird, gibt es nichts anzulegen.
+    expect(within(sheet()).queryByRole('button', { name: /als Gast anlegen/ })).toBeNull();
+    await fireEvent.input(search, { target: { value: 'Gast' } });
+    expect(within(sheet()).queryByRole('button', { name: /als Gast anlegen/ })).toBeNull();
+
+    await fireEvent.input(search, { target: { value: '  Mẫu Nachbar ' } });
+    await fireEvent.click(within(sheet()).getByRole('radio', { name: 'Braut' }));
+    const create = within(sheet()).getByRole('button', { name: '„Mẫu Nachbar“ als Gast anlegen' });
+    // Ein Doppeltipp legt nur einen Gast an.
+    create.click();
+    create.click();
+    await waitFor(() => expect(within(sheet()).queryByRole('searchbox')).toBeNull());
+    expect(store.list('guest')).toHaveLength(2);
+    const created = store.list('guest').find((entry) => entry.name === 'Mẫu Nachbar')!;
+    expect(created).toMatchObject({ side: 'bride', status: 'no', companions: 0, fromGermany: false });
+    expect(within(within(sheet()).getByRole('group', { name: 'Gast' })).getByText('Mẫu Nachbar')).toBeTruthy();
+    expect((within(sheet()).getByLabelText('Betrag') as HTMLInputElement).value).toBe('50');
+
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.list('gift')).toMatchObject([{ guestId: created.id, amount: 5_000 }]);
+    expect({ head: head(), rest: rest() }).toEqual(before);
+  });
+
+  it('beginnt ein neues Formular mit der Währung des zuletzt geänderten Geschenks', async () => {
+    const first = await store.create('guest', guest({ name: 'Gast Eins' }));
+    const older = await store.create('gift', { guestId: first.id, amount: 5_000, currency: 'EUR', note: '' });
+    const newer = await store.create('gift', { guestId: first.id, amount: 500_000, currency: 'VND', note: '' });
+    await store.applyRemote([{ ...newer, updatedAt: older.updatedAt + 10 }]);
+    openGifts();
+    await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
+    expect(within(sheet()).getByRole('radio', { name: 'VND' }).getAttribute('aria-checked')).toBe('true');
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await store.applyRemote([{ ...older, updatedAt: older.updatedAt + 20 }]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
+    expect(within(sheet()).getByRole('radio', { name: 'EUR' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('klappt die Gäste ohne Geschenk auf und öffnet das Formular gleich für den angetippten', async () => {

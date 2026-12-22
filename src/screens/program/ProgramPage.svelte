@@ -155,6 +155,11 @@
     color: var(--c-on-lack-muted);
   }
 
+  /* Die Zeile steht allein, „mùng …“ beginnt sie deshalb groß. */
+  .lunar::first-letter {
+    text-transform: uppercase;
+  }
+
   .missing {
     display: flex;
     flex-direction: column;

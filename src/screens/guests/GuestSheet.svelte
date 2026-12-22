@@ -20,7 +20,7 @@
   import Toggle from '../../lib/ui/Toggle.svelte';
   import { removeWithUndo } from '../../lib/ui/toast.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
-  import { hasDiet, startAllergy, toggleDiet } from './guest-logic';
+  import { dietText, hasDiet, startAllergy, toggleDiet } from './guest-logic';
   import { sideOptions, sideTone, statusOptions } from './labels';
 
   interface Props {
@@ -45,7 +45,9 @@
   let departure = $state<Day | undefined>(guest?.departure);
   let lodging = $state(guest?.lodging ?? '');
   let phone = $state(guest?.phone ?? '');
-  let diet = $state(guest?.diet ?? '');
+  // Vorschläge stehen in der Sprache dieses Geräts, damit ihre Chips als gewählt gelten.
+  const shownDiet = untrack(() => dietText(guest?.diet ?? ''));
+  let diet = $state(shownDiet);
   let invited = $state<Day | undefined>(guest?.invited);
   let note = $state(guest?.note ?? '');
   let savedName = $state('');
@@ -71,7 +73,8 @@
       status,
       companions,
       phone: phone.trim() || undefined,
-      diet: diet.trim() || undefined,
+      // Unverändert bleibt der gespeicherte Wortlaut: Sonst schriebe jedes Speichern die Sprache um.
+      diet: guest && diet === shownDiet ? guest.diet : diet.trim() || undefined,
       invited,
       note,
       fromGermany,

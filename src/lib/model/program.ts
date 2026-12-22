@@ -66,7 +66,8 @@ export function liveState(
   const now = minutesOf(nowTime);
   const timed = sortEvents(events, wedding).flatMap((event) => {
     const day = eventDay(event, wedding);
-    if (!day || !event.start) return [];
+    // Ein Termin gehört nicht zum Fest und soll dort nie als „läuft gerade“ erscheinen.
+    if (!day || !event.start || event.appointment) return [];
     return [{ event, start: diffDays(nowDay, day) * MINUTES_PER_DAY + minutesOf(event.start) }];
   });
 

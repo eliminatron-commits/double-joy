@@ -13,8 +13,6 @@ const MIN_RADIUS_FOR_INITIALS = 12;
 export interface Chair {
   x: number;
   y: number;
-  /** Drehung in Grad; 0 ist oben, im Uhrzeigersinn. */
-  angle: number;
   /** Seite der Person, die hier sitzt; ohne Angabe ist der Stuhl frei. */
   side?: Side;
   /** Nur beim Gast selbst: Begleitpersonen haben keinen Namen. */
@@ -49,12 +47,11 @@ export function chairRing(seating: TableSeating): ChairRing {
   // Halbe Strecke zwischen zwei Nachbarn, mit etwas Luft.
   const radius = Math.min(MAX_RADIUS, RING * Math.sin(Math.PI / Math.max(2, count)) * 0.86);
   const chairs = Array.from({ length: count }, (_, index): Chair => {
-    const angle = (index * 360) / count;
-    const turn = (angle * Math.PI) / 180;
+    // Der erste Stuhl steht oben, die weiteren folgen im Uhrzeigersinn.
+    const turn = (index * 2 * Math.PI) / count;
     return {
       x: RING * Math.sin(turn),
       y: -RING * Math.cos(turn),
-      angle,
       side: persons[index]?.side,
       initials: persons[index]?.initials ?? '',
       extra: index >= seating.table.seats,

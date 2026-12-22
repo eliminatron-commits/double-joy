@@ -43,6 +43,7 @@ export const template: typeof de = {
     rings: 'Chọn và đặt nhẫn cưới',
     menuTasting: 'Ăn thử và chốt thực đơn (có phần cho khách dị ứng hoặc ăn chay)',
     invitationsSend: 'Gửi hoặc trao thiệp mời',
+    marriageRegistration: 'Đặt lịch đăng ký kết hôn tại cơ quan có thẩm quyền (ở Việt Nam hoặc ở Đức)',
     hairMakeup: 'Đặt thợ làm tóc và trang điểm, hẹn ngày thử',
     teaCeremony: 'Lên kế hoạch lễ dâng trà với hai bên gia đình',
     transport: 'Sắp xếp đi lại tại chỗ (sân bay, khách sạn, nhà hàng)',

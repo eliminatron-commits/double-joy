@@ -60,6 +60,8 @@ export const LIST_TEMPLATES: readonly ListTemplate[] = [
       'marriageEligibility',
       'residence',
       'formerMarriages',
+      'registryOffice',
+      'medicalCertificate',
       'translations',
       'certification',
       'insurance',

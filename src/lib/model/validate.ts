@@ -127,6 +127,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     place: text,
     dress: text,
     note: text,
+    appointment: optional(flag),
   },
   list: { name: text, tpl: optional(text), order },
   listItem: { listId: text, title: text, tpl: optional(text), done: flag, order },

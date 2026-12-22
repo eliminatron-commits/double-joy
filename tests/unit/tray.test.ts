@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fillRadius, INNER, OUTER, traySegments, type TraySlice } from '../../src/screens/budget/tray';
+import { fillRadius, INNER, OUTER, signPoint, traySegments, type TraySlice } from '../../src/screens/budget/tray';
 
 const TURN = Math.PI * 2;
 const slice = (key: string, plan: number, paid = 0): TraySlice => ({ key, color: 'red', plan, paid });
@@ -87,5 +89,43 @@ describe('Goldfüllung', () => {
     expect(segments.map((segment) => segment.over)).toEqual([false, false, true]);
     // Wer zu viel zahlt, bekommt kein breiteres Fach: Der Winkel ist der Plan.
     expect(width(segments[2]!)).toBeCloseTo(width(segments[0]!), 9);
+  });
+});
+
+describe('Zeichen in den Fächern', () => {
+  it('sitzen in der Mitte des Fachs nahe dem Außenrand', () => {
+    const [first, second] = traySegments([slice('a', 1), slice('b', 1)]);
+    for (const segment of [first!, second!]) {
+      const at = signPoint(segment)!;
+      expect(Math.hypot(at.x, at.y)).toBeCloseTo(83, 6);
+      expect((Math.atan2(at.x, -at.y) + TURN) % TURN).toBeCloseTo((segment.from + segment.to) / 2, 6);
+    }
+  });
+
+  it('fehlen, wo das Fach schmaler ist als das Zeichen', () => {
+    const narrow = 22 / 83;
+    expect(signPoint({ from: 1, to: 1 + narrow * 0.99 })).toBeUndefined();
+    expect(signPoint({ from: 1, to: 1 + narrow * 1.01 })).toBeDefined();
+  });
+
+  it('behalten das Zeichen ihrer Kategorie', () => {
+    const [segment] = traySegments([{ ...slice('a', 1), icon: 'venue' }]);
+    expect(segment!.icon).toBe('venue');
+  });
+});
+
+// Farben lassen sich in jsdom nicht messen; wie beim Kontrast zählt, welches Token im Quelltext steht.
+describe('Farben im Budget', () => {
+  const source = (file: string) => readFileSync(join(import.meta.dirname, '../../src/screens/budget', file), 'utf8');
+  const rule = (file: string, selector: string) =>
+    new RegExp(`\\n  ${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`).exec(source(file))![1]!;
+
+  it('färben nur das überfällige Kalenderblatt rot', () => {
+    expect(rule('DayLeaf.svelte', '.leaf')).toContain('color: var(--c-text);');
+    expect(rule('DayLeaf.svelte', '.leaf.late')).toContain('color: var(--c-danger);');
+  });
+
+  it('geben dem Währungsschalter auf dem Blattgold einen deckenden Grund', () => {
+    expect(rule('BudgetScreen.svelte', '.switch')).toContain('background: var(--c-lack-knob);');
   });
 });

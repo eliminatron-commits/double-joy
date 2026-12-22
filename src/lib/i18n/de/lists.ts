@@ -73,7 +73,7 @@ export const lists = {
     },
     documents: {
       name: 'Unterlagen',
-      hint: 'Eine allgemeine Merkliste, keine Rechtsberatung. Was genau nötig ist, sagen euch das Standesamt, die deutsche Vertretung und die zuständige Behörde in Vietnam. Fragt früh nach.',
+      hint: 'Eine allgemeine Merkliste, keine Rechtsberatung. Was genau nötig ist, sagen euch das Standesamt, die deutsche Vertretung und die zuständige Behörde in Vietnam. Fragt früh nach. Die Zeremonien der Familien allein machen die Ehe nicht rechtsgültig, das geschieht erst bei der Behörde. Manche Bescheinigungen gelten nur begrenzt, oft sechs Monate.',
       items: {
         passports: 'Reisepässe, Gültigkeit geprüft',
         visa: 'Visum oder Einreisebestimmungen geprüft',
@@ -81,6 +81,8 @@ export const lists = {
         marriageEligibility: 'Nachweis, dass ihr heiraten dürft (Ehefähigkeitszeugnis, Ledigkeitsbescheinigung)',
         residence: 'Nachweis über den Wohnsitz',
         formerMarriages: 'Falls zutreffend: Unterlagen zu früheren Ehen',
+        registryOffice: 'Zuständige Behörde und Termin für die Eheschließung',
+        medicalCertificate: 'Ärztliche Bescheinigung, falls verlangt',
         translations: 'Übersetzungen, in der verlangten Form',
         certification: 'Beglaubigungen: Welche Form wird verlangt?',
         insurance: 'Auslandskrankenversicherung',

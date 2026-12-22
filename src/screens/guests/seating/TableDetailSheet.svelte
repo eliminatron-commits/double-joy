@@ -1,12 +1,15 @@
 <script lang="ts">
+  import { tick } from 'svelte';
+  import { formatNumber } from '../../../lib/i18n/format';
   import { t, tn } from '../../../lib/i18n/index.svelte';
-  import { overBy, type SeatingPlan, type TableSeating } from '../../../lib/model/selectors';
+  import { matchesSearch, overBy, type SeatingPlan, type TableSeating } from '../../../lib/model/selectors';
   import type { GuestRecord } from '../../../lib/model/types';
   import Avatar from '../../../lib/ui/Avatar.svelte';
   import Button from '../../../lib/ui/Button.svelte';
   import Icon from '../../../lib/ui/Icon.svelte';
   import List from '../../../lib/ui/List.svelte';
   import ListRow from '../../../lib/ui/ListRow.svelte';
+  import SearchField from '../../../lib/ui/SearchField.svelte';
   import Sheet from '../../../lib/ui/Sheet.svelte';
   import { sideLabel, sideTone } from '../labels';
   import { seatGuest } from './seat';
@@ -25,6 +28,17 @@
   /** Gast, für den gerade ein anderer Tisch gewählt wird. */
   let moving = $state<GuestRecord | undefined>();
 
+  /** Ab mehr Wartenden als hier ist Suchen schneller als Scrollen. */
+  const SEARCH_FROM = 8;
+  let query = $state('');
+  const searching = $derived(plan.unassigned.length > SEARCH_FROM);
+  // Ohne Suchfeld darf auch kein stehen gebliebener Suchbegriff mehr filtern.
+  const waiting = $derived(
+    searching ? plan.unassigned.filter((guest) => matchesSearch([guest.name, guest.household], query)) : plan.unassigned,
+  );
+  let waitingBox = $state<HTMLElement>();
+  let occupancyLine = $state<HTMLElement>();
+
   // Auf dem anderen Gerät gelöscht: Das Sheet hat nichts mehr zu zeigen.
   $effect(() => {
     if (!seating) onclose();
@@ -38,6 +52,17 @@
   function moveTo(target: string | undefined): void {
     if (moving) seatGuest(moving.id, target);
     moving = undefined;
+  }
+
+  /** Das Blatt bleibt offen, so lassen sich mehrere Gäste nacheinander setzen. */
+  async function seatHere(guestId: string, index: number): Promise<void> {
+    // Der letzte Treffer ist weg: Die Suche leeren, sonst stünde dort nichts mehr.
+    if (waiting.length === 1) query = '';
+    seatGuest(guestId, tableId);
+    await tick();
+    // Die getippte Zeile verschwindet samt Fokus: weiter zur nachgerückten, nach der letzten zur Belegung.
+    const rows = waitingBox?.querySelectorAll('button') ?? [];
+    (rows[Math.min(index, rows.length - 1)] ?? occupancyLine)?.focus({ preventScroll: true });
   }
 </script>
 
@@ -57,7 +82,7 @@
       <Button block onclick={() => (moving = undefined)}>{t('common.cancel')}</Button>
     {:else}
       <div class="picture"><TableDisc {seating} named /></div>
-      <p class="occupancy" class:over={seating.over}>
+      <p class="occupancy" class:over={seating.over} role="status" tabindex="-1" bind:this={occupancyLine}>
         {#if seating.over}<Icon name="warn" size={18} />{/if}
         {occupancy(seating)}
       </p>
@@ -96,6 +121,30 @@
             </li>
           {/each}
         </List>
+      {/if}
+      {#if plan.unassigned.length > 0}
+        {#if searching}<SearchField label={t('guests.search')} bind:value={query} />{/if}
+        <div bind:this={waitingBox}>
+          <List heading={t('seating.seatHere')}>
+            {#each waiting as guest, index (guest.id)}
+              <ListRow
+                title={guest.name}
+                subtitle={[sideLabel(guest.side), guest.household.trim()].filter(Boolean).join(' · ')}
+                chevron={false}
+                onclick={() => void seatHere(guest.id, index)}
+              >
+                {#snippet leading()}<Avatar name={guest.name} tone={sideTone(guest.side)} />{/snippet}
+                {#snippet trailing()}
+                  {#if guest.companions > 0}
+                    <span aria-hidden="true">+{formatNumber(guest.companions)}</span>
+                    <span class="visually-hidden">{tn('guests.companions', guest.companions)}</span>
+                  {/if}
+                {/snippet}
+              </ListRow>
+            {/each}
+          </List>
+        </div>
+        {#if waiting.length === 0}<p class="nobody">{t('guests.noMatches')}</p>{/if}
       {/if}
       <Button block onclick={onedit}>{t('seating.editTable')}</Button>
     {/if}

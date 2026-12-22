@@ -12,6 +12,7 @@ import {
   saveSheet,
   sheet,
   texts,
+  vendor,
   wedding,
   WEDDING,
   type Locale,
@@ -126,9 +127,14 @@ for (const locale of ['de', 'vi'] as Locale[]) {
     await checkScreen(page, locale, 'program-no-date');
 
     const tea = (await recordById(page, 'tpl:event:tea'))!;
-    await seed(page, [wedding(WEDDING), { ...tea, place: 'Haus der Familie Mẫu Ắng, Hội trường lớn', dress: 'Áo dài' }]);
+    // Der Ort heißt wie ein Dienstleister: Das Formular zeigt dann auch Anruf, Zalo und Karte.
+    const place = 'Haus der Familie Mẫu Ắng, Hội trường lớn';
+    const host = vendor('v1', place, { phone: '+84 000 0000001', zalo: '0000000001', address: 'Beispielstraße 1' });
+    await seed(page, [wedding(WEDDING), { ...tea, place, dress: 'Áo dài' }, host]);
     await openProgram(page, x);
     await checkScreen(page, locale, 'program-day');
+    // Die Mondzeile steht allein und beginnt groß, auch „mùng …“.
+    expect(await page.locator('.lunar').evaluate((line) => getComputedStyle(line, '::first-letter').textTransform)).toBe('uppercase');
     // Auch das Ende des Fadens samt Hinweis.
     await page.getByRole('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
     await checkScreen(page, locale, 'program-day-end');
@@ -147,6 +153,16 @@ for (const locale of ['de', 'vi'] as Locale[]) {
     await points(page).filter({ hasText: x.t('program.events.tea.title') }).locator('.open').tap();
     await expect(sheet(page, x.t('program.editTitle'))).toBeVisible();
     await checkScreen(page, locale, 'program-edit');
+
+    // Ein Termin steht nicht im Programm; sein Formular erreicht man hier über die Suche.
+    await seed(page, [
+      event('termin', 'Saal ansehen', { on: { date: dayPlus(WEDDING, -60) }, start: '11:00', place, appointment: true }),
+    ]);
+    await page.getByRole('button', { name: x.t('search.title'), exact: true }).tap();
+    await page.getByRole('searchbox').fill('Saal ansehen');
+    await page.getByRole('main').locator('li').getByRole('button', { name: /Saal ansehen/ }).tap();
+    await expect(sheet(page, x.t('program.appointment.editTitle'))).toBeVisible();
+    await checkScreen(page, locale, 'program-appointment');
   });
 
   test(`am Festtag: was läuft, was gleich kommt, wo der Tag steht (${locale})`, async ({ page }) => {
@@ -154,8 +170,18 @@ for (const locale of ['de', 'vi'] as Locale[]) {
     await openFixed(page, [wedding(WEDDING)], { locale });
     await openProgram(page, x);
     await loadTemplate(page, x);
+    const running = (await recordById(page, 'tpl:event:tea'))!;
+    await seed(page, [
+      { ...running, place: 'Saal Süd' },
+      vendor('v1', 'Saal Süd', { phone: '+84 000 0000001', zalo: '0000000001', address: 'Beispielstraße 1' }),
+    ]);
     await page.clock.setFixedTime(new Date(`${WEDDING}T09:10:00`));
     await page.reload();
+    // Auf der Startseite stehen unter dem Ablauf die Kontakte zum laufenden Ort.
+    const links = page.getByTestId('fest-day').getByRole('link');
+    await expect(links).toHaveCount(3);
+    await links.last().scrollIntoViewIfNeeded();
+    await checkScreen(page, locale, 'program-fest-day-links');
     await openProgram(page, x);
     await expect(page.getByRole('heading', { name: x.t('program.live.now', { title: x.t('program.events.tea.title') }) })).toBeVisible();
     await expect(page.getByText(x.t('program.live.until', { time: '09:45' }), { exact: true }).first()).toBeVisible();

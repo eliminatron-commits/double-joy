@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LANTERN_SPOTS, litLanterns, STRING_PATH } from './lanterns';
+  import { LANTERN_SPOTS, lanternGlow, STRING_PATH } from './lanterns';
 
   interface Props {
     done: number;
@@ -7,8 +7,6 @@
   }
 
   let { done, total }: Props = $props();
-
-  const lit = $derived(litLanterns(done, total));
 </script>
 
 <!-- Der Fortschritt als Lichterkette; die Zahlen dazu stehen als Text darunter. Laternenform wie TaskCheck. -->
@@ -17,9 +15,11 @@
     <path d={STRING_PATH} vector-effect="non-scaling-stroke" />
   </svg>
   {#each LANTERN_SPOTS as spot, index (index)}
+    {@const glow = lanternGlow(done, total, index)}
     <svg
       class="lantern"
-      class:lit={index < lit}
+      class:lit={glow === 1}
+      style:--glow={glow}
       style:left={`${spot.x}%`}
       style:top={`${spot.y + spot.cord}px`}
       width="26"
@@ -62,10 +62,14 @@
     stroke-width: 1.5;
   }
 
+  /* Alles Leuchten hängt an --glow (0 aus, 1 voll): Eine angebrochene Laterne liegt dazwischen. */
   .lantern {
     margin-left: -13px;
     stroke: var(--c-lack-line);
     stroke-width: 1.4;
+    filter: drop-shadow(
+      0 0 calc(7px * var(--glow)) color-mix(in srgb, var(--c-lantern-glow) calc(var(--glow) * 100%), transparent)
+    );
     transition: filter 420ms var(--ease);
   }
 
@@ -76,42 +80,31 @@
 
   /* Übergänge laufen nur, wenn sich der Zustand ändert – beim Öffnen des Bildschirms steht die Kette still. */
   g {
-    transform: scale(0.86);
+    transform: scale(calc(0.86 + 0.14 * var(--glow)));
     transform-origin: 13px 2px;
     transition: transform 420ms var(--ease-spring);
   }
 
   .body,
-  .core {
+  .core,
+  .cap {
     transition:
       fill 260ms var(--ease),
       stroke 260ms var(--ease);
   }
 
   .body {
-    fill: var(--c-lack-well);
+    fill: color-mix(in oklab, var(--c-lantern) calc(var(--glow) * 100%), var(--c-lack-well));
+    stroke: color-mix(in oklab, var(--c-lantern-core) calc(var(--glow) * 100%), var(--c-lack-line));
   }
 
-  .lit {
-    filter: drop-shadow(0 0 7px var(--c-lantern-glow));
+  .core {
+    fill: color-mix(in oklab, var(--c-lantern-core) calc(var(--glow) * 100%), transparent);
+    stroke: color-mix(in oklab, var(--c-gilt) calc(var(--glow) * 100%), var(--c-lack-line));
+    stroke-width: calc(1.4px - 0.6px * var(--glow));
   }
 
-  .lit g {
-    transform: none;
-  }
-
-  .lit .body {
-    fill: var(--c-lantern);
-    stroke: var(--c-lantern-core);
-  }
-
-  .lit .core {
-    fill: var(--c-lantern-core);
-    stroke: var(--c-gilt);
-    stroke-width: 0.8;
-  }
-
-  .lit .cap {
-    stroke: var(--c-gilt);
+  .cap {
+    stroke: color-mix(in oklab, var(--c-gilt) calc(var(--glow) * 100%), var(--c-lack-line));
   }
 </style>

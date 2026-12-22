@@ -96,7 +96,15 @@ export function texts(locale: Locale) {
   };
   const day = (value: string, style: 'short' | 'medium' | 'long' | 'full' = 'medium'): string => {
     const [y, m, d] = value.split('-').map(Number);
-    return norm(new Intl.DateTimeFormat(intl, { dateStyle: style }).format(new Date(y, m - 1, d, 12)));
+    const date = new Date(y, m - 1, d, 12);
+    // Vietnamesisch wie auf gedruckten Kalendern, nicht in der Form, die Intl vorgibt.
+    if (locale === 'vi' && style !== 'short') {
+      if (style === 'medium') return `${d}/${m}/${y}`;
+      const long = `${d} tháng ${m} năm ${y}`;
+      if (style === 'long') return long;
+      return norm(`${new Intl.DateTimeFormat(intl, { weekday: 'long' }).format(date)}, ngày ${long}`);
+    }
+    return norm(new Intl.DateTimeFormat(intl, { dateStyle: style }).format(date));
   };
   /** „März 2028“ zu einem Kalendertag. */
   const month = (value: string): string => {

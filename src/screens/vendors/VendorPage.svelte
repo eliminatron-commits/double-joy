@@ -1,9 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { categoryName } from '../../lib/data.svelte';
+  import { clock } from '../../lib/clock.svelte';
+  import { categoryName, eventTitle, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatMoney } from '../../lib/i18n/format';
+  import { formatDay, formatMoney } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
+  import { samePlace } from '../../lib/model/places';
+  import { eventDay, sortEvents } from '../../lib/model/program';
   import { categoryOf, mailLink, mapLink, offersOf, phoneLink, zaloLink } from '../../lib/model/selectors';
   import type { VendorStatus } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
@@ -16,6 +19,7 @@
   import { pop } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
+  import EventSheet from '../program/EventSheet.svelte';
   import { announceBooked, booking, createBudgetItem } from './booking.svelte';
   import BookingPath from './BookingPath.svelte';
   import OfferSheet from './OfferSheet.svelte';
@@ -36,7 +40,35 @@
   const offers = $derived(offersOf(params.id, store.list('offer'), INTL_LOCALE[i18n.locale]));
   const best = $derived(offers.length > 1 ? cheapest(offers, currentRate()) : []);
 
+  /** Eingetragen wird erst, wo es etwas zu buchen gibt – bei „Idee“ ohne Angebot käme der Knopf zu früh. */
+  const bookable = $derived(
+    vendor !== undefined &&
+      vendor.status !== 'booked' &&
+      vendor.status !== 'cancelled' &&
+      (vendor.status === 'offer' || offers.length > 0),
+  );
+  /** Schon Gebuchte im selben Bereich. Nur ein Hinweis: Mehrere Buchungen je Kategorie sind erlaubt. */
+  const rivals = $derived(
+    category && vendor?.status !== 'booked'
+      ? store
+          .list('vendor')
+          .filter((entry) => entry.id !== params.id && entry.categoryId === category.id && entry.status === 'booked')
+          .map((entry) => entry.name)
+      : [],
+  );
+
+  /** Kommende Termine an diesem Ort; Programmpunkte des Fests gehören nicht dazu. */
+  const appointments = $derived.by(() => {
+    const here = store.list('event').filter((event) => event.appointment && samePlace(event.place, vendor?.name ?? ''));
+    return sortEvents(here, wedding()).flatMap((event) => {
+      const day = eventDay(event, wedding());
+      return day && day >= clock.today ? [{ event, day }] : [];
+    });
+  });
+
   let editing = $state(false);
+  /** undefined = Formular zu; { id: undefined } = neuer Termin. */
+  let appointmentSheet = $state<{ id: string | undefined }>();
   /** undefined = Formular zu; { id: undefined } = neues Angebot. */
   let offerSheet = $state<{ id: string | undefined }>();
 
@@ -81,7 +113,12 @@
     {#snippet hero()}
       <div class="kind">
         <CategoryMark {category} />
-        <span class="category">{categoryName(category)}</span>
+        <span class="category">
+          {categoryName(category)}
+          {#if rivals.length > 0}
+            <span class="rivals">{t('vendors.alreadyBooked', { name: rivals.join(', ') })}</span>
+          {/if}
+        </span>
         {#if vendor.rating}<Stars rating={vendor.rating} size={18} />{/if}
       </div>
       <BookingPath label={t('vendors.statusLabel')} value={vendor.status} onselect={(status) => void setStatus(status)} />
@@ -139,10 +176,29 @@
       {:else}
         <p class="empty">{t('vendors.noOffers')}</p>
       {/if}
+      {#if bookable}
+        <Button variant="primary" block onclick={() => void setStatus('booked')}>{t('vendors.book')}</Button>
+      {/if}
       <Button block onclick={() => (offerSheet = { id: undefined })}>{t('vendors.addOffer')}</Button>
     </section>
 
     {#if vendor.status === 'booked'}<VendorBudget vendorId={vendor.id} />{/if}
+
+    <section class="block">
+      <h2 class="type-display">{t('vendors.appointments')}</h2>
+      {#if appointments.length > 0}
+        <List>
+          {#each appointments as { event, day } (event.id)}
+            <ListRow
+              title={eventTitle(event)}
+              subtitle={[formatDay(day), event.start].filter(Boolean).join(' · ')}
+              onclick={() => (appointmentSheet = { id: event.id })}
+            />
+          {/each}
+        </List>
+      {/if}
+      <Button block onclick={() => (appointmentSheet = { id: undefined })}>{t('vendors.addAppointment')}</Button>
+    </section>
 
     {#if vendor.notes.trim() !== ''}
       <section class="block">
@@ -174,6 +230,14 @@
       <OfferSheet vendorId={vendor.id} offerId={offerSheet.id} onclose={() => (offerSheet = undefined)} />
     {/key}
   {/if}
+  {#if appointmentSheet}
+    <EventSheet
+      eventId={appointmentSheet.id}
+      appointment
+      place={vendor.name}
+      onclose={() => (appointmentSheet = undefined)}
+    />
+  {/if}
   {#if booking.picking === vendor.id}
     <Sheet open title={t('vendors.budget.create')} onclose={() => (booking.picking = undefined)}>
       <p class="empty">{t('vendors.budget.pickText')}</p>
@@ -203,6 +267,12 @@
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  .rivals {
+    display: block;
+    font-size: var(--fs-small);
+    color: var(--c-on-lack-muted);
   }
 
   .contacts {

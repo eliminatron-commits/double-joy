@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { store } from '../../src/lib/db/store.svelte';
+import { applyLocale } from '../../src/lib/i18n/index.svelte';
 import { WEDDING_ID } from '../../src/lib/model/ids';
 import type { DataOf } from '../../src/lib/model/types';
 import { currentPage, nav, push } from '../../src/lib/ui/nav.svelte';
@@ -16,6 +17,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  applyLocale('de');
 });
 
 function guest(data: Partial<DataOf<'guest'>>): DataOf<'guest'> {
@@ -90,6 +92,81 @@ describe('Anreise', () => {
     expect(titles(board)).toHaveLength(4);
   });
 
+  it('trennt je Tag Ankünfte und Abreisen, nennt die Summe einmal und in der Zeile nur die Unterkunft', async () => {
+    await fill();
+    render(TravelPage);
+    const lists = [...section('Ankünfte und Abreisen').querySelectorAll('section')].map((list) => [
+      list.querySelector('h2')?.textContent,
+      list.querySelector('.head .trailing')?.textContent,
+      [...list.querySelectorAll('.subtitle')].map((line) => line.textContent?.trim()),
+    ]);
+    expect(lists).toEqual([
+      ['Donnerstag, 2. März', '3 kommen an', ['Hotel Beispiel']],
+      ['Sonntag, 5. März', '2 kommen an', ['hotel beispiel']],
+      ['Mittwoch, 8. März', '5 reisen ab', ['Hotel Beispiel', 'hotel beispiel']],
+    ]);
+  });
+
+  it('zeigt von einer großen Gruppe erst vier Gäste, damit Unterkünfte und Essen nah bleiben', async () => {
+    await store.create('wedding', { date: '2028-03-04' }, WEDDING_ID);
+    for (const n of ['Eins', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben']) {
+      const departure = n === 'Sechs' || n === 'Sieben' ? '2028-03-09' : '2028-03-08';
+      await store.create('guest', guest({ name: `Gast ${n}`, arrival: '2028-03-02', departure }));
+    }
+    render(TravelPage);
+    const lists = () => [...section('Ankünfte und Abreisen').querySelectorAll('section')].map((list) => titles(list).length);
+    // Fünf passen ganz hin: Für einen einzigen verborgenen Eintrag lohnt der Knopf nicht.
+    expect(lists()).toEqual([4, 5, 2]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Alle 7 Einträge zeigen: Donnerstag, 2. März, 7 kommen an' }));
+    expect(lists()).toEqual([7, 5, 2]);
+    expect(screen.queryByRole('button', { name: /Einträge zeigen/ })).toBeNull();
+  });
+
+  it('stellt die Lücken vor die An- und Abreisen und klappt sie ab vier Gästen ein', async () => {
+    await fill();
+    for (const name of ['Gast Drei', 'Gast Vier']) await store.create('guest', guest({ name }));
+    render(TravelPage);
+    const before = (first: Element, second: Element) =>
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const board = screen.getByRole('heading', { name: 'Ankünfte und Abreisen' });
+    // Drei Lücken stehen offen.
+    expect(before(screen.getByRole('heading', { name: 'Angaben fehlen noch' }), board)).toBe(true);
+    expect(titles(section('Angaben fehlen noch'))).toHaveLength(3);
+
+    await store.create('guest', guest({ name: 'Gast Fünf' }));
+    const toggle = await screen.findByRole('button', { name: 'Bei 4 Gästen fehlen Angaben' });
+    expect(before(toggle, board)).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(/^Es fehlt:/)).toBeNull();
+    await fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByText(/^Es fehlt:/)).toHaveLength(4);
+  });
+
+  it('nennt über der Zeitachse die Spanne und an jedem Monatsanfang den Monat', async () => {
+    await fill();
+    await store.create('guest', guest({ name: 'Gast Früh', arrival: '2028-02-27' }));
+    const { container } = render(TravelPage);
+    expect(container.querySelector('.range')?.textContent).toBe('27. Februar 2028 bis 8. März 2028');
+    const marks = [...container.querySelectorAll('.strip button')].map((button) => [
+      button.querySelector('.day')?.textContent,
+      button.querySelector('.month')?.textContent ?? '',
+    ]);
+    expect(marks.filter(([, month]) => month !== '')).toEqual([
+      ['27', 'Feb'],
+      ['1', 'Mär'],
+    ]);
+  });
+
+  it('sagt auf Vietnamesisch „trong số“ – „trên“ vor der Zahl hieße „mehr als“', async () => {
+    await fill();
+    applyLocale('vi');
+    const { container } = render(TravelPage);
+    expect(container.querySelector('.total')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '3 trong số 6 người từ Đức sang có mặt vào ngày cưới',
+    );
+  });
+
   it('fasst Unterkünfte mit Personen und Zeitraum zusammen', async () => {
     await fill();
     render(TravelPage);
@@ -103,7 +180,7 @@ describe('Anreise', () => {
   it('nennt fehlende Reisedaten und öffnet den Gast zum Ergänzen', async () => {
     await fill();
     render(TravelPage);
-    const missing = section('Noch ohne Reisedaten');
+    const missing = section('Angaben fehlen noch');
     expect(titles(missing)).toEqual(['Mẫu Ắng']);
     expect(within(missing).getByText('Es fehlt: Ankunft, Abreise, Unterkunft')).toBeTruthy();
     await fireEvent.click(within(missing).getByRole('button'));
@@ -158,6 +235,17 @@ describe('Essen', () => {
     expect(lines[1]).toMatch(/^vegetarisch: 3 Personen \(Gast Drei, Gast Vor Ort\)$/i);
     expect(lines[2]).toBe('Allergie gegen Nüsse: 1 Person (Gast Vier)');
     expect(lines).toHaveLength(3);
+  });
+
+  it('zählt Vorschläge aus beiden Sprachen zusammen und zeigt sie in der eigenen', async () => {
+    await store.create('guest', guest({ name: 'Gast Eins', diet: 'ăn chay' }));
+    await store.create('guest', guest({ name: 'Gast Zwei', diet: 'vegetarisch', companions: 1 }));
+    render(TravelPage);
+    const food = section('Essen');
+    expect(titles(food)).toEqual(['vegetarisch']);
+    expect(within(food).getByText('3 Personen')).toBeTruthy();
+    applyLocale('vi');
+    await waitFor(() => expect(titles(section('Ăn uống'))).toEqual(['ăn chay']));
   });
 
   it('sagt ohne Angaben, wo sie herkommen', async () => {

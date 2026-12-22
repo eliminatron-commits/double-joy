@@ -22,6 +22,19 @@ describe('Lernrichtung der Sätze', () => {
     expect(view).toEqual({ text: phrase.de, lang: 'de', meaning: phrase.vi, meaningLang: 'vi' });
     expect(view.say).toBeUndefined();
   });
+
+  it('vietnamesische Oberfläche: wo die Übersetzung kein Deutsch ist, gilt der eigene Lernsatz samt Bedeutung', () => {
+    const elders = PHRASES.find((entry) => entry.key === 'helloElders')!;
+    expect(phraseView(elders, 'vi')).toEqual({
+      text: elders.toGermans!.de,
+      lang: 'de',
+      meaning: elders.toGermans!.vi,
+      meaningLang: 'vi',
+    });
+    expect(elders.toGermans!.de).not.toBe(elders.de);
+    // Auf dem deutschen Gerät bleibt die Übersetzung die Bedeutung.
+    expect(phraseView(elders, 'de')).toMatchObject({ text: elders.vi, meaning: elders.de });
+  });
 });
 
 describe('Großanzeige', () => {

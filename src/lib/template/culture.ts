@@ -46,6 +46,8 @@ export interface Phrase {
   say: string;
   /** Wann und zu wem der Satz passt: `culture.phraseNotes.<note>`. */
   note?: PhraseNoteKey;
+  /** Eigener Lernsatz für die vietnamesische Seite, wo `de` kein gebräuchliches Deutsch ist. */
+  toGermans?: { de: string; vi: string };
 }
 
 export const PHRASE_GROUPS: readonly PhraseGroup[] = ['greeting', 'family', 'wishes', 'eating', 'thanks', 'emergency'];
@@ -85,6 +87,7 @@ const KEYS: Record<PhraseGroup, readonly PhraseKey[]> = {
   ],
   eating: [
     'cheers',
+    'raiseGlass',
     'enjoyMeal',
     'delicious',
     'full',
@@ -95,7 +98,17 @@ const KEYS: Record<PhraseGroup, readonly PhraseKey[]> = {
     'vegetarian',
     'peanutAllergy',
   ],
-  thanks: ['thanks', 'thanksElders', 'thanksInvitation', 'welcome', 'yes', 'sorry', 'helpMe', 'dontUnderstand'],
+  thanks: [
+    'thanksForComing',
+    'thanks',
+    'thanksElders',
+    'thanksInvitation',
+    'welcome',
+    'yes',
+    'sorry',
+    'helpMe',
+    'dontUnderstand',
+  ],
   emergency: [
     'help',
     'unwell',
@@ -110,6 +123,7 @@ const KEYS: Record<PhraseGroup, readonly PhraseKey[]> = {
 };
 
 const hasNote = (key: string): key is PhraseNoteKey => key in de.phraseNotes;
+const hasGermanPhrase = (key: string): key is keyof typeof de.toGermans => key in de.toGermans;
 
 export const PHRASES: readonly Phrase[] = PHRASE_GROUPS.flatMap((group) =>
   KEYS[group].map((key) => ({
@@ -119,5 +133,6 @@ export const PHRASES: readonly Phrase[] = PHRASE_GROUPS.flatMap((group) =>
     de: de.phrases[key],
     say: de.say[key],
     ...(hasNote(key) && { note: key }),
+    ...(hasGermanPhrase(key) && { toGermans: { de: de.toGermans[key], vi: vi.toGermans[key] } }),
   })),
 );

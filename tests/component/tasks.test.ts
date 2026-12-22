@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
 import { setWeddingDate, taskTitle } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
-import { formatOffset } from '../../src/lib/i18n/format';
+import { formatDay, formatOffset } from '../../src/lib/i18n/format';
 import { formatLunar } from '../../src/lib/lunar/format';
 import { MAX_LENGTH, type DataOf } from '../../src/lib/model/types';
+import { nav, resetNav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
 import TasksScreen from '../../src/screens/tasks/TasksScreen.svelte';
 
@@ -21,6 +22,7 @@ beforeEach(async () => {
 afterEach(() => {
   clock.today = realToday;
   vi.unstubAllGlobals();
+  resetNav();
   delete (Element.prototype as Partial<Element>).animate;
 });
 
@@ -51,6 +53,14 @@ function check(row: HTMLElement, action: 'als erledigt markieren' | 'als offen m
 
 function lit(container: HTMLElement): number {
   return container.querySelectorAll('.chain .lit').length;
+}
+
+/** Helligkeit der ganzen Kette: die Summe über alle Laternen. */
+function glow(container: HTMLElement): number {
+  return [...container.querySelectorAll<SVGElement>('.chain .lantern')].reduce(
+    (sum, lantern) => sum + Number(lantern.style.getPropertyValue('--glow')),
+    0,
+  );
 }
 
 async function openNew(): Promise<void> {
@@ -214,6 +224,21 @@ describe('Aufgaben: Zeitstrahl', () => {
     expect(screen.getByText('2 von 3 erledigt')).toBeTruthy();
   });
 
+  it('lässt die Kette auch dann heller werden, wenn keine ganze Laterne dazukommt', async () => {
+    // Von 32 Aufgaben sind 4 erledigt: 1,5 Laternen. Die fünfte macht daraus 1,9.
+    const open: string[] = [];
+    for (let i = 0; i < 32; i++) {
+      const created = await store.create('task', task({ title: `Aufgabe ${i}`, done: i < 4 }));
+      if (i >= 4) open.push(created.id);
+    }
+    const { container } = render(TasksScreen);
+    const before = glow(container);
+    expect(lit(container)).toBe(1);
+    await store.update('task', open[0]!, { done: true });
+    await waitFor(() => expect(glow(container)).toBeGreaterThan(before));
+    expect(lit(container)).toBe(1);
+  });
+
   it('filtert nach Kategorie und bietet nur Kategorien mit offenen Aufgaben an', async () => {
     const [one, two, three] = await Promise.all(
       ['Saal Süd', 'Mẫu Ắng', 'Leer'].map((name, order) => store.create('category', { name, order })),
@@ -302,6 +327,26 @@ describe('Aufgaben: Bearbeiten', () => {
     await fireEvent.input(form.getByLabelText('Notiz'), { target: { value: 'Mẫu Ắng fragen' } });
     await save();
     expect(store.get('task', created.id)).toMatchObject({ due: { offsetDays: -90 }, note: 'Mẫu Ắng fragen' });
+  });
+
+  it('zeigt mit Hochzeitsdatum den berechneten Tag im Feld und speichert weiter den Abstand', async () => {
+    await setWeddingDate('2027-06-15');
+    const created = await store.create('task', task({ title: 'Relativ', due: { offsetDays: -90 } }));
+    render(TasksScreen);
+    await fireEvent.click(screen.getByText('Relativ'));
+    const form = within(sheet());
+    const field = form.getByLabelText('Frist') as HTMLInputElement;
+    expect(field.value).toBe('2027-03-17');
+    expect(form.getByText(formatDay('2027-03-17', 'long'))).toBeTruthy();
+    expect(form.queryByText('Kein Datum')).toBeNull();
+    // Erst das Feld, darunter die Herkunft der Frist, dann die Schnellwahl.
+    const hint = form.getByText(`Aus der Vorlage: ${formatOffset(-90)}`);
+    const quick = form.getByRole('group', { name: 'Frist schnell wählen' });
+    expect(field.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hint.compareDocumentPosition(quick) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await fireEvent.input(form.getByLabelText('Notiz'), { target: { value: 'Notiz' } });
+    await save();
+    expect(store.get('task', created.id)?.due).toEqual({ offsetDays: -90 });
   });
 
   it('ersetzt eine relative Frist durch das gewählte Datum', async () => {
@@ -421,5 +466,50 @@ describe('Aufgaben: Bearbeiten', () => {
     expect(toast.current?.actionLabel).toBe('Rückgängig');
     toast.current?.action?.();
     await waitFor(() => expect(store.get('task', created.id)).toMatchObject({ title: 'Weg damit', note: 'Notiz' }));
+  });
+});
+
+describe('Aufgaben: Weg in den Bereich', () => {
+  const link = () => within(sheet()).queryByRole('button', { name: /^Weiter zu:/ });
+
+  it('speichert erst und öffnet dann die Seite, auf der man die Aufgabe erledigt', async () => {
+    const created = await store.create('task', task({ title: '', tpl: 'seatingPlan' }));
+    render(TasksScreen);
+    await fireEvent.click(screen.getByText(taskTitle(created)));
+    await fireEvent.input(within(sheet()).getByLabelText('Notiz'), { target: { value: 'Runde Tische' } });
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Weiter zu: Tischplan' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(nav.stacks[nav.tab].at(-1)?.name).toBe('seating');
+    expect(store.get('task', created.id)).toMatchObject({ title: '', note: 'Runde Tische' });
+  });
+
+  it('wechselt bei einer Kategorie, in der man bucht, zu den Dienstleistern – auch mit eben getippter Kategorie', async () => {
+    const category = await store.create('category', { name: '', tpl: 'photoVideo', order: 1 });
+    const created = await store.create('task', task({ title: 'Studio anfragen' }));
+    render(TasksScreen);
+    await fireEvent.click(screen.getByText('Studio anfragen'));
+    expect(link()).toBeNull();
+    await fireEvent.change(within(sheet()).getByLabelText('Kategorie'), { target: { value: category.id } });
+    await fireEvent.click(link()!);
+    await waitFor(() => expect(nav.tab).toBe('vendors'));
+    expect(store.get('task', created.id)?.categoryId).toBe(category.id);
+  });
+
+  it('sperrt den Weg, solange der Titel leer ist', async () => {
+    const created = await store.create('task', task({ title: '', tpl: 'seatingPlan' }));
+    render(TasksScreen);
+    await fireEvent.click(screen.getByText(taskTitle(created)));
+    await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: ' ' } });
+    expect(within(sheet()).getByText('Weiter zu: Tischplan')).toBeTruthy();
+    expect(link()).toBeNull();
+  });
+
+  it('zeigt bei einer neuen Aufgabe keinen Weg', async () => {
+    await store.create('category', { name: '', tpl: 'venue', order: 1 });
+    render(TasksScreen);
+    await openNew();
+    const select = within(sheet()).getByLabelText('Kategorie') as HTMLSelectElement;
+    await fireEvent.change(select, { target: { value: select.options[1]!.value } });
+    expect(link()).toBeNull();
   });
 });

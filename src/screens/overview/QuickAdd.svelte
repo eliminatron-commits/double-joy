@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { clock } from '../../lib/clock.svelte';
+  import { weddingDate } from '../../lib/data.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import Icon, { type IconName } from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import ItemSheet from '../budget/ItemSheet.svelte';
+  import GiftSheet from '../guests/GiftSheet.svelte';
   import GuestSheet from '../guests/GuestSheet.svelte';
   import EventSheet from '../program/EventSheet.svelte';
   import TaskSheet from '../tasks/TaskSheet.svelte';
@@ -23,20 +26,29 @@
     { key: 'vendor', icon: 'vendors' },
     { key: 'event', icon: 'program' },
   ] as const satisfies readonly { key: string; icon: IconName }[];
+  const GIFT = { key: 'gift', icon: 'envelope' } as const;
 
-  let kind = $state<(typeof KINDS)[number]['key']>();
+  /** Ab dem Hochzeitstag werden Umschläge gezählt: Dann stehen sie an erster Stelle. */
+  const kinds = $derived.by(() => {
+    const date = weddingDate();
+    return date !== undefined && date <= clock.today ? [GIFT, ...KINDS] : KINDS;
+  });
+
+  let kind = $state<(typeof KINDS)[number]['key'] | typeof GIFT.key>();
 </script>
 
 {#if !kind}
   <Sheet open title={t('overview.quickAdd')} {onclose}>
     <List>
-      {#each KINDS as entry (entry.key)}
+      {#each kinds as entry (entry.key)}
         <ListRow title={t(`overview.quick.${entry.key}`)} onclick={() => (kind = entry.key)}>
           {#snippet leading()}<span class="icon"><Icon name={entry.icon} /></span>{/snippet}
         </ListRow>
       {/each}
     </List>
   </Sheet>
+{:else if kind === 'gift'}
+  <GiftSheet {onclose} />
 {:else if kind === 'task'}
   <TaskSheet {onclose} />
 {:else if kind === 'guest'}

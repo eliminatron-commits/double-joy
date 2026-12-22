@@ -1,5 +1,6 @@
 // Reine Logik der Gästeliste: Statuswechsel, Punktreihe im Kopf, Gruppierung und Ernährungs-Vorschläge.
 
+import { inLocale, LOCALES, t } from '../../lib/i18n/index.svelte';
 import { spellingKey } from '../../lib/model/paste-names';
 import { partySize, sortGuests, type GuestCounts } from '../../lib/model/selectors';
 import type { GuestRecord, GuestStatus } from '../../lib/model/types';
@@ -75,6 +76,33 @@ function dietParts(text: string): string[] {
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part !== '');
+}
+
+/**
+ * Die Vorschläge sind Texte der App, gespeichert wird aber der Wortlaut in der Sprache der Tippenden.
+ * Ein Teil, der einem Vorschlag gleicht, erscheint deshalb in der aktuellen Sprache; eine Allergie ist
+ * nur der Anfang einer Angabe, das Wogegen bleibt wie getippt.
+ */
+function localDietPart(part: string): string {
+  const key = spellingKey(part);
+  for (const locale of LOCALES) {
+    for (const choice of ['guests.dietChoices.vegetarian', 'guests.dietChoices.vegan'] as const) {
+      if (key === spellingKey(inLocale(locale, () => t(choice)))) return t(choice);
+    }
+    const prefix = spellingKey(inLocale(locale, () => t('guests.dietChoices.allergyText')));
+    if (key === prefix || key.startsWith(`${prefix} `)) {
+      const rest = part.normalize('NFC').replace(/\s+/g, ' ').slice(prefix.length);
+      return `${t('guests.dietChoices.allergyText')}${rest}`;
+    }
+  }
+  return part;
+}
+
+/** Ein Ernährungstext für die Anzeige; ohne Vorschlag aus einer anderen Sprache bleibt er, wie er ist. */
+export function dietText(text: string): string {
+  const parts = dietParts(text);
+  const local = parts.map(localDietPart);
+  return local.every((part, index) => part === parts[index]) ? text : local.join(', ');
 }
 
 export function hasDiet(text: string, choice: string): boolean {

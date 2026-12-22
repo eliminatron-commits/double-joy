@@ -58,8 +58,30 @@ export function formatRate(rate: number): string {
   return `${formatMoney(100, 'EUR').replace(/[,.]00/, '')} = ${formatMoney(Math.round(rate), 'VND')}`;
 }
 
-export function formatDay(day: Day, style: 'short' | 'medium' | 'long' | 'full' = 'medium'): string {
+type DayStyle = 'short' | 'medium' | 'long' | 'full';
+
+/** Die Form, die Intl selbst vorgibt. Die Einladungskarten bleiben bei ihr. */
+export function formatDayIntl(day: Day, style: DayStyle = 'medium'): string {
   return dateFormat({ dateStyle: style }).format(dayToLocalDate(day));
+}
+
+/**
+ * Vietnamesisch setzt sich selbst zusammen: Intl folgt dem englischen Muster („4 tháng 3, 2028“,
+ * „4 thg 3, 2028“), so schreibt niemand.
+ */
+export function formatDay(day: Day, style: DayStyle = 'medium'): string {
+  if (currentLocale() !== 'vi' || style === 'short') return formatDayIntl(day, style);
+  const date = dayToLocalDate(day);
+  const [d, m, y] = [date.getDate(), date.getMonth() + 1, date.getFullYear()];
+  if (style === 'medium') return `${d}/${m}/${y}`;
+  const long = `${d} tháng ${m} năm ${y}`;
+  // „long“ ohne „ngày“: Sätze wie „Tạo ngày {date}“ bringen das Wort selbst mit.
+  return style === 'long' ? long : `${dateFormat({ weekday: 'long' }).format(date)}, ngày ${long}`;
+}
+
+/** „Thứ 2“ … „Thứ 7“, „CN“. Das kurze „Th 5“ mancher Geräte läse sich als „Tháng 5“. */
+function viWeekday(date: Date): string {
+  return date.getDay() === 0 ? 'CN' : `Thứ ${date.getDay() + 1}`;
 }
 
 /** Tag und Monat getrennt, für das Kalenderblatt vor einer Zeile: „4“ und „März“. */
@@ -69,13 +91,15 @@ export function dayParts(day: Day): { day: string; month: string; weekday: strin
     day: String(date.getDate()),
     // „Tháng 12“ ist für ein Kalenderblatt zu breit; „Thg 12“ ist die übliche Kurzform.
     month: currentLocale() === 'vi' ? `Thg ${date.getMonth() + 1}` : dateFormat({ month: 'short' }).format(date).replace('.', ''),
-    weekday: dateFormat({ weekday: 'short' }).format(date).replace('.', ''),
+    weekday: currentLocale() === 'vi' ? viWeekday(date) : dateFormat({ weekday: 'short' }).format(date).replace('.', ''),
   };
 }
 
 /** „Samstag, 4. März“ – ohne Jahr, für Überschriften innerhalb eines Zeitraums. */
 export function formatDayHeading(day: Day): string {
-  return dateFormat({ weekday: 'long', day: 'numeric', month: 'long' }).format(dayToLocalDate(day));
+  const date = dayToLocalDate(day);
+  const text = dateFormat({ weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+  return currentLocale() === 'vi' ? text.replace(', ', ', ngày ') : text;
 }
 
 /** Monat `JJJJ-MM` als „März 2028“. */
@@ -88,13 +112,23 @@ export function formatDistance(from: Day, to: Day): string {
   const days = diffDays(from, to);
   const format = new Intl.RelativeTimeFormat(INTL_LOCALE[currentLocale()], { numeric: 'auto' });
   const size = Math.abs(days);
-  if (size < 14) return format.format(days, 'day');
-  if (size < 60) return format.format(Math.trunc(days / 7), 'week');
-  return format.format(Math.round(days / 30.44), 'month');
+  const text =
+    size < 14
+      ? format.format(days, 'day')
+      : size < 60
+        ? format.format(Math.trunc(days / 7), 'week')
+        : format.format(Math.round(days / 30.44), 'month');
+  if (currentLocale() !== 'vi') return text;
+  // Intl verdoppelt („sau 3 ngày nữa“) und schreibt „Hôm qua“ auch mitten in der Zeile groß.
+  return (text.charAt(0).toLocaleLowerCase('vi') + text.slice(1)).replace(/^sau (.+ nữa)$/, '$1');
 }
 
 export function formatDateTime(ms: number): string {
-  return dateFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms));
+  const date = new Date(ms);
+  // Vietnamesisch stellt Intl die Uhrzeit voran und kürzt den Monat ab.
+  if (currentLocale() !== 'vi') return dateFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  const day = `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
+  return `${day}, ${dateFormat({ timeStyle: 'short' }).format(date)}`;
 }
 
 /** Relativer Abstand zum Hochzeitsdatum in Worten, z. B. „ca. 6 Monate vorher“. */

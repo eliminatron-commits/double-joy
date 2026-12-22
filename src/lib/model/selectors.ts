@@ -588,7 +588,10 @@ export function filterGuests(guests: readonly GuestRecord[], filter: GuestFilter
 }
 
 /** Nach Namen in der Sortierung der Sprache. */
-/** Dienstleister nach Namen – eine Ordnung für Liste und Vergleich. */
+/**
+ * Dienstleister nach Namen – dieselbe Namensfolge für Liste und Vergleich. Die Liste stellt darüber
+ * hinaus nach oben, wer auf dem Weg zur Buchung am weitesten ist.
+ */
 export function sortVendors(vendors: readonly VendorRecord[], locale?: string): VendorRecord[] {
   const collator = collatorFor(locale);
   return [...vendors].sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id));

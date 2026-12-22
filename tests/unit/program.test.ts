@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eventDay, groupByDay, liveState, sortEvents } from '../../src/lib/model/program';
 import type { EventRecord } from '../../src/lib/model/types';
+import { isValidRecord } from '../../src/lib/model/validate';
 
 const event = (id: string, extra: Partial<EventRecord> = {}): EventRecord => ({
   updatedAt: 1, deleted: false, id, type: 'event', title: id, on: { offsetDays: 0 }, place: '', dress: '', note: '',
@@ -90,5 +91,22 @@ describe('Läuft gerade und kommt als Nächstes', () => {
 
   it('kennt ohne Hochzeitsdatum weder laufende noch nächste Punkte', () => {
     expect(liveState(events, undefined, '2028-03-01', '10:15')).toEqual({});
+  });
+});
+
+describe('Termine', () => {
+  it('laufen am Festtag nicht mit und stehen auch nicht als Nächstes an', () => {
+    const events = [
+      event('termin', { start: '10:00', end: '11:00', appointment: true }),
+      event('spaeter', { start: '12:00', appointment: true }),
+      event('trauung', { start: '14:00' }),
+    ];
+    expect(liveState(events, wedding, '2028-03-01', '10:30')).toEqual({ next: events[2], minutesToNext: 210 });
+  });
+
+  it('tragen ein Ja-Nein-Merkmal, das auch fehlen darf', () => {
+    expect(isValidRecord(event('a'))).toBe(true);
+    expect(isValidRecord(event('a', { appointment: true }))).toBe(true);
+    expect(isValidRecord({ ...event('a'), appointment: 'ja' })).toBe(false);
   });
 });

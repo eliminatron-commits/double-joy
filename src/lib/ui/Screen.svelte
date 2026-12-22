@@ -132,7 +132,7 @@
     gap: 8px;
   }
 
-  /* Knöpfe im Kopf: dunkler Lack mit goldener Kante, damit sie auch auf dem Blattgold lesbar sind. */
+  /* Knöpfe im Kopf: deckender dunkler Lack mit goldener Kante, damit sie auch auf dem Blattgold klar stehen. */
   .screen :global(.icon-button) {
     flex: none;
     width: var(--tap);
@@ -141,7 +141,7 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    background: var(--c-lack-well);
+    background: var(--c-lack-knob);
     border: 1px solid var(--c-lack-line);
     border-radius: 50%;
     color: var(--c-on-lack);

@@ -49,6 +49,10 @@ export interface DayFlags {
   /** Das Tageszeichen steht dem Geburtszeichen gegenüber (xung tuổi). */
   clashA: boolean;
   clashB: boolean;
+  /** Tage um Neujahr (28.12. bis 5.1. im Mondkalender): Familien unter sich, vieles geschlossen. */
+  tet: boolean;
+  /** Der 7. Mondmonat samt Schaltmonat, in dem viele Familien nicht heiraten. */
+  month7: boolean;
 }
 
 export type DayRating = 'good' | 'mixed' | 'avoid';
@@ -91,17 +95,32 @@ export function birthChi(birth: Day): number {
   return canChiYear(solarToLunar(birth).year).chi;
 }
 
+/** Reste von tuổi mụ durch 9, die als Kim-Lâu-Alter der Braut gelten. */
+const KIM_LAU_REMAINDERS: readonly number[] = [1, 3, 6, 8];
+
+/**
+ * Kim Lâu: das Alter der Braut nach vietnamesischer Zählung (tuổi mụ) im Mondjahr des Tages. Es gilt
+ * für das ganze Jahr und geht deshalb nicht in `rating` ein – sonst gäbe es keinen guten Tag mehr.
+ */
+export function kimLau(bride: Day, day: Day): { age: number; affected: boolean } {
+  const age = solarToLunar(day).year - solarToLunar(bride).year + 1;
+  return { age, affected: KIM_LAU_REMAINDERS.includes(age % 9) };
+}
+
 /**
  * Gesamteinordnung:
  * - `avoid`: Der Tag steht gegen das Zeichen einer der beiden Personen, oder zwei Vorbehalte treffen
- *   zusammen (hắc đạo und dazu Tam Nương oder Nguyệt Kỵ).
- * - `mixed`: genau ein Vorbehalt (hắc đạo, Tam Nương oder Nguyệt Kỵ).
+ *   zusammen.
+ * - `mixed`: genau ein Vorbehalt (hắc đạo, Tam Nương, Nguyệt Kỵ oder die Zeit im Jahr).
  * - `good`: hoàng đạo ohne jeden Vorbehalt.
+ * Tết und der 7. Mondmonat zählen zusammen als ein Vorbehalt (sie treffen nie zusammen). Als Vorbehalt
+ * statt als Sonderfall fallen diese Tage auch aus den Vorschlägen, der Übernahme und dem Monatsblatt.
  * Xung tuổi wiegt am schwersten, weil es das Paar selbst betrifft und nicht den Tag für alle.
  */
 function rate(auspicious: boolean, flags: DayFlags): DayRating {
   if (flags.clashA || flags.clashB) return 'avoid';
-  const concerns = [!auspicious, flags.tamNuong, flags.nguyetKy].filter(Boolean).length;
+  const season = flags.tet || flags.month7;
+  const concerns = [!auspicious, flags.tamNuong, flags.nguyetKy, season].filter(Boolean).length;
   if (concerns === 0) return 'good';
   return concerns === 1 ? 'mixed' : 'avoid';
 }
@@ -119,6 +138,8 @@ export function checkDay(day: Day, { birthA, birthB }: BirthDays = {}): DayCheck
     nguyetKy: NGUYET_KY_DAYS.includes(lunar.day),
     clashA: clashes(birthA),
     clashB: clashes(birthB),
+    tet: (lunar.month === 12 && lunar.day >= 28) || (lunar.month === 1 && lunar.day <= 5),
+    month7: lunar.month === 7,
   };
   return {
     day,

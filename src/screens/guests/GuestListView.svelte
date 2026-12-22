@@ -12,7 +12,7 @@
   import Segmented from '../../lib/ui/Segmented.svelte';
   import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
-  import { groupGuests, nextStatus } from './guest-logic';
+  import { dietText, groupGuests, nextStatus } from './guest-logic';
   import { sideOptions, sideTone, statusLabel } from './labels';
   import { listView } from './list-view.svelte';
 
@@ -55,7 +55,7 @@
       guest.invited && guest.status === 'open' ? t('guests.invitedOn', { day: formatDay(guest.invited, 'short') }) : '',
       guest.companions > 0 ? tn('guests.companions', guest.companions) : '',
       guest.fromGermany ? t('guests.fromGermanyShort') : '',
-      guest.diet ?? '',
+      dietText(guest.diet ?? ''),
     ]
       .filter((part) => part !== '')
       .slice(0, 2)

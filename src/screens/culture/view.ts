@@ -20,9 +20,9 @@ export interface PhraseView {
 
 /** Gelernt wird immer die andere Sprache: auf einem deutschen Gerät Vietnamesisch und umgekehrt. */
 export function phraseView(phrase: Phrase, locale: Language): PhraseView {
-  return locale === 'de'
-    ? { text: phrase.vi, lang: 'vi', meaning: phrase.de, meaningLang: 'de', say: phrase.say }
-    : { text: phrase.de, lang: 'de', meaning: phrase.vi, meaningLang: 'vi' };
+  if (locale === 'de') return { text: phrase.vi, lang: 'vi', meaning: phrase.de, meaningLang: 'de', say: phrase.say };
+  const german = phrase.toGermans ?? phrase;
+  return { text: german.de, lang: 'de', meaning: german.vi, meaningLang: 'vi' };
 }
 
 /** Breite eines Zeichens der Schmuckschrift im Verhältnis zur Schriftgröße, großzügig gerechnet. */

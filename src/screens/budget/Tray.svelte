@@ -2,8 +2,9 @@
   // Das Budget als rundes Lacktablett (khay): Jedes Fach ist eine Kategorie, sein Winkel ihr Anteil am
   // Plan. Von innen füllt es sich mit Blattgold, flächentreu nach dem bezahlten Anteil.
   import type { Snippet } from 'svelte';
+  import Icon from '../../lib/ui/Icon.svelte';
   import leaf from './blattgold.webp';
-  import { OUTER, traySegments, type TraySlice } from './tray';
+  import { OUTER, signPoint, traySegments, type TraySlice } from './tray';
 
   interface Props {
     slices: readonly TraySlice[];
@@ -37,6 +38,8 @@
     <circle class="rim" r="99.2" />
     <circle class="bed" r="97.5" />
     {#each segments as segment, index (segment.key)}
+      <!-- Zeichen nur im antippbaren Tablett: Das kleine der Startseite bleibt reines Bild. -->
+      {@const at = onselect && segment.icon ? signPoint(segment) : undefined}
       <g
         class="slice"
         class:selected={segment.key === selected}
@@ -56,6 +59,12 @@
           />
         </g>
         <path class="edge" d={segment.well} />
+        {#if at}
+          <g class="sign">
+            <circle cx={at.x} cy={at.y} r="9.5" />
+            <g transform="translate({at.x - 6.5} {at.y - 6.5})"><Icon name={segment.icon!} size={13} /></g>
+          </g>
+        {/if}
       </g>
     {/each}
     <circle class="hub" r="50" onclick={() => onselect?.(undefined)} />
@@ -129,6 +138,17 @@
 
   .paid.over {
     fill: var(--c-lantern-core);
+  }
+
+  /* Dunkle Scheibe darunter: So bleibt das Zeichen auch über dem Gold lesbar. */
+  .sign {
+    color: var(--c-on-lack);
+    pointer-events: none;
+  }
+
+  .sign circle {
+    fill: var(--c-lack-deep);
+    fill-opacity: 0.7;
   }
 
   .edge {

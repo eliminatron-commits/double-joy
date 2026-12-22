@@ -1,6 +1,6 @@
 // Was auf einer Einladungskarte steht. Die Karte hat eine eigene Sprache, unabhängig vom Gerät.
 
-import { formatDay } from '../i18n/format';
+import { formatDayIntl } from '../i18n/format';
 import { inLocale, t, type Locale, type TextKey } from '../i18n/index.svelte';
 import { formatLunar } from '../lunar/format';
 import type { Day, EventRecord, GuestRecord, Time } from '../model/types';
@@ -81,10 +81,10 @@ export function cardText(input: CardInput): CardText {
     result.intro = line(() => t('cards.text.introAny'));
   }
   if (date && occasion !== 'thanks') {
-    result.date = line(() => upperFirst(formatDay(date, 'full')));
+    result.date = line(() => upperFirst(formatDayIntl(date, 'full')));
     result.lunar = inLocale(main, () => t('cards.text.lunar', { date: formatLunar(date, 'long') }));
   } else if (date) {
-    result.date = line(() => formatDay(date, 'long'));
+    result.date = line(() => formatDayIntl(date, 'long'));
   }
   if (invites && event?.start) {
     const start: Time = event.start;
@@ -94,7 +94,7 @@ export function cardText(input: CardInput): CardText {
   if (place && occasion !== 'thanks') result.place = place;
   if (invites && input.replyBy) {
     const replyBy = input.replyBy;
-    result.reply = line(() => t('cards.text.reply', { date: formatDay(replyBy, 'long') }));
+    result.reply = line(() => t('cards.text.reply', { date: formatDayIntl(replyBy, 'long') }));
   }
   if (occasion !== 'thanks') result.closing = inLocale(main, () => text('closing'));
   return result;

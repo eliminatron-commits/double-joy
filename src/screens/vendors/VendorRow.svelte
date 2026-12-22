@@ -14,9 +14,11 @@
 
   interface Props {
     vendor: VendorRecord & { status: Station };
+    /** Im Bereich ist jemand anderes gebucht: Der Preis tritt zurück, der gebuchte springt ins Auge. */
+    quiet?: boolean;
   }
 
-  let { vendor }: Props = $props();
+  let { vendor, quiet = false }: Props = $props();
 
   const offers = $derived(offersOf(vendor.id, store.list('offer')));
   const best = $derived(cheapest(offers, currentRate())[0]);
@@ -33,7 +35,7 @@
       </span>
     </span>
     {#if best}
-      <span class="price"><Price offer={best} from={offers.length > 1} /></span>
+      <span class="price" class:quiet><Price offer={best} from={offers.length > 1} /></span>
     {:else if offers.length > 0}
       <!-- Verschiedene Währungen ohne Kurs: Welches günstiger ist, lässt sich nicht sagen. -->
       <span class="price sub">{tn('vendors.standing.offers', offers.length)}</span>
@@ -112,6 +114,14 @@
     flex: none;
     max-width: 48%;
     text-align: right;
+  }
+
+  .quiet {
+    color: var(--c-text-muted);
+  }
+
+  .quiet :global(.main) {
+    font-weight: 400;
   }
 
   .chevron {

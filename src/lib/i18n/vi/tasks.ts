@@ -29,5 +29,6 @@ export const tasks: typeof de = {
   saved: 'Đã lưu: {title}',
   done: 'Đã xong',
   fromTemplate: 'Theo mẫu: {offset}',
+  goTo: 'Đến mục: {place}',
   lantern: 'Xong rồi. Một chiếc hoa đăng đang trôi.',
 };

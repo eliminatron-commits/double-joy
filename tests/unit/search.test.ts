@@ -204,12 +204,53 @@ describe('Suche: Rangfolge', () => {
   });
 });
 
+describe('Suche: getippte Tonzeichen', () => {
+  const tasks = [
+    task('trang', 'Trang điểm thử'),
+    task('trao', 'Trao thiệp'),
+    task('tee', 'Lễ dâng trà'),
+    task('notiz', 'Trang trí bàn', { note: 'Để hai ấm trà' }),
+  ];
+  const ids = (query: string): string[] => hitsOf({ tasks }, query, 'task').map((hit) => hit.id);
+
+  it('stellen den genauen Treffer nach vorn und lassen trotzdem nichts weg', () => {
+    expect(ids('trà')).toEqual(['tee', 'notiz', 'trang', 'trao']);
+    expect(ids('TRÀ')).toEqual(ids('trà'));
+    expect(ids('trà'.normalize('NFD'))).toEqual(ids('trà'));
+    expect(ids('tra')).toEqual(['trang', 'notiz', 'trao', 'tee']);
+  });
+
+  it('halten den genauen Treffer auch dann, wenn die Gruppe gekürzt wird', () => {
+    const many = Array.from({ length: SEARCH_LIMIT }, (_, i) => task(`t${i}`, `Trang ${i}`));
+    expect(hitsOf({ tasks: [...many, ...tasks] }, 'trà', 'task').map((hit) => hit.id).slice(0, 2)).toEqual(['tee', 'notiz']);
+  });
+
+  it('nennen das Nebenfeld, in dem das Wort steht, auch wenn der Titel ohne Tonzeichen passt', () => {
+    expect(hitsOf({ tasks }, 'trà', 'task').find((hit) => hit.id === 'notiz')).toMatchObject({ detail: 'Để hai ấm trà' });
+    expect(hitsOf({ tasks }, 'tra', 'task').find((hit) => hit.id === 'notiz')?.detail).toBeUndefined();
+  });
+
+  it('gelten auch für Umlaute und schon während des Tippens', () => {
+    const guests = [guest('sud', 'Suda Eins'), guest('sued', 'Gast Süd')];
+    expect(hitsOf({ guests }, 'sü', 'guest').map((hit) => hit.id)).toEqual(['sued', 'sud']);
+    expect(hitsOf({ guests }, 'su', 'guest').map((hit) => hit.id)).toEqual(['sud', 'sued']);
+  });
+});
+
 describe('Suche: Nebenfelder', () => {
   it('nennt das Feld, in dem sie fündig wurde', () => {
     const guests = [guest('g', 'Gast Eins', { household: 'Haus Nord', note: 'kommt später' })];
     expect(hitsOf({ guests }, 'spater', 'guest')[0]).toMatchObject({ rank: 3, detail: 'kommt später' });
     expect(hitsOf({ guests }, 'nord', 'guest')[0]).toMatchObject({ rank: 3, detail: 'Haus Nord' });
     expect(hitsOf({ guests }, 'eins', 'guest')[0]?.detail).toBeUndefined();
+  });
+
+  it('findet die Ernährung im Wortlaut beider Sprachen', () => {
+    const guests = [guest('g', 'Gast Eins', { diet: 'vegetarisch' })];
+    const translating = { ...labels, dietText: () => 'ăn chay' };
+    for (const query of ['ăn chay', 'vegetarisch']) {
+      expect(searchAll(data({ guests }), query, translating).groups[0]?.hits[0], query).toMatchObject({ id: 'g', detail: query });
+    }
   });
 
   it('findet Telefonnummern mit und ohne Trennzeichen', () => {
@@ -374,6 +415,13 @@ describe('matchRange', () => {
 
   it('bevorzugt den Wortanfang', () => {
     expect(matchRange('Plan für Lan', 'lan')).toEqual({ start: 9, end: 12 });
+  });
+
+  it('bevorzugt das Wort mit denselben Tonzeichen', () => {
+    expect(marked('Trang trí bàn trà', 'trà')).toBe('trà');
+    expect(marked('Trang trí bàn trà', 'tra')).toBe('Tra');
+    expect(marked('Trang trí bàn trà'.normalize('NFD'), 'trà')).toBe('trà'.normalize('NFD'));
+    expect(marked('Trang trí', 'trà')).toBe('Tra');
   });
 
   it('markiert sonst das erste vorkommende Wort der Suche', () => {

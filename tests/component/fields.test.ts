@@ -3,8 +3,9 @@ import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { setManualRate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
-import { formatMoney } from '../../src/lib/i18n/format';
+import { formatDay, formatMoney } from '../../src/lib/i18n/format';
 import CategoryField from '../../src/lib/ui/CategoryField.svelte';
+import DateField from '../../src/lib/ui/DateField.svelte';
 import Sheet from '../../src/lib/ui/Sheet.svelte';
 import AmountHarness from './harness/AmountHarness.svelte';
 import SheetHarness from './harness/SheetHarness.svelte';
@@ -64,6 +65,24 @@ describe('Betragsfeld: zu große Beträge', () => {
     await fireEvent.blur(input);
     expect(screen.getByRole('alert').textContent).toBe('Bitte einen gültigen Betrag eingeben');
     expect(screen.getByTestId('amount').textContent).toBe('null');
+  });
+});
+
+describe('Datumsfeld', () => {
+  it('zeigt ohne eingetragenen Wert den Vorgabetag, ohne ihn als Eingabe zu behandeln', () => {
+    const { container } = render(DateField, { label: 'Frist', value: undefined, fallback: '2027-03-06' });
+    const text = container.querySelector('.text')!;
+    expect(text.textContent).toBe(formatDay('2027-03-06', 'long'));
+    expect(text.classList.contains('empty')).toBe(false);
+    // Die Auswahl öffnet im richtigen Monat; zu leeren gibt es nichts.
+    expect((screen.getByLabelText('Frist') as HTMLInputElement).value).toBe('2027-03-06');
+    expect(screen.queryByRole('button', { name: 'Leeren' })).toBeNull();
+  });
+
+  it('zieht den eingetragenen Wert der Vorgabe vor', () => {
+    render(DateField, { label: 'Frist', value: '2027-04-01', fallback: '2027-03-06' });
+    expect((screen.getByLabelText('Frist') as HTMLInputElement).value).toBe('2027-04-01');
+    expect(screen.getByRole('button', { name: 'Leeren' })).toBeTruthy();
   });
 });
 

@@ -10,11 +10,15 @@
     label: string;
     /** JJJJ-MM-TT oder undefined für „kein Datum“. */
     value: Day | undefined;
+    /** Gilt, solange nichts eingetragen ist (z. B. eine berechnete Frist): wird gezeigt, aber nicht zum Wert. */
+    fallback?: Day;
     hint?: string;
   }
 
-  let { label, value = $bindable(), hint }: Props = $props();
+  let { label, value = $bindable(), fallback, hint }: Props = $props();
   const id = $props.id();
+
+  const shown = $derived(value ?? fallback);
 
   function oninput(event: Event): void {
     const raw = (event.currentTarget as HTMLInputElement).value;
@@ -27,9 +31,10 @@
 <Field {label} for={id} {hint}>
   <div class="row">
     <div class="control display">
-      <span class="text" class:empty={!value}>{value ? formatDay(value, 'long') : t('common.noDate')}</span>
+      <span class="text" class:empty={!shown}>{shown ? formatDay(shown, 'long') : t('common.noDate')}</span>
       <span class="icon"><Icon name="calendar" size={20} /></span>
-      <input {id} type="date" value={value ?? ''} {oninput} />
+      <!-- Auch der Vorgabetag steht im nativen Feld: So öffnet die Auswahl im richtigen Monat. -->
+      <input {id} type="date" value={shown ?? ''} {oninput} />
     </div>
     {#if value}
       <button type="button" class="clear" onclick={() => (value = undefined)} aria-label={t('common.clear')}>

@@ -93,7 +93,13 @@
       note,
     };
     if (offer) await store.update('offer', offer.id, changedFields(offer, data));
-    else await store.create('offer', data);
+    else {
+      await store.create('offer', data);
+      // Kopf, Filter und Zeile nennen sonst verschiedene Stände. Der Status von jetzt, nicht der vom
+      // Öffnen: Eine Änderung vom anderen iPhone wird nicht überschrieben.
+      const status = store.get('vendor', vendorId)?.status;
+      if (status === 'idea' || status === 'requested') await store.update('vendor', vendorId, { status: 'offer' });
+    }
     onclose();
   }
 

@@ -3,7 +3,6 @@
   import { coupleNames, wedding } from '../../lib/data.svelte';
   import { formatDay } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
-  import Button from '../../lib/ui/Button.svelte';
   import WeddingSheet from './WeddingSheet.svelte';
 
   let editing = $state(false);
@@ -23,7 +22,7 @@
       <p>{t('settings.wedding.empty')}</p>
     {/if}
   </div>
-  <Button small onclick={() => (editing = true)} aria-label={t('settings.wedding.edit')}>{t('common.edit')}</Button>
+  <button type="button" onclick={() => (editing = true)} aria-label={t('settings.wedding.edit')}>{t('common.edit')}</button>
 </div>
 
 {#if editing}
@@ -49,5 +48,23 @@
     margin-bottom: 6px;
     font-size: var(--fs-heading);
     color: var(--c-gilt);
+  }
+
+  /* Selten gebraucht: Der Knopf bleibt hinter den Namen zurück. */
+  button {
+    flex: none;
+    min-height: var(--tap);
+    padding: 8px 18px;
+    border: 1px solid var(--c-lack-line);
+    border-radius: 999px;
+    background: var(--c-lack-knob);
+    color: var(--c-on-lack);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    transition: transform 160ms var(--ease);
+  }
+
+  button:active {
+    transform: scale(0.96);
   }
 </style>

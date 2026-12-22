@@ -260,11 +260,11 @@ test('Aufgabe bearbeiten und löschen', async ({ page }) => {
   await openFixed(page, seedRecords());
   await tab(page, 'tasks');
 
-  // Eine relative Frist erscheint als Hinweis und bleibt beim Speichern erhalten.
+  // Eine relative Frist zeigt ihren Tag im Feld, nennt ihre Herkunft und bleibt beim Speichern erhalten.
   await openRow(page, 'Aufgabe Fünf');
   const relative = sheet(page, x.t('tasks.editTitle'));
   await expect(relative.getByText(x.t('tasks.fromTemplate', { offset: x.tn('common.offset.monthsBefore', Math.round(100 / 30)) }))).toBeVisible();
-  await expect(relative.getByLabel(x.t('tasks.due'), { exact: true })).toHaveValue('');
+  await expect(relative.getByLabel(x.t('tasks.due'), { exact: true })).toHaveValue(dayOf(SAMPLES[4]!)!);
   await saveSheet(relative, x);
   expect(await recordById(page, 't5')).toMatchObject({ due: { offsetDays: -100 } });
 

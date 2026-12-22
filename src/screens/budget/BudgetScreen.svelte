@@ -6,7 +6,7 @@
   import { formatDay, formatDistance, formatMoney, formatNumber, formatRate } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
   import { openPayments } from '../../lib/model/headcount';
-  import { budgetProgress, categoryOf, summarizeBudget } from '../../lib/model/selectors';
+  import { budgetProgress, categoryOf, inBoth, summarizeBudget } from '../../lib/model/selectors';
   import { CURRENCIES, type BudgetItemRecord } from '../../lib/model/types';
   import { currentRate, effectiveRate } from '../../lib/rates/rates.svelte';
   import { ATTRIBUTION } from '../../lib/rates/sources';
@@ -143,6 +143,7 @@
       <List heading={t('budget.due.heading')} large>
         {#each due as { item, dueDate, rest, currency } (item.id)}
           {@const late = dueDate < clock.today}
+          {@const approx = rest === undefined || currency === lead ? undefined : inBoth(rest, currency, currentRate())?.[lead]}
           <ListRow
             title={item.title}
             flag={late ? t('budget.due.overdue') : undefined}
@@ -154,6 +155,10 @@
             {#snippet action()}
               <span class="settle">
                 <span class="amount">{rest === undefined ? t('common.rateMissing') : formatMoney(rest, currency)}</span>
+                <!-- Fett steht, was zu überweisen ist; vergleichbar wird es erst in der Währung des Schalters. -->
+                {#if approx !== undefined}
+                  <span class="approx">{t('budget.about', { amount: formatMoney(approx, lead) })}</span>
+                {/if}
                 <Button
                   variant="plain"
                   small
@@ -239,7 +244,8 @@
     align-items: center;
     height: var(--tap);
     padding: 0 4px;
-    background: var(--c-lack-well);
+    /* Deckend: Über dem Blattgold des Tabletts bliebe ein durchscheinender Knopf ohne Kante. */
+    background: var(--c-lack-knob);
     border: 1px solid var(--c-lack-line);
     border-radius: 999px;
     color: var(--c-on-lack);
@@ -312,13 +318,20 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    padding-top: 10px;
+    padding-top: 4px;
   }
 
   .amount {
     padding-right: 8px;
     font-size: var(--fs-small);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .approx {
+    padding-right: 8px;
+    font-size: var(--fs-caption);
+    color: var(--c-text-muted);
     font-variant-numeric: tabular-nums;
   }
 

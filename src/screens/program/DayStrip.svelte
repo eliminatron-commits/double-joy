@@ -46,6 +46,8 @@
       {#if parts}
         <span class="weekday" aria-hidden="true">{parts.weekday}</span>
         <span class="number type-display" aria-hidden="true">{parts.day}</span>
+        <!-- Die Festtage können Wochen auseinanderliegen: Die Zahl allein sagt den Tag nicht. -->
+        <span class="month" aria-hidden="true">{parts.month}</span>
       {:else if day.offset === 0}
         <span class="number"><Icon name="heart" size={30} filled /></span>
       {:else}
@@ -74,7 +76,7 @@
     /* Fünf Tage passen nebeneinander, mehr lassen sich schieben. */
     flex: 1 0 60px;
     max-width: 88px;
-    min-height: 104px;
+    min-height: 124px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -107,6 +109,11 @@
 
   .number {
     font-size: 2.25rem;
+    line-height: 1;
+  }
+
+  .month {
+    font-size: var(--fs-caption);
     line-height: 1;
   }
 

@@ -8,6 +8,8 @@ import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
 import { addDays } from '../../src/lib/model/dates';
 import { templateTaskId } from '../../src/lib/model/ids';
 import { countGuests, countTasks, summarizeBudget } from '../../src/lib/model/selectors';
+import { formatCode, generateCode } from '../../src/lib/sync/code';
+import { sync } from '../../src/lib/sync/engine.svelte';
 import type { DataOf } from '../../src/lib/model/types';
 import { currentRate } from '../../src/lib/rates/rates.svelte';
 import { applyTemplate, declineTemplate } from '../../src/lib/template/apply';
@@ -38,6 +40,8 @@ afterEach(() => {
   clock.today = realToday;
   applyLocale('de');
   resetNav();
+  sync.available = false;
+  vi.restoreAllMocks();
 });
 
 const task = (data: Partial<DataOf<'task'>>): DataOf<'task'> => ({
@@ -62,8 +66,11 @@ const guest = (data: Partial<DataOf<'guest'>>): DataOf<'guest'> => ({
 const glance = (label: string): HTMLElement =>
   screen.getByText(label, { selector: '.glance .label' }).closest('button') as HTMLElement;
 
-/** Die Zeilen unter „Als Nächstes“. */
-const nextRows = (): HTMLElement[] => screen.queryAllByRole('listitem');
+/** Die Zeilen unter „Als Nächstes“; nach der Feier steht darüber eine eigene Zeile zum Zählen. */
+const nextRows = (): HTMLElement[] =>
+  within(screen.getByRole('heading', { name: t('overview.next') }).closest('.section') as HTMLElement).queryAllByRole(
+    'listitem',
+  );
 const titlesOf = (rows: HTMLElement[]) => rows.map((row) => row.querySelector('.title')?.textContent);
 
 /** Der Countdown als gesprochener Satz; sichtbar stehen Zahl und Einheit getrennt. */
@@ -102,6 +109,17 @@ describe('Startseite: Festtag', () => {
     render(OverviewScreen);
     expect(screen.queryByTestId('fest-day')).toBeNull();
     expect(titlesOf(nextRows())).toEqual(['Irgendwann heute', 'Heute noch']);
+  });
+
+  it('nennt einen Termin mit Dienstleistern von heute unter „Als Nächstes“, denn der Festtag-Block zeigt ihn nicht', async () => {
+    await setWeddingDate(TODAY);
+    await store.create('event', event('Tee', '09:00', '10:00'));
+    await store.create('event', { ...event('Schlüssel abholen', '11:00', '11:30'), appointment: true });
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${TODAY}T08:30:00`) });
+    render(OverviewScreen);
+    expect(titlesOf(nextRows())).toEqual(['Schlüssel abholen']);
+    // Zum Festprogramm zählt er ebenfalls nicht.
+    expect(screen.getByRole('button', { name: /Festprogramm/ }).textContent).toContain(tn('overview.facts.program', 1));
   });
 
   it('fehlt an gewöhnlichen Tagen', async () => {
@@ -464,5 +482,141 @@ describe('Vorlage anbieten', () => {
     await store.create('task', task({}));
     render(TasksScreen);
     expect(screen.queryByRole('button', { name: 'Vorlage laden' })).toBeNull();
+  });
+});
+
+describe('Startseite: zweites iPhone', () => {
+  const PROMPT = 'Auf dem anderen iPhone schon begonnen?';
+  const scan = () => screen.queryByRole('button', { name: 'Code scannen' });
+
+  it('bietet auf einem frischen Gerät das Koppeln vor der Vorlage an', async () => {
+    sync.available = true;
+    render(OverviewScreen);
+    const prompt = screen.getByText(PROMPT);
+    const load = screen.getByRole('button', { name: 'Vorlage laden' });
+    expect(prompt.compareDocumentPosition(load) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await fireEvent.click(scan()!);
+    expect(within(screen.getByRole('dialog')).getByLabelText(t('sync.join.codeLabel'))).toBeTruthy();
+  });
+
+  it('lässt das Formular nach dem Koppeln offen, obwohl das Angebot dann verschwindet', async () => {
+    sync.available = true;
+    const code = generateCode();
+    // Wie der Abgleich selbst: Mit dem Beitritt ist auch die Vorlage entschieden.
+    vi.spyOn(sync, 'join').mockImplementation(async () => {
+      await store.setMeta('pairing', { code });
+      await store.setMeta('onboarded', true);
+      return 'ok';
+    });
+    render(OverviewScreen);
+    await fireEvent.click(scan()!);
+    const form = within(screen.getByRole('dialog'));
+    await fireEvent.input(form.getByLabelText(t('sync.join.codeLabel')), { target: { value: formatCode(code) } });
+    await fireEvent.click(form.getByRole('button', { name: t('sync.join.action') }));
+    expect(await screen.findByText(t('sync.join.success'))).toBeTruthy();
+    expect(screen.queryByText(PROMPT)).toBeNull();
+  });
+
+  it('zeigt den Weg weder gekoppelt noch ohne Server', async () => {
+    const without = render(OverviewScreen);
+    expect(screen.queryByText(PROMPT)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'iPhones koppeln' })).toBeNull();
+    without.unmount();
+    sync.available = true;
+    await store.setMeta('pairing', { code: generateCode() });
+    render(OverviewScreen);
+    expect(screen.queryByText(PROMPT)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'iPhones koppeln' })).toBeNull();
+  });
+
+  it('führt auch später vom Zustand des Abgleichs zum Koppeln', async () => {
+    sync.available = true;
+    await store.setMeta('onboarded', true);
+    render(OverviewScreen);
+    expect(screen.queryByText(PROMPT)).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'iPhones koppeln' }));
+    expect(nav.stacks.overview.at(-1)?.name).toBe('settings');
+  });
+});
+
+describe('Startseite: Umschläge zählen', () => {
+  const row = () => screen.queryByRole('button', { name: /^Umschläge zählen/ });
+
+  it('steht vom Hochzeitstag an vierzehn Tage lang über „Als Nächstes“ und führt zu den Geschenken', async () => {
+    for (const [offset, shown] of [[1, false], [0, true], [-14, true], [-15, false]] as const) {
+      await setWeddingDate(addDays(TODAY, offset));
+      render(OverviewScreen);
+      expect(row() !== null, `Abstand ${offset}`).toBe(shown);
+      cleanup();
+    }
+    await setWeddingDate(addDays(TODAY, -1));
+    const giver = await store.create('guest', guest({}));
+    await store.create('gift', { guestId: giver.id, amount: 5_000, currency: 'EUR', note: '' });
+    render(OverviewScreen);
+    expect(row()!.textContent).toContain(tn('overview.facts.gifts', 1));
+    const heading = screen.getByRole('heading', { name: 'Als Nächstes' });
+    expect(row()!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await fireEvent.click(row()!);
+    expect(nav.stacks.overview.at(-1)?.name).toBe('gifts');
+  });
+
+  it('bietet im Blatt „Schnell hinzufügen“ ab dem Hochzeitstag zuerst den Umschlag an', async () => {
+    const entries = async () => {
+      render(OverviewScreen);
+      await fireEvent.click(screen.getByRole('button', { name: 'Schnell hinzufügen' }));
+      return within(screen.getByRole('dialog'))
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('.title')?.textContent);
+    };
+    await setWeddingDate(addDays(TODAY, 1));
+    expect(await entries()).not.toContain('Umschlag');
+    cleanup();
+    // Auch lange nach der Feier: Das Blatt behält den Eintrag, nur die Zeile der Startseite endet.
+    await setWeddingDate(addDays(TODAY, -60));
+    expect((await entries())[0]).toBe('Umschlag');
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Umschlag' }));
+    expect(await screen.findByRole('group', { name: t('gifts.guest') })).toBeTruthy();
+  });
+});
+
+describe('Startseite: Darstellung', () => {
+  it('zeichnet die Laternen nach den Booten, damit sie vor Rumpf und Spiegelung schwimmen', async () => {
+    await store.create('task', task({ done: true }));
+    const { container } = render(OverviewScreen);
+    const lantern = container.querySelector('.lantern')!;
+    for (const lane of container.querySelectorAll('.lane')) {
+      expect(lane.compareDocumentPosition(lantern) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(lantern.compareDocumentPosition(container.querySelector('.dusk')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('legt Budget und Gäste gemeinsam in eine Bahn', () => {
+    render(OverviewScreen);
+    const band = glance('Budget').parentElement!;
+    expect(band.classList.contains('band')).toBe(true);
+    expect(glance('Gäste').parentElement).toBe(band);
+  });
+
+  it('gibt nur der Datumszeile mehr Breite', async () => {
+    const first = render(OverviewScreen);
+    expect(first.container.querySelector('.when.date')).toBeNull();
+    first.unmount();
+    await setWeddingDate(addDays(TODAY, 10));
+    const { container } = render(OverviewScreen);
+    expect(container.querySelector('.when.date')).not.toBeNull();
+  });
+
+  it('benennt auf Vietnamesisch dieselbe Sache wie die Bereiche selbst', async () => {
+    await store.create('budgetItem', { title: 'Blumen', plan: 100, currency: 'EUR', note: '' });
+    await store.create('guest', guest({ name: 'Gast Eins', status: 'yes' }));
+    await store.create('task', task({ done: true }));
+    applyLocale('vi');
+    render(OverviewScreen);
+    // Nicht „trên {plan}“: Allein in der Zeile hieße das „über diesen Betrag hinaus bezahlt“.
+    expect(within(glance('Ngân sách')).getByText(/^đã trả, dự kiến /)).toBeTruthy();
+    expect(within(glance('Khách mời')).getByText('1 sẽ đến')).toBeTruthy();
+    expect(within(glance('Khách mời')).getByText('0 không đến')).toBeTruthy();
+    expect(screen.getByText('1 chiếc hoa đăng, mỗi chiếc là một việc đã xong')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tất cả mẫu câu' })).toBeTruthy();
   });
 });

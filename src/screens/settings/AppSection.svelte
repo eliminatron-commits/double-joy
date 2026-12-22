@@ -43,7 +43,7 @@
         <span class="note">{Number.isNaN(built) ? __BUILD_TIME__ : formatDateTime(built)} · {__COMMIT__}</span>
       </p>
       <Button
-        variant="primary"
+        variant="secondary"
         disabled={update.check === 'checking'}
         onclick={() => {
           asked = true;

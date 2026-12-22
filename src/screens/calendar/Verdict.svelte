@@ -1,17 +1,19 @@
 <script lang="ts">
   // Das Urteil über einen Tag in einem Satz, darunter jeder Grund mit einer Erklärung.
   import { t } from '../../lib/i18n/index.svelte';
-  import { birthChi, type BirthDays, type DayCheck } from '../../lib/lunar/day-check';
-  import { formatZodiac } from '../../lib/lunar/format';
+  import { birthChi, kimLau, type BirthDays, type DayCheck } from '../../lib/lunar/day-check';
+  import { formatSign } from '../../lib/lunar/format';
   import type { Day } from '../../lib/model/types';
   import Icon from '../../lib/ui/Icon.svelte';
 
   interface Props {
     check: DayCheck;
     births: BirthDays;
+    /** Auch nennen, was für das ganze Mondjahr gilt (Kim Lâu): nur beim Hochzeitstag, nicht an jedem Tag. */
+    wholeYear?: boolean;
   }
 
-  let { check, births }: Props = $props();
+  let { check, births, wholeYear = false }: Props = $props();
 
   interface Reason {
     good: boolean;
@@ -20,7 +22,7 @@
   }
 
   const clashText = (birth: Day) =>
-    t('calendar.clashText', { day: formatZodiac(check.canChi.day.chi), birth: formatZodiac(birthChi(birth)) });
+    t('calendar.clashText', { day: formatSign(check.canChi.day.chi), birth: formatSign(birthChi(birth)) });
 
   const reasons = $derived.by((): Reason[] => {
     const { flags, star, auspicious } = check;
@@ -34,10 +36,24 @@
     ];
     if (flags.tamNuong) list.push({ good: false, title: t('lunar.label.tamNuong'), text: t('lunar.explain.tamNuong') });
     if (flags.nguyetKy) list.push({ good: false, title: t('lunar.label.nguyetKy'), text: t('lunar.explain.nguyetKy') });
+    if (flags.tet) list.push({ good: false, title: t('lunar.label.tet'), text: t('lunar.explain.tet') });
+    if (flags.month7) list.push({ good: false, title: t('lunar.label.month7'), text: t('lunar.explain.month7') });
     if (birthA && flags.clashA) list.push({ good: false, title: t('calendar.clashBride'), text: clashText(birthA) });
     if (birthB && flags.clashB) list.push({ good: false, title: t('calendar.clashGroom'), text: clashText(birthB) });
     if ((birthA || birthB) && !flags.clashA && !flags.clashB) {
       list.push({ good: true, title: t(birthA && birthB ? 'calendar.noClash' : 'calendar.noClashOne') });
+    }
+    if (wholeYear && birthA) {
+      const { age, affected } = kimLau(birthA, check.day);
+      list.push(
+        affected
+          ? {
+              good: false,
+              title: t('lunar.label.kimLau'),
+              text: t('lunar.kimLau.affected', { year: check.lunar.year, n: age }),
+            }
+          : { good: true, title: t('lunar.kimLau.free', { n: age }) },
+      );
     }
     return list;
   });

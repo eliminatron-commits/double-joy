@@ -21,10 +21,13 @@ export function dayKey(on: Due, weddingDate: Day | undefined): string {
   return effectiveDay(on, weddingDate) ?? ('offsetDays' in on ? `offset:${on.offsetDays}` : on.date);
 }
 
-/** Wie `groupByDay`, trennt aber auch ohne Hochzeitsdatum die Tage nach ihrem Abstand. */
+/**
+ * Die Festtage: wie `groupByDay`, trennt aber auch ohne Hochzeitsdatum die Tage nach ihrem Abstand.
+ * Termine fehlen, sonst stünde etwa eine Saalbesichtigung Monate vorher als Festtag da.
+ */
 export function programDays(events: readonly EventRecord[], wedding: Pick<WeddingRecord, 'date'> | undefined): ProgramDay[] {
   const days: ProgramDay[] = [];
-  for (const event of sortEvents(events, wedding)) {
+  for (const event of sortEvents(events.filter((entry) => !entry.appointment), wedding)) {
     const key = dayKey(event.on, wedding?.date);
     const last = days.at(-1);
     if (last?.key === key) {

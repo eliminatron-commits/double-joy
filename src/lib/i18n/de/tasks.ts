@@ -27,5 +27,6 @@ export const tasks = {
   saved: 'Gespeichert: {title}',
   done: 'Erledigt',
   fromTemplate: 'Aus der Vorlage: {offset}',
+  goTo: 'Weiter zu: {place}',
   lantern: 'Erledigt. Eine Laterne schwimmt los.',
 };

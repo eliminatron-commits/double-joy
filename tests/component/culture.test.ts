@@ -193,4 +193,17 @@ describe('Großanzeige', () => {
     await fireEvent.click(sheet().getByRole('button', { name: t('culture.listen') }));
     expect(spoken).toEqual([{ text: de, lang: 'de-DE' }]);
   });
+
+  it('zeigt und liest auf Vietnamesisch den eigenen deutschen Lernsatz', async () => {
+    applyLocale('vi');
+    const spoken = stubSpeech();
+    render(CulturePage, { params: { view: 'phrases' } });
+    const { de, toGermans } = phrase('yes');
+    expect(screen.queryByRole('button', { name: de })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: toGermans!.de }));
+    expect(document.querySelector('.big')!.textContent).toBe(toGermans!.de);
+    expect(sheet().getByText(toGermans!.vi)).toBeTruthy();
+    await fireEvent.click(sheet().getByRole('button', { name: t('culture.listen') }));
+    expect(spoken).toEqual([{ text: toGermans!.de, lang: 'de-DE' }]);
+  });
 });

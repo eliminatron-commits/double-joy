@@ -39,6 +39,8 @@
   const seatedGroups = $derived(plan.tables.filter((entry) => entry.guests.length > 0));
   const persons = $derived(plan.occupied + plan.unassignedPersons);
   const free = $derived(freeSeats(plan));
+  /** So vielen Personen fehlt ein Stuhl, wenn alle freien Plätze vergeben wären. */
+  const short = $derived(plan.unassignedPersons - free);
 
   let selectedId = $state<string | null>(null);
   // Gewählt bleibt nur, wer im Plan steht: Sagt der Gast auf dem anderen Gerät ab oder wird er
@@ -120,7 +122,8 @@
         <span class="of">{tn('seating.hero', persons)}</span>
       </p>
       {#if plan.tables.length > 0}
-        <p class="free">{free > 0 ? tn('seating.free', free) : t('seating.full')}</p>
+        {@const state = free > 0 ? tn('seating.free', free) : t('seating.full')}
+        <p class="free" class:short={short > 0}>{short > 0 ? tn('seating.short', short, { state }) : state}</p>
       {/if}
     {/if}
   {/snippet}
@@ -246,6 +249,10 @@
     margin-top: 4px;
     font-size: var(--fs-small);
     color: var(--c-on-lack-muted);
+  }
+
+  .free.short {
+    color: var(--c-gilt);
   }
 
   .seating {

@@ -41,6 +41,7 @@ export const template = {
     rings: 'Eheringe aussuchen und bestellen',
     menuTasting: 'Menü verkosten und festlegen (auch für Gäste mit Allergien oder vegetarisch)',
     invitationsSend: 'Einladungen verschicken oder übergeben',
+    marriageRegistration: 'Termin für die rechtliche Eheschließung festlegen (Standesamt oder đăng ký kết hôn)',
     hairMakeup: 'Friseur und Make-up buchen, Probetermin machen',
     teaCeremony: 'Teezeremonie (dâng trà) mit den Familien planen',
     transport: 'Transport vor Ort planen (Flughafen, Hotel, Saal)',

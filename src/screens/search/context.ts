@@ -15,7 +15,7 @@ function category(id: string | undefined): string | undefined {
   return record && categoryName(record);
 }
 
-function parts({ kind, id, parentTitle, detail }: SearchTarget): (string | undefined)[] {
+function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] {
   switch (kind) {
     case 'task': {
       const task = store.get('task', id);
@@ -59,15 +59,13 @@ function parts({ kind, id, parentTitle, detail }: SearchTarget): (string | undef
     }
     case 'custom':
       return [];
-    case 'phrase': {
-      const meaning = meaningOf(id, i18n.locale);
-      // Als Fundstelle steht die Bedeutung schon darunter.
-      return [meaning === detail ? undefined : meaning];
-    }
+    case 'phrase':
+      return [meaningOf(id, i18n.locale)];
   }
 }
 
 export function contextOf(target: SearchTarget): string {
   // Der Trenner bleibt am Zeilenende, wie in `ListRow`.
-  return parts(target).filter(Boolean).join('\u00a0· ');
+  // Was als Fundstelle schon darunter steht (Kategorie, Bedeutung), steht hier nicht noch einmal.
+  return parts(target).filter((part) => part && part !== target.detail).join('\u00a0· ');
 }

@@ -1,22 +1,27 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
-  import { taskTitle } from '../../lib/data.svelte';
+  import { taskTitle, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
   import { formatOffset } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
-  import { addDays, isRelativeDue } from '../../lib/model/dates';
+  import { addDays, effectiveDay, isRelativeDue } from '../../lib/model/dates';
   import { MAX_LENGTH, type Day, type Due, type TaskRecord } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryField from '../../lib/ui/CategoryField.svelte';
   import DateField from '../../lib/ui/DateField.svelte';
+  import Icon from '../../lib/ui/Icon.svelte';
+  import List from '../../lib/ui/List.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
+  import { push, selectTab } from '../../lib/ui/nav.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { removeWithUndo } from '../../lib/ui/toast.svelte';
   import Toggle from '../../lib/ui/Toggle.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
+  import { destinationOf, type Destination } from './destination';
   import { sameDayNextMonth } from './due';
 
   interface Props {
@@ -34,7 +39,7 @@
   const originalDue: Due | undefined = task?.due;
 
   let title = $state(task ? taskTitle(task) : '');
-  // Eine relative Frist erscheint nur als Hinweis; das Datumsfeld bleibt leer.
+  // Eine relative Frist wird nicht zum Wert des Datumsfelds: Es zeigt nur den daraus berechneten Tag.
   let date = $state<Day | undefined>(
     originalDue && 'date' in originalDue ? originalDue.date : untrack(() => (task ? undefined : day)),
   );
@@ -51,6 +56,11 @@
   const canSave = $derived(title.trim() !== '');
   const relativeHint = $derived(
     !dueRemoved && date === undefined && isRelativeDue(originalDue) ? originalDue : undefined,
+  );
+
+  /** Wo in der App diese Aufgabe erledigt wird; bei einer neuen führt noch nichts weg. */
+  const destination = $derived(
+    task ? destinationOf(task.tpl, store.get('category', categoryId)?.tpl) : undefined,
   );
 
   const quickDays = $derived([
@@ -86,6 +96,15 @@
     if (task) await store.update('task', task.id, changedFields(task, data()));
     else await store.create('task', data());
     onclose();
+  }
+
+  /** Getipptes zuerst sichern, dann erst wechseln: Mit dem Seitenwechsel verschwindet das Formular. */
+  async function goTo(target: Destination): Promise<void> {
+    if (!canSave) return;
+    sheet?.commit();
+    await save();
+    if ('page' in target) push(target.page);
+    else selectTab(target.tab);
   }
 
   async function saveAndNext(): Promise<void> {
@@ -132,17 +151,31 @@
     <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} enterkeyhint="done" />
   </div>
 
+  {#if destination}
+    <List>
+      <ListRow
+        title={t('tasks.goTo', { place: t(destination.label) })}
+        onclick={canSave ? () => void goTo(destination) : undefined}
+        chevron={canSave}
+      >
+        {#snippet leading()}<span class="place"><Icon name={destination.icon} size={22} /></span>{/snippet}
+      </ListRow>
+    </List>
+  {/if}
+
   <div class="due">
-    {#if relativeHint}
-      <p class="hint">{t('tasks.fromTemplate', { offset: formatOffset(relativeHint.offsetDays) })}</p>
-    {/if}
+    <DateField
+      label={t('tasks.due')}
+      bind:value={date}
+      fallback={effectiveDay(relativeHint, weddingDate())}
+      hint={relativeHint ? t('tasks.fromTemplate', { offset: formatOffset(relativeHint.offsetDays) }) : undefined}
+    />
     <div class="quick" role="group" aria-label={t('tasks.dueQuick')}>
       {#each quickDays as { label, day: quick } (quick)}
         <Chip pressed={date === quick} onclick={() => (date = quick)}>{label}</Chip>
       {/each}
       <Chip pressed={!date && !relativeHint} onclick={removeDue}>{t('common.noDue')}</Chip>
     </div>
-    <DateField label={t('tasks.due')} bind:value={date} />
   </div>
 
   <CategoryField bind:value={categoryId} />
@@ -163,10 +196,11 @@
     gap: 10px;
   }
 
+  /* Senkrecht ohne Abstand: Die 44 px Tippfläche der Chips bringt über und unter der Pille schon Luft mit. */
   .quick {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 0 8px;
   }
 
   .saved:empty {
@@ -181,8 +215,13 @@
     overflow-wrap: anywhere;
   }
 
-  .hint {
-    font-size: var(--fs-caption);
-    color: var(--c-text-muted);
+  .place {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--c-accent-soft);
+    color: var(--c-accent);
   }
 </style>

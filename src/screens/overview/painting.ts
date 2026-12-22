@@ -21,8 +21,8 @@ export interface LanternSpot {
 const MAX_LANTERNS = 48;
 const GROUPS = 3;
 
-/** Unterkante des Himmels und unterer Rand des Wassers, in dem Laternen schwimmen. */
-const FAR = 92;
+/** Das Wasser der Laternen: hinten unterhalb der Bootsrümpfe, vorn bis zum unteren Rand. */
+const FAR = 98;
 const NEAR = 119;
 
 /**

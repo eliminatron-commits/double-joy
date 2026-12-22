@@ -290,6 +290,38 @@ describe('Tischplan: Belegung', () => {
     expect(dropArea('none').querySelectorAll('[data-drag-id]')).toHaveLength(2);
   });
 
+  it('nennt im Kopf, für wie viele Personen ein Stuhl fehlt', async () => {
+    await addTable('t1', 'Tisch Eins', 4);
+    await addGuest({ name: 'Gast Eins', companions: 4 });
+    await addGuest({ name: 'Gast Zwei' });
+    render(SeatingPage);
+    expect(hero()).toBe('0 von 6 Personen haben einen Platz Noch 4 Plätze frei, für alle Gäste fehlen 2');
+    expect(document.querySelector('.hero .free')?.classList.contains('short')).toBe(true);
+
+    // Genau ein Stuhl zu wenig, und keiner mehr frei.
+    await addTable('t2', 'Tisch Zwei', 1, 2);
+    await seat(store.list('guest').find((entry) => entry.name === 'Gast Eins')!.id, 't1');
+    await seat(store.list('guest').find((entry) => entry.name === 'Gast Zwei')!.id, 't2');
+    await addGuest({ name: 'Gast Drei' });
+    await waitFor(() => expect(hero()).toContain('Alle Plätze sind belegt, für alle Gäste fehlt 1'));
+
+    // Reichen die Stühle, bleibt es beim alten Satz.
+    await addTable('t3', 'Tisch Drei', 4, 3);
+    await waitFor(() => expect(hero()).toContain('Noch 4 Plätze frei'));
+    expect(hero()).not.toContain('für alle Gäste');
+    expect(document.querySelector('.hero .free')?.classList.contains('short')).toBe(false);
+  });
+
+  it('dreht die Quadrate nicht mit dem Stuhl – gekippt wären sie das Zeichen für „Gemeinsam“', async () => {
+    await addTable('t1', 'Tisch Eins', 8);
+    const a = await addGuest({ name: 'Gast Eins', companions: 2, side: 'groom' });
+    await seat(a.id, 't1');
+    render(SeatingPage);
+    const squares = [...table('Tisch Eins').querySelectorAll('.chair.groom rect')];
+    expect(squares).toHaveLength(3);
+    expect(squares.map((square) => square.getAttribute('transform'))).toEqual([null, null, null]);
+  });
+
   it('`params.table` öffnet den Tisch gleich, aber nicht noch einmal bei der Rückkehr auf die Seite', async () => {
     const table = await store.create('table', { name: 'Tisch Eins', seats: 10, order: 1 });
     push('seating', { table: table.id });
@@ -307,9 +339,9 @@ describe('Tischplan: Belegung', () => {
     await seat(a.id, 't1');
     applyLocale('vi');
     render(SeatingPage);
-    expect(hero()).toBe('3 trên 4 người đã có chỗ Các bàn đã kín chỗ');
+    expect(hero()).toBe('3 trong số 4 người đã có chỗ Các bàn đã kín chỗ, còn thiếu 1 chỗ cho đủ khách');
     expect(within(dropArea('none')).getByRole('heading', { name: 'Chưa có chỗ' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Bàn Một: Đã xếp 3 trên 2 chỗ · Quá 1 chỗ' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bàn Một: Đã xếp 3/2 chỗ · Quá 1 chỗ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thêm bàn' })).toBeTruthy();
   });
 });
@@ -385,6 +417,52 @@ describe('Tischplan: Zuweisen per Tippen', () => {
     await fireEvent.click(within(sheet()).getByRole('button', { name: 'Ohne Tisch' }));
     expect(store.get('seat', seatId(a.id))?.tableId).toBeUndefined();
     expect(seats()).toHaveLength(2);
+  });
+
+  it('setzt Wartende direkt aus dem Tisch-Sheet, es bleibt offen und der Fokus wandert weiter', async () => {
+    await addTable('t1', 'Tisch Eins', 3);
+    const a = await addGuest({ name: 'Gast Eins', companions: 1, household: 'Haus Süd', side: 'bride' });
+    const b = await addGuest({ name: 'Gast Zwei' });
+    render(SeatingPage);
+    await fireEvent.click(table('Tisch Eins'));
+    const waiting = () => within(within(sheet()).getByRole('heading', { name: 'Hierher setzen' }).closest('section')!);
+    const first = waiting().getByRole('button', { name: /^Gast Eins/ });
+    expect(first.querySelector('.subtitle')?.textContent).toBe('Braut\u00a0· Haus Süd');
+    expect(first.textContent).toContain('+1 Begleitperson');
+    // Bei wenigen Wartenden braucht es keine Suche.
+    expect(within(sheet()).queryByRole('searchbox')).toBeNull();
+
+    await fireEvent.click(first);
+    expect(store.get('seat', seatId(a.id))).toMatchObject({ guestId: a.id, tableId: 't1' });
+    await waitFor(() => expect(document.activeElement).toBe(waiting().getByRole('button', { name: /^Gast Zwei/ })));
+    expect(within(sheet()).getByRole('status').textContent?.trim()).toBe('2 von 3 Plätzen belegt');
+
+    await fireEvent.click(waiting().getByRole('button', { name: /^Gast Zwei/ }));
+    expect(store.get('seat', seatId(b.id))?.tableId).toBe('t1');
+    await waitFor(() => expect(within(sheet()).queryByRole('heading', { name: 'Hierher setzen' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(within(sheet()).getByRole('status')));
+    expect(sheet().getAttribute('aria-label')).toBe('Tisch Eins');
+  });
+
+  it('sucht im Tisch-Sheet ohne Tonzeichen, sobald mehr als acht warten', async () => {
+    await addTable('t1', 'Tisch Eins', 10);
+    for (let i = 1; i <= 8; i += 1) await addGuest({ name: `Gast Nr ${i}` });
+    await addGuest({ name: 'Mẫu Ắng' });
+    render(SeatingPage);
+    await fireEvent.click(table('Tisch Eins'));
+    const search = within(sheet()).getByRole('searchbox', { name: 'Gäste suchen' });
+    const offered = () => within(sheet()).queryAllByRole('listitem').map((row) => row.querySelector('.title')?.textContent);
+    await fireEvent.input(search, { target: { value: 'niemand' } });
+    expect(offered()).toEqual([]);
+    expect(within(sheet()).getByText('Keine Treffer')).toBeTruthy();
+    await fireEvent.input(search, { target: { value: 'mau ang' } });
+    expect(offered()).toEqual(['Mẫu Ắng']);
+
+    await fireEvent.click(within(sheet()).getByRole('button', { name: /^Mẫu Ắng/ }));
+    // Acht warten noch: Das Suchfeld geht, und nichts bleibt unsichtbar gefiltert.
+    await waitFor(() => expect(within(sheet()).queryByRole('searchbox')).toBeNull());
+    const section = within(sheet()).getByRole('heading', { name: 'Hierher setzen' }).closest('section')!;
+    expect(within(section).getAllByRole('listitem')).toHaveLength(8);
   });
 
   it('hebt die Auswahl auf, wenn der gewählte Gast inzwischen abgesagt hat, und schreibt keinen Sitzplatz', async () => {

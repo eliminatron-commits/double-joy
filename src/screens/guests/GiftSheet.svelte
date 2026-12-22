@@ -4,7 +4,7 @@
   import { formatMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import type { Currency } from '../../lib/model/types';
+  import type { Currency, GiftRecord } from '../../lib/model/types';
   import AmountField from '../../lib/ui/AmountField.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
@@ -25,9 +25,17 @@
 
   const gift = untrack(() => store.get('gift', giftId));
 
+  // Beim Zählen kommt meist dieselbe Währung wieder: Ein neues Formular beginnt mit der zuletzt benutzten.
+  const latest = untrack(() =>
+    store.list('gift').reduce<GiftRecord | undefined>(
+      (newest, entry) => (newest && newest.updatedAt >= entry.updatedAt ? newest : entry),
+      undefined,
+    ),
+  );
+
   let guestId = $state(gift?.guestId ?? untrack(() => forGuest) ?? '');
   let amount = $state<number | null>(gift?.amount ?? null);
-  let currency = $state<Currency>(gift?.currency ?? 'EUR');
+  let currency = $state<Currency>(gift?.currency ?? latest?.currency ?? 'EUR');
   let note = $state(gift?.note ?? '');
   // AmountField liest den Betrag nur beim Einbinden: Setzt ihn das Formular, wird das Feld neu eingebunden.
   let fieldKey = $state(0);

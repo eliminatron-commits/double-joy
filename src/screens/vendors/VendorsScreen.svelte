@@ -16,7 +16,7 @@
   import AreaButtons from './AreaButtons.svelte';
   import BookingPath from './BookingPath.svelte';
   import Seal from './Seal.svelte';
-  import { bookingAreas, comparable, pathCounts, standing, type Standing, type Station } from './vendor-logic';
+  import { bookingAreas, comparable, PATH, pathCounts, standing, type Standing, type Station } from './vendor-logic';
   import VendorRow from './VendorRow.svelte';
   import VendorSheet from './VendorSheet.svelte';
 
@@ -42,7 +42,10 @@
     groupVendors(active, store.list('category'), INTL_LOCALE[i18n.locale])
       .map((group) => ({
         ...group,
-        shown: (group.vendors as typeof active).filter((vendor) => !chosen || vendor.status === chosen),
+        // Wen das Paar hat, steht oben; bei gleichem Stand bleibt die Namensfolge (`sort` ist stabil).
+        shown: (group.vendors as typeof active)
+          .filter((vendor) => !chosen || vendor.status === chosen)
+          .sort((a, b) => PATH.indexOf(b.status) - PATH.indexOf(a.status)),
       }))
       .filter((group) => group.shown.length > 0),
   );
@@ -113,7 +116,7 @@
         </header>
         <List>
           {#each group.shown as vendor (vendor.id)}
-            <VendorRow {vendor} />
+            <VendorRow {vendor} quiet={state.kind === 'booked' && vendor.status !== 'booked'} />
           {/each}
           {#if comparable(group.vendors, store.list('offer'))}
             <li class="compare">

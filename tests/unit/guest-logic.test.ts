@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { applyLocale } from '../../src/lib/i18n/index.svelte';
+import { dietSummary } from '../../src/lib/model/travel';
 import type { GuestRecord } from '../../src/lib/model/types';
 import {
+  dietText,
   dotSize,
   groupGuests,
   hasDiet,
@@ -128,5 +131,25 @@ describe('Vorschläge für die Ernährung', () => {
     expect(startAllergy('', 'Allergie gegen')).toBe('Allergie gegen ');
     expect(startAllergy('vegan', 'Allergie gegen')).toBe('vegan, Allergie gegen ');
     expect(startAllergy('Allergie gegen Nüsse', 'Allergie gegen')).toBe('Allergie gegen Nüsse');
+  });
+});
+
+describe('Vorschläge in der jeweils anderen Sprache', () => {
+  it('erscheinen im Wortlaut der aktuellen Sprache, Getipptes bleibt', () => {
+    expect(dietText('ăn chay')).toBe('vegetarisch');
+    expect(dietText('Thuần chay, kein Koriander')).toBe('vegan, kein Koriander');
+    expect(dietText('dị ứng với đậu phộng')).toBe('Allergie gegen đậu phộng');
+    expect(dietText('kein Koriander,keine Nüsse')).toBe('kein Koriander,keine Nüsse');
+    // Nur eine ganze Angabe ist ein Vorschlag, die Allergie nur am Anfang.
+    expect(dietText('nicht ăn chay, keine Allergie gegen Nüsse')).toBe('nicht ăn chay, keine Allergie gegen Nüsse');
+    applyLocale('vi');
+    expect(dietText('vegetarisch, Allergie gegen Nüsse')).toBe('ăn chay, dị ứng với Nüsse');
+    applyLocale('de');
+  });
+
+  it('ergeben in der Übersicht eine Gruppe', () => {
+    const guests = [guest('Gast Eins', { diet: 'ăn chay' }), guest('Gast Zwei', { diet: 'vegetarisch' })];
+    const groups = dietSummary(guests.map((entry) => ({ ...entry, diet: dietText(entry.diet ?? '') })), 'de');
+    expect(groups.map((group) => [group.label, group.persons])).toEqual([['vegetarisch', 2]]);
   });
 });

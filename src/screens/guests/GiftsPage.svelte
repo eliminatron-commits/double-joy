@@ -52,9 +52,16 @@
 {#snippet sum()}
   <div class="sum">
     <div class="figures">
-      {#each figures as figure (figure.currency)}<p class="figure {figure.currency}">{figure.text}</p>{/each}
-      <p class="envelopes">{tn('gifts.envelopes', sums.count)}</p>
+      {#each figures as figure, index (figure.currency)}
+        <!-- Mit Kurs ist die zweite Zahl dieselbe Summe noch einmal; zwei große läsen sich wie zwei Beträge. -->
+        {#if totals.total && index > 0}
+          <p class="about">{t('gifts.about', { amount: figure.text })}</p>
+        {:else}
+          <p class="figure {figure.currency}">{figure.text}</p>
+        {/if}
+      {/each}
       {#if totals.total}<p class="converted">{t('gifts.converted')}</p>{/if}
+      <p class="envelopes">{tn('gifts.envelopes', sums.count)}</p>
     </div>
     <div class="fan" aria-hidden="true">
       {#each { length: Math.min(FAN, sums.count) }, index (index)}
@@ -189,6 +196,13 @@
   .figure.EUR {
     font-size: 1.875rem;
     line-height: 1.15;
+  }
+
+  .about {
+    font-size: var(--fs-body);
+    font-variant-numeric: tabular-nums;
+    color: var(--c-on-lack-muted);
+    overflow-wrap: anywhere;
   }
 
   .envelopes {

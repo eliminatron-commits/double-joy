@@ -80,6 +80,16 @@
   const rateInvalid = $derived(rateText.trim() !== '' && fixedRate === undefined);
   const valid = $derived(amount !== null && amount > 0 && date !== undefined && !rateInvalid);
 
+  // Ohne Fälligkeit stünde der Rest nach einer Anzahlung in keiner Terminansicht: Deshalb fragt das
+  // Blatt danach, solange nach diesem Betrag noch etwas offen bleibt.
+  let restDue = $state<Day>();
+  const askDue = $derived.by(() => {
+    if (payment || item.dueDate || amount === null || amount <= 0) return false;
+    const record = { id: '', type: 'payment', updatedAt: 0, deleted: false } as const;
+    const next = { ...record, budgetItemId: item.id, amount, currency, date: clock.today, kind, fixedRate };
+    return openRest(item, [...others, next], head(), currentRate(), clock.today) !== 0;
+  });
+
   const kindOptions = $derived(
     (['deposit', 'rest'] as const).map((value) => ({ value, label: t(`budget.kind.${value}`) })),
   );
@@ -90,7 +100,12 @@
     try {
       const data = { budgetItemId: item.id, amount, currency, date, kind, fixedRate };
       if (payment) await store.update('payment', payment.id, changedFields(payment, data));
-      else await store.create('payment', data);
+      else {
+        // Vor dem Anlegen gelesen: Danach zählt die Zahlung schon selbst, und die Frage wäre eine andere.
+        const due = askDue ? restDue : undefined;
+        await store.create('payment', data);
+        if (due) await store.update('budgetItem', item.id, { dueDate: due });
+      }
       onclose();
     } finally {
       saving = false;
@@ -128,6 +143,9 @@
     </div>
   {/if}
   <DateField label={t('common.date')} bind:value={date} />
+  {#if askDue}
+    <DateField label={t('budget.payment.restDue')} bind:value={restDue} hint={t('budget.item.dueHint')} />
+  {/if}
   <Segmented label={t('budget.payment.kind')} showLabel options={kindOptions} bind:value={kind} />
   <TextField
     label={t('budget.payment.fixedRate')}

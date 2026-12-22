@@ -10,6 +10,7 @@ import { CUSTOMS, PHRASE_GROUPS, PHRASES } from '../../src/lib/template/culture'
 import { LIST_TEMPLATES } from '../../src/lib/template/list-templates';
 import { applyListTemplate } from '../../src/lib/template/lists';
 import { applyProgramTemplate, PROGRAM_TEMPLATE } from '../../src/lib/template/program';
+import { phraseView } from '../../src/screens/culture/view';
 
 const LOCALES = ['de', 'vi'] as const;
 let n = 0;
@@ -181,6 +182,16 @@ describe('Listen-Vorlagen', () => {
   });
 });
 
+describe('Eheschließung', () => {
+  it('sagt bei den Unterlagen, dass die Feier keine Ehe schließt und Nachweise verfallen', () => {
+    const { de, vi } = dictionaries;
+    expect(de.lists.templates.documents.hint).toMatch(/keine Rechtsberatung.*nicht rechtsgültig.*sechs Monate/);
+    expect(vi.lists.templates.documents.hint).toMatch(/không phải tư vấn pháp lý.*đăng ký kết hôn.*sáu tháng/);
+    const { items } = LIST_TEMPLATES.find((template) => template.key === 'documents')!;
+    expect(items).toEqual(expect.arrayContaining(['registryOffice', 'medicalCertificate']));
+  });
+});
+
 describe('Bräuche und Sätze', () => {
   it('umfassen Bräuche aus beiden Ländern mit drei bis fünf Sätzen Erklärung', () => {
     expect(new Set(keysOf(CUSTOMS)).size).toBe(CUSTOMS.length);
@@ -210,17 +221,46 @@ describe('Bräuche und Sätze', () => {
     }
   });
 
-  it('erklären bei cô chú immer auch bác für Menschen, die älter sind als die Eltern', () => {
+  it('erklären bei cô chú, wann bác passt, und der vietnamesischen Seite die deutsche Anrede', () => {
     const elders = PHRASES.filter((phrase) => /cô chú/i.test(phrase.vi));
     expect(elders.length).toBeGreaterThan(0);
-    const older = { de: /älter als eure Eltern[^.]*bác/, vi: /lớn tuổi hơn cha mẹ[^.]*bác/ };
+    // Wer Deutsch lernt, braucht die Regel der eigenen Sprache nicht, sondern die der deutschen.
+    const explains = { de: /älter als eure Eltern[^.]*bác/, vi: /\b(Frau|Herr|Sie|Ihnen)\b/ };
     for (const locale of LOCALES) {
       const { phraseNotes, customs } = dictionaries[locale].culture;
-      for (const { key, note } of elders) expect(note && phraseNotes[note], `${locale}:${key}`).toMatch(older[locale]);
+      for (const { key, note } of elders) expect(note && phraseNotes[note], `${locale}:${key}`).toMatch(explains[locale]);
       expect(customs.address.body, locale).toMatch(/bác/);
     }
     expect(dictionaries.de.culture.customs.address.body).toMatch(/jünger ist als eure Eltern, chú oder cô/);
     expect(dictionaries.de.culture.customs.address.body).toMatch(/älter sind als eure Eltern, nennt man bác/);
+  });
+
+  it('lehren die vietnamesische Seite Deutsch, das man so sagt, und in beiden Sprachen dieselben Sätze', () => {
+    expect(sorted(Object.keys(dictionaries.vi.culture.toGermans))).toEqual(sorted(Object.keys(dictionaries.de.culture.toGermans)));
+    const known = new Set<string>(keysOf(PHRASES));
+    for (const key of Object.keys(dictionaries.de.culture.toGermans)) expect(known.has(key), key).toBe(true);
+    for (const phrase of PHRASES) {
+      const { text } = phraseView(phrase, 'vi');
+      // Klammern liest die Stimme mit vor; „Tante“ und „Oma“ sagt man nicht zu fremden Gästen.
+      expect(text, phrase.key).not.toMatch(/[()]|\b(Tante|Onkel|Oma|Opa)\b/);
+    }
+  });
+
+  it('richten die deutschen Tipps an die Gastgeber, nicht an den Gast', () => {
+    const { customs } = dictionaries.de.culture;
+    const keys = ['lunarCalendar', 'ruocDau', 'giaTien', 'teaCeremony', 'aoDai', 'colors', 'phongBi', 'gifts', 'banquet'] as const;
+    for (const key of keys) {
+      expect(customs[key].tip, key).toMatch(/Gäste|Einladung|aus Deutschland/);
+      expect(customs[key].tip, key).toMatch(/\b(Schreibt|Bittet|Erklärt|Sagt|Nennt)\b/);
+    }
+    expect(customs.phongBi.summary).not.toMatch(/eurem Namen/);
+    expect(customs.gifts.body).not.toMatch(/eurer Heimatstadt/);
+  });
+
+  it('geben dem Brautpaar Sätze für den Gang von Tisch zu Tisch', () => {
+    const inGroup = (group: string) => keysOf(PHRASES.filter((phrase) => phrase.group === group));
+    expect(inGroup('thanks')[0]).toBe('thanksForComing');
+    expect(inGroup('eating')).toContain('raiseGlass');
   });
 
   it('empfehlen tôi nicht gegenüber deutlich Älteren', () => {

@@ -570,6 +570,27 @@ describe('Gäste: Angaben im Formular', () => {
     expect(field.value).toBe('Allergie gegen');
   });
 
+  it('zeigt einen Vorschlag aus der anderen Sprache in der eigenen und schreibt ihn nur bei Änderung um', async () => {
+    const created = await store.create('guest', guest({ name: 'Gast Eins', diet: 'ăn chay' }));
+    render(GuestsScreen);
+    expect(subtitleOf('Gast Eins')).toBe('vegetarisch');
+    await fireEvent.click(screen.getByText('Gast Eins'));
+    let form = within(sheet());
+    expect((form.getByLabelText('Ernährung') as HTMLInputElement).value).toBe('vegetarisch');
+    expect(form.getByRole('button', { name: 'vegetarisch' }).getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.input(form.getByLabelText('Name'), { target: { value: 'Mẫu Ắng' } });
+    await saveInSheet();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.get('guest', created.id)).toMatchObject({ name: 'Mẫu Ắng', diet: 'ăn chay' });
+
+    await fireEvent.click(screen.getByText('Mẫu Ắng'));
+    form = within(sheet());
+    await fireEvent.click(form.getByRole('button', { name: 'vegan' }));
+    await saveInSheet();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.get('guest', created.id)?.diet).toBe('vegan');
+  });
+
   it('nimmt den Tag der Einladung beim Ausschalten wieder heraus', async () => {
     const created = await store.create('guest', guest({ name: 'Gast Eins', invited: '2027-12-15' }));
     render(GuestsScreen);

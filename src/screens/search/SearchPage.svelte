@@ -11,6 +11,7 @@
   import Screen from '../../lib/ui/Screen.svelte';
   import SearchField from '../../lib/ui/SearchField.svelte';
   import GiftSheet from '../guests/GiftSheet.svelte';
+  import { dietText } from '../guests/guest-logic';
   import GuestSheet from '../guests/GuestSheet.svelte';
   import EventSheet from '../program/EventSheet.svelte';
   import TaskSheet from '../tasks/TaskSheet.svelte';
@@ -59,6 +60,7 @@
     listName,
     listItemTitle: (item) => listItemTitle(item, store.get('list', item.listId)),
     categoryName,
+    dietText,
     locale: INTL_LOCALE[i18n.locale],
   });
 

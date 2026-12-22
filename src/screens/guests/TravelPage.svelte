@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SvelteSet } from 'svelte/reactivity';
   import { head, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatDayHeading, formatNumber } from '../../lib/i18n/format';
@@ -16,11 +17,20 @@
   import Screen from '../../lib/ui/Screen.svelte';
   import { showToast } from '../../lib/ui/toast.svelte';
   import GuestSheet from './GuestSheet.svelte';
+  import { dietText } from './guest-logic';
   import { sideTone } from './labels';
   import Timeline from './Timeline.svelte';
   import { missingTravel, timelineDays } from './travel-logic';
 
+  /** Mehr Lücken würden An- und Abreisen aus dem Bild schieben. */
+  const OPEN_GAPS = 3;
+
+  /** Reist eine ganze Gruppe am selben Tag, lägen Unterkünfte und Essen sonst viele Bildschirme tiefer. */
+  const SHORT_LIST = 4;
+  const expanded = new SvelteSet<string>();
+
   let selected = $state<Day>();
+  let showGaps = $state(false);
   let guestId = $state<string>();
 
   const locale = $derived(INTL_LOCALE[i18n.locale]);
@@ -40,7 +50,13 @@
 
   const shownDays = $derived(day ? board.days.filter((entry) => entry.day === day) : board.days);
   const gaps = $derived(missingTravel(board.missing));
-  const diets = $derived(dietSummary(guests, locale));
+  // Vorschläge aus beiden Sprachen zählen als dieselbe Angabe und stehen in der Sprache dieses Geräts.
+  const diets = $derived(
+    dietSummary(
+      guests.map((guest) => ({ ...guest, diet: guest.diet && dietText(guest.diet) })),
+      locale,
+    ),
+  );
 
   const names = (list: readonly GuestRecord[]): string => list.map((guest) => guest.name).join(', ');
 
@@ -73,15 +89,37 @@
   <span class="medal"><Icon name={icon} size={22} /></span>
 {/snippet}
 
-{#snippet moves(entries: TravelEntry[], word: string)}
-  {#each entries as entry (entry.guest.id)}
-    <ListRow
-      title={entry.guest.name}
-      subtitle={[word, entry.lodging].filter(Boolean).join(' · ')}
-      onclick={() => (guestId = entry.guest.id)}
-    >
+{#snippet moves(entries: TravelEntry[], open: boolean)}
+  {#each open ? entries : entries.slice(0, SHORT_LIST) as entry (entry.guest.id)}
+    <ListRow title={entry.guest.name} subtitle={entry.lodging} onclick={() => (guestId = entry.guest.id)}>
       {#snippet leading()}<Avatar name={entry.guest.name} tone={sideTone(entry.guest.side)} />{/snippet}
       {#snippet trailing()}{tn('guests.persons', entry.persons)}{/snippet}
+    </ListRow>
+  {/each}
+{/snippet}
+
+{#snippet dayList(on: Day, sum: string, entries: TravelEntry[], key: string)}
+  <!-- Ein einzelner verborgener Eintrag lohnt den Knopf nicht. -->
+  {@const open = day !== undefined || expanded.has(key) || entries.length <= SHORT_LIST + 1}
+  <List heading={formatDayHeading(on)}>
+    {#snippet trailing()}{sum}{/snippet}
+    {@render moves(entries, open)}
+  </List>
+  {#if !open}
+    <Button variant="plain" small onclick={() => expanded.add(key)}>
+      {tn('travel.showAll', entries.length)}<span class="visually-hidden">: {formatDayHeading(on)}, {sum}</span>
+    </Button>
+  {/if}
+{/snippet}
+
+{#snippet gapRows()}
+  {#each gaps as gap (gap.guest.id)}
+    <ListRow
+      title={gap.guest.name}
+      subtitle={t('travel.missingFields', { fields: gap.fields.map((field) => t(`guests.${field}`)).join(', ') })}
+      onclick={() => (guestId = gap.guest.id)}
+    >
+      {#snippet leading()}<Avatar name={gap.guest.name} tone={sideTone(gap.guest.side)} />{/snippet}
     </ListRow>
   {/each}
 {/snippet}
@@ -115,6 +153,21 @@
       <Button variant="primary" onclick={toGuests}>{t('travel.toGuests')}</Button>
     </EmptyState>
   {:else}
+    <!-- Nur dieser Abschnitt verlangt etwas, deshalb steht er vorn; viele Lücken bleiben eingeklappt. -->
+    {#if gaps.length > OPEN_GAPS}
+      <div class="gaps">
+        <button type="button" class="disclosure" aria-expanded={showGaps} onclick={() => (showGaps = !showGaps)}>
+          <span>{tn('travel.missingCount', gaps.length)}</span>
+          <span class="arrow" class:open={showGaps}><Icon name="down" size={20} /></span>
+        </button>
+        {#if showGaps}
+          <List>{@render gapRows()}</List>
+        {/if}
+      </div>
+    {:else if gaps.length > 0}
+      <List heading={t('travel.missing')} large>{@render gapRows()}</List>
+    {/if}
+
     <section>
       <div class="heading">
         <h2 class="type-display">{t('travel.board')}</h2>
@@ -123,10 +176,12 @@
         {/if}
       </div>
       {#each shownDays as entry (entry.day)}
-        <List heading={formatDayHeading(entry.day)}>
-          {@render moves(entry.arrivals, t('guests.arrival'))}
-          {@render moves(entry.departures, t('guests.departure'))}
-        </List>
+        {#if entry.arrivals.length > 0}
+          {@render dayList(entry.day, tn('travel.arrivingSum', entry.arrivingPersons), entry.arrivals, `${entry.day} an`)}
+        {/if}
+        {#if entry.departures.length > 0}
+          {@render dayList(entry.day, tn('travel.departingSum', entry.departingPersons), entry.departures, `${entry.day} ab`)}
+        {/if}
       {:else}
         <p class="muted">{day ? t('travel.noneOnDay') : t('travel.noDates')}</p>
       {/each}
@@ -139,20 +194,6 @@
             {#snippet leading()}{@render medal('bed')}{/snippet}
             {#snippet trailing()}{tn('guests.persons', lodging.persons)}{/snippet}
             {#snippet below()}<span class="muted">{names(lodging.guests)}</span>{/snippet}
-          </ListRow>
-        {/each}
-      </List>
-    {/if}
-
-    {#if gaps.length > 0}
-      <List heading={t('travel.missing')} large>
-        {#each gaps as gap (gap.guest.id)}
-          <ListRow
-            title={gap.guest.name}
-            subtitle={t('travel.missingFields', { fields: gap.fields.map((field) => t(`guests.${field}`)).join(', ') })}
-            onclick={() => (guestId = gap.guest.id)}
-          >
-            {#snippet leading()}<Avatar name={gap.guest.name} tone={sideTone(gap.guest.side)} />{/snippet}
           </ListRow>
         {/each}
       </List>
@@ -214,6 +255,11 @@
     align-self: flex-start;
   }
 
+  /* Ein Knopf ohne Fläche steht mit seiner Schrift auf der Kante der Zeilen. */
+  section > :global(.button.plain) {
+    margin: -8px 0 0 -8px;
+  }
+
   .heading {
     display: flex;
     flex-wrap: wrap;
@@ -221,6 +267,40 @@
     justify-content: space-between;
     gap: 0 var(--gap-small);
     min-height: var(--tap);
+  }
+
+  .gaps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .disclosure {
+    width: 100%;
+    min-height: var(--tap);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    background: none;
+    border: 0;
+    color: inherit;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .arrow {
+    display: flex;
+    transition: transform 240ms var(--ease);
+  }
+
+  .arrow.open {
+    transform: rotate(180deg);
+  }
+
+  .arrow :global(svg) {
+    stroke: var(--c-gold);
   }
 
   .muted {

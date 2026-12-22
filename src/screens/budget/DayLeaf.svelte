@@ -23,7 +23,8 @@
     flex-direction: column;
     align-items: center;
     width: 40px;
-    color: var(--c-accent);
+    /* Nicht rot: Sonst hebt sich das überfällige Blatt kaum von den übrigen ab. */
+    color: var(--c-text);
     line-height: 1;
   }
 

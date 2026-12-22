@@ -66,6 +66,8 @@ export interface SearchLabels {
   listName: (list: ListRecord) => string;
   listItemTitle: (item: ListItemRecord) => string;
   categoryName: (category: CategoryRecord) => string;
+  /** Ernährung in der Sprache der App: Der Wortlaut stammt von dem Gerät, das ihn eingetragen hat. */
+  dietText?: (diet: string) => string;
   /** Für die Sortierung wie in den Listen. */
   locale?: string;
 }
@@ -78,6 +80,8 @@ export interface SearchHit {
   id: string;
   title: string;
   rank: SearchRank;
+  /** Die Eingabe hat Tonzeichen, und genau so steht es hier: Der Treffer kommt vor allen anderen. */
+  toned?: true;
   /** Angebot: Dienstleister; Listeneintrag: Liste; Geschenk: Gast. */
   parentId?: string;
   parentTitle?: string;
@@ -101,6 +105,13 @@ export interface SearchResults {
 
 const collapse = (text: string): string => text.replace(/\s+/g, ' ');
 const foldQuery = (query: string): string => collapse(foldText(query));
+const lowered = (text: string): string => text.normalize('NFC').toLowerCase();
+
+/** Die Wörter der Eingabe, in denen Tonzeichen oder Umlaute stehen: Wer sie tippt, meint genau dieses Wort. */
+const tonedWords = (query: string): string[] =>
+  lowered(query)
+    .split(/\s+/)
+    .filter((word) => word !== '' && foldText(word) !== word);
 
 /** Erste Fundstelle am Wortanfang oder -1. */
 function wordStartIndex(haystack: string, needle: string): number {
@@ -149,10 +160,19 @@ function findNumber(text: string, query: string): [from: number, to: number] | u
 }
 
 function match(candidate: Candidate, query: string, needle: string, phones: string[]): SearchHit | undefined {
-  const { extra, ...rest } = candidate;
+  const { extra, ...plain } = candidate;
   const fields = extra.filter((field): field is string => !!field?.trim());
   const number = phones.find((phone) => findNumber(phone, query));
-  if (number === undefined && !matchesSearch([rest.title, ...fields, ...phones.map(digits)], query)) return undefined;
+  if (number === undefined && !matchesSearch([plain.title, ...fields, ...phones.map(digits)], query)) return undefined;
+
+  // Am Wortanfang statt als ganzes Wort: Sonst spränge die Reihenfolge, während man „nguyễ“ zu Ende tippt.
+  const wanted = tonedWords(query);
+  const hasTones = (text: string): boolean => wanted.every((word) => wordStartIndex(lowered(text), word) >= 0);
+  const inTitle = wanted.length > 0 && hasTones(plain.title);
+  const inField = wanted.length > 0 && !inTitle ? fields.find(hasTones) : undefined;
+  // Steht das Wort nur im Nebenfeld, zeigt die Zeile dieses Feld – sonst bliebe unklar, warum sie oben steht.
+  if (inField !== undefined) return { ...plain, rank: 3, toned: true, detail: inField };
+  const rest = inTitle ? { ...plain, toned: true as const } : plain;
 
   const title = foldQuery(rest.title);
   if (title.startsWith(needle)) return { ...rest, rank: 0 };
@@ -204,8 +224,9 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
     add({ kind: 'task', id: task.id, title: labels.taskTitle(task), extra: [task.note, categoryLabel(task.categoryId)] });
   }
   for (const guest of data.guests) {
+    const diet = guest.diet && labels.dietText?.(guest.diet);
     add(
-      { kind: 'guest', id: guest.id, title: guest.name, extra: [guest.household, guest.note, guest.lodging, guest.diet] },
+      { kind: 'guest', id: guest.id, title: guest.name, extra: [guest.household, guest.note, guest.lodging, diet, guest.diet] },
       [guest.phone],
     );
   }
@@ -271,7 +292,7 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
   for (const kind of SEARCH_KINDS) {
     const hits = found[kind];
     if (hits.length === 0) continue;
-    hits.sort((a, b) => a.rank - b.rank || collator.compare(a.title, b.title) || a.id.localeCompare(b.id));
+    hits.sort((a, b) => Number(!!b.toned) - Number(!!a.toned) || a.rank - b.rank || collator.compare(a.title, b.title) || a.id.localeCompare(b.id));
     groups.push({ kind, hits: hits.slice(0, SEARCH_LIMIT), total: hits.length });
     total += hits.length;
   }
@@ -297,12 +318,15 @@ function numberRange(text: string, query: string): MatchRange | undefined {
 
 /**
  * Wo die Suche im Text steht: die ganze Eingabe, sonst die Nummer in anderer Schreibweise, sonst das
- * erste vorkommende Wort, jeweils am Wortanfang bevorzugt. Ohne Tonzeichen ändert sich die Länge (zerlegte Zeichen, ß), deshalb merkt
+ * erste vorkommende Wort, jeweils mit denselben Tonzeichen, dann am Wortanfang bevorzugt. Ohne Tonzeichen ändert sich die Länge (zerlegte Zeichen, ß), deshalb merkt
  * sich jede Stelle des Vergleichstexts ihre Herkunft.
  */
 export function matchRange(text: string, query: string): MatchRange | undefined {
   const needle = foldQuery(query);
   if (needle === '') return undefined;
+
+  const words = tonedWords(query);
+  const typed = new Set(words.length > 0 ? [collapse(lowered(query)).trim(), ...words] : []);
 
   let folded = '';
   const starts: number[] = [];
@@ -323,9 +347,15 @@ export function matchRange(text: string, query: string): MatchRange | undefined 
   }
 
   const rangeOf = (term: string): MatchRange | undefined => {
+    const at = (index: number): MatchRange => ({ start: starts[index]!, end: ends[index + term.length - 1]! });
+    // „trà“ meint in „trang trí bàn trà“ das letzte Wort.
+    for (let i = folded.indexOf(term); i >= 0; i = folded.indexOf(term, i + 1)) {
+      const { start, end } = at(i);
+      if (typed.has(lowered(text.slice(start, end)))) return { start, end };
+    }
     const atWord = wordStartIndex(folded, term);
-    const at = atWord >= 0 ? atWord : folded.indexOf(term);
-    return at >= 0 ? { start: starts[at]!, end: ends[at + term.length - 1]! } : undefined;
+    const first = atWord >= 0 ? atWord : folded.indexOf(term);
+    return first >= 0 ? at(first) : undefined;
   };
   // Die Nummer als Ganzes geht einzelnen Wörtern vor, sonst wären nur die ersten Ziffern markiert.
   let range = rangeOf(needle) ?? numberRange(text, query);

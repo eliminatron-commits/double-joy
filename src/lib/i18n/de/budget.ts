@@ -16,7 +16,8 @@ export const budget = {
   paid: '{paid} bezahlt',
   paidOf: '{paid} von {plan} bezahlt',
   nothingPaid: 'noch nichts bezahlt',
-  trayHint: 'Tippt auf ein Fach, um die Kategorie zu sehen',
+  about: '≈ {amount}',
+  trayHint: 'Breite heißt geplant, Gold heißt bezahlt. Tippt auf ein Fach für die Kategorie.',
   perPerson: {
     one: '{amount} je Person bei {n} Person',
     other: '{amount} je Person bei {n} Personen',
@@ -65,6 +66,7 @@ export const budget = {
     editTitle: 'Zahlung bearbeiten',
     kind: 'Art',
     fixedRate: 'Fixierter Kurs (optional)',
+    restDue: 'Rest fällig am (optional)',
     rateHint: 'VND je 1 EUR, z. B. 27.000',
     rateInvalid: 'Bitte einen gültigen Kurs zwischen 15.000 und 60.000 eingeben',
     fixedRateLine: 'Kurs fixiert: {rate}',
