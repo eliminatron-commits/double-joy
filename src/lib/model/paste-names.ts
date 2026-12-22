@@ -23,7 +23,7 @@ const MARKER = /^(?:(?:[-–—*•·‣◦▪●○⁃■☐☑✓✔]|\(?\d{1,
 const PERSONS = /(?:người|personen|person|pers\.?)/.source;
 const KIDS = /(?:kindern?|kind|trẻ em|em bé|bé|con|cháu)/.source;
 /** Wer ohne Zahl hinter einem „+“ steht, ist eine Person. */
-const SOMEONE = `(?:vợ|chồng|frau|mann|partnerin|partner|${KIDS})`;
+const SOMEONE = `(?:${/vợ|chồng|frau|mann|partnerin|partner/.source}|${KIDS})`;
 /** Was nach „+“ als Begleitung gilt: eine Zahl („+2“, „+2 người“, „+ 2 Kinder“) oder jemand („+ chồng“). */
 const ADDED = `\\+\\s*(?:(\\d{1,3})(?:\\s*(?:${PERSONS}|${KIDS}))?|${SOMEONE})`;
 /** Kinder hängen auch an anderen Wörtern: „und 2 Kinder“, „mit 2 Kindern“, „và 2 con“, „, 2 bé“. */

@@ -162,16 +162,22 @@ export function focus(input: FocusInput): Focus {
   else if (behind >= CATCH_UP) mood = 'catchUp';
   else if (stuck.some(({ kind }) => kind === 'overFrame' || kind === 'short')) mood = 'money';
 
+  // Eine offene Entscheidung steht schon unter „Klemmt gerade“, ihre Aufgabe muss nicht noch einmal folgen.
+  const deciding = new Set(stuck.map((entry) => (entry.kind === 'decide' ? entry.category.id : undefined)));
   const next = agenda({ ...input, includeDone: false }, today, addDays(today, AHEAD_DAYS))
     .filter(
       (entry) =>
         entry.kind !== 'wedding' &&
-        !(entry.kind === 'task' && asked(entry.task.tpl)) &&
+        !(entry.kind === 'task' && (asked(entry.task.tpl) || isDecision(entry.task, deciding))) &&
         (entry.day > weekEnd || entry.kind === 'arrival' || entry.kind === 'departure' || isProgram(entry, today)),
     )
     .slice(0, NEXT_ITEMS);
 
   return { mood, late, behind, week, weekTotal: all.length, stuck, next };
+}
+
+function isDecision({ standing, categoryId }: PlannedTask, deciding: ReadonlySet<string | undefined>): boolean {
+  return standing?.kind === 'offers' && categoryId !== undefined && deciding.has(categoryId);
 }
 
 /** Punkte von heute mit Uhrzeit zeigt der Festtag-Block der Startseite. */
