@@ -63,8 +63,8 @@ export interface MetaValues {
   pullFirst: boolean;
   /**
    * Gesetzt beim Beitreten in einen fremden Raum, bis er einmal ganz geholt ist: Dann treffen zwei getrennt
-   * begonnene Bestände aufeinander. Die Liste nennt die Posten des Budget-Starts, die schon aus einem Raum oder
-   * einer Sicherung kamen; für sie gilt die letzte Änderung. Nicht gesetzt, wenn das Gerät nur dem Umzug des anderen folgt.
+   * begonnene Bestände aufeinander. Die Liste nennt die Posten des Budget-Starts, die schon aus einem Raum kamen;
+   * für sie gilt wieder die letzte Änderung. Nicht gesetzt, wenn das Gerät nur dem Umzug des anderen folgt.
    */
   merging: string[];
   /** Der Raum, dessen Bestand denselben Ursprung hat wie der eigene, auch nach dem Lösen der Kopplung. */
@@ -606,14 +606,7 @@ export class Store {
       if (incoming.has(existing.id) || existing.deleted || KEPT_ON_RESTORE.has(existing.type)) continue;
       next.push(tombstone(existing, this.#stamp(existing)));
     }
-    // Die Sicherung kann aus dem gemeinsamen Bestand stammen: Beim nächsten Beitreten holten ihre Posten des
-    // Budget-Starts sonst zurück, was das andere Gerät seither gelöscht hat.
-    const shared = [...incoming].filter((id) => startCategoryId(id) !== undefined);
-    const ids = next.map(({ id }) => id);
-    await this.#commit(
-      { puts: next, enqueue: ids, dequeue: [], ...(mode === 'keepStamps' && { meta: { merging: shared } }) },
-      'local',
-    );
+    await this.#local(next);
   }
 
   async setMeta<K extends keyof MetaValues>(key: K, value: MetaValues[K] | undefined): Promise<void> {

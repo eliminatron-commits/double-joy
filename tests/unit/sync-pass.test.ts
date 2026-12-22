@@ -944,24 +944,6 @@ describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
     expect(await meet(deposit, adopt(3500_00))).toMatchObject(WORKED_OUT);
   });
 
-  it('eine eingespielte Sicherung holt nicht zurück, was das andere Gerät seither gelöscht hat', async () => {
-    const a = await device('a');
-    const fresh = await device('neu');
-    at(a);
-    await workedOut(a);
-    await pass(a);
-    const backup = a.store.everything();
-    tick();
-    await a.store.remove(START);
-    await pass(a);
-    at(fresh);
-    await fresh.store.restore(backup, 'keepStamps');
-    await fresh.store.enqueueAll({ pullFirst: true });
-    await runPass(fresh.ctx, { pullFirst: true });
-    await settle([a, fresh]);
-    for (const dev of [a, fresh]) expect(dev.store.get('budgetItem', START)).toBeUndefined();
-  });
-
   it('was schon aus dem Raum kam, gilt nicht als eigenes: Löscht es das andere Gerät, bleibt es gelöscht', async () => {
     server.pageSize = 1;
     const a = await device('a');

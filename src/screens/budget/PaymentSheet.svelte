@@ -6,6 +6,7 @@
   import { formatMoney, formatNumber } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
+  import { closesShare } from '../../lib/model/shares';
   import { parseRate } from '../../lib/model/money';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import { RATE_RANGE } from '../../lib/rates/sources';
@@ -25,7 +26,6 @@
   import TextField from '../../lib/ui/TextField.svelte';
   import { removeWithUndo } from '../../lib/ui/toast.svelte';
   import { openRest, quickAmounts, type QuickAmount } from './amounts';
-  import { settleShare } from './open-part';
 
   interface Props {
     /** Mit ausgerechnetem Planbetrag. */
@@ -79,14 +79,18 @@
   const rateInvalid = $derived(rateText.trim() !== '' && fixedRate === undefined);
   const valid = $derived(amount !== null && amount > 0 && date !== undefined && !rateInvalid);
 
+  /** Alle Zahlungen, diese wie eingetippt. */
+  function withThis(entered: number): PaymentRecord[] {
+    const record = { id: '', type: 'payment', updatedAt: 0, deleted: false } as const;
+    return [...others, { ...record, budgetItemId: item.id, amount: entered, currency, date: clock.today, kind, fixedRate }];
+  }
+
   // Ohne Fälligkeit stünde der Rest nach einer Anzahlung in keiner Terminansicht: Deshalb fragt das
   // Blatt danach, solange nach diesem Betrag noch etwas offen bleibt.
   let restDue = $state<Day>();
   const askDue = $derived.by(() => {
     if (payment || item.dueDate || amount === null || amount <= 0) return false;
-    const record = { id: '', type: 'payment', updatedAt: 0, deleted: false } as const;
-    const next = { ...record, budgetItemId: item.id, amount, currency, date: clock.today, kind, fixedRate };
-    return openRest(item, [...others, next], head(), currentRate(), clock.today) !== 0;
+    return openRest(item, withThis(amount), head(), currentRate(), clock.today) !== 0;
   });
 
   const kindOptions = $derived(
@@ -97,7 +101,8 @@
     if (saving || !valid || amount === null || date === undefined) return;
     saving = true;
     try {
-      const data = { budgetItemId: item.id, amount, currency, date, kind, fixedRate };
+      const settles = closesShare(item, withThis(amount), currentRate()) ? item.plan : payment?.settles;
+      const data = { budgetItemId: item.id, amount, currency, date, kind, fixedRate, settles };
       if (payment) await store.update('payment', payment.id, changedFields(payment, data));
       else {
         // Vor dem Anlegen gelesen: Danach zählt die Zahlung schon selbst, und die Frage wäre eine andere.
@@ -105,7 +110,6 @@
         await store.create('payment', data);
         if (due) await store.update('budgetItem', item.id, { dueDate: due });
       }
-      await settleShare(item);
       onclose();
     } finally {
       saving = false;
@@ -116,7 +120,6 @@
     if (!payment) return;
     // Der aktuelle Stand, nicht die Kopie vom Öffnen: „Rückgängig“ holt auch Änderungen des anderen Geräts zurück.
     await removeWithUndo<'payment'>(store.get('payment', payment.id) ?? payment);
-    await settleShare(item);
     onclose();
   }
 </script>

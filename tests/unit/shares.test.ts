@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { headcount } from '../../src/lib/model/headcount';
 import { budgetIdForStart, templateCategoryId } from '../../src/lib/model/ids';
 import { isShare, plannedBudget, shareOf } from '../../src/lib/model/shares';
-import type { BudgetItemRecord } from '../../src/lib/model/types';
+import type { BudgetItemRecord, PaymentRecord } from '../../src/lib/model/types';
 
 const CATERING = templateCategoryId('catering');
 const VENUE = templateCategoryId('venue');
@@ -50,5 +50,34 @@ describe('Anteil einer Kategorie', () => {
     // Die Rechnung liest nur die Kennung der Kategorie, nicht ihren Datensatz.
     const own = share('eigene-kategorie', 500);
     expect(total([own, item('Feuerwerk', 200, { categoryId: 'eigene-kategorie' })])).toBe(500);
+  });
+});
+
+describe('Ganz bezahlter Anteil', () => {
+  const own = share(CATERING, 7000);
+  const cake = item('Torte', 3000);
+  const flowers = item('Blumen', 1000);
+  const pay = (amount: number, extra: Partial<PaymentRecord> = {}): PaymentRecord => ({
+    id: `p${amount}`, type: 'payment', updatedAt: 1, deleted: false, budgetItemId: own.id, amount, currency: 'EUR', date: '2027-01-01', kind: 'deposit', ...extra,
+  });
+  const plan = (items: readonly BudgetItemRecord[], payments: readonly PaymentRecord[], rate?: number) =>
+    plannedBudget(items, payments, headcount([]), rate).map((entry) => entry.plan);
+
+  it('steht mit seinem Rest fest: Weitere Posten kommen obendrauf', () => {
+    expect(plan([own, cake, flowers], [pay(1000), pay(3000, { settles: 4000 })])).toEqual([4000, 3000, 1000]);
+  });
+
+  it('ist wieder offen, sobald die Zahlungen ihn nicht mehr decken', () => {
+    expect(plan([own, cake, flowers], [pay(3000, { settles: 4000 })])).toEqual([3000, 3000, 1000]);
+  });
+
+  it('steht auch bei einem anderen Tageskurs fest, solange die Zahlung einen fixierten Kurs hat', () => {
+    const paid = [pay(100_000_000, { currency: 'VND', fixedRate: 25_000, settles: 4000_00 })];
+    const items = [{ ...own, plan: 7000_00 }, { ...cake, plan: 75_000_000, currency: 'VND' as const }];
+    for (const rate of [25_000, 30_000, undefined]) expect(plan(items, paid, rate)[0]).toBe(4000_00);
+  });
+
+  it('gilt nur am Anteil: An einem Posten mit Titel bestimmt sein eigener Planbetrag', () => {
+    expect(plan([cake], [pay(2000, { budgetItemId: cake.id, settles: 2000 })])).toEqual([3000]);
   });
 });

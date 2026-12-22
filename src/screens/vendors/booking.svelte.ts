@@ -8,7 +8,7 @@ import { categoryOf, linkedBudgetItem, offersOf } from '../../lib/model/selector
 import type { Currency, OfferRecord } from '../../lib/model/types';
 import { currentPage, push } from '../../lib/ui/nav.svelte';
 import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
-import { inheritDue, movePayments, paidShare, reducedCategory } from '../budget/open-part';
+import { keepingDue, movePayments, paidShare, reducedCategory } from '../budget/open-part';
 
 /** Dienstleister, für den gerade der Preis des Budgetpostens gewählt wird (Auswahl auf seiner Seite). */
 export const booking = $state<{ picking: string | undefined }>({ picking: undefined });
@@ -32,21 +32,17 @@ export async function createBudgetItem(
   if (!vendor || linkedBudgetItem(vendor.id, store.list('budgetItem'))) return;
   // Eine gelöschte Kategorie bleibt nicht als hängende Kennung am Posten.
   const category = categoryOf(vendor.categoryId, store.list('category'));
-  const item = await store.create(
-    'budgetItem',
-    {
-      title: vendor.name,
-      categoryId: category?.id,
-      plan: offer?.price ?? 0,
-      currency: offer?.currency ?? 'EUR',
-      note: '',
-      vendorId: vendor.id,
-    },
-    budgetIdForVendor(vendor.id),
-  );
+  const data = {
+    title: vendor.name,
+    categoryId: category?.id,
+    plan: offer?.price ?? 0,
+    currency: offer?.currency ?? 'EUR',
+    note: '',
+    vendorId: vendor.id,
+  };
   const paid = takeover ? paidShare(category?.id) : undefined;
+  const item = await keepingDue(() => store.create('budgetItem', data, budgetIdForVendor(vendor.id)));
   if (paid) await movePayments(paid, item);
-  else await inheritDue(item);
   const reduced = reducedCategory(item);
   let text = t('vendors.budget.created');
   if (paid) text = t('vendors.budget.createdPaid');

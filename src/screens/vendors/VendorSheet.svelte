@@ -14,7 +14,7 @@
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { removeWithUndo, showToast } from '../../lib/ui/toast.svelte';
-  import { reducedCategory } from '../budget/open-part';
+  import { keepingDue, reducedCategory } from '../budget/open-part';
   import { announceBooked, announceUnbooked } from './booking.svelte';
 
   interface Props {
@@ -100,7 +100,7 @@
   async function moveBudgetItem(id: string, from: string | undefined, to: string | undefined): Promise<void> {
     const item = linkedBudgetItem(id, store.list('budgetItem'));
     if (!item || (item.categoryId !== undefined && item.categoryId !== from)) return;
-    const moved = await store.update('budgetItem', item.id, { categoryId: to });
+    const moved = await keepingDue(() => store.update('budgetItem', item.id, { categoryId: to }));
     const reduced = moved && reducedCategory(moved);
     if (reduced) showToast(t('budget.item.adjusted', { category: reduced }));
   }

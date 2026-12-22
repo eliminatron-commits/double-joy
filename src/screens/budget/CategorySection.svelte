@@ -19,6 +19,7 @@
   import Meter from '../../lib/ui/Meter.svelte';
   import { push } from '../../lib/ui/nav.svelte';
   import { derivation, planAndPaid, restText } from './amounts';
+  import { isOpenShare } from './open-part';
 
   interface Props {
     group: BudgetGroup;
@@ -93,7 +94,7 @@
         {#each group.lines as line (line.item.id)}
           {@const compared = budgetProgress(line.plan, line.actual)}
           <!-- Mehr bezahlt als noch offen heißt beim Anteil nur, dass das Geld zu anderen Posten der Kategorie gehört. -->
-          {@const own = isShare(line.item) && compared?.over ? null : compared}
+          {@const own = isOpenShare(line.item) && compared?.over ? null : compared}
           {@const plan = planAndPaid(line.plan, line.actual, lead).plan}
           <ListRow
             title={itemTitle(line.item)}

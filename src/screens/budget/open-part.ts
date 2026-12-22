@@ -1,21 +1,28 @@
 // Was beim Eintragen, Buchen, Bezahlen und Löschen mit dem Anteil der Kategorie geschieht. Gerechnet wird in shares.ts.
 
-import { clock } from '../../lib/clock.svelte';
 import { categoryName, head, plannedItems } from '../../lib/data.svelte';
 import { store } from '../../lib/db/store.svelte';
 import { t } from '../../lib/i18n/index.svelte';
-import { effectivePlan } from '../../lib/model/headcount';
 import { paymentsOf, titleCategory } from '../../lib/model/selectors';
-import { isShare, plannedBudget, plannedFrom, shareOf } from '../../lib/model/shares';
+import { isShare, plannedBudget, settledPlan, shareFor, shareOf } from '../../lib/model/shares';
 import type { BudgetItemRecord } from '../../lib/model/types';
 import { currentRate } from '../../lib/rates/rates.svelte';
 import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
-import { openRest } from './amounts';
+
+/** Ein Anteil, von dem andere Posten abgehen: noch nicht ganz bezahlt. */
+export function isOpenShare(item: BudgetItemRecord): boolean {
+  return isShare(item) && settledPlan(item, store.list('payment'), currentRate()) === undefined;
+}
+
+/** Der offene Anteil, in dem ein Posten steckt. */
+function openShareOf(item: BudgetItemRecord): BudgetItemRecord | undefined {
+  return shareOf(item, store.list('budgetItem').filter(isOpenShare));
+}
 
 /** Name der Kategorie, deren offener Rest um diesen Posten kleiner ist; undefined, wenn sich nichts ändert. */
 export function reducedCategory(item: BudgetItemRecord): string | undefined {
   const items = store.list('budgetItem');
-  const share = shareOf(item, items);
+  const share = openShareOf(item);
   if (!share) return undefined;
   const rest = (among: BudgetItemRecord[]): number =>
     plannedBudget(among, store.list('payment'), head(), currentRate()).find(({ id }) => id === share.id)?.plan ?? 0;
@@ -23,61 +30,43 @@ export function reducedCategory(item: BudgetItemRecord): string | undefined {
   return categoryName(titleCategory(share, store.list('category')));
 }
 
-/** Geht der Anteil ganz in einem neuen Posten auf, gilt seine Frist dort weiter: Mit der Zeile verschwände sie sonst. */
-export async function inheritDue(item: BudgetItemRecord): Promise<void> {
-  const share = shareOf(item, store.list('budgetItem'));
-  if (!share?.dueDate || item.dueDate || plannedItems().some(({ id }) => id === share.id)) return;
-  await store.update('budgetItem', item.id, { dueDate: share.dueDate });
-}
-
 /**
- * Ist der Rest eines Anteils ganz bezahlt, ist er ausgegeben und steht ab dann für sich. Sonst machte jeder neue
- * Tageskurs und jede Absage wieder einen kleinen fälligen Betrag daraus. Fällt die Zahlung weg, ist er wieder offen.
- * `item` mit ausgerechnetem Planbetrag.
+ * Legt einen Posten an oder ändert ihn. Geht der Anteil dabei ganz in ihm auf, gilt dessen Frist hier weiter: Mit dem
+ * Rest verschwände sie sonst aus allen Terminansichten.
  */
-export async function settleShare({ id, plan, currency, dueDate }: BudgetItemRecord): Promise<void> {
-  const share = store.get('budgetItem', id);
-  if (!share || plan === 0 || !isShare({ ...share, standalone: undefined })) return;
-  const shown = { ...share, plan, currency, dueDate, per: undefined };
-  const paid = openRest(shown, store.list('payment'), head(), currentRate(), clock.today) === 0;
-  if (paid === (share.standalone ?? false)) return;
-  const reduced = plan !== effectivePlan(share, head());
-  await store.update(
-    'budgetItem',
-    id,
-    paid
-      ? { standalone: true, ...(reduced && { plan, per: undefined }) }
-      : { standalone: undefined, plan: wholeShare(share, store.list('budgetItem')) },
-  );
+export async function keepingDue<T extends BudgetItemRecord | undefined>(change: () => Promise<T>): Promise<T> {
+  const withRest = (): Set<string> =>
+    new Set(plannedItems().flatMap((item) => (item.plan > 0 && isOpenShare(item) ? [item.id] : [])));
+  const before = withRest();
+  const item = await change();
+  const share = item && openShareOf(item);
+  if (!item || !share?.dueDate || item.dueDate || !before.has(share.id) || withRest().has(share.id)) return item;
+  await store.update('budgetItem', item.id, { dueDate: share.dueDate });
+  return item;
 }
 
-/** Beim Abschließen blieb nur der Rest stehen; der ganze Anteil umfasst auch die übrigen Posten. */
-function wholeShare(share: BudgetItemRecord, items: BudgetItemRecord[]): number {
-  if (!share.standalone) return share.plan;
-  const open: BudgetItemRecord = { ...share, standalone: undefined };
-  const among = items.map((item) => (item.id === share.id ? open : item));
-  return share.plan + plannedFrom(open, among, head(), currentRate());
+/** Ein anderer Betrag im Formular macht einen ganz bezahlten Anteil wieder auf. */
+export async function reopenShare(id: string): Promise<void> {
+  for (const payment of paymentsOf(id, store.list('payment'))) {
+    if (payment.settles !== undefined) await store.update('payment', payment.id, { settles: undefined });
+  }
 }
 
-/** Der Posten ohne Titel in dieser Kategorie, wenn darauf schon gezahlt ist. */
+/** Der Anteil, der diese Kategorie abdeckt, wenn darauf schon gezahlt ist. */
 export function paidShare(categoryId: string | undefined): BudgetItemRecord | undefined {
-  const paid = new Set(store.list('payment').map((payment) => payment.budgetItemId));
-  return store
-    .list('budgetItem')
-    .find((item) => item.categoryId === categoryId && paid.has(item.id) && isShare({ ...item, standalone: undefined }));
+  const share = shareFor(categoryId, store.list('budgetItem'));
+  return share && paymentsOf(share.id, store.list('payment')).length > 0 ? share : undefined;
 }
 
 /** Zahlungen und Frist ziehen zum neuen Posten um; der Anteil ist danach wieder offen und enthält ihn. */
-export async function movePayments(from: BudgetItemRecord, to: BudgetItemRecord): Promise<void> {
-  const { id, dueDate } = from;
-  const plan = wholeShare(from, store.list('budgetItem').filter((item) => item.id !== to.id));
-  await Promise.all([
-    ...paymentsOf(id, store.list('payment')).map((payment) =>
-      store.update('payment', payment.id, { budgetItemId: to.id }),
-    ),
-    store.update('budgetItem', id, { plan, standalone: undefined, dueDate: undefined }),
-    ...(dueDate ? [store.update('budgetItem', to.id, { dueDate })] : []),
-  ]);
+export async function movePayments({ id, dueDate }: BudgetItemRecord, to: BudgetItemRecord): Promise<void> {
+  for (const payment of paymentsOf(id, store.list('payment'))) {
+    await store.update('payment', payment.id, { budgetItemId: to.id, settles: undefined });
+  }
+  // Ohne Betrag wird an einem Posten nie etwas fällig: Dann bleibt die Frist, wo noch etwas offen ist.
+  if (!dueDate || to.plan === 0) return;
+  await store.update('budgetItem', id, { dueDate: undefined });
+  await store.update('budgetItem', to.id, { dueDate });
 }
 
 /** Löscht einen Posten; „Rückgängig“ schreibt ihn mit neuem Zeitstempel zurück. */

@@ -21,6 +21,7 @@
   import DayLeaf from './DayLeaf.svelte';
   import Figures from './Figures.svelte';
   import ItemSheet from './ItemSheet.svelte';
+  import { isOpenShare } from './open-part';
   import PaymentSheet from './PaymentSheet.svelte';
   import { leadCurrency } from './view.svelte';
 
@@ -45,7 +46,7 @@
   );
   const progress = $derived.by(() => {
     const compared = line && budgetProgress(line.plan, line.actual);
-    return line && isShare(line.item) && compared?.over ? null : compared;
+    return line && isOpenShare(line.item) && compared?.over ? null : compared;
   });
   const rest = $derived(line && openRest(line.item, store.list('payment'), head(), currentRate(), clock.today));
   /** Ein offener Rest mit Fälligkeit steht als nächster Schritt am Ende der Zeitleiste. */
@@ -53,7 +54,8 @@
   const late = $derived(dueDate !== undefined && dueDate < clock.today);
   /** „52 × 18,00 €“, oder wie viel eines Anteils schon in anderen Posten steckt. */
   const how = $derived.by(() => {
-    if (!item || !line) return undefined;
+    // Ein ganz bezahlter Anteil steht mit festem Betrag da; „52 × 18,00 €“ stimmte nach der nächsten Absage nicht mehr.
+    if (!item || !line || (isShare(item) && !isOpenShare(item))) return undefined;
     const used = isShare(item) ? plannedFrom(item, store.list('budgetItem'), head(), currentRate()) : 0;
     if (used === 0) return derivation(item, head());
     return t('budget.item.planned', {
@@ -106,7 +108,7 @@
         </div>
       {/if}
       <div role="group" aria-label={t('budget.summary')}>
-        <Figures plan={line.plan} actual={line.actual} lead={leadCurrency()} share={isShare(line.item)} />
+        <Figures plan={line.plan} actual={line.actual} lead={leadCurrency()} share={isOpenShare(line.item)} />
       </div>
     {/snippet}
 

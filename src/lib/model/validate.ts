@@ -87,7 +87,6 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     note: text,
     vendorId: optional(text),
     includes: optional(text),
-    standalone: optional(flag),
   },
   payment: {
     budgetItemId: text,
@@ -96,6 +95,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     date: isDay,
     kind: oneOf('deposit', 'rest'),
     fixedRate: optional(positive),
+    settles: optional(amount),
   },
   vendor: {
     name: text,

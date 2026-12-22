@@ -5,18 +5,68 @@
 
 import { effectivePlan, type Headcount } from './headcount';
 import { startCategoryId } from './ids';
-import { inBoth } from './selectors';
+import { budgetProgress, inBoth, paymentsOf, sumPayments, totalsFromNative } from './selectors';
 import type { BudgetItemRecord, Currency, PaymentRecord } from './types';
 
 export function isShare(item: BudgetItemRecord): boolean {
-  return item.title.trim() === '' && !item.vendorId && !item.standalone && item.categoryId !== undefined;
+  return item.title.trim() === '' && !item.vendorId && item.categoryId !== undefined;
+}
+
+/** Wie die Zahlungen zu einem Betrag stehen; undefined, wenn sich beide ohne Kurs nicht vergleichen lassen. */
+function standing(
+  amount: number,
+  currency: Currency,
+  payments: readonly PaymentRecord[],
+  rate: number | undefined,
+): 'open' | 'paid' | 'over' | undefined {
+  const plan = totalsFromNative({ EUR: 0, VND: 0, [currency]: amount }, rate);
+  const progress = budgetProgress(plan, sumPayments(payments, rate));
+  if (!progress) return undefined;
+  if (progress.over) return 'over';
+  return progress.rest[0]!.amount === 0 ? 'paid' : 'open';
+}
+
+/** Ob die Zahlungen den Anteil genau abschließen. `share` mit ausgerechnetem Planbetrag. */
+export function closesShare(
+  share: BudgetItemRecord,
+  payments: readonly PaymentRecord[],
+  rate: number | undefined,
+): boolean {
+  const own = paymentsOf(share.id, payments);
+  return isShare(share) && share.plan > 0 && standing(share.plan, share.currency, own, rate) === 'paid';
+}
+
+/**
+ * Der Betrag, mit dem ein ganz bezahlter Anteil feststeht: Das Geld ist ausgegeben, weitere Posten gehen nicht
+ * mehr davon ab, und weder Tageskurs noch Absagen machen wieder einen kleinen fälligen Betrag daraus. Er hängt an
+ * der Zahlung und gilt, solange die Zahlungen ihn decken: Fällt eine weg, ist der Anteil von selbst wieder offen.
+ */
+export function settledPlan(
+  item: BudgetItemRecord,
+  payments: readonly PaymentRecord[],
+  rate: number | undefined,
+): number | undefined {
+  if (!isShare(item)) return undefined;
+  const own = paymentsOf(item.id, payments);
+  return own
+    .flatMap((payment) => payment.settles ?? [])
+    .sort((a, b) => b - a)
+    .find((amount) => standing(amount, item.currency, own, rate) !== 'open');
 }
 
 /** Der Anteil, in dem ein Posten schon enthalten ist; undefined, wenn er obendrauf kommt. */
 export function shareOf(item: BudgetItemRecord, items: readonly BudgetItemRecord[]): BudgetItemRecord | undefined {
-  const { categoryId } = item;
   // Ein umbenannter oder umgezogener Anteil ist selbst ein Stück des Rahmens und steckt in keinem anderen.
-  if (categoryId === undefined || isShare(item) || startCategoryId(item.id) !== undefined) return undefined;
+  if (isShare(item) || startCategoryId(item.id) !== undefined) return undefined;
+  return shareFor(item.categoryId, items);
+}
+
+/** Der Anteil, der eine Kategorie abdeckt. */
+export function shareFor(
+  categoryId: string | undefined,
+  items: readonly BudgetItemRecord[],
+): BudgetItemRecord | undefined {
+  if (categoryId === undefined) return undefined;
   const shares = items
     .filter(isShare)
     // Auf beiden Geräten derselbe, gleich in welcher Reihenfolge die Datensätze ankamen.
@@ -26,11 +76,15 @@ export function shareOf(item: BudgetItemRecord, items: readonly BudgetItemRecord
 
 type Native = Record<Currency, number>;
 
-/** Was je Anteil schon in anderen Posten steckt, in den eingegebenen Währungen. */
-function plannedByShare(items: readonly BudgetItemRecord[], head: Headcount): Map<string, Native> {
+/** Was je Anteil schon in anderen Posten steckt, in den eingegebenen Währungen. `shares`: wovon noch etwas abgeht. */
+function plannedByShare(
+  items: readonly BudgetItemRecord[],
+  shares: readonly BudgetItemRecord[],
+  head: Headcount,
+): Map<string, Native> {
   const planned = new Map<string, Native>();
   for (const item of items) {
-    const share = shareOf(item, items);
+    const share = shareOf(item, shares);
     if (!share) continue;
     const native = planned.get(share.id) ?? { EUR: 0, VND: 0 };
     native[item.currency] += effectivePlan(item, head);
@@ -53,7 +107,7 @@ export function plannedFrom(
   rate: number | undefined,
   currency: Currency = share.currency,
 ): number {
-  const native = plannedByShare(items, head).get(share.id);
+  const native = plannedByShare(items, items, head).get(share.id);
   return native ? sumIn(currency, native, rate) : 0;
 }
 
@@ -67,9 +121,11 @@ export function plannedBudget(
   head: Headcount,
   rate: number | undefined,
 ): BudgetItemRecord[] {
-  const byShare = plannedByShare(items, head);
+  const settled = new Map(items.map((item) => [item.id, settledPlan(item, payments, rate)]));
+  const open = items.filter(({ id }) => settled.get(id) === undefined);
+  const byShare = plannedByShare(items, open, head);
   return items.flatMap((item) => {
-    const full = effectivePlan(item, head);
+    const full = settled.get(item.id) ?? effectivePlan(item, head);
     const native = byShare.get(item.id);
     const planned = native ? sumIn(item.currency, native, rate) : 0;
     const plan = planned === 0 ? full : Math.max(0, full - planned);

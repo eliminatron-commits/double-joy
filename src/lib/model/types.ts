@@ -102,8 +102,6 @@ export interface BudgetItemRecord extends Base<'budgetItem'> {
   vendorId?: string;
   /** Beim Budget-Start ausgelassene Kategorie, deren Posten in diesem Anteil stecken (Saal im Tischpreis). */
   includes?: string;
-  /** Ein ganz bezahlter Anteil: Sein Betrag ist ausgegeben und steht fest, andere Posten gehen nicht mehr davon ab. */
-  standalone?: boolean;
 }
 
 export interface PaymentRecord extends Base<'payment'> {
@@ -114,6 +112,8 @@ export interface PaymentRecord extends Base<'payment'> {
   kind: PaymentKind;
   /** Tatsächlich gezahlter Kurs, VND je 1 EUR. */
   fixedRate?: number;
+  /** Hat diese Zahlung einen Anteil ganz bezahlt: sein Planbetrag in dem Moment, in der Währung des Anteils (shares.ts). */
+  settles?: number;
 }
 
 export interface VendorRecord extends Base<'vendor'> {

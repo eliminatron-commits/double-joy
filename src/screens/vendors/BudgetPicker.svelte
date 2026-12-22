@@ -48,6 +48,7 @@
         onclick={() => void createBudgetItem(vendor.id, offer, takeover)}
       />
     {/each}
+    <!-- Mit übernommenen Zahlungen gibt es schon einen Betrag: „0 geplant, 800 bezahlt“ hieße „über dem Plan“. -->
     {#if share && takeover && share.plan > 0}
       {@const { plan: price, currency } = share}
       <ListRow
@@ -55,8 +56,12 @@
         subtitle={formatMoney(price, currency)}
         onclick={() => void createBudgetItem(vendor.id, { price, currency }, true)}
       />
+    {:else}
+      <ListRow
+        title={t('vendors.budget.noAmount')}
+        onclick={() => void createBudgetItem(vendor.id, undefined, takeover)}
+      />
     {/if}
-    <ListRow title={t('vendors.budget.noAmount')} onclick={() => void createBudgetItem(vendor.id, undefined, takeover)} />
   </List>
 </Sheet>
 

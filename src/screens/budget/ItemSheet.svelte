@@ -25,7 +25,7 @@
   import TextField from '../../lib/ui/TextField.svelte';
   import { showToast } from '../../lib/ui/toast.svelte';
   import { basisCount } from './amounts';
-  import { inheritDue, reducedCategory, removeBudgetItem } from './open-part';
+  import { keepingDue, reducedCategory, removeBudgetItem, reopenShare } from './open-part';
   import { leadCurrency } from './view.svelte';
 
   interface Props {
@@ -109,13 +109,12 @@
         note,
       };
       const before = liveItem && reducedCategory(liveItem);
-      const saved = item
-        ? await store.update('budgetItem', item.id, changedFields(item, data))
-        : await store.create('budgetItem', data);
-      if (saved && !item) {
-        await inheritDue(saved);
-        oncreated?.(saved);
-      }
+      const changes = item && changedFields(item, data);
+      const saved = await keepingDue(() =>
+        item ? store.update('budgetItem', item.id, changes!) : store.create('budgetItem', data),
+      );
+      if (share && changes && ('plan' in changes || 'per' in changes || 'currency' in changes)) await reopenShare(item.id);
+      if (saved && !item) oncreated?.(saved);
       onclose();
       // Der Rest der Kategorie wird kleiner: Das steht an einer anderen Stelle der Liste.
       const reduced = saved && reducedCategory(saved);
