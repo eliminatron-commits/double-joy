@@ -91,11 +91,6 @@ export function titleCategory(
   return { id: item.categoryId!, type: 'category', updatedAt: 0, deleted: true, name: '', tpl, order: 0 };
 }
 
-/** Ein Posten ohne Titel, Dienstleister und Zahlung ist der noch nicht verplante Teil seiner Kategorie. */
-export function isOpenPart(item: BudgetItemRecord, payments: readonly PaymentRecord[]): boolean {
-  return item.title.trim() === '' && !item.vendorId && paymentsOf(item.id, payments).length === 0;
-}
-
 // ───────────────────────────── Aufgaben ─────────────────────────────
 
 export interface SortedTasks {

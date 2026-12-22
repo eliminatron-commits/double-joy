@@ -6,7 +6,6 @@
   import { formatMoney, formatNumber } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import { effectivePlan } from '../../lib/model/headcount';
   import { parseRate } from '../../lib/model/money';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import { RATE_RANGE } from '../../lib/rates/sources';
@@ -28,7 +27,7 @@
   import { openRest, quickAmounts, type QuickAmount } from './amounts';
 
   interface Props {
-    /** Der gespeicherte Posten, nicht die Kopie mit ausgerechnetem Planbetrag. */
+    /** Mit ausgerechnetem Planbetrag. */
     item: BudgetItemRecord;
     /** Ohne Zahlung legt das Blatt eine neue an. */
     payment?: PaymentRecord;
@@ -39,11 +38,10 @@
 
   let { item, payment, settle = false, onclose }: Props = $props();
 
-  const plan = $derived(effectivePlan(item, head()));
   // Beim Bearbeiten zählt die Zahlung selbst nicht: „Rest“ heißt, was sie decken müsste.
   const others = $derived(store.list('payment').filter((entry) => entry.id !== payment?.id));
   const rest = $derived(openRest(item, others, head(), currentRate(), clock.today));
-  const quick = $derived(quickAmounts(plan, rest));
+  const quick = $derived(quickAmounts(item.plan, rest));
 
   let amount = $state<number | null>(untrack(() => payment?.amount ?? (settle && rest ? rest : null)));
   // svelte-ignore state_referenced_locally
@@ -132,7 +130,7 @@
     <AmountField label={t('common.amount')} bind:amount bind:currency rate={fixedRate ?? currentRate()} />
   {/key}
   {#if quick.length > 0}
-    {@const label = t('budget.quick.label', { plan: formatMoney(plan, item.currency) })}
+    {@const label = t('budget.quick.label', { plan: formatMoney(item.plan, item.currency) })}
     <div class="quick">
       <span class="caption">{label}</span>
       <div class="chips" role="group" aria-label={label}>

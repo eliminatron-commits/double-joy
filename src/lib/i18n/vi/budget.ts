@@ -74,6 +74,7 @@ export const budget: typeof de = {
     perTable: 'mỗi bàn',
     plan: 'Số tiền dự kiến',
     sum: '{count} × {amount} = {total}',
+    planned: 'Đã phân bổ {planned} trong {share}',
     adjusted: 'Đã điều chỉnh mức dự kiến cho {category}',
     removedAdjusted: 'Đã xóa và điều chỉnh mức dự kiến cho {category}',
     sumHint: 'Tính cả khách sẽ đến và khách chưa trả lời. Danh sách khách thay đổi thì số tiền cũng thay đổi.',

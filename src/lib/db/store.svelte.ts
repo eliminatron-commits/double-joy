@@ -56,16 +56,18 @@ export interface MetaValues {
   /** App-Stand, in dem der Abgleich wegen neuerer Daten angehalten hat; er ruht, bis ein anderer Stand läuft. */
   syncLockedBuild: string;
   /**
-   * Beigetreten, aber noch kein Durchgang gelungen: Der nächste holt zuerst und sendet erst danach –
+   * Beigetreten, aber den Raum noch nicht ganz geholt: Der nächste Durchgang holt zuerst und sendet danach –
    * auch nach einem Neustart. Ist der Code veraltet, ginge der eigene Bestand sonst in den
    * verlassenen Raum.
    */
   pullFirst: boolean;
   /**
-   * Beim Beitreten in einen fremden Raum, bis ein Durchgang gelungen ist: Dann treffen zwei getrennt
-   * begonnene Bestände aufeinander. Nicht gesetzt, wenn das Gerät nur dem Umzug des anderen folgt.
+   * Beim Beitreten in einen fremden Raum, bis er einmal ganz geholt ist: Dann treffen zwei getrennt begonnene
+   * Bestände aufeinander. Nicht gesetzt, wenn das Gerät nur dem Umzug des anderen folgt.
    */
   merging: boolean;
+  /** Das ist geschehen: Auch nach dem Lösen der Kopplung haben beide Bestände denselben Ursprung. */
+  merged: boolean;
   /** Marke, bis zu der Änderungen vom Server geholt sind. */
   cursor: number;
   rate: CachedRate;
@@ -130,31 +132,23 @@ interface Batch {
 /**
  * Wer die App auf dem zweiten iPhone öffnet, trägt oft zuerst das Datum ein und koppelt dann. Nach der
  * Regel „die letzte Änderung gewinnt“ nähme dieser fast leere Datensatz dem anderen Gerät Namen, Ort und
- * Geburtstage. Beim Beitreten füllt deshalb der ältere Stand die Lücken des jüngeren. Der Budgetrahmen gehört
- * zu den Posten des Budget-Starts und kommt wie sie aus dem Raum. Ohne Unterschied zum jüngeren: undefined.
+ * Geburtstage. Beim Beitreten füllt deshalb der ältere Stand die Lücken des jüngeren. Treffen zwei fremde
+ * Bestände aufeinander (`merging`), gehört der Budgetrahmen zu den Posten des Budget-Starts und kommt wie sie aus
+ * dem Raum. Ohne Unterschied zum jüngeren: undefined.
  */
-function joinWedding(local: AnyRecord, incoming: AnyRecord): AnyRecord | undefined {
+function joinWedding(local: AnyRecord, incoming: AnyRecord, merging: boolean): AnyRecord | undefined {
   if (local.type !== 'wedding' || incoming.type !== 'wedding' || local.deleted || incoming.deleted) return undefined;
   const [older, newer] = incoming.updatedAt > local.updatedAt ? [local, incoming] : [incoming, local];
   const known = Object.entries(newer).filter(([, value]) => value !== undefined && value !== '');
-  const merged = { ...older, ...Object.fromEntries(known), ...(incoming.budget && { budget: incoming.budget }) };
+  const budget = merging ? incoming.budget : undefined;
+  const merged = { ...older, ...Object.fromEntries(known), ...(budget && { budget }) };
   if (Object.keys(merged).length === known.length && merged.budget === newer.budget) return undefined;
   return { ...merged, updatedAt: newer.updatedAt + 1 };
 }
 
-/**
- * Haben beide iPhones vor dem Koppeln den Budget-Start ausprobiert, tragen ihre Posten dieselben Kennungen. Nach
- * der Regel „die letzte Änderung gewinnt“ löschte das „Rückgängig“ des einen den ausgearbeiteten Plan des anderen.
- * Beim Beitreten verliert deshalb eine Löschmarke gegen den bestehenden Posten, und ein unberührter eigener Posten
- * weicht dem aus dem Raum. Sonst undefined: Es gilt die letzte Änderung.
- */
-function joinStartItem(local: AnyRecord, incoming: AnyRecord): 'own' | 'room' | undefined {
-  if (local.type !== 'budgetItem' || incoming.type !== 'budgetItem') return undefined;
-  if (startCategoryId(local.id) === undefined || (local.deleted && incoming.deleted)) return undefined;
-  if (local.deleted) return 'room';
-  if (incoming.deleted) return 'own';
-  const untouched = local.title === '' && local.note === '' && !local.dueDate && !local.vendorId;
-  return untouched ? 'room' : undefined;
+/** Eine Rücknahme des Budget-Starts im Raum löscht beim Zusammenführen keinen bestehenden Posten. */
+function keepsStartItem(local: AnyRecord, incoming: AnyRecord): boolean {
+  return startCategoryId(local.id) !== undefined && !local.deleted && incoming.deleted;
 }
 
 export class Store {
@@ -470,7 +464,8 @@ export class Store {
    * – gleich alt: übernehmen, außer der lokale Stand wartet auf den Versand – dann wird er
    *   um eins höher gestempelt und gewinnt beim nächsten Senden;
    * – lokal neuer: behalten; wartet er nicht auf den Versand, wird er erneut eingereiht.
-   * Ausnahmen gibt es nur beim ersten Abgleich nach dem Beitreten, siehe `joinWedding` und `joinStartItem`.
+   * Ausnahmen gibt es nur beim ersten Abgleich nach dem Beitreten, siehe `joinWedding`, `keepsStartItem` und
+   * `yieldStartItems`.
    */
   async applyRemote(remote: readonly AnyRecord[], cursor?: number, meta?: MetaPatch): Promise<ApplyResult> {
     const result: ApplyResult = { applied: 0, restamped: 0, requeued: 0, kept: 0 };
@@ -478,17 +473,16 @@ export class Store {
     for (const incoming of remote) {
       const local = this.peek(incoming.id);
       const pending = this.#outbox.has(incoming.id);
-      const joined = this.meta.pullFirst && pending && local ? joinWedding(local, incoming) : undefined;
-      const winner = this.meta.merging && pending && local ? joinStartItem(local, incoming) : undefined;
+      const joined = this.meta.pullFirst && pending && local ? joinWedding(local, incoming, this.meta.merging === true) : undefined;
       if (joined) {
         batch.puts.push(joined);
         batch.enqueue.push(joined.id);
         result.applied += 1;
-      } else if (local && winner === 'own' && incoming.updatedAt > local.updatedAt) {
+      } else if (local && this.meta.merging && incoming.updatedAt > local.updatedAt && keepsStartItem(local, incoming)) {
         batch.puts.push({ ...local, updatedAt: incoming.updatedAt + 1 });
         batch.enqueue.push(local.id);
         result.restamped += 1;
-      } else if (!local || winner === 'room' || incoming.updatedAt > local.updatedAt) {
+      } else if (!local || incoming.updatedAt > local.updatedAt) {
         batch.puts.push(incoming);
         if (pending) batch.dequeue.push(incoming.id);
         result.applied += 1;
@@ -527,6 +521,21 @@ export class Store {
       batch.enqueue.push(id);
     }
     await this.#commit(batch, 'local');
+  }
+
+  /**
+   * Vor dem Zusammenführen mit einem fremden Bestand: Haben beide iPhones den Budget-Start ausprobiert, tragen ihre
+   * Posten dieselben Kennungen, und das „Rückgängig“ des einen löschte den ausgearbeiteten Plan des anderen. Eigene
+   * Löschmarken und unberührte Posten bekommen deshalb wie Vorlagen-Einträge den Zeitstempel 1 und verlieren gegen
+   * alles, was das andere Gerät je dazu sendet.
+   */
+  async yieldStartItems(): Promise<void> {
+    const paid = new Set(this.list('payment').map((payment) => payment.budgetItemId));
+    const yielding = this.everything().filter((record) => {
+      if (record.type !== 'budgetItem' || startCategoryId(record.id) === undefined) return false;
+      return record.deleted || !(record.title || record.note || record.dueDate || record.per || paid.has(record.id));
+    });
+    await this.restamp(yielding.map(({ id }) => ({ id, updatedAt: 1 })));
   }
 
   /** Reiht vorhandene Datensätze erneut ein, ohne sie zu ändern. */

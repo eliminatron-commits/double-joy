@@ -204,8 +204,14 @@ async function pull(ctx: PassContext, outcome: PassOutcome): Promise<boolean> {
         foreignMarker: Math.min(store.meta.foreignMarker ?? Infinity, foreign),
         ...(ctx.ownMarker === undefined ? { moved: true } : {}),
       });
-    } else if (records.length > 0 || page.seq !== cursor) {
-      await store.applyRemote(records, page.seq);
+    } else {
+      // Mit der letzten Seite ist der Raum ganz geholt, im selben Schritt endet das Zusammenführen: Der eigene
+      // Stand, den der nächste Abruf vom Server zurückbringt, ist nicht mehr der des anderen Geräts.
+      const joined = store.meta.pullFirst === true && !page.more;
+      if (joined || records.length > 0 || page.seq !== cursor) {
+        const ends = { pullFirst: undefined, merging: undefined, ...(store.meta.merging && { merged: true }) };
+        await store.applyRemote(records, page.seq, joined ? ends : undefined);
+      }
     }
     outcome.pulled += records.length;
     if (unreadable.length > 0) await restoreUnreadable(ctx, unreadable);

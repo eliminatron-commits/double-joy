@@ -43,7 +43,6 @@ const money: Check = (value) => {
   const candidate = value as { amount?: unknown; currency?: unknown };
   return amount(candidate.amount) && currency(candidate.currency);
 };
-const taken: Check = (value) => money(value) && text((value as { id?: unknown }).id);
 
 const offerValues: Check = (value) =>
   Array.isArray(value) &&
@@ -87,7 +86,6 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     dueDate: optional(isDay),
     note: text,
     vendorId: optional(text),
-    taken: optional(taken),
   },
   payment: {
     budgetItemId: text,

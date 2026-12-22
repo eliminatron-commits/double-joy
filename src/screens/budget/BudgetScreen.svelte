@@ -39,7 +39,7 @@
   // Ohne Beträge bliebe das Tablett leer.
   const slices = $derived(traySlices(summary).filter((slice) => slice.plan > 0 || slice.paid > 0));
   const each = $derived(perPersonText(summary.plan, head().expected, lead));
-  const due = $derived(openPayments(store.list('budgetItem'), store.list('payment'), head(), currentRate()));
+  const due = $derived(openPayments(plannedItems(), store.list('payment'), head(), currentRate()));
   const unused = $derived(
     categories().filter((category) => !summary.groups.some((group) => group.category?.id === category.id)),
   );

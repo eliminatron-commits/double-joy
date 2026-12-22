@@ -7,6 +7,7 @@ import type { AgendaInput } from './model/agenda';
 import { headcount, withEffectivePlans, type Headcount } from './model/headcount';
 import { RATE_ID, WEDDING_ID } from './model/ids';
 import { sortCategories, titleCategory } from './model/selectors';
+import { withOpenShares } from './model/shares';
 import type {
   BudgetItemRecord,
   CategoryRecord,
@@ -41,9 +42,12 @@ export function head(): Headcount {
   return headcount(store.list('guest'));
 }
 
-/** Budgetposten mit ausgerechnetem Planbetrag – nur zum Rechnen und Anzeigen, nicht für Formulare. */
+/**
+ * Budgetposten mit ausgerechnetem Planbetrag, der Anteil einer Kategorie ohne das schon Verplante – nur zum
+ * Rechnen und Anzeigen, nicht für Formulare.
+ */
 export function plannedItems(): BudgetItemRecord[] {
-  return withEffectivePlans(store.list('budgetItem'), head());
+  return withOpenShares(withEffectivePlans(store.list('budgetItem'), head()), store.list('payment'), currentRate());
 }
 
 /** Alles mit Datum, für Startseite und Kalender. */
@@ -51,7 +55,7 @@ export function agendaInput(includeDone = false): AgendaInput {
   return {
     tasks: store.list('task'),
     events: store.list('event'),
-    items: store.list('budgetItem'),
+    items: plannedItems(),
     payments: store.list('payment'),
     guests: store.list('guest'),
     wedding: wedding(),
@@ -117,8 +121,8 @@ export function taskTitle(task: TaskRecord): string {
 }
 
 /**
- * Titel eines Budgetpostens. Ohne eigenen Titel ist er der noch nicht verplante Teil seiner Kategorie und
- * heißt wie sie, auf jedem Gerät in dessen Sprache.
+ * Titel eines Budgetpostens. Ohne eigenen Titel ist er der Anteil seiner Kategorie und heißt wie sie, auf
+ * jedem Gerät in dessen Sprache.
  */
 export function itemTitle(item: BudgetItemRecord): string {
   return item.title.trim() !== '' ? item.title : categoryName(titleCategory(item, store.list('category')));

@@ -1,10 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { categoryName, head, itemTitle } from '../../lib/data.svelte';
+  import { head, itemTitle, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
+  import { withEffectivePlans } from '../../lib/model/headcount';
+  import { isShare, plannedFrom } from '../../lib/model/shares';
   import {
     DEFAULT_TABLE_SEATS,
     MAX_LENGTH,
@@ -13,6 +15,7 @@
     type Day,
     type PlanBasis,
   } from '../../lib/model/types';
+  import { currentRate } from '../../lib/rates/rates.svelte';
   import AmountField from '../../lib/ui/AmountField.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryField from '../../lib/ui/CategoryField.svelte';
@@ -21,9 +24,9 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
-  import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
+  import { showToast } from '../../lib/ui/toast.svelte';
   import { basisCount } from './amounts';
-  import { removeBudgetItem, takeFromOpenPart } from './open-part';
+  import { reducedCategory, removeBudgetItem } from './open-part';
   import { leadCurrency } from './view.svelte';
 
   interface Props {
@@ -43,7 +46,13 @@
 
   const shownTitle = item ? itemTitle(item) : '';
   let title = $state(shownTitle);
-  let plan = $state<number | null>(item?.plan ?? null);
+  /**
+   * Vom Anteil einer Kategorie steht im Feld, was noch nicht verplant ist, wie überall in der App. Gespeichert
+   * wird der ganze Anteil. „Je Person“ und „je Tisch“ gelten immer für die ganze Kategorie.
+   */
+  const share = item && isShare(item);
+  const shown = share && !item.per ? plannedItems().find((entry) => entry.id === item.id)?.plan : item?.plan;
+  let plan = $state<number | null>(shown ?? null);
   let currency = $state<Currency>(item?.currency ?? leadCurrency());
   let basis = $state<PlanBasis | 'total'>(item?.per ?? 'total');
   let dueDate = $state<Day | undefined>(item?.dueDate);
@@ -78,33 +87,36 @@
     return entered;
   }
 
+  function planToSave(entered: number, untitled: boolean): number {
+    if (!item || !share || !untitled || basis !== 'total') return entered;
+    if (entered === shown && currency === item.currency && !item.per) return item.plan;
+    const items = withEffectivePlans(store.list('budgetItem'), head());
+    return entered + plannedFrom(item, items, currency, currentRate());
+  }
+
   async function save(): Promise<void> {
     if (saving || !valid || plan === null) return;
     saving = true;
     try {
+      const name = titleToSave();
       const data = {
-        title: titleToSave(),
-        plan,
+        title: name,
+        plan: planToSave(plan, name === ''),
         per: basis === 'total' ? undefined : basis,
         currency,
         categoryId,
         dueDate,
         note,
       };
+      const before = liveItem && reducedCategory(liveItem);
       const saved = item
         ? await store.update('budgetItem', item.id, changedFields(item, data))
         : await store.create('budgetItem', data);
-      // Ein neuer Posten geht vom noch nicht verplanten Teil seiner Kategorie ab, ebenso ein bisher ohne Preis
-      // angelegter. Eine spätere Preisänderung ist kein neuer Posten.
-      const price = basis === 'total' ? plan : plan * basisCount(basis, head());
-      const adjusted = saved && !item?.plan ? await takeFromOpenPart(saved, price, currency) : undefined;
       if (saved && !item) oncreated?.(saved);
       onclose();
-      if (!adjusted) return;
-      showToast(t('budget.item.adjusted', { category: categoryName(adjusted.category) }), t('common.undo'), () => {
-        dismissToast();
-        void adjusted.undo();
-      });
+      // Der Rest der Kategorie wird kleiner: Das steht an einer anderen Stelle der Liste.
+      const reduced = saved && reducedCategory(saved);
+      if (reduced && reduced !== before) showToast(t('budget.item.adjusted', { category: reduced }));
     } finally {
       saving = false;
     }

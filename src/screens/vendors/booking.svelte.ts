@@ -1,7 +1,6 @@
 // „Gebucht“ und der Budgetposten dazu. Der Posten entsteht nie von allein: Welcher Preis als Plan gilt,
 // entscheidet das Paar – beim Buchen bietet der Hinweis am unteren Rand den Weg dorthin an.
 
-import { categoryName } from '../../lib/data.svelte';
 import { store } from '../../lib/db/store.svelte';
 import { t } from '../../lib/i18n/index.svelte';
 import { budgetIdForVendor } from '../../lib/model/ids';
@@ -9,7 +8,7 @@ import { categoryOf, linkedBudgetItem, offersOf } from '../../lib/model/selector
 import type { OfferRecord } from '../../lib/model/types';
 import { currentPage, push } from '../../lib/ui/nav.svelte';
 import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
-import { takeFromOpenPart } from '../budget/open-part';
+import { reducedCategory } from '../budget/open-part';
 
 /** Dienstleister, für den gerade der Preis des Budgetpostens gewählt wird (Auswahl auf seiner Seite). */
 export const booking = $state<{ picking: string | undefined }>({ picking: undefined });
@@ -38,10 +37,8 @@ export async function createBudgetItem(vendorId: string, offer: OfferRecord | un
     },
     budgetIdForVendor(vendor.id),
   );
-  const adjusted = offer && (await takeFromOpenPart(item, offer.price, offer.currency));
-  const text = adjusted
-    ? t('vendors.budget.createdAdjusted', { category: categoryName(adjusted.category) })
-    : t('vendors.budget.created');
+  const reduced = reducedCategory(item);
+  const text = reduced ? t('vendors.budget.createdAdjusted', { category: reduced }) : t('vendors.budget.created');
   showToast(text, t('vendors.budget.open'), () => openItem(item.id));
 }
 

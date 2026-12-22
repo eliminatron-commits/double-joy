@@ -1,13 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
-import { itemTitle, updateWedding, wedding } from '../../src/lib/data.svelte';
+import { itemTitle, plannedItems, updateWedding, wedding } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import { formatMoney } from '../../src/lib/i18n/format';
 import { applyLocale } from '../../src/lib/i18n/index.svelte';
 import { budgetIdForStart, templateCategoryId } from '../../src/lib/model/ids';
 import type { BudgetItemRecord, DataOf, OfferRecord } from '../../src/lib/model/types';
 import { TEMPLATE_CATEGORIES } from '../../src/lib/template/template';
+import { currentPage, push, resetNav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
 import BudgetItemPage from '../../src/screens/budget/BudgetItemPage.svelte';
 import BudgetScreen from '../../src/screens/budget/BudgetScreen.svelte';
@@ -20,8 +21,11 @@ import VendorPage from '../../src/screens/vendors/VendorPage.svelte';
 let n = 0;
 const flat = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
 const money = (minor: number, currency: 'EUR' | 'VND') => flat(formatMoney(minor, currency));
-const items = () => store.list('budgetItem');
+/** Die Posten, wie das Paar sie sieht: mit ausgerechneten Beträgen und ohne verbrauchte Anteile. */
+const items = () => plannedItems();
 const total = () => items().reduce((sum, item) => sum + item.plan, 0);
+/** Was von einem Anteil noch nicht verplant ist. */
+const rest = (share: BudgetItemRecord) => items().find((item) => item.id === share.id)?.plan ?? 0;
 
 beforeEach(async () => {
   n += 1;
@@ -45,6 +49,10 @@ const guest = (companions: number) =>
   store.create('guest', { name: 'Gast Eins', side: 'both', household: '', status: 'yes', companions, note: '', fromGermany: false });
 const setRate = (rate: number) =>
   store.setMeta('rate', { rate, sourceDate: new Date().toISOString().slice(0, 10), fetchedAt: Date.now(), source: 'Test' });
+
+/** Ein Anteil, wie ihn der Budget-Start anlegt. */
+const startItem = (categoryId: string, plan: number) =>
+  store.create('budgetItem', { title: '', plan, currency: 'EUR', note: '', categoryId }, budgetIdForStart(categoryId));
 
 describe('Budget-Start', () => {
   const amountField = () => screen.getByLabelText('Gesamtbudget') as HTMLInputElement;
@@ -321,7 +329,7 @@ describe('Posten ohne Titel', () => {
 describe('Buchen nach dem Budget-Start', () => {
   const VENUE = templateCategoryId('venue');
   let vendorId: string;
-  let open: BudgetItemRecord;
+  let share: BudgetItemRecord;
 
   beforeEach(async () => {
     await category('venue');
@@ -329,23 +337,26 @@ describe('Buchen nach dem Budget-Start', () => {
       name: 'Saal Süd', phone: '', zalo: '', email: '', address: '', status: 'booked', notes: '', categoryId: VENUE,
     });
     vendorId = vendor.id;
-    open = await store.create('budgetItem', { title: '', plan: 1200_00, currency: 'EUR', note: '', categoryId: VENUE });
+    share = await startItem(VENUE, 1200_00);
   });
 
   const offer = (price: number, currency: 'EUR' | 'VND' = 'EUR'): Promise<OfferRecord> =>
     store.create('offer', { vendorId, title: 'Paket Eins', price, currency, values: [], note: '' });
   const book = async (price: number, currency: 'EUR' | 'VND' = 'EUR') => createBudgetItem(vendorId, await offer(price, currency));
+  const booked = () => items().find((item) => item.vendorId)!;
   const ADJUSTED = 'Budgetposten angelegt, der Planwert für Saal und Location ist angepasst';
   const PLAIN = 'Budgetposten angelegt';
 
   it('zieht den Preis vom noch nicht verplanten Teil der Kategorie ab, die Summe bleibt', async () => {
     await book(1000_00);
-    expect(store.get('budgetItem', open.id)?.plan).toBe(200_00);
+    expect(rest(share)).toBe(200_00);
     expect(total()).toBe(1200_00);
     expect(toast.current?.text).toBe(ADJUSTED);
+    // Der Anteil selbst bleibt, wie er ist: Beim Abgleich gibt es nichts, was auseinanderlaufen könnte.
+    expect(store.get('budgetItem', share.id)).toEqual(share);
   });
 
-  it.each([1200_00, 1500_00])('entfernt den Rest, wenn nach %i Cent nichts übrig bleibt', async (price) => {
+  it.each([1200_00, 1500_00])('zeigt keinen Rest mehr, wenn nach %i Cent nichts übrig bleibt', async (price) => {
     await book(price);
     expect(items()).toMatchObject([{ title: 'Saal Süd', plan: price }]);
     expect(toast.current?.text).toBe(ADJUSTED);
@@ -354,133 +365,143 @@ describe('Buchen nach dem Budget-Start', () => {
   it('rechnet eine andere Währung zum geltenden Kurs um', async () => {
     await setRate(25_000);
     await book(5_000_000, 'VND');
-    expect(store.get('budgetItem', open.id)?.plan).toBe(1000_00);
+    expect(rest(share)).toBe(1000_00);
   });
 
-  it('lässt den Planwert ohne Kurs und bei Betrag 0 unverändert', async () => {
+  it('lässt den Planwert ohne Kurs und bei Betrag 0 unverändert; mit dem Kurs stimmt er von selbst', async () => {
     await book(5_000_000, 'VND');
-    expect(store.get('budgetItem', open.id)).toEqual(open);
+    expect(rest(share)).toBe(1200_00);
     expect(toast.current?.text).toBe(PLAIN);
-    await store.remove(items().find((item) => item.vendorId)!.id);
+    await setRate(25_000);
+    expect(rest(share)).toBe(1000_00);
+    await store.remove(booked().id);
     await book(0);
-    expect(store.get('budgetItem', open.id)).toEqual(open);
+    expect(rest(share)).toBe(1200_00);
     expect(toast.current?.text).toBe(PLAIN);
   });
 
-  it('zieht einen erst später eingetragenen Preis genauso ab, aber nur einmal', async () => {
+  it('folgt jeder Preisänderung, auch über 0, und zählt den Preis immer genau einmal', async () => {
     await createBudgetItem(vendorId, undefined);
-    const booked = items().find((item) => item.vendorId)!;
     expect(total()).toBe(1200_00);
-    render(BudgetItemPage, { params: { id: booked.id } });
+    render(BudgetItemPage, { params: { id: booked().id } });
     const enter = async (value: string) => {
+      toast.current = undefined;
       await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
       await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value } });
       await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     };
     await enter('1.000');
-    expect(store.get('budgetItem', open.id)?.plan).toBe(200_00);
+    expect(rest(share)).toBe(200_00);
     expect(toast.current?.text).toBe('Der Planwert für Saal und Location ist angepasst');
-    // Eine spätere Preisänderung ist keine neue Buchung.
+    // Eine spätere Preisänderung ist keine Neuigkeit mehr, der Rest stimmt trotzdem.
     await enter('1.100');
-    expect(store.get('budgetItem', open.id)?.plan).toBe(200_00);
+    expect(rest(share)).toBe(100_00);
+    expect(toast.current).toBeUndefined();
+    await enter('0');
+    expect(rest(share)).toBe(1200_00);
+    await enter('1.000');
+    expect([rest(share), total()]).toEqual([200_00, 1200_00]);
   });
 
-  it('rührt Posten mit Titel, mit Zahlung oder aus einer anderen Kategorie nicht an', async () => {
-    await store.update('budgetItem', open.id, { title: 'Miete' });
+  it('rührt Posten mit Titel und Anteile anderer Kategorien nicht an', async () => {
+    await store.update('budgetItem', share.id, { title: 'Miete' });
     await category('music', 2);
-    await store.create('budgetItem', { title: '', plan: 500_00, currency: 'EUR', note: '', categoryId: templateCategoryId('music') });
-    const paid = await store.create('budgetItem', { title: '', plan: 700_00, currency: 'EUR', note: '', categoryId: VENUE });
-    await store.create('payment', { budgetItemId: paid.id, amount: 1, currency: 'EUR', date: '2027-01-01', kind: 'deposit' });
+    await startItem(templateCategoryId('music'), 500_00);
     const before = items();
     await book(100_00);
     expect(items().slice(0, before.length)).toEqual(before);
     expect(toast.current?.text).toBe(PLAIN);
   });
 
-  it('macht aus dem Rest eines Preises je Person einen festen Betrag', async () => {
-    await store.update('budgetItem', open.id, { plan: 100_00, per: 'person' });
-    // Ohne Gäste ergibt der Preis je Person noch nichts, wovon sich etwas abziehen ließe.
-    await book(300_00);
-    expect(store.get('budgetItem', open.id)).toMatchObject({ plan: 100_00, per: 'person' });
-    await store.remove(items().find((item) => item.vendorId)!.id);
+  it('lässt im Anteil stehen, was darauf schon gezahlt ist', async () => {
+    await store.create('payment', { budgetItemId: share.id, amount: 200_00, currency: 'EUR', date: '2027-01-01', kind: 'deposit' });
+    await book(500_00);
+    expect([rest(share), total()]).toEqual([700_00, 1200_00]);
+    await store.update('budgetItem', booked().id, { plan: 1200_00 });
+    expect([rest(share), total()]).toEqual([200_00, 1400_00]);
+    await removeBudgetItem(booked());
+    expect(rest(share)).toBe(1200_00);
+  });
+
+  it('gilt auch für einen Anteil je Person', async () => {
+    await store.update('budgetItem', share.id, { plan: 100_00, per: 'person' });
     await guest(9);
     await book(300_00);
-    expect(store.get('budgetItem', open.id)?.plan).toBe(700_00);
-    expect(store.get('budgetItem', open.id)?.per).toBeUndefined();
-    expect(money(total(), 'EUR')).toBe(money(1000_00, 'EUR'));
+    expect(rest(share)).toBe(700_00);
+    expect(total()).toBe(1000_00);
+    // „10 × 100 €“ ergäbe den gezeigten Rest nicht.
+    render(BudgetItemPage, { params: { id: share.id } });
+    expect(flat(document.body.textContent)).toContain('300,00 € von 1.000,00 € sind schon verplant');
+    expect(flat(document.body.textContent)).not.toContain('10 ×');
   });
 
-  it('zieht vom Essen ab, wenn der Saal beim Budget-Start ausgelassen wurde, und umgekehrt', async () => {
-    const catering = await category('catering', 2);
-    await store.remove(open.id);
-    const food = await store.create(
-      'budgetItem',
-      { title: '', plan: 7950_00, currency: 'EUR', note: '', categoryId: catering.id },
-      budgetIdForStart(catering.id),
-    );
-    await book(5000_00);
-    expect(store.get('budgetItem', food.id)?.plan).toBe(2950_00);
-    expect(toast.current?.text).toBe('Budgetposten angelegt, der Planwert für Essen und Getränke ist angepasst');
-  });
+  describe('Saal und Essen zusammen', () => {
+    let food: BudgetItemRecord;
 
-  it('lässt das Essen in Ruhe, wenn der Saal einen eigenen Anteil hatte und der schon verbraucht ist', async () => {
-    const catering = await category('catering', 2);
-    await store.remove(open.id);
-    const start = (id: string, plan: number) =>
-      store.create('budgetItem', { title: '', plan, currency: 'EUR', note: '', categoryId: id }, budgetIdForStart(id));
-    await start(VENUE, 500_00);
-    const food = await start(catering.id, 7950_00);
-    await book(500_00);
-    await store.update('vendor', vendorId, { name: 'Saal Nord' });
-    const second = await store.create('vendor', {
-      name: 'Saal West', phone: '', zalo: '', email: '', address: '', status: 'booked', notes: '', categoryId: VENUE,
+    beforeEach(async () => {
+      const catering = await category('catering', 2);
+      food = await startItem(catering.id, 7950_00);
     });
-    await createBudgetItem(second.id, await offer(900_00));
-    expect(store.get('budgetItem', food.id)?.plan).toBe(7950_00);
-    expect(toast.current?.text).toBe(PLAIN);
+
+    it('zieht vom Essen ab, wenn der Saal beim Budget-Start ausgelassen oder zurückgenommen wurde', async () => {
+      await store.remove(share.id);
+      await book(5000_00);
+      expect(rest(food)).toBe(2950_00);
+      expect(toast.current?.text).toBe('Budgetposten angelegt, der Planwert für Essen und Getränke ist angepasst');
+    });
+
+    it('lässt das Essen in Ruhe, wenn der Saal einen eigenen Anteil hat, auch wenn der schon verbraucht ist', async () => {
+      await book(1200_00);
+      const second = await store.create('vendor', {
+        name: 'Saal West', phone: '', zalo: '', email: '', address: '', status: 'booked', notes: '', categoryId: VENUE,
+      });
+      await createBudgetItem(second.id, await offer(900_00));
+      expect(rest(food)).toBe(7950_00);
+      expect(toast.current?.text).toBe(PLAIN);
+    });
+
+    it('lässt das Essen in Ruhe, wenn der Anteil des Saals einen eigenen Titel bekommen hat', async () => {
+      await store.update('budgetItem', share.id, { title: 'Miete' });
+      await book(900_00);
+      expect(rest(food)).toBe(7950_00);
+      expect(total()).toBe(1200_00 + 900_00 + 7950_00);
+    });
   });
 
   it.each([
-    [2000_00, 'teilweise', 2400_00],
-    [2400_00, 'ganz', 2400_00],
-    [3000_00, 'mehr als ganz', 2400_00],
-  ])('gibt %i Cent nach dem Löschen des Postens zurück (%s verbraucht)', async (price, _how, before) => {
-    await store.remove(open.id);
-    const start = await store.create(
-      'budgetItem',
-      { title: '', plan: before, currency: 'EUR', note: '', categoryId: VENUE },
-      budgetIdForStart(VENUE),
-    );
+    [2000_00, 'teilweise'],
+    [2400_00, 'ganz'],
+    [3000_00, 'mehr als ganz'],
+  ])('gibt %i Cent nach dem Löschen des Postens zurück (%s verbraucht), samt Fälligkeit und Notiz', async (price) => {
+    await store.update('budgetItem', share.id, { plan: 2400_00, dueDate: '2027-03-01', note: 'Zwei Raten' });
     await book(price);
-    const booked = items().find((item) => item.vendorId)!;
-    render(BudgetItemPage, { params: { id: booked.id } });
+    const own = booked();
+    render(BudgetItemPage, { params: { id: own.id } });
     await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(toast.current?.text).toBe('Gelöscht, der Planwert für Saal und Location ist angepasst'));
-    expect(items()).toMatchObject([{ id: start.id, title: '', plan: before, currency: 'EUR', categoryId: VENUE }]);
+    expect(items()).toMatchObject([{ id: share.id, plan: 2400_00, dueDate: '2027-03-01', note: 'Zwei Raten' }]);
 
-    // „Rückgängig“ stellt beide her, wie sie waren; ein zweites Löschen gibt dasselbe wieder zurück.
     toast.current!.action!();
-    await waitFor(() => expect(store.get('budgetItem', booked.id)?.plan).toBe(price));
-    expect(total()).toBe(Math.max(price, before));
-    await removeBudgetItem(store.get('budgetItem', booked.id)!);
-    expect(items()).toMatchObject([{ id: start.id, plan: before }]);
+    await waitFor(() => expect(store.get('budgetItem', own.id)?.plan).toBe(price));
+    expect(total()).toBe(Math.max(price, 2400_00));
   });
 
-  it('gibt nichts zurück, wenn der offene Teil inzwischen ein eigener Posten ist oder die Kategorie fehlt', async () => {
+  it('meldet beim Löschen keinen angepassten Planwert, wenn sich keiner ändert', async () => {
     await book(1000_00);
-    const booked = () => items().find((item) => item.vendorId)!;
-    await store.update('budgetItem', open.id, { title: 'Dekoration im Saal' });
+    await store.update('budgetItem', share.id, { title: 'Dekoration im Saal' });
     await removeBudgetItem(booked());
-    expect(items()).toMatchObject([{ id: open.id, plan: 200_00 }]);
+    expect(items()).toMatchObject([{ id: share.id, plan: 1200_00 }]);
     expect(toast.current?.text).toBe('Gelöscht');
+  });
 
-    await store.update('budgetItem', open.id, { title: '' });
-    await book(100_00);
-    await store.remove(VENUE);
-    await removeBudgetItem(booked());
-    expect(items()).toMatchObject([{ id: open.id, plan: 100_00 }]);
+  it('schließt die Seite des Anteils, sobald er ganz verplant ist', async () => {
+    resetNav();
+    push('budgetItem', { id: share.id });
+    render(BudgetItemPage, { params: { id: share.id } });
+    await book(1200_00);
+    await waitFor(() => expect(currentPage()).toBeUndefined());
   });
 
   it('weist beim Zurücknehmen der Buchung auf den Posten hin, der im Budget bleibt', async () => {
@@ -495,26 +516,36 @@ describe('Buchen nach dem Budget-Start', () => {
 
 describe('Eigene Posten nach dem Budget-Start', () => {
   const ATTIRE = templateCategoryId('attire');
+  const OTHER = templateCategoryId('other');
   let start: BudgetItemRecord;
 
   beforeEach(async () => {
     await category('attire', 3);
-    start = await store.create(
-      'budgetItem',
-      { title: '', plan: 2400_00, currency: 'EUR', note: '', categoryId: ATTIRE },
-      budgetIdForStart(ATTIRE),
-    );
+    await category('other', 4);
+    start = await startItem(ATTIRE, 2400_00);
   });
 
-  async function add(title: string, amount: string): Promise<void> {
+  async function add(title: string, amount: string, basis = 'gesamt'): Promise<void> {
     await fireEvent.click(screen.getByRole('button', { name: 'Posten hinzufügen' }));
     const form = within(screen.getByRole('dialog'));
     await fireEvent.input(form.getByLabelText('Titel'), { target: { value: title } });
+    await fireEvent.click(form.getByRole('radio', { name: basis }));
     await fireEvent.input(form.getByLabelText('Planbetrag'), { target: { value: amount } });
     await fireEvent.change(form.getByLabelText('Kategorie'), { target: { value: ATTIRE } });
     await fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }
+
+  /** Öffnet das Formular eines Postens, ändert ein Feld und speichert. */
+  async function edit(id: string, change: () => Promise<unknown>): Promise<void> {
+    const { unmount } = render(BudgetItemPage, { params: { id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await change();
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    unmount();
+  }
+  const planField = () => screen.getByLabelText('Planbetrag') as HTMLInputElement;
 
   it('gehen vom Anteil ihrer Kategorie ab, die Summe bleibt', async () => {
     render(BudgetScreen);
@@ -522,33 +553,75 @@ describe('Eigene Posten nach dem Budget-Start', () => {
     expect(items().map((item) => [item.title, item.plan])).toEqual([['', 1200_00], ['Eheringe', 1200_00]]);
     expect(toast.current?.text).toBe('Der Planwert für Kleidung und Ringe ist angepasst');
     // Der Rest ist als solcher zu erkennen, obwohl er wie die Kategorie heißt.
-    const rest = screen.getAllByRole('listitem').find((entry) => entry.textContent!.includes('noch nicht verplant'))!;
-    expect(rest.textContent).toContain('Kleidung und Ringe');
+    const row = screen.getAllByRole('listitem').find((entry) => entry.textContent!.includes('noch nicht verplant'))!;
+    expect(row.textContent).toContain('Kleidung und Ringe');
 
     await add('Áo dài', '500');
-    expect(store.get('budgetItem', start.id)?.plan).toBe(700_00);
+    expect(rest(start)).toBe(700_00);
     expect(total()).toBe(2400_00);
   });
 
-  it('kommen mit „Rückgängig“ obendrauf, ohne dass der neue Posten verloren geht', async () => {
+  it('zählen auch je Person nur einmal, wenn die Gäste erst später kommen', async () => {
     render(BudgetScreen);
-    await add('Eheringe', '1.200');
-    toast.current!.action!();
-    await waitFor(() => expect(total()).toBe(3600_00));
-    expect(store.get('budgetItem', start.id)?.plan).toBe(2400_00);
-    // Danach gibt das Löschen auch nichts mehr zurück.
-    await removeBudgetItem(items().find((item) => item.title === 'Eheringe')!);
+    await add('Schals', '20', 'je Person');
+    expect(total()).toBe(2400_00);
+    await guest(79);
+    expect(rest(start)).toBe(800_00);
     expect(total()).toBe(2400_00);
   });
 
-  it('lassen den Planwert bei einem Betrag je Person ohne Gäste und ohne Kategorie stehen', async () => {
-    const item = await store.create('budgetItem', { title: 'Torte', plan: 100_00, currency: 'EUR', note: '' });
-    render(BudgetItemPage, { params: { id: item.id } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
-    await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '300' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-    await waitFor(() => expect(store.get('budgetItem', item.id)?.plan).toBe(300_00));
-    expect(store.get('budgetItem', start.id)).toEqual(start);
+  it('gehören nach dem Einordnen in eine andere Kategorie zu deren Anteil', async () => {
+    const other = await startItem(OTHER, 600_00);
+    const dress = await store.create('budgetItem', { title: 'Brautkleid', plan: 1500_00, currency: 'EUR', note: '' });
+    expect(total()).toBe(4500_00);
+    const move = (to: string) => () => fireEvent.change(screen.getByLabelText('Kategorie'), { target: { value: to } });
+    await edit(dress.id, move(OTHER));
+    expect([rest(start), rest(other), total()]).toEqual([2400_00, 0, 3900_00]);
+    expect(toast.current?.text).toBe('Der Planwert für Sonstiges ist angepasst');
+    await edit(dress.id, move(ATTIRE));
+    expect([rest(start), rest(other), total()]).toEqual([900_00, 600_00, 3000_00]);
+    expect(toast.current?.text).toBe('Der Planwert für Kleidung und Ringe ist angepasst');
+  });
+
+  describe('Im Formular des Anteils', () => {
+    beforeEach(async () => {
+      await store.create('budgetItem', { title: 'Eheringe', plan: 1000_00, currency: 'EUR', note: '', categoryId: ATTIRE });
+    });
+
+    it('steht, was noch nicht verplant ist; geändert wird genau dieser Rest', async () => {
+      await edit(start.id, async () => {
+        expect(planField().value).toBe('1.400,00');
+        await fireEvent.input(planField(), { target: { value: '2.000' } });
+      });
+      expect([rest(start), total()]).toEqual([2000_00, 3000_00]);
+    });
+
+    it('ändert eine Notiz den Anteil nicht', async () => {
+      await edit(start.id, () => fireEvent.input(screen.getByLabelText('Notiz'), { target: { value: 'Maß nehmen' } }));
+      expect(store.get('budgetItem', start.id)).toMatchObject({ plan: 2400_00, note: 'Maß nehmen' });
+    });
+
+    it('macht ein eigener Titel aus dem Rest einen gewöhnlichen Posten, die Summe bleibt', async () => {
+      await edit(start.id, () => fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Anzug' } }));
+      expect(store.get('budgetItem', start.id)).toMatchObject({ title: 'Anzug', plan: 1400_00 });
+      expect(total()).toBe(2400_00);
+    });
+
+    it('gilt der Betrag in der anderen Währung wieder für den Rest', async () => {
+      await setRate(25_000);
+      await edit(start.id, async () => {
+        await fireEvent.click(screen.getByRole('radio', { name: 'VND' }));
+        await fireEvent.input(planField(), { target: { value: '50.000.000' } });
+      });
+      expect(rest(start)).toBe(50_000_000);
+      expect(store.get('budgetItem', start.id)).toMatchObject({ plan: 75_000_000, currency: 'VND' });
+    });
+
+    it('belegt die Zahlung mit dem Rest vor', async () => {
+      render(BudgetItemPage, { params: { id: start.id } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+      expect(screen.getByRole('button', { name: (name) => flat(name) === 'Rest: 1.400,00 €' })).toBeTruthy();
+    });
   });
 });
 

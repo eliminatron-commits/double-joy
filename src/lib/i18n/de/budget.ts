@@ -72,6 +72,7 @@ export const budget = {
     perTable: 'je Tisch',
     plan: 'Planbetrag',
     sum: '{count} × {amount} = {total}',
+    planned: '{planned} von {share} sind schon verplant',
     adjusted: 'Der Planwert für {category} ist angepasst',
     removedAdjusted: 'Gelöscht, der Planwert für {category} ist angepasst',
     sumHint: 'Gerechnet mit Zusagen und offenen Gästen. Ändert sich die Gästeliste, ändert sich der Betrag.',

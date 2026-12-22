@@ -245,10 +245,9 @@ class SyncEngine {
       if (outcome.state === 'needsUpdate') {
         await this.#lock();
       } else if (this.#pullFirst) {
-        this.#pullFirst = false;
+        // Der gespeicherte Merker endet schon mit der letzten geholten Seite (`pull`).
+        this.#pullFirst = store.meta.pullFirst === true;
         await store.setMeta('syncLockedBuild', undefined);
-        await store.setMeta('pullFirst', undefined);
-        await store.setMeta('merging', undefined);
       }
       // Was der Durchgang nicht geschafft hat (oder währenddessen hinzukam), geht gleich weiter.
       if (outcome.state === 'ok' && store.pendingCount > outcome.tooLarge.size && !options.pushOnly) {
@@ -404,8 +403,11 @@ class SyncEngine {
       // einem Neustart gilt: Ist der Code veraltet (im Raum liegt ein Umzugs-Vermerk) oder stammen
       // die Daten dort von einer neueren App, geht vom eigenen Bestand nichts hinein – der alte
       // Code gilt als in fremde Hände gelangt.
-      // Ein Umzug des anderen Geräts führt nur weiter, was schon zusammengeführt ist – es sei denn, es kam nie dazu.
-      const merging = store.meta.merging === true || store.meta.moved !== true;
+      // Ein Umzug des anderen Geräts führt nur weiter, was schon zusammengeführt ist – es sei denn, es kam nie
+      // dazu. Dasselbe gilt für ein erneutes Koppeln, nachdem die Kopplung gelöst war.
+      const { merging: pending, moved, merged } = store.meta;
+      const merging = pending === true || (!moved && !merged);
+      if (merging) await store.yieldStartItems();
       await this.#enter(code, pairing, { onboarded: true, pullFirst: true, merging });
     });
     await this.now();

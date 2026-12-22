@@ -5,6 +5,7 @@
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatDistance, formatMoney, formatNumber, formatRate } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
+  import { effectivePlan } from '../../lib/model/headcount';
   import { budgetProgress, categoryOf, inBoth, summarizeBudget } from '../../lib/model/selectors';
   import type { PaymentRecord } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
@@ -31,29 +32,39 @@
   const item = $derived(store.get('budgetItem', params.id));
   const vendor = $derived(item?.vendorId ? store.get('vendor', item.vendorId) : undefined);
   const category = $derived(categoryOf(item?.categoryId, categories()));
-  // Mit ausgerechnetem Planbetrag; das Formular bekommt den gespeicherten Posten.
+  /** Mit ausgerechnetem Planbetrag; das Formular bekommt den gespeicherten Posten. */
+  const planned = $derived(plannedItems().filter((entry) => entry.id === params.id));
   const line = $derived(
     summarizeBudget(
-      plannedItems().filter((entry) => entry.id === params.id),
+      planned,
       store.list('payment'),
       categories(),
       currentRate(),
     ).groups[0]?.lines[0],
   );
   const progress = $derived(line && budgetProgress(line.plan, line.actual));
-  const rest = $derived(item && openRest(item, store.list('payment'), head(), currentRate(), clock.today));
+  const rest = $derived(line && openRest(line.item, store.list('payment'), head(), currentRate(), clock.today));
   /** Ein offener Rest mit Fälligkeit steht als nächster Schritt am Ende der Zeitleiste. */
   const dueDate = $derived(rest === 0 ? undefined : item?.dueDate);
   const late = $derived(dueDate !== undefined && dueDate < clock.today);
-  const how = $derived(item && derivation(item, head()));
+  /** „52 × 18,00 €“, oder wie viel eines Anteils schon in anderen Posten steckt. */
+  const how = $derived.by(() => {
+    if (!item || !line) return undefined;
+    const full = effectivePlan(item, head());
+    if (full === line.item.plan) return derivation(item, head());
+    return t('budget.item.planned', {
+      planned: formatMoney(full - line.item.plan, item.currency),
+      share: formatMoney(full, item.currency),
+    });
+  });
 
   let editing = $state(false);
   // `payment` fehlt beim Anlegen; `settle` belegt den offenen Rest vor.
   let paymentSheet = $state<{ payment?: PaymentRecord; settle?: boolean }>();
 
-  // Wurde der Posten gelöscht (auch auf dem anderen Gerät), gibt es hier nichts mehr zu zeigen.
+  // Wurde der Posten gelöscht oder der Anteil ganz verplant (auch auf dem anderen Gerät), gibt es hier nichts mehr zu zeigen.
   $effect(() => {
-    if (!item) untrack(pop);
+    if (!line) untrack(pop);
   });
 
   /** Die Zahlung in der anderen Währung, zu ihrem fixierten Kurs, sonst zum geltenden. */
@@ -170,7 +181,7 @@
   {/if}
   {#if paymentSheet}
     <PaymentSheet
-      {item}
+      item={line.item}
       payment={paymentSheet.payment}
       settle={paymentSheet.settle}
       onclose={() => (paymentSheet = undefined)}

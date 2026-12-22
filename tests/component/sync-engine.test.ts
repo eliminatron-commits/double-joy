@@ -390,6 +390,53 @@ describe('Kopplung', () => {
     expect(store.get('budgetItem', id)).toBeUndefined();
   });
 
+  it('führt den Budget-Start auch dann zusammen, wenn zuerst der veraltete Code eingegeben wurde', async () => {
+    const id = budgetIdForStart(templateCategoryId('catering'));
+    const part = { title: '', categoryId: templateCategoryId('catering'), plan: 7000_00, currency: 'EUR', note: '' } as const;
+    const { generateCode } = await import('../../src/lib/sync/code');
+    const first = generateCode();
+    const other = await otherDevice(first);
+    await other.store.create('guest', guest('Gast Eins'));
+    await other.pass();
+    const partner = await partnerMoves(first);
+    await partner.store.create('budgetItem', { ...part, title: 'Bankett' }, id);
+    await partner.pass();
+
+    await sync.start(server);
+    await store.create('budgetItem', part, id);
+    await store.remove(id);
+    expect(await sync.join(first)).toBe('moved');
+    expect(await sync.join(partner.code)).toBe('ok');
+    expect(store.get('budgetItem', id)?.title).toBe('Bankett');
+    await partner.pass();
+    expect(partner.store.get('budgetItem', id)?.title).toBe('Bankett');
+  });
+
+  it('behandelt den Partner nach dem Lösen der Kopplung nicht wieder wie einen fremden', async () => {
+    const id = budgetIdForStart(templateCategoryId('catering'));
+    const part = { title: '', categoryId: templateCategoryId('catering'), plan: 7000_00, currency: 'EUR', note: '' } as const;
+    const { generateCode } = await import('../../src/lib/sync/code');
+    const code = generateCode();
+    const other = await otherDevice(code);
+    await other.store.create('budgetItem', part, id);
+    await other.pass();
+    await sync.start(server);
+    expect(await sync.join(code)).toBe('ok');
+    await sync.unpair();
+
+    // Der Betrag ändert sich hier, solange die Kopplung gelöst ist: Das ist die jüngere Änderung.
+    await store.update('budgetItem', id, { plan: 5200_00 });
+    expect(await sync.join(code)).toBe('ok');
+    expect(store.get('budgetItem', id)?.plan).toBe(5200_00);
+
+    await sync.unpair();
+    await other.pass();
+    await other.store.remove(id);
+    await other.pass();
+    expect(await sync.join(code)).toBe('ok');
+    expect(store.get('budgetItem', id)).toBeUndefined();
+  });
+
   it('zieht in einem Schritt in den neuen Raum: scheitert das Schreiben, bleibt alles beim Alten', async () => {
     await sync.start(server);
     const code = await sync.create();

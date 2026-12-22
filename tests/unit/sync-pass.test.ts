@@ -696,7 +696,6 @@ describe('Hochzeitsdaten beim Beitreten', () => {
     at(dev);
     await dev.store.enqueueAll({ pullFirst: true });
     await runPass(dev.ctx, { pullFirst: true });
-    await dev.store.setMeta('pullFirst', undefined);
   }
 
   it('ein vorher eingetragenes Datum löscht dem anderen Gerät weder Namen noch Ort noch Geburtstage', async () => {
@@ -751,10 +750,9 @@ describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
 
   async function join(dev: Device, merging = true): Promise<void> {
     at(dev);
+    if (merging) await dev.store.yieldStartItems();
     await dev.store.enqueueAll({ pullFirst: true, merging });
     await runPass(dev.ctx, { pullFirst: true });
-    await dev.store.setMeta('pullFirst', undefined);
-    await dev.store.setMeta('merging', undefined);
   }
 
   /** `first` füllt Gerät A und seinen Raum, `second` danach das noch ungekoppelte Gerät B; dann tritt B bei. */
@@ -810,6 +808,67 @@ describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
     expect(await meet(adopt(7000_00), workedOut)).toMatchObject(WORKED_OUT);
   });
 
+  it.each([
+    ['je Person gerechnet', (dev: Device) => dev.store.update('budgetItem', START, { per: 'person', plan: 45_00 }), { per: 'person', plan: 45_00 }],
+    [
+      'angezahlt',
+      (dev: Device) =>
+        dev.store.create('payment', { budgetItemId: START, amount: 200_00, currency: 'EUR', date: '2027-01-01', kind: 'deposit' }),
+      { plan: 3500_00 },
+    ],
+  ])('ausgearbeitet ist er auch, wenn er %s ist', async (_how, work, expected) => {
+    const own = async (dev: Device) => {
+      await adopt(3500_00)(dev);
+      tick();
+      await work(dev);
+    };
+    expect(await meet(adopt(7000_00), own)).toMatchObject(expected);
+  });
+
+  it('eine probeweise Rücknahme löscht auch nicht, was das andere Gerät erst später sendet', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('guest', guest('Gast Eins'));
+    await pass(a);
+    tick();
+    // A arbeitet offline am Plan, B probiert den Budget-Start danach aus und tritt bei.
+    await workedOut(a);
+    tick();
+    at(b);
+    await undone(3500_00)(b);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('budgetItem', START)).toMatchObject(WORKED_OUT);
+  });
+
+  it('was nach dem Holen geändert wird, setzt der eigene, schon gesendete Stand nicht zurück', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('guest', guest('Gast Eins'));
+    await pass(a);
+    tick();
+    at(b);
+    await adopt(3500_00)(b);
+    await b.store.create('wedding', { budget: { amount: 20_000_00, currency: 'EUR' } }, WEDDING_ID);
+    // Das Senden kommt an, die Antwort nicht mehr.
+    server.fault = (kind) => (kind === 'push' ? 'after' : 'none');
+    await expect(join(b)).rejects.toThrow();
+    server.fault = () => 'none';
+    expect(b.store.meta).toMatchObject({ merged: true });
+    expect(b.store.meta.merging).toBeUndefined();
+    tick();
+    at(b);
+    await b.store.update('budgetItem', START, { plan: 5200_00 });
+    await b.store.update('wedding', WEDDING_ID, { budget: { amount: 25_000_00, currency: 'EUR' } });
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(dev.store.get('budgetItem', START)).toMatchObject({ plan: 5200_00 });
+      expect(dev.store.get('wedding', WEDDING_ID)).toMatchObject({ budget: { amount: 25_000_00 } });
+    }
+  });
+
   it('beim Folgen eines Umzugs gilt immer die letzte Änderung, auch eine Löschung', async () => {
     expect(await meet(workedOut, undone(3500_00), false)).toBeUndefined();
   });
@@ -831,6 +890,20 @@ describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
         budget: { amount: 20_000_00, currency: 'EUR' },
       });
     }
+  });
+
+  it('beim Folgen eines Umzugs gilt auch für den Rahmen die letzte Änderung', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('wedding', { budget: { amount: 20_000_00, currency: 'EUR' } }, WEDDING_ID);
+    await pass(a);
+    tick();
+    at(b);
+    await b.store.create('wedding', { budget: { amount: 25_000_00, currency: 'EUR' } }, WEDDING_ID);
+    await join(b, false);
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('wedding', WEDDING_ID)).toMatchObject({ budget: { amount: 25_000_00 } });
   });
 });
 

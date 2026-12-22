@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { categoryName, eventTitle, listItemTitle, listName, taskTitle } from '../../lib/data.svelte';
+  import { categoryName, eventTitle, listItemTitle, listName, plannedItems, taskTitle } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
@@ -45,7 +45,7 @@
     gifts: store.list('gift'),
     vendors: store.list('vendor'),
     offers: store.list('offer'),
-    items: store.list('budgetItem'),
+    items: plannedItems(),
     events: store.list('event'),
     lists: store.list('list'),
     listItems: store.list('listItem'),

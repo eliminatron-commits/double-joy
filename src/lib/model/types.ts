@@ -100,8 +100,6 @@ export interface BudgetItemRecord extends Base<'budgetItem'> {
   note: string;
   /** Verknüpfter Dienstleister. */
   vendorId?: string;
-  /** Was beim Eintragen vom noch nicht verplanten Teil abging (Kennung dieses Postens); beim Löschen kommt es zurück. */
-  taken?: Money & { id: string };
 }
 
 export interface PaymentRecord extends Base<'payment'> {
