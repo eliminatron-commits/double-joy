@@ -1,7 +1,8 @@
 // Geschenke: übliche Beträge und die Auswahl des Gasts beim Zählen der Umschläge.
 
 import { formatMoney } from '../../lib/i18n/format';
-import { matchesSearch, sortGuests } from '../../lib/model/selectors';
+import { spellingKey } from '../../lib/model/paste-names';
+import { foldText, matchesSearch, sortGuests } from '../../lib/model/selectors';
 import type { Currency, GiftRecord, GuestRecord } from '../../lib/model/types';
 
 export interface Amount {
@@ -47,6 +48,13 @@ export function giftCandidates(
   const open = guestsWithoutGift(guests, gifts, locale);
   const isOpen = new Set(open.map((guest) => guest.id));
   const all = [...open, ...sortGuests(guests, locale).filter((guest) => !isOpen.has(guest.id))];
-  const hits = all.filter((guest) => matchesSearch([guest.name, guest.household], query));
+  // „an“ steckt auch in „Văn“ und „ha“ in „Nhà …“: Wer den vollen Namen tippt, soll genau diesen Gast sehen.
+  const grade = ({ name }: GuestRecord): number => {
+    if (spellingKey(name) === spellingKey(query)) return 0;
+    return foldText(name) === foldText(query) ? 1 : 2;
+  };
+  const hits = all
+    .filter((guest) => matchesSearch([guest.name, guest.household], query))
+    .sort((a, b) => grade(a) - grade(b));
   return { shown: hits.slice(0, limit), more: Math.max(0, hits.length - limit) };
 }

@@ -63,7 +63,10 @@
       .filter(
         (event) =>
           event.appointment &&
-          (event.vendorId ? event.vendorId === params.id : samePlace(event.place, vendor?.name ?? '')),
+          // Ein gelöschter Dienstleister hält seinen Termin nicht fest: Dann zählt wieder der Ort.
+          (store.get('vendor', event.vendorId)
+            ? event.vendorId === params.id
+            : samePlace(event.place, vendor?.name ?? '')),
       );
     return sortEvents(here, wedding()).flatMap((event) => {
       const day = eventDay(event, wedding());

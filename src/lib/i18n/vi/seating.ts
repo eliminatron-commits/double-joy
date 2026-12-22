@@ -25,7 +25,7 @@ export const seating: typeof de = {
   overBy: 'Quá {n} chỗ',
   unassigned: 'Chưa có chỗ',
   persons: { one: '{n} người', other: '{n} người' },
-  allSeated: 'Khách nào cũng đã có chỗ.',
+  allSeated: 'Khách nào cũng đã được xếp bàn.',
   noGuests: 'Khi hai bạn thêm khách mời, tên khách sẽ hiện ở đây.',
   seated: 'Đã xếp bàn',
   hint: 'Chạm vào khách rồi chạm vào bàn – hoặc giữ biểu tượng sáu chấm cạnh tên rồi kéo.',

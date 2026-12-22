@@ -587,6 +587,10 @@ describe('Dienstleister: Seite', () => {
     // Der gleichnamige Eintrag bekommt sie trotz gleichem Ort nicht.
     render(VendorPage, { params: { id: namesake.id } });
     expect(appointmentRows()).toEqual([]);
+    // Wird der doppelte Eintrag gelöscht, zählt wieder der Ort: Der Termin ginge sonst für die Seite verloren.
+    await store.remove(created.id);
+    await waitFor(() => expect(appointmentRows()).toHaveLength(1));
+    expect(appointmentRows()[0]).toContain('Anprobe');
   });
 
   const event = (title: string, place: string) => ({

@@ -303,8 +303,10 @@ export interface BudgetProgress {
 
 /**
  * Wie das Ist zum Soll steht. Sind Soll und Ist in derselben einen Währung eingegeben, entscheidet
- * diese Währung – genau, ohne Umrechnung. Sonst entscheidet die Summe in EUR; ohne Kurs lässt sich
- * Gemischtes nicht vergleichen (`null`).
+ * diese Währung – genau, ohne Umrechnung. Sonst entscheidet die Währung, in der das Soll steht: Einem Saal
+ * schuldet man 90.000.000 ₫, auch wenn die Anzahlung in Euro ging; nach dem angebotenen Rest in Đồng muss
+ * er bezahlt sein, gleich wie der Kurs heute steht. Ist schon das Soll gemischt, entscheidet EUR. Ohne Kurs
+ * lässt sich Gemischtes nicht vergleichen (`null`).
  *
  * Eine Zahlung mit fixiertem Kurs wird zu ihrem eigenen Kurs umgerechnet, das Soll zum geltenden:
  * Die Abstände in EUR und in VND können deshalb verschiedene Vorzeichen haben. Unter „Rest“ steht
@@ -320,17 +322,22 @@ export function budgetProgress(plan: Totals, actual: Totals): BudgetProgress | n
   const both = plan.total && actual.total ? { plan: plan.total, actual: actual.total } : undefined;
   if (!single && !both) return null;
 
-  const planned = single ? plan.native[single] : both!.plan.EUR;
-  const done = single ? actual.native[single] : both!.actual.EUR;
-  const lead: Currency = single ?? 'EUR';
+  const lead: Currency = single ?? (plan.native.EUR === 0 && plan.native.VND !== 0 ? 'VND' : 'EUR');
+  const planned = single ? plan.native[single] : both!.plan[lead];
+  let done = single ? actual.native[single] : both!.actual[lead];
+  if (!single && lead === 'VND') {
+    // Mit Cent lassen sich Đồng nicht genau treffen: Was in der Rundung auf Cent verschwindet, ist bezahlt.
+    const cent = both!.plan.VND / Math.max(1, both!.plan.EUR);
+    if (Math.abs(planned - done) <= (((actual.rounded ?? 1) + 1) / 2) * cent) done = planned;
+  }
   const over = done > planned;
   const rest: BudgetProgress['rest'] = [{ amount: Math.abs(planned - done), currency: lead }];
   let split: BudgetProgress['split'];
   if (both) {
     const second: Currency = lead === 'EUR' ? 'VND' : 'EUR';
     const difference = both.actual[second] - both.plan[second];
-    // Null zählt zu beiden Seiten, solange auch die führende Währung genau am Soll steht.
-    const agrees = over ? difference > 0 : difference < 0 || (difference === 0 && done === planned);
+    // Genau bezahlt ist genau bezahlt: Ein Abstand in der anderen Währung wäre dann kein Rest.
+    const agrees = over ? difference > 0 : done === planned ? difference === 0 : difference < 0;
     if (agrees) rest.push({ amount: Math.abs(difference), currency: second });
     // Die VND-Seite ist genau (nicht umgerechnet); die EUR-Summen tragen je umgerechnetem Betrag
     // höchstens einen halben Cent Rundung. Ein Widerspruch bis zu dieser Grenze ist nicht sicher

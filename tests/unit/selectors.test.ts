@@ -210,6 +210,30 @@ describe('Stand des Budgets (Ist gegen Soll)', () => {
       expect(progress.split).toBeUndefined();
     });
 
+    it('entscheidet einen VND-Posten auch dann in VND, wenn die Anzahlung in Euro ging', () => {
+      // 1.000 € zu 26.000 sind 26.000.000 ₫: In Đồng fehlt noch eine Million, in EUR scheint alles bezahlt.
+      const summary = summarizeBudget(
+        [item('saal', 27_000_000, 'VND')],
+        [payment('p', 'saal', 100_000, 'EUR', { fixedRate: 26_000 })],
+        [],
+        27_100,
+      );
+      const progress = budgetProgress(summary.plan, summary.actual)!;
+      expect(progress).toMatchObject({ over: false, percent: 96, rest: [{ amount: 1_000_000, currency: 'VND' }] });
+      expect(progress.split).toEqual({ over: true, amount: 100_000 - summary.plan.total!.EUR, currency: 'EUR' });
+    });
+
+    it('nennt bei genau bezahltem Posten keinen Rest, auch wenn EUR darunter liegt', () => {
+      const exact = line(27_000_000, 28_000);
+      expect(budgetProgress(exact.plan, exact.actual)).toEqual({
+        share: 1,
+        percent: 100,
+        over: false,
+        rest: [{ amount: 0, currency: 'VND' }],
+        split: { over: false, amount: exact.plan.total!.EUR - exact.actual.total!.EUR, currency: 'EUR' },
+      });
+    });
+
     it('entscheidet auch eine Summe nur in VND in VND und nennt EUR getrennt', () => {
       // Das ganze Budget in VND (wie Summenkarte und Übersicht es zusammenzählen).
       const summary = summarizeBudget(

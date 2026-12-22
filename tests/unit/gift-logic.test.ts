@@ -34,6 +34,18 @@ describe('Gäste für ein Geschenk', () => {
     expect(names(giftCandidates(guests, [], 'haus', 'de-DE', 5).shown)).toEqual(['Mẫu Ắng']);
     expect(giftCandidates(guests, [], 'niemand', 'de-DE', 5)).toEqual({ shown: [], more: 0 });
   });
+
+  // Vietnamesische Namen sind kurz und teilen sich Familien- und Mittelnamen: „an“ steckt in jedem „Văn“.
+  it('stellt den Gast nach vorn, dessen Name ganz dasteht, auch hinter vielen ähnlichen und mit Geschenk', () => {
+    const similar = ['Bình', 'Cường', 'Dũng', 'Hải', 'Hùng', 'Khánh'].map((name) => guest(name, `Mẫu Văn ${name}`));
+    const all = [...similar, guest('an', 'Mẫu Văn An'), guest('ăn', 'Mẫu Văn Ân')];
+    const search = (query: string) => names(giftCandidates(all, [gift('1', 'an')], query, 'vi-VN', 5).shown);
+    expect(search('Mẫu Văn An')[0]).toBe('Mẫu Văn An');
+    expect(search('mau van an').slice(0, 2)).toEqual(['Mẫu Văn Ân', 'Mẫu Văn An']);
+    // Der Haushalt „Nhà …“ enthält „ha“: Auch dann steht der gemeinte Gast vorn.
+    const aunts = ['An', 'Bích', 'Chi', 'Dung', 'Giang', 'Hà'].map((name) => guest(name, `Cô ${name}`, 'Nhà Bác Tư'));
+    expect(names(giftCandidates(aunts, [], 'Cô Hà', 'vi-VN', 5).shown)[0]).toBe('Cô Hà');
+  });
 });
 
 describe('Übliche Beträge', () => {

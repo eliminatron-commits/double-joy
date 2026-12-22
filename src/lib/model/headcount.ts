@@ -1,7 +1,7 @@
 // Personenzahl und daraus abgeleitete Beträge: Planbeträge „je Person“ und „je Tisch“, Kosten je
 // Person und offene Zahlungen. Reine Funktionen wie in selectors.ts.
 
-import { budgetProgress, countGuests, inBoth, paymentsOf, sumPayments, totalsFromNative } from './selectors';
+import { budgetProgress, countGuests, paymentsOf, sumPayments, totalsFromNative } from './selectors';
 import { DEFAULT_TABLE_SEATS } from './types';
 import type { BudgetItemRecord, Currency, Day, GuestRecord, PaymentRecord } from './types';
 
@@ -75,19 +75,15 @@ export function openPayments(
     const plan = effectivePlan(item, head);
     const own = paymentsOf(item.id, payments);
     const actual = sumPayments(own, rate);
-    // Ob noch etwas offen ist, entscheidet dieselbe Rechnung wie in der Budget-Ansicht: Bei
-    // gemischten Währungen zählt EUR, ein VND-Rest aus Rundung oder fixiertem Kurs also nicht.
+    // Ob noch etwas offen ist, entscheidet dieselbe Rechnung wie in der Budget-Ansicht, und zwar in
+    // der Währung des Postens: Wer den hier genannten Rest zahlt, ist fertig.
     const progress = budgetProgress(totalsFromNative({ EUR: 0, VND: 0, [currency]: plan }, rate), actual);
     let rest: number | undefined;
     let counter: number | undefined;
     if (progress) {
       const lead = progress.rest[0]!;
       if (progress.over || lead.amount === 0) continue;
-      // Die Postenwährung fehlt, wenn sie wegen fixierter Kurse das Gegenteil sagt (schon
-      // überzahlt): dann den offenen EUR-Betrag umrechnen.
-      rest =
-        progress.rest.find((part) => part.currency === currency)?.amount ??
-        inBoth(lead.amount, lead.currency, rate)![currency];
+      rest = lead.amount;
       counter = progress.rest.find((part) => part.currency !== currency)?.amount;
     } else {
       // Gemischt und ohne Kurs: Die Postenwährung zählt direkt, die andere nur mit fixiertem Kurs.

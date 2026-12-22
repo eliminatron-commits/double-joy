@@ -6,7 +6,7 @@ import {
   openPayments,
   withEffectivePlans,
 } from '../../src/lib/model/headcount';
-import { summarizeBudget } from '../../src/lib/model/selectors';
+import { budgetProgress, sumPayments, summarizeBudget, totalsFromNative } from '../../src/lib/model/selectors';
 import type { BudgetItemRecord, GuestRecord, PaymentRecord } from '../../src/lib/model/types';
 
 const base = { updatedAt: 1, deleted: false } as const;
@@ -113,19 +113,40 @@ describe('Offene Zahlungen', () => {
     expect(openPayments(items, [payment('z1', 'a', 37_037)], head, RATE)).toEqual([]);
   });
 
-  it('entscheidet bei fixiertem Kurs wie das Budget in EUR, ob ein VND-Posten bezahlt ist', () => {
-    const items = [item('a', 27_000_000, { currency: 'VND' })];
-    expect(openPayments(items, [payment('z1', 'a', 100_000, { fixedRate: 26_000 })], head, RATE)).toEqual([]);
-  });
-
-  it('nennt den Rest eines VND-Postens in Đồng, auch wenn VND allein schon überzahlt wäre', () => {
+  // Das Fest schuldet man in der Währung des Vertrags; wie der Kurs heute steht, ändert daran nichts.
+  it('nennt den Rest eines VND-Postens in Đồng, wie ihn die fixierten Kurse der Anzahlungen ergeben', () => {
     const items = [item('a', 27_000_000, { currency: 'VND' })];
     const rest = (fixedRate: number, amount: number) =>
       openPayments(items, [payment('z1', 'a', amount, { fixedRate })], head, RATE).map((entry) => entry.rest);
-    // Beide Währungen sagen „offen“: der genaue Abstand in Đồng.
     expect(rest(26_000, 50_000)).toEqual([14_000_000]);
-    // Nur EUR sagt „offen“ (100 € fehlen): umgerechnet zum geltenden Kurs.
-    expect(rest(31_000, 90_000)).toEqual([2_700_000]);
+    // Zum geltenden Kurs wären es genau 27.000.000 ₫, angekommen sind 26.000.000 ₫.
+    expect(rest(26_000, 100_000)).toEqual([1_000_000]);
+    // 900 € haben 27.900.000 ₫ ergeben: bezahlt, auch wenn sie heute weniger wert wären.
+    expect(rest(31_000, 90_000)).toEqual([]);
+  });
+
+  it('ist nach dem genannten Rest bezahlt, gleich wie weit fixierter und geltender Kurs auseinanderliegen', () => {
+    let checked = 0;
+    for (const currency of ['VND', 'EUR'] as const) {
+      const other = currency === 'VND' ? 'EUR' : 'VND';
+      const items = [item('a', currency === 'VND' ? 90_000_000 : 300_000, { currency })];
+      for (const deposit of currency === 'VND' ? [100_000, 33_333] : [30_500_000, 7_777_777]) {
+        for (const fixedRate of [undefined, 26_000, 28_999.7, 30_400, 31_500]) {
+          for (const current of [25_800, 30_159.74, 30_500, 32_100]) {
+            const paid = [payment('z1', 'a', deposit, { currency: other, ...(fixedRate && { fixedRate }) })];
+            const { rest } = openPayments(items, paid, head, current)[0]!;
+            const all = [...paid, payment('z2', 'a', rest!, { currency })];
+            expect(openPayments(items, all, head, current)).toEqual([]);
+            const plan = totalsFromNative({ EUR: 0, VND: 0, [currency]: items[0]!.plan }, current);
+            const progress = budgetProgress(plan, sumPayments(all, current))!;
+            expect(progress).toMatchObject({ over: false, percent: 100 });
+            expect(progress.rest.every((part) => part.amount === 0)).toBe(true);
+            checked += 1;
+          }
+        }
+      }
+    }
+    expect(checked).toBe(80);
   });
 
   // Mit fixiertem Kurs ist der Rest in der anderen Währung nicht der umgerechnete Rest.

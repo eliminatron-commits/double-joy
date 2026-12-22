@@ -397,7 +397,7 @@ describe('Tischplan: Zuweisen per Tippen', () => {
     expect(store.get('seat', seatId(a.id))).toMatchObject({ guestId: a.id, tableId: 't1' });
     expect(seats()).toHaveLength(2);
     await waitFor(() => expect(within(dropArea('t1')).getByText('Gast Eins')).toBeTruthy());
-    expect(within(dropArea('none')).getByText('Alle Gäste haben einen Platz.')).toBeTruthy();
+    expect(within(dropArea('none')).getByText('Alle Gäste sind an einem Tisch.')).toBeTruthy();
     expect(within(table('Tisch Eins')).getByText('+1 zu viel')).toBeTruthy();
     expect(screen.getByRole('status').textContent).not.toContain('Gast Eins');
   });

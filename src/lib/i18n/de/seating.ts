@@ -23,7 +23,7 @@ export const seating = {
   overBy: '+{n} zu viel',
   unassigned: 'Ohne Platz',
   persons: { one: '{n} Person', other: '{n} Personen' },
-  allSeated: 'Alle Gäste haben einen Platz.',
+  allSeated: 'Alle Gäste sind an einem Tisch.',
   noGuests: 'Sobald ihr Gäste eintragt, stehen sie hier.',
   seated: 'An den Tischen',
   hint: 'Gast antippen, dann Tisch antippen – oder am Griff ziehen.',
