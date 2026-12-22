@@ -28,7 +28,7 @@ export const overview = {
     mood: {
       noDate: 'Zuerst das Datum, dann ordnet sich der Rest.',
       start: 'So fangt ihr an.',
-      office: 'Seht zuerst nach dem Standesamt.',
+      office: 'Das Standesamt geht jetzt vor.',
       late: { one: '{n} Sache ist überfällig.', other: '{n} Sachen sind überfällig.' },
       catchUp: 'Einiges ist liegen geblieben.',
       money: 'Bei der Zeit seid ihr gut dabei, beim Geld klemmt es.',

@@ -22,7 +22,7 @@ export function paperEntries(): GuideEntry[] {
       ],
       updatedAt: store.get('paper', paper.id)?.updatedAt,
     })),
-    ...(office ? [{ id: office.id, title: office.title, texts: [office.note], updatedAt: office.updatedAt }] : []),
+    ...(office ? [{ id: office.id, title: office.title || t('papers.office.title'), texts: [office.note], updatedAt: office.updatedAt }] : []),
   ];
 }
 

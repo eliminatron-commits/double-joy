@@ -6,7 +6,7 @@ import { store } from '../../src/lib/db/store.svelte';
 import { formatDay } from '../../src/lib/i18n/format';
 import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
 import { OFFICE_ID, paperEventId, paperId } from '../../src/lib/model/ids';
-import type { DataOf } from '../../src/lib/model/types';
+import type { AnyRecord, DataOf } from '../../src/lib/model/types';
 import { applyTemplate, declineTemplate } from '../../src/lib/template/apply';
 import { PAPERS } from '../../src/lib/template/papers';
 import { currentPage, nav, push, resetNav } from '../../src/lib/ui/nav.svelte';
@@ -90,6 +90,7 @@ describe('Papierkram: die Seite', () => {
     expect(title()).toBe('Fangt mit Vietnam an');
     await put('idCard', ['copied']);
     await waitFor(() => expect(title()).toBe(`Noch ${DOCUMENTS.length - 1} Unterlagen`));
+    expect(container.querySelector('.text')!.textContent).toContain('Als Nächstes: Geburtsurkunde aus Vietnam.');
     for (const { key, steps: all } of DOCUMENTS.slice(0, -1)) if (key !== 'idCard') await put(key, [...all]);
     await waitFor(() => expect(title()).toBe(tn('papers.stage.collect.title', 1, { n: '1' })));
     const last = DOCUMENTS.at(-1)!;
@@ -97,8 +98,78 @@ describe('Papierkram: die Seite', () => {
     await waitFor(() => expect(title()).toBe('Alles beisammen'));
     await put('handIn', ['handedIn']);
     await waitFor(() => expect(title()).toBe('Abgegeben'));
+    // Ab hier sagt die Zahl der Unterlagen nichts mehr.
+    expect(container.querySelector('.count')).toBeNull();
     await put('ceremony', ['married']);
     await waitFor(() => expect(title()).toBe('Verheiratet'));
+  });
+});
+
+describe('Papierkram: was das andere iPhone inzwischen geändert hat', () => {
+  /** Ein Datensatz, wie ihn der Abgleich bringt: jünger als der eigene. */
+  const arrive = async (id: string, data: Partial<DataOf<'paper'>>, deleted = false) => {
+    const current = store.peek(id);
+    const record = { title: '', steps: [], note: '', ...current, ...data, id, type: 'paper', deleted, updatedAt: (current?.updatedAt ?? 1) + 1 };
+    await store.applyRemote([record as unknown as AnyRecord]);
+  };
+
+  it('eine neue Notiz bleibt, wenn hier das offene Formular nur geschlossen wird', async () => {
+    await put('single', [], { note: 'alt' });
+    const { id } = await store.create('paper', { title: 'Meldebescheinigung', steps: [], note: '' });
+    render(PapersPage);
+    await open('Ledigkeitsbescheinigung');
+    await arrive(paperId('single'), { note: 'neu', steps: ['obtained'] });
+    await press('Fertig', await dialog('Ledigkeitsbescheinigung'));
+    expect(store.get('paper', paperId('single'))).toMatchObject({ note: 'neu', steps: ['obtained'] });
+
+    await open('Meldebescheinigung');
+    const form = await dialog('Meldebescheinigung');
+    await arrive(id, { title: 'Erweiterte Meldebescheinigung' });
+    await fireEvent.input(within(form).getByLabelText('Notiz'), { target: { value: 'eigene Notiz' } });
+    await press('Fertig');
+    await waitFor(() => expect(store.get('paper', id)).toMatchObject({ title: 'Erweiterte Meldebescheinigung', note: 'eigene Notiz' }));
+  });
+
+  it('beim Standesamt wird nur gespeichert, was hier geändert wurde', async () => {
+    await store.create('paper', { title: 'Amt Eins', steps: [], note: 'alt' }, OFFICE_ID);
+    render(PapersPage);
+    await open('Amt Eins');
+    await arrive(OFFICE_ID, { note: 'Aktenzeichen 1' });
+    await fireEvent.input(within(await dialog('Euer Standesamt')).getByLabelText('Name des Standesamts'), { target: { value: 'Amt Zwei' } });
+    await press('Speichern');
+    await waitFor(() => expect(store.get('paper', OFFICE_ID)).toMatchObject({ title: 'Amt Zwei', note: 'Aktenzeichen 1' }));
+  });
+
+  it('ein leer gespeichertes Formular löscht das eben eingetragene Standesamt nicht', async () => {
+    render(PapersPage);
+    await open('Euer Standesamt');
+    await dialog('Euer Standesamt');
+    await arrive(OFFICE_ID, { title: 'Amt Eins' });
+    await press('Speichern');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.get('paper', OFFICE_ID)).toMatchObject({ title: 'Amt Eins' });
+  });
+
+  it('„Rückgängig“ nimmt nur den einen Schritt zurück, nicht die danach', async () => {
+    render(PapersPage);
+    await fireEvent.click(check('Ledigkeitsbescheinigung'));
+    await waitFor(() => expect(steps('single')).toEqual(['obtained']));
+    await open('Ledigkeitsbescheinigung');
+    const form = await dialog('Ledigkeitsbescheinigung');
+    await press('Ledigkeitsbescheinigung: abhaken: Vorbeglaubigen lassen', form);
+    await waitFor(() => expect(steps('single')).toEqual(['obtained', 'precertified']));
+    await undo();
+    await waitFor(() => expect(steps('single')).toEqual(['precertified']));
+  });
+
+  it('„Rückgängig“ holt eine dort gelöschte eigene Unterlage nicht namenlos zurück', async () => {
+    const { id } = await store.create('paper', { title: 'Meldebescheinigung', steps: [], note: '' });
+    render(PapersPage);
+    await fireEvent.click(check('Meldebescheinigung'));
+    await waitFor(() => expect(store.get('paper', id)?.steps).toEqual(['ready']));
+    await arrive(id, {}, true);
+    await undo();
+    expect(store.list('paper')).toEqual([]);
   });
 });
 
@@ -239,12 +310,34 @@ describe('Papierkram: die Frist (P9-A4)', () => {
     await store.create('event', event, paperEventId('ceremony'));
     const page = render(PapersPage);
     expect(page.container.querySelector('.deadline.problem')!.textContent).toContain(formatDay('2027-12-11'));
+    // Im Formular steht der letzte Tag neben dem Termin, den man vorzieht.
+    await open('Trauung');
+    expect((await dialog('Trauung')).textContent).toContain(formatDay('2027-12-10', 'long'));
     page.unmount();
 
-    render(OverviewScreen);
+    await store.create('task', { title: 'Aufgabe Eins', due: { date: '2027-06-16' }, done: false, note: '' });
+    const { container } = render(OverviewScreen);
     const [start] = t('overview.focus.deadline.late').split('{');
+    // Was vorgeht, steht auch vorn.
+    const focusText = container.querySelector('.focus')!.textContent!;
+    expect(focusText.indexOf(start!)).toBeLessThan(focusText.indexOf('Aufgabe Eins'));
+    const card = [...container.querySelectorAll('button')].find((button) => button.querySelector('.stage'))!;
+    expect(card.textContent).toContain(formatDay('2027-12-10'));
     await fireEvent.click(screen.getAllByRole('button').find((button) => button.textContent!.includes(start!))!);
     expect(currentPage()).toMatchObject({ name: 'papers' });
+  });
+});
+
+describe('Papierkram: nach abgelaufener Frist', () => {
+  it('sagt weder Seite noch Karte weiter, dass ihr heiraten könnt', async () => {
+    await put('exemption', ['granted'], { day: '2026-11-01' });
+    await put('clearance', ['cleared'], { day: '2026-11-10' });
+    for (const show of [() => render(PapersPage), () => render(TasksScreen)]) {
+      const { container, unmount } = show();
+      expect(container.textContent).toContain('Frist abgelaufen');
+      expect(container.textContent).not.toContain('Ihr könnt heiraten');
+      unmount();
+    }
   });
 });
 
@@ -292,6 +385,14 @@ describe('Papierkram: Wege dorthin (P9-A7)', () => {
       unmount();
       resetNav();
     }
+  });
+
+  it('die Suche nennt das Standesamt auch ohne eingetragenen Namen', async () => {
+    await store.create('paper', { title: '', steps: [], note: 'Musterstraße 1' }, OFFICE_ID);
+    render(SearchPage);
+    expect(row('Euer Standesamt')).toBeDefined();
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'Musterstr' } });
+    await waitFor(() => expect(row('Euer Standesamt').textContent).toContain('Musterstraße 1'));
   });
 
   it('ein Treffer öffnet das Formular einmal; beim Zurückkehren steht die Seite da', async () => {

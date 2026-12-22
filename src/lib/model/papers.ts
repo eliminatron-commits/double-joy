@@ -38,8 +38,8 @@ export interface Paper extends Omit<PaperTemplate, 'key' | 'group'> {
   skipped: boolean;
 }
 
-/** Eigene Unterlagen kennen nur diesen Schritt. */
-const OWN_STEPS = ['obtained'];
+/** Eigene Unterlagen kennen nur diesen Schritt: Ob ein Original nötig ist, weiß nur das Paar. */
+export const OWN_STEPS = ['ready'];
 
 /** So lange gelten die Befreiung (§ 1309 BGB) und die Mitteilung des Standesamts (§ 13 PStG). */
 export const VALID_MONTHS = 6;
@@ -92,6 +92,8 @@ export interface PapersStanding {
   /** Unterlagen, die bereitliegen, und wie viele es sind. Schritte beim Standesamt zählen nicht dazu. */
   ready: number;
   total: number;
+  /** Die Unterlage, die als Nächstes dran ist; undefined, wenn alle bereitliegen. */
+  upNext?: Paper;
   /** Einzelne Schritte aller Unterlagen. */
   stepsDone: number;
   stepsTotal: number;
@@ -106,6 +108,12 @@ const STAGE_AFTER: Readonly<Record<string, PaperStage>> = {
   ceremony: 'married',
 };
 
+/** Begonnenes zuerst, dann was in Vietnam zu besorgen ist, weil es am längsten braucht. */
+function upNextOf(documents: readonly Paper[]): Paper | undefined {
+  const open = documents.filter(({ next }) => next !== undefined);
+  return open.find(({ done }) => done.length > 0) ?? open.find(({ abroad }) => abroad) ?? open[0];
+}
+
 export function papersStanding(papers: readonly Paper[]): PapersStanding {
   const documents = papers.filter(({ group, skipped }) => group !== 'office' && !skipped);
   const ready = documents.filter(({ next }) => next === undefined).length;
@@ -113,6 +121,7 @@ export function papersStanding(papers: readonly Paper[]): PapersStanding {
   const counts = {
     ready,
     total: documents.length,
+    upNext: upNextOf(documents),
     stepsDone,
     stepsTotal: documents.reduce((sum, { steps }) => sum + steps.length, 0),
   };
@@ -120,8 +129,8 @@ export function papersStanding(papers: readonly Paper[]): PapersStanding {
   // Das Standesamt ist weiter als der Haken: Wer die Befreiung hat, hat auch abgegeben.
   const last = papers.filter(({ group, next }) => group === 'office' && next === undefined).at(-1)?.key;
   if (last) return { ...counts, stage: STAGE_AFTER[last]! };
-  if (documents.length > 0 && ready === documents.length) return { ...counts, stage: 'handIn' };
-  return { ...counts, stage: stepsDone === 0 ? 'start' : 'collect' };
+  if (ready === documents.length) return { ...counts, stage: 'handIn' };
+  return { ...counts, stage: stepsDone === 0 && documents.some(({ abroad }) => abroad) ? 'start' : 'collect' };
 }
 
 /** Die Frist für die Trauung und was mit ihr nicht stimmt. */

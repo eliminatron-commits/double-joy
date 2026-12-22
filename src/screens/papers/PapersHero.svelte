@@ -8,6 +8,8 @@
 
   const stand = $derived(papersStand());
   const deadline = $derived(weddingDeadline());
+  const count = $derived(paperCount(stand));
+  const text = $derived(stageText(stand, deadline));
 </script>
 
 <!-- Ein Bogen Urkundenpapier auf dem Lack. -->
@@ -15,13 +17,11 @@
   <div class="top">
     <Rosette done={stand.stepsDone} total={stand.stepsTotal} married={stand.stage === 'married'} />
     <div class="words">
-      <p class="title type-display">{stageTitle(stand)}</p>
-      <p class="count">
-        {paperCount(stand)}
-      </p>
+      <p class="title type-display">{stageTitle(stand, deadline)}</p>
+      {#if count}<p class="count">{count}</p>{/if}
     </div>
   </div>
-  <p>{stageText(stand)}</p>
+  {#if text}<p class="text">{text}</p>{/if}
   {#if deadline}
     <div class="deadline" class:problem={deadline.problem}>
       <span class="icon"><Icon name={deadline.problem ? 'warn' : 'calendar'} size={20} /></span>
@@ -54,6 +54,11 @@
       inset 0 0 0 8px var(--c-surface),
       inset 0 0 0 8.5px var(--c-gold),
       var(--shadow);
+  }
+
+  /* Eigene Titel dürfen lang sein. */
+  .text {
+    overflow-wrap: anywhere;
   }
 
   .top {

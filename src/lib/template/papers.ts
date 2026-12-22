@@ -35,5 +35,5 @@ export const PAPERS: readonly Template[] = [
 /** Merkblatt der deutschen Vertretungen in Vietnam zur Legalisation, je Sprache. */
 export const LEGALISATION_LINKS = {
   de: 'https://vietnam.diplo.de/vn-de/service/2489762-2489762',
-  vi: 'https://vietnam.diplo.de/vn-de/service/2490378-2490378',
+  vi: 'https://vietnam.diplo.de/vn-vi/dichvulanhsu/2490378-2490378',
 } as const;

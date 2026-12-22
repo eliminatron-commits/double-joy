@@ -1,6 +1,7 @@
 <script lang="ts">
   // Der Zugang auf „Aufgaben“: wo das Paar beim Standesamt steht, in einem Satz.
-  import { papersStand } from '../../lib/data.svelte';
+  import { papersStand, weddingDeadline } from '../../lib/data.svelte';
+  import { formatDay } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import { push } from '../../lib/ui/nav.svelte';
@@ -8,14 +9,20 @@
   import Rosette from './Rosette.svelte';
 
   const stand = $derived(papersStand());
+  const deadline = $derived(weddingDeadline());
+  const count = $derived(paperCount(stand));
 </script>
 
 <button type="button" onclick={() => push('papers')}>
   <Rosette done={stand.stepsDone} total={stand.stepsTotal} size={72} married={stand.stage === 'married'} />
   <span class="words">
     <span class="title">{t('papers.card')}</span>
-    <span class="stage">{stageTitle(stand)}</span>
-    <span class="count">{paperCount(stand)}</span>
+    <span class="stage">{stageTitle(stand, deadline)}</span>
+    {#if deadline?.problem}
+      <span class="count problem">{t('papers.deadline.until', { date: formatDay(deadline.until) })}</span>
+    {:else if count}
+      <span class="count">{count}</span>
+    {/if}
   </span>
   <span class="chevron"><Icon name="chevron" size={18} /></span>
 </button>
@@ -66,6 +73,10 @@
   .count {
     font-size: var(--fs-caption);
     color: var(--c-text-muted);
+  }
+
+  .problem {
+    color: var(--c-danger);
   }
 
   .chevron {

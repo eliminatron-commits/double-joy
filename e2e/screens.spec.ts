@@ -69,6 +69,7 @@ for (const locale of ['de', 'vi'] as const) {
       await tab(page, 'tasks');
       await page.locator('main button:has(.stage)').tap();
       await expect(heading(page)).toHaveText(t('papers.title'));
+      await settled(page);
       await station(page, locale, 'papers');
       await row(page, t('papers.items.birthVietnam.title')).getByRole('button').first().tap();
       await station(page, locale, 'paper');

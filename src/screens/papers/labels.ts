@@ -1,8 +1,9 @@
 // Beschriftungen zum Stand einer Unterlage und des ganzen Papierkrams.
 
+import { paperTitle } from '../../lib/data.svelte';
 import { formatNumber } from '../../lib/i18n/format';
 import { t, tn, type TextKey } from '../../lib/i18n/index.svelte';
-import type { Paper, PapersStanding } from '../../lib/model/papers';
+import type { Deadline, Paper, PapersStanding } from '../../lib/model/papers';
 
 export function stepLabel(step: string): string {
   return t(`papers.steps.${step}` as TextKey);
@@ -15,16 +16,20 @@ export function paperState({ key, next, group, done }: Paper): string {
   return key ? t(`papers.items.${key}.brief` as TextKey) : t('papers.open');
 }
 
-export function stageTitle({ stage, ready, total }: PapersStanding): string {
+/** Nach abgelaufener Frist zählt nur noch das, wie weit das Paar auch ist. */
+export function stageTitle({ stage, ready, total }: PapersStanding, deadline?: Deadline): string {
+  if (deadline?.problem === 'past') return t('papers.deadline.over');
   const left = total - ready;
   return stage === 'collect' ? tn('papers.stage.collect.title', left, { n: formatNumber(left) }) : t(`papers.stage.${stage}.title`);
 }
 
-/** „3 von 9 Unterlagen bereit“ */
-export function paperCount({ ready, total }: PapersStanding): string {
+/** „3 von 9 Unterlagen bereit“; ist abgegeben, sagt die Zahl nichts mehr. */
+export function paperCount({ stage, ready, total }: PapersStanding): string | undefined {
+  if (stage !== 'start' && stage !== 'collect' && stage !== 'handIn') return undefined;
   return t('tasks.standing.papers', { n: formatNumber(ready), of: formatNumber(total) });
 }
 
-export function stageText({ stage }: PapersStanding): string {
-  return t(`papers.stage.${stage}.text`);
+export function stageText({ stage, upNext }: PapersStanding, deadline?: Deadline): string | undefined {
+  if (deadline?.problem === 'past') return undefined;
+  return t(`papers.stage.${stage}.text`, { title: upNext ? paperTitle(upNext) : '' });
 }

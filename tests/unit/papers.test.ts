@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { cardText } from '../../src/lib/cards/card';
+import { eventTitle } from '../../src/lib/data.svelte';
 import { inLocale } from '../../src/lib/i18n/index.svelte';
 import { addDays, addMonths } from '../../src/lib/model/dates';
 import { OFFICE_ID, paperEventId, paperId } from '../../src/lib/model/ids';
@@ -74,9 +76,9 @@ describe('Unterlagen (P9-A1, P9-A2)', () => {
   });
 
   it('eigene Unterlagen stehen vor dem Standesamt, dessen Anschrift ist keine', () => {
-    const all = papers(own('b'), own('a', { steps: ['obtained'] }), own(OFFICE_ID, { note: 'Musterstraße 1' }));
+    const all = papers(own('b'), own('a', { steps: ['ready'] }), own(OFFICE_ID, { note: 'Musterstraße 1' }));
     expect(all.map(({ id }) => id).slice(DOCUMENTS.length, DOCUMENTS.length + 3)).toEqual(['a', 'b', paperId(OFFICE[0]!.key)]);
-    expect(all.filter(({ group }) => group === 'own').map(({ next }) => next)).toEqual([undefined, 'obtained']);
+    expect(all.filter(({ group }) => group === 'own').map(({ next }) => next)).toEqual([undefined, 'ready']);
     expect(papersStanding(all)).toMatchObject({ ready: 1, total: DOCUMENTS.length + 2 });
   });
 
@@ -109,6 +111,24 @@ describe('Wo das Paar steht (P9-A3)', () => {
 
   it('ein erster Schritt genügt, damit es nicht mehr beim Anfang steht', () => {
     expect(stage(record('birthVietnam', ['obtained']))).toBe('collect');
+  });
+
+  it('rät nur zu Vietnam, wenn von dort etwas gebraucht wird', () => {
+    const skipped = DOCUMENTS.filter(({ abroad }) => abroad).map(({ key }) => record(key, [], { skipped: true }));
+    expect(stage(...skipped)).toBe('collect');
+    expect(stage(...DOCUMENTS.map(({ key }) => record(key, [], { skipped: true })))).toBe('handIn');
+  });
+
+  it('nennt die nächste Unterlage: Begonnenes zuerst, dann was aus Vietnam kommt, ohne Weggelassenes', () => {
+    const upNext = (...records: PaperRecord[]) => papersStanding(papers(...records)).upNext?.key;
+    expect(upNext()).toBe('birthVietnam');
+    // Der leichte Haken anderswo ändert nichts daran.
+    expect(upNext(record('idCard', ['copied']))).toBe('birthVietnam');
+    expect(upNext(record('single', ['obtained']))).toBe('single');
+    expect(upNext(record('birthVietnam', [], { skipped: true }))).toBe('single');
+    const abroad = DOCUMENTS.filter((entry) => entry.abroad).map(({ key, steps }) => record(key, [...steps]));
+    expect(upNext(...abroad)).toBe('application');
+    expect(upNext(...allDocuments)).toBeUndefined();
   });
 });
 
@@ -202,6 +222,27 @@ describe('Nachricht an die Familie', () => {
       expect(text).toContain('3. ');
       expect(text).not.toContain('4. ');
       expect(text).not.toMatch(/papers\./);
+    }
+  });
+
+  it('sagt, wofür die Urkunde ist, dass für die Legalisation eine Übersetzung beiliegen muss und keine Apostille hilft', () => {
+    for (const paper of papers().filter(({ abroad }) => abroad)) {
+      const lines = familyText(paper).split('\n');
+      expect(lines.some((line) => line.includes('kết hôn tại Đức'))).toBe(true);
+      expect(lines.find((line) => line.startsWith('2. '))).toContain('Apostille');
+      expect(lines.find((line) => line.startsWith('3. '))).toContain('bản dịch tiếng Đức');
+    }
+    expect(familyText(one('single'))).toContain('số hộ chiếu');
+  });
+});
+
+describe('Termine beim Standesamt auf der Einladungskarte', () => {
+  it('stehen mit ihrem Namen in der Sprache der Karte da', () => {
+    const event = { title: '', tpl: 'ceremony', appointment: true, start: '10:00', place: '' };
+    const { when } = cardText({ occasion: 'invite', language: 'both', names: ['Gast Eins'], event });
+    for (const [locale, text] of [['vi', when?.main], ['de', when?.second]] as const) {
+      expect(text).toContain(inLocale(locale, () => eventTitle(event)));
+      expect(text).not.toContain('events.');
     }
   });
 });

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { eventTitle, paperTitle } from '../../lib/data.svelte';
+  import { eventTitle, paperTitle, weddingDeadline } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay } from '../../lib/i18n/format';
   import { i18n, inLocale, t, type TextKey } from '../../lib/i18n/index.svelte';
+  import { changedFields } from '../../lib/model/changes';
   import { addMonths } from '../../lib/model/dates';
   import { OFFICE_ID, paperEventId } from '../../lib/model/ids';
   import { stepsToggled, VALID_MONTHS, type Paper } from '../../lib/model/papers';
@@ -45,18 +46,23 @@
   const canShare = typeof navigator.share === 'function';
   const event = $derived(paper.event ? store.get('event', paperEventId(paper.event)) : undefined);
   const eventDay = $derived(event && 'date' in event.on ? event.on.date : undefined);
+  const deadline = $derived(weddingDeadline());
   const heading = $derived(paperTitle(paper));
   /** Die Unterlage in der Sprache des anderen: So heißt sie bei der Behörde, von der sie kommt, oder beim Standesamt. */
   const other = $derived(i18n.locale === 'de' ? 'vi' : 'de');
+
+  /** Der zuletzt übernommene Stand der Felder: Was das andere iPhone inzwischen geschrieben hat, bleibt sonst nicht stehen. */
+  let kept = untrack(() => ({ title: paper.title, note: paper.note }));
 
   // Nach dem Schließen gibt es `paper` nicht mehr; das Feld mit dem Cursor meldet sein Verlassen aber erst dann.
   let closed = false;
 
   function keep(): void {
     if (closed) return;
-    const entered = title.trim();
-    if (!paper.key && entered !== '' && entered !== paper.title) void changePaper(paper, { title: entered });
-    if (note !== paper.note) void changePaper(paper, { note });
+    const entered = paper.key || title.trim() === '' ? kept.title : title.trim();
+    const changes = changedFields(kept, { title: entered, note });
+    if (Object.keys(changes).length > 0) void changePaper(paper, changes);
+    kept = { title: entered, note };
   }
 
   function close(): void {
@@ -145,6 +151,9 @@
   {#if paper.event}
     <section>
       <h3>{t('papers.event')}</h3>
+      {#if paper.event === 'ceremony' && deadline}
+        <p class="muted">{t('papers.deadline.until', { date: formatDay(deadline.until, 'long') })}</p>
+      {/if}
       {#if event}
         <List plain>
           <ListRow
@@ -239,6 +248,11 @@
     justify-content: center;
     gap: 2px;
     min-height: var(--tap);
+  }
+
+  /* Mit Erklärung darunter bleibt die Überschrift auf der Höhe ihres Hakens. */
+  .step:has(p) {
+    padding-top: 10px;
   }
 
   h3 {

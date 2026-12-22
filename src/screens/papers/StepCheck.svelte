@@ -65,7 +65,7 @@
   .arc {
     stroke: var(--c-text-muted);
     stroke-width: 1.6;
-    opacity: 0.6;
+    opacity: 0.75;
     transition: stroke 260ms var(--ease);
   }
 

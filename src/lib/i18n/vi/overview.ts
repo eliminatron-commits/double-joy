@@ -47,9 +47,9 @@ export const overview: typeof de = {
     askBudgetHint: 'Chỉ cần một con số, ứng dụng sẽ gợi ý cách chia.',
     askFrameHint: 'Chỉ cần một con số. Hai bạn sẽ thấy ngay kế hoạch có nằm trong khung ngân sách không.',
     deadline: {
-      late: 'Lịch hẹn ở phòng hộ tịch đã quá hạn chót ({date})',
+      late: 'Lễ kết hôn ở phòng hộ tịch muộn hơn hạn chót ({date})',
       past: 'Hạn ở phòng hộ tịch đã hết từ ngày {date}',
-      pressing: 'Chỉ có thể làm lễ ở phòng hộ tịch đến ngày {date}',
+      pressing: 'Chỉ có thể kết hôn ở phòng hộ tịch đến ngày {date}',
     },
     deadlineHint: 'Xem ở mục Giấy tờ kết hôn',
     stuck: 'Đang vướng',

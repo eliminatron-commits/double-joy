@@ -5,11 +5,11 @@ export const papers = {
   stage: {
     start: {
       title: 'Fangt mit Vietnam an',
-      text: 'Die Urkunden von dort brauchen am längsten: Vorbeglaubigung, Legalisation und Übersetzung.',
+      text: 'Die Urkunden von dort brauchen am längsten. Beginnt mit der Geburtsurkunde: Die Ledigkeitsbescheinigung gilt nur sechs Monate.',
     },
     collect: {
       title: { one: 'Noch {n} Unterlage', other: 'Noch {n} Unterlagen' },
-      text: 'Das Standesamt will alles vollständig auf einmal sehen.',
+      text: 'Als Nächstes: {title}. Abgeben könnt ihr, wenn alles beisammen ist.',
     },
     handIn: {
       title: 'Alles beisammen',
@@ -31,7 +31,8 @@ export const papers = {
     until: 'Trauung spätestens am {date}',
     ceremony: 'Trauung am {date}',
     late: 'Euer Trautermin am {day} liegt nach der Frist. Zieht ihn vor oder fragt das Standesamt, was ihr neu beantragen müsst.',
-    past: 'Die Frist ist abgelaufen. Fragt das Standesamt, was ihr neu beantragen müsst.',
+    over: 'Frist abgelaufen',
+    past: 'Fragt das Standesamt, was ihr neu beantragen müsst.',
     pressing: 'Macht bald einen Termin für die Trauung aus, sonst müsst ihr manches neu beantragen.',
   },
   groups: {
@@ -56,6 +57,7 @@ export const papers = {
     signed: 'Ausfüllen und unterschreiben',
     copied: 'Kopie machen',
     obtained: 'Original besorgen',
+    ready: 'Besorgen',
     precertified: 'Vorbeglaubigen lassen',
     legalised: 'Legalisieren lassen',
     translated: 'Übersetzen lassen',
@@ -67,9 +69,9 @@ export const papers = {
   },
   /** Wo und durch wen ein Schritt geschieht. */
   how: {
-    precertified: 'Beim vietnamesischen Außenministerium: Konsularabteilung in Hà Nội oder Außenamt in Thành phố Hồ Chí Minh.',
-    legalised: 'Bei der deutschen Botschaft in Hà Nội oder beim Generalkonsulat in Thành phố Hồ Chí Minh, je nachdem, aus welcher Provinz die Urkunde kommt.',
-    translated: 'Vollständig ins Deutsche, durch jemanden, der in Deutschland öffentlich bestellt und allgemein beeidigt ist.',
+    precertified: 'Beim vietnamesischen Außenministerium: Konsularabteilung in Hanoi oder Außenamt in Ho-Chi-Minh-Stadt. Nehmt keine Apostille: Aus Vietnam gilt sie in Deutschland nicht.',
+    legalised: 'Bei der deutschen Botschaft in Hanoi oder beim Generalkonsulat in Ho-Chi-Minh-Stadt, je nachdem, aus welcher Provinz die Urkunde kommt. Eine deutsche Übersetzung muss schon beiliegen; lasst sie nach der Vorbeglaubigung machen.',
+    translated: 'Fürs Standesamt: vollständig ins Deutsche, mit allen Stempeln, durch jemanden, der in Deutschland öffentlich bestellt und allgemein beeidigt ist.',
   },
   legalisationLink: 'Seite der deutschen Vertretung',
   items: {
@@ -111,21 +113,21 @@ export const papers = {
     },
     birthVietnam: {
       title: 'Geburtsurkunde aus Vietnam',
-      brief: 'Original, legalisiert und übersetzt',
-      about: 'Das Standesamt verlangt das Original. Es kommt von dem Volkskomitee, bei dem die Geburt eingetragen ist.',
+      brief: 'Original mit Legalisation und Übersetzung',
+      about: 'Das Standesamt verlangt das Original. Es kommt von dem Volkskomitee, bei dem die Geburt eingetragen ist. Ist es verloren, gibt es dort einen Registerauszug (trích lục khai sinh); eine beglaubigte Fotokopie genügt nicht.',
       tip: 'Das Original geht durch mehrere Hände. Macht vorher gute Kopien.',
     },
     single: {
       title: 'Ledigkeitsbescheinigung',
-      brief: 'Original, legalisiert und übersetzt',
-      about: 'Sie kommt vom zuständigen Volkskomitee und deckt die Zeit vom 18. Geburtstag bis zum Tag der Ausstellung oder der Ausreise ab. Sie muss aktuell sein: Viele Ämter nehmen sie nur, wenn sie höchstens sechs Monate alt ist.',
-      tip: 'Wer in mehreren Provinzen gemeldet war, braucht von jeder eine für die Zeit dort. Lasst dazu eine beglaubigte Kopie machen: Das vietnamesische Konsulat behält das Original meist ein.',
+      brief: 'Original mit Legalisation und Übersetzung',
+      about: 'Sie kommt vom zuständigen Volkskomitee und belegt die Zeit vom 18. Geburtstag bis zur Ausstellung oder Ausreise. Als Zweck muss die Heirat in Deutschland darin stehen, und mit wem: Name, Geburtsjahr, Staatsangehörigkeit, Passnummer.',
+      tip: 'Sie gilt nur sechs Monate ab Ausstellung: Beantragt sie erst, wenn die Geburtsurkunde so weit ist. Wer in mehreren Provinzen gemeldet war, braucht von jeder eine für die Zeit dort. Lasst auch eine beglaubigte Kopie machen, denn das vietnamesische Konsulat in Deutschland behält das Original meist ein.',
     },
     consular: {
       title: 'Ehefähigkeitsbescheinigung vom Konsulat',
-      brief: 'Original, übersetzt',
-      about: 'Eine aktuelle Bescheinigung der vietnamesischen Botschaft oder des Generalkonsulats in Deutschland.',
-      tip: 'Dafür müsst ihr meist die Ledigkeitsbescheinigung im Original abgeben. Behaltet eine beglaubigte Kopie fürs Standesamt.',
+      brief: 'Original mit Übersetzung',
+      about: 'Eine aktuelle Bescheinigung der vietnamesischen Botschaft oder des Generalkonsulats in Deutschland. Sie gilt sechs Monate ab Ausstellung.',
+      tip: 'Das Konsulat behält die Ledigkeitsbescheinigung meist im Original. Lasst sie vorher legalisieren und fragt euer Standesamt, ob ihm danach eine beglaubigte Kopie genügt.',
     },
     handIn: {
       title: 'Unterlagen abgeben',
@@ -135,8 +137,8 @@ export const papers = {
     },
     registration: {
       title: 'Ehe anmelden',
-      brief: 'Den Termin gibt es nach der Durchsicht',
-      about: 'Nach der Durchsicht vereinbart ihr einen Termin. Dort meldet ihr die Ehe an, und das Standesamt leitet das Verfahren beim Oberlandesgericht ein.',
+      brief: 'Das Amt meldet sich nach der Durchsicht',
+      about: 'Nach der Durchsicht meldet sich das Amt, meist mit einem Termin für euch beide. Ist die Ehe angemeldet, leitet es den Antrag auf Befreiung ans Oberlandesgericht weiter.',
       tip: 'Fragt vorher, welche Ausweise ihr im Original mitbringt und ob jemand dolmetschen muss.',
     },
     exemption: {
@@ -147,8 +149,8 @@ export const papers = {
     },
     clearance: {
       title: 'Mitteilung, dass ihr heiraten könnt',
-      brief: 'Ab dann habt ihr sechs Monate Zeit',
-      about: 'Damit bestätigt das Standesamt, dass nichts im Weg steht. Danach habt ihr sechs Monate für die Trauung, sonst müsst ihr neu anmelden (§ 13 PStG).',
+      brief: 'Vom Standesamt, gilt sechs Monate',
+      about: 'Damit bestätigt das Standesamt, dass nichts im Weg steht. Die Mitteilung gilt sechs Monate (§ 13 PStG), aber die Befreiung ist älter und läuft meist zuerst ab. Heiratet, bevor eine der beiden endet, sonst müsst ihr neu beantragen.',
       tip: 'Ihr könnt in jedem Standesamt in Deutschland heiraten. Sagt eurem Amt früh, wo.',
     },
     ceremony: {
@@ -181,11 +183,11 @@ export const papers = {
   },
   share: {
     title: 'Für die Familie in Vietnam',
-    text: 'Oft besorgt jemand vor Ort die Urkunde. Hier steht auf Vietnamesisch, was genau gebraucht wird.',
+    text: 'Oft besorgt jemand vor Ort die Urkunde. Schickt eine Nachricht auf Vietnamesisch, in der steht, was genau gebraucht wird.',
     action: 'Auf Vietnamesisch teilen',
     copy: 'Auf Vietnamesisch kopieren',
     /** Kopf der Nachricht; sie wird immer auf Vietnamesisch erzeugt. */
-    steps: 'So geht es der Reihe nach:',
+    steps: 'Für die Heirat in Deutschland, bitte der Reihe nach:',
   },
   disclaimer: 'Eine Merkliste nach den Angaben eines deutschen Standesamts, keine Rechtsberatung. Was in eurem Fall nötig ist, entscheidet euer Standesamt.',
 };

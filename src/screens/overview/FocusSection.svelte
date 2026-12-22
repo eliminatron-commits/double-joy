@@ -58,6 +58,9 @@
     return tn(key, weekTotal, { n: formatNumber(weekTotal) });
   });
 
+  /** Geht das Standesamt vor, stehen die Engpässe gleich unter diesem Satz. */
+  const urgent = $derived(picture.mood === 'office');
+
   function keyOf(entry: FocusEntry): string {
     if (entry.kind === 'task') return entry.task.id;
     if (entry.kind === 'event') return entry.event.id;
@@ -145,6 +148,19 @@
   }
 </script>
 
+{#snippet stuckList()}
+  {#if picture.stuck.length > 0}
+    <List heading={t('overview.focus.stuck')}>
+      {#each picture.stuck.slice(0, STUCK_SHOWN) as entry, index (index)}
+        {@const { title, hint, onclick } = stuckText(entry)}
+        <ListRow {title} subtitle={hint} {onclick}>
+          {#snippet leading()}<Medal icon="warn" />{/snippet}
+        </ListRow>
+      {/each}
+    </List>
+  {/if}
+{/snippet}
+
 <div class="focus">
   <div class="mood">
     <div class="heading">
@@ -153,8 +169,13 @@
         <Icon name="plus" size={18} />{t('common.add')}
       </Button>
     </div>
-    {#if week}<p>{week}</p>{/if}
+    {#if week && !urgent}<p>{week}</p>{/if}
   </div>
+
+  {#if urgent}
+    {@render stuckList()}
+    {#if week}<p>{week}</p>{/if}
+  {/if}
 
   {#if picture.week.length > 0}
     <List>
@@ -230,16 +251,7 @@
 
   <PlanRefresh />
 
-  {#if picture.stuck.length > 0}
-    <List heading={t('overview.focus.stuck')}>
-      {#each picture.stuck.slice(0, STUCK_SHOWN) as entry, index (index)}
-        {@const { title, hint, onclick } = stuckText(entry)}
-        <ListRow {title} subtitle={hint} {onclick}>
-          {#snippet leading()}<Medal icon="warn" />{/snippet}
-        </ListRow>
-      {/each}
-    </List>
-  {/if}
+  {#if !urgent}{@render stuckList()}{/if}
 
   {#if picture.next.length > 0}
     <AgendaList entries={picture.next} heading={t('overview.focus.later')} />

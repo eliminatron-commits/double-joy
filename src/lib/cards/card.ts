@@ -1,5 +1,6 @@
 // Was auf einer Einladungskarte steht. Die Karte hat eine eigene Sprache, unabhängig vom Gerät.
 
+import { eventTitle } from '../data.svelte';
 import { formatDayIntl } from '../i18n/format';
 import { inLocale, t, type Locale, type TextKey } from '../i18n/index.svelte';
 import { formatLunar } from '../lunar/format';
@@ -26,7 +27,7 @@ export interface CardInput {
   date?: Day;
   place?: string;
   /** Programmpunkt, zu dem geladen wird; liefert Uhrzeit, Titel und Ort. */
-  event?: Pick<EventRecord, 'title' | 'tpl' | 'start' | 'place'>;
+  event?: Pick<EventRecord, 'title' | 'tpl' | 'appointment' | 'start' | 'place'>;
   guest?: { name: string; company: Company };
   replyBy?: Day;
 }
@@ -66,8 +67,7 @@ export function cardText(input: CardInput): CardText {
   const { occasion, date, event, guest } = input;
   const text = (key: string) => t(`cards.text.${occasion}.${key}` as TextKey);
   const invites = occasion === 'invite';
-  const title = (): string =>
-    event?.title.trim() ? event.title : event?.tpl ? t(`program.events.${event.tpl}.title` as TextKey) : '';
+  const title = (): string => (event ? eventTitle(event) : '');
 
   const result: CardText = {
     intro: line(() => text('intro')),

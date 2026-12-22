@@ -9,6 +9,7 @@ import { MAX_LENGTH } from '../../src/lib/model/types';
 import { CUSTOMS, PHRASE_GROUPS, PHRASES } from '../../src/lib/template/culture';
 import { LIST_TEMPLATES } from '../../src/lib/template/list-templates';
 import { applyListTemplate } from '../../src/lib/template/lists';
+import { OWN_STEPS } from '../../src/lib/model/papers';
 import { PAPERS } from '../../src/lib/template/papers';
 import { applyProgramTemplate, PROGRAM_TEMPLATE } from '../../src/lib/template/program';
 import { phraseView } from '../../src/screens/culture/view';
@@ -44,7 +45,7 @@ describe('Inhalte: Texte', () => {
     for (const locale of LOCALES) {
       const { program, lists, culture, papers } = dictionaries[locale];
       expect(sorted(Object.keys(papers.items))).toEqual(sorted(keysOf(PAPERS)));
-      expect(sorted(Object.keys(papers.steps))).toEqual(sorted(new Set(PAPERS.flatMap(({ steps }) => steps))));
+      expect(sorted(Object.keys(papers.steps))).toEqual(sorted(new Set([...PAPERS.flatMap(({ steps }) => steps), ...OWN_STEPS])));
       expect(sorted(Object.keys(papers.events))).toEqual(sorted(PAPERS.flatMap(({ event }) => event ?? [])));
       expect(sorted(Object.keys(papers.issued))).toEqual(sorted(keysOf(PAPERS.filter(({ expires }) => expires))));
       expect(sorted(Object.keys(program.events))).toEqual(sorted(keysOf(PROGRAM_TEMPLATE)));

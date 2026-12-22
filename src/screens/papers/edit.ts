@@ -10,19 +10,21 @@ import { stepLabel } from './labels';
 
 export async function changePaper({ id, key }: Paper, patch: Partial<DataOf<'paper'>>): Promise<void> {
   if (store.get('paper', id)) await store.update('paper', id, patch);
-  else await store.create('paper', { tpl: key, title: '', steps: [], note: '', ...patch }, id);
+  // Eine eigene, die inzwischen gelöscht wurde, bleibt es.
+  else if (key) await store.create('paper', { tpl: key, title: '', steps: [], note: '', ...patch }, id);
 }
 
 /** Hakt den nächsten Schritt ab und bietet „Rückgängig“ an; bei einer fertigen Unterlage geht der letzte wieder auf. */
 export function tapPaper(paper: Paper): void {
-  const before = [...paper.done];
   void changePaper(paper, { steps: stepsAfterTap(paper) });
   if (paper.next === undefined) {
     dismissToast();
     return;
   }
   showToast(t('papers.ticked', { step: stepLabel(paper.next) }), t('common.undo'), () => {
-    void changePaper(paper, { steps: before });
+    // Nur diesen Schritt: Inzwischen können weitere dazugekommen sein, hier oder auf dem anderen iPhone.
+    const steps = store.get('paper', paper.id)?.steps ?? [];
+    void changePaper(paper, { steps: steps.filter((step) => step !== paper.next) });
     dismissToast();
   });
 }
