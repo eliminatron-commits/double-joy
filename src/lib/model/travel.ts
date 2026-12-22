@@ -71,6 +71,7 @@ function groupByText(
   guests: readonly GuestRecord[],
   textOf: (guest: GuestRecord) => string,
   keyOf: (text: string) => string,
+  personsOf: (guest: GuestRecord) => number = partySize,
 ): { label: string; guests: GuestRecord[]; persons: number }[] {
   const groups = new Map<string, { label: string; guests: GuestRecord[]; persons: number }>();
   for (const guest of guests) {
@@ -80,7 +81,7 @@ function groupByText(
     let group = groups.get(key);
     if (!group) groups.set(key, (group = { label, guests: [], persons: 0 }));
     group.guests.push(guest);
-    group.persons += partySize(guest);
+    group.persons += personsOf(guest);
   }
   return [...groups.values()];
 }
@@ -157,15 +158,20 @@ export function travelBoard(
 export interface DietGroup {
   label: string;
   guests: GuestRecord[];
-  /** Personen der Einträge einschließlich Begleitung. */
+  /** Personen, für die die Angabe gilt: je Eintrag eine, wenn nichts anderes vermerkt ist. */
   persons: number;
+}
+
+/** Für wie viele Personen des Eintrags die Ernährungsangabe gilt. */
+export function dietPersons(guest: Pick<GuestRecord, 'companions' | 'dietCount'>): number {
+  return Math.min(partySize(guest), Math.max(1, guest.dietCount ?? 1));
 }
 
 /** Ernährungsangaben aller nicht abgesagten Gäste, die häufigste zuerst. */
 export function dietSummary(guests: readonly GuestRecord[], locale?: string): DietGroup[] {
   const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
   const coming = sortGuests(guests, locale).filter((guest) => guest.status !== 'no');
-  return groupByText(coming, (guest) => (guest.diet ?? '').trim().normalize('NFC'), spellingKey).sort(
+  return groupByText(coming, (guest) => (guest.diet ?? '').trim().normalize('NFC'), spellingKey, dietPersons).sort(
     (a, b) => b.persons - a.persons || collator.compare(a.label, b.label),
   );
 }

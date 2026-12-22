@@ -1,11 +1,11 @@
 <script lang="ts">
   // Der Budgetposten eines gebuchten Dienstleisters mit seinen Zahlungen – oder der Knopf, ihn anzulegen.
   import { clock } from '../../lib/clock.svelte';
-  import { categories, head, itemTitle, plannedItems } from '../../lib/data.svelte';
+  import { categories, itemTitle, openPayments, paidPayments, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
-  import { budgetProgress, linkedBudgetItem, sumPayments, summarizeBudget } from '../../lib/model/selectors';
+  import { budgetProgress, linkedBudgetItem, paymentsOf, sumPayments, summarizeBudget } from '../../lib/model/selectors';
   import type { PaymentRecord } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -14,7 +14,7 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import Meter from '../../lib/ui/Meter.svelte';
   import { push } from '../../lib/ui/nav.svelte';
-  import { openRest, planAndPaid, restText } from '../budget/amounts';
+  import { obligationNote, planAndPaid, restText } from '../budget/amounts';
   import PaymentSheet from '../budget/PaymentSheet.svelte';
   import { requestBudgetItem } from './booking.svelte';
 
@@ -28,18 +28,16 @@
   const line = $derived.by(() => {
     const item = linkedBudgetItem(vendorId, plannedItems());
     if (!item) return undefined;
-    return summarizeBudget([item], store.list('payment'), categories(), currentRate()).groups[0]?.lines[0];
+    return summarizeBudget([item], paidPayments(), categories(), currentRate()).groups[0]?.lines[0];
   });
   const progress = $derived(line && budgetProgress(line.plan, line.actual));
   const texts = $derived(line && planAndPaid(line.plan, line.actual, 'EUR'));
   /** „Ohne Betrag“ angelegt: Dann gibt es weder Rest noch Überschreitung zu melden. */
   const planned = $derived(line !== undefined && line.item.plan > 0);
 
-  const dueDate = $derived(
-    line && openRest(line.item, store.list('payment'), head(), currentRate(), clock.today) !== 0
-      ? line.item.dueDate
-      : undefined,
-  );
+  const due = $derived(openPayments().find(({ item }) => item.id === line?.item.id));
+  /** Auch schon eingetragene mit künftigem Datum; die Summe darunter nennt nur Geleistetes. */
+  const payments = $derived(line ? paymentsOf(line.item.id, store.list('payment')) : []);
   /** undefined = Blatt zu; ohne `payment` entsteht eine neue Zahlung. */
   let paymentSheet = $state<{ payment?: PaymentRecord }>();
 </script>
@@ -70,13 +68,15 @@
         {/snippet}
       </ListRow>
     </List>
-    {#if dueDate}<p>{t('budget.due.on', { date: formatDay(dueDate) })}</p>{/if}
-    {#if line.payments.length > 0}
+    {#if due}
+      <p>{[obligationNote(due), t('budget.due.on', { date: formatDay(due.dueDate) })].filter(Boolean).join(': ')}</p>
+    {/if}
+    {#if payments.length > 0}
       <List heading={t('vendors.budget.payments')}>
-        {#each line.payments as payment (payment.id)}
+        {#each payments as payment (payment.id)}
           <ListRow
             title={formatMoney(payment.amount, payment.currency)}
-            subtitle={`${formatDay(payment.date)} · ${t(`budget.kind.${payment.kind}`)}`}
+            subtitle={`${formatDay(payment.date)} · ${t(payment.date > clock.today ? 'budget.payment.futureTag' : `budget.kind.${payment.kind}`)}`}
             onclick={() => (paymentSheet = { payment })}
           />
         {/each}

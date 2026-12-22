@@ -1,86 +1,53 @@
-// Personenzahl und daraus abgeleitete Beträge: Planbeträge „je Person“ und „je Tisch“, Kosten je
-// Person und offene Zahlungen. Reine Funktionen wie in selectors.ts.
+// Personenzahl und daraus abgeleitete Beträge: Planbeträge „je Person“ und „je Tisch“ und Kosten je Person.
+// Reine Funktionen wie in selectors.ts.
 
-import { budgetProgress, countGuests, paymentsOf, sumPayments, totalsFromNative } from './selectors';
+import { endPrice } from './pricing';
+import { countGuests } from './selectors';
 import { DEFAULT_TABLE_SEATS } from './types';
-import type { BudgetItemRecord, Currency, Day, GuestRecord, PaymentRecord } from './types';
+import type { BudgetItemRecord, GuestRecord, WeddingRecord } from './types';
 
 export interface Headcount {
   confirmed: number;
   open: number;
-  /** Womit geplant wird: Zusagen und noch Offene. */
+  /** Personen, die zur Schätzung des Paars noch in der Liste fehlen. */
+  missing: number;
+  /** Womit geplant wird: Zusagen, noch Offene und die Fehlenden. */
   expected: number;
   tables: number;
 }
 
-export function headcount(guests: readonly GuestRecord[]): Headcount {
-  const { confirmed, open } = countGuests(guests);
-  const expected = confirmed + open;
-  return { confirmed, open, expected, tables: Math.ceil(expected / DEFAULT_TABLE_SEATS) };
+/** Tische zu zehn Plätzen, wie sie Säle in Vietnam rechnen. */
+export function tablesFor(persons: number): number {
+  return Math.ceil(persons / DEFAULT_TABLE_SEATS);
+}
+
+/**
+ * Die Schätzung gilt nur für Personen, die noch nicht in der Liste stehen. Eine Absage senkt die Zahl deshalb sofort,
+ * und stehen so viele in der Liste wie geschätzt (oder gilt sie als vollständig), zählt nur noch die Liste.
+ */
+export function headcount(guests: readonly GuestRecord[], estimate?: WeddingRecord['estimate']): Headcount {
+  const { confirmed, open, persons } = countGuests(guests);
+  const missing = estimate && !estimate.closed ? Math.max(0, estimate.total - persons) : 0;
+  const expected = confirmed + open + missing;
+  return { confirmed, open, missing, expected, tables: tablesFor(expected) };
+}
+
+/** Dieselbe Liste, aber mit einer anderen Personenzahl gerechnet: für „Was wäre, wenn“. */
+export function headFor(persons: number, head: Headcount): Headcount {
+  return { ...head, expected: persons, tables: tablesFor(persons) };
 }
 
 /** Der Gesamt-Planbetrag eines Postens in seiner Währung. */
 export function effectivePlan(item: BudgetItemRecord, head: Headcount): number {
-  if (item.per === 'person') return item.plan * head.expected;
-  if (item.per === 'table') return item.plan * head.tables;
-  return item.plan;
+  // Ein mitwachsender Anteil bleibt stehen, solange es keine Zahl gibt, an der er sich messen ließe.
+  const plan =
+    item.forGuests && head.expected > 0 && !item.per
+      ? Math.round((item.plan * head.expected) / item.forGuests)
+      : item.plan;
+  return endPrice(plan, item, head);
 }
 
 /** Auf die kleinste Einheit gerundet; ohne Personen gibt es keinen Wert. */
 export function costPerPerson(totalMinor: number, persons: number): number | undefined {
   return persons > 0 ? Math.round(totalMinor / persons) : undefined;
-}
-
-export interface OpenPayment {
-  /** Der gespeicherte Posten, unverändert. */
-  item: BudgetItemRecord;
-  dueDate: Day;
-  /**
-   * Noch zu zahlen, in der Währung des Postens. undefined, wenn in der anderen Währung ohne
-   * fixierten Kurs gezahlt wurde, auch kein geltender Kurs vorliegt und die Zahlungen in der
-   * Postenwährung allein nicht reichen.
-   */
-  rest: number | undefined;
-  currency: Currency;
-  /**
-   * Derselbe Rest in der anderen Währung, wie ihn die Budget-Ansicht nennt. Mit fixierten Kursen
-   * ist das nicht `rest` zum geltenden Kurs; fehlt er, darf zum geltenden umgerechnet werden.
-   */
-  counter?: number;
-}
-
-/** Posten mit Fälligkeit, bei denen noch etwas offen ist; früheste zuerst. */
-export function openPayments(
-  items: readonly BudgetItemRecord[],
-  payments: readonly PaymentRecord[],
-  head: Headcount,
-  rate: number | undefined,
-): OpenPayment[] {
-  const open: OpenPayment[] = [];
-  for (const item of items) {
-    if (!item.dueDate) continue;
-    const { currency } = item;
-    const plan = effectivePlan(item, head);
-    const own = paymentsOf(item.id, payments);
-    const actual = sumPayments(own, rate);
-    // Ob noch etwas offen ist, entscheidet dieselbe Rechnung wie in der Budget-Ansicht, und zwar in
-    // der Währung des Postens: Wer den hier genannten Rest zahlt, ist fertig.
-    const progress = budgetProgress(totalsFromNative({ EUR: 0, VND: 0, [currency]: plan }, rate), actual);
-    let rest: number | undefined;
-    let counter: number | undefined;
-    if (progress) {
-      const lead = progress.rest[0]!;
-      if (progress.over || lead.amount === 0) continue;
-      rest = lead.amount;
-      counter = progress.rest.find((part) => part.currency !== currency)?.amount;
-    } else {
-      // Gemischt und ohne Kurs: Die Postenwährung zählt direkt, die andere nur mit fixiertem Kurs.
-      const foreign = sumPayments(own.filter((payment) => payment.currency !== currency), rate).total?.[currency];
-      if (foreign !== undefined) rest = Math.max(0, plan - actual.native[currency] - foreign);
-      else if (actual.native[currency] >= plan) rest = 0;
-      if (rest === 0) continue;
-    }
-    open.push({ item, dueDate: item.dueDate, rest, currency, ...(counter !== undefined && { counter }) });
-  }
-  return open.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.item.id.localeCompare(b.item.id));
 }

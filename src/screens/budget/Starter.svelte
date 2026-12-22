@@ -6,6 +6,7 @@
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { costPerPerson } from '../../lib/model/headcount';
   import { budgetIdForStart } from '../../lib/model/ids';
+  import { growsWithGuests } from '../../lib/model/shares';
   import type { CategoryRecord } from '../../lib/model/types';
   import AmountField from '../../lib/ui/AmountField.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -15,6 +16,8 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { showToast } from '../../lib/ui/toast.svelte';
   import Toggle from '../../lib/ui/Toggle.svelte';
+  import EstimateSheet from '../guests/EstimateSheet.svelte';
+  import Medal from '../settings/Medal.svelte';
   import { includedCategory, splitPlan, STARTER_AMOUNTS, starterPercents } from './starter';
   import { budgetView } from './view.svelte';
 
@@ -36,6 +39,7 @@
 
   let box: HTMLElement;
   let busy = $state(false);
+  let estimating = $state(false);
 
   /** Das Betragsfeld liest seinen Wert nur beim Aufbau; die Schnellwahl baut es deshalb neu auf. */
   let filled = $state(0);
@@ -63,6 +67,8 @@
     try {
       const plan = parts;
       const before = wedding()?.budget;
+      // Nur eine Schätzung ist ein Maßstab: Eine Liste, die noch wächst, machte die Anteile mit jedem Namen größer.
+      const guests = wedding()?.estimate && persons > 0 ? persons : undefined;
       // Der Knopf steht unten, das fertige Budget beginnt oben.
       box.closest('[data-scroll]')!.scrollTop = 0;
       // Vorhandene Kategorien bleiben dabei, wie sie sind.
@@ -73,13 +79,21 @@
       // Gleichzeitig: Alle Posten stehen im selben Bild da. Ohne Titel, damit jedes Gerät den Namen der
       // Kategorie in seiner Sprache zeigt.
       const items = await Promise.all(
-        plan.map((part) =>
-          store.create(
+        plan.map((part) => {
+          const includes = includedCategory(part.categoryId, plan);
+          return store.create(
             'budgetItem',
-            { title: '', ...part, currency, note: '', includes: includedCategory(part.categoryId, plan) },
+            {
+              title: '',
+              ...part,
+              currency,
+              note: '',
+              includes,
+              ...(guests && growsWithGuests(part.categoryId, includes) && { forGuests: guests }),
+            },
             budgetIdForStart(part.categoryId),
-          ),
-        ),
+          );
+        }),
       );
       // Das fertige Budget zeigt zuerst die Währung, in der geplant wurde.
       budgetView.currency = currency;
@@ -104,10 +118,21 @@
           <Chip pressed={input.amount === choice} onclick={() => pick(choice)}>{formatWholeMoney(choice, currency)}</Chip>
         {/each}
       </div>
-      {#if each !== undefined}
-        <p>{tn('budget.perPerson', persons, { amount: formatMoney(each, currency) })}</p>
-      {/if}
     </div>
+
+    <List heading={t('budget.starter.askGuests')} large>
+      <ListRow
+        title={persons > 0
+          ? tn('budget.starter.guests', persons, { n: formatNumber(persons) })
+          : t('guests.estimate.set')}
+        subtitle={each === undefined
+          ? t('budget.starter.guestsHint')
+          : tn('budget.perPerson', persons, { amount: formatMoney(each, currency) })}
+        onclick={() => (estimating = true)}
+      >
+        {#snippet leading()}<Medal icon="guests" />{/snippet}
+      </ListRow>
+    </List>
 
     <div class="parts">
       <List heading={t('budget.starter.split')} large>
@@ -146,6 +171,8 @@
     <Button block onclick={onsingle}>{t('budget.starter.single')}</Button>
   </div>
 </div>
+
+{#if estimating}<EstimateSheet onclose={() => (estimating = false)} />{/if}
 
 <style>
   .starter {

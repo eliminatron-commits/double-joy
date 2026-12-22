@@ -6,6 +6,7 @@ export interface ParsedGuest {
   name: string;
   companions: number;
   household?: string;
+  phone?: string;
   /** Steht schon in der Gästeliste. */
   exists: boolean;
 }
@@ -20,15 +21,39 @@ const MAX_COMPANIONS = 20;
 const MARKER = /^(?:(?:[-–—*•·‣◦▪●○⁃■☐☑✓✔]|\(?\d{1,3}[.)]|\d{1,3}(?=\t))\s*)?(?:\[[ xX]?\]\s*)?/;
 /** Wort hinter einer Zahl, das sie zur Personenzahl macht. */
 const PERSONS = /(?:người|personen|person|pers\.?)/.source;
-/** Was nach „+“ als Begleitung gilt: eine Zahl („+2“, „+2 người“) oder die Partnerin, der Partner. */
-const ADDED = `\\+\\s*(?:(\\d{1,3})(?:\\s*${PERSONS})?|vợ|chồng|frau|mann)`;
+const KIDS = /(?:kindern?|kind|trẻ em|em bé|bé|con|cháu)/.source;
+/** Wer ohne Zahl hinter einem „+“ steht, ist eine Person. */
+const SOMEONE = `(?:vợ|chồng|frau|mann|partnerin|partner|${KIDS})`;
+/** Was nach „+“ als Begleitung gilt: eine Zahl („+2“, „+2 người“, „+ 2 Kinder“) oder jemand („+ chồng“). */
+const ADDED = `\\+\\s*(?:(\\d{1,3})(?:\\s*(?:${PERSONS}|${KIDS}))?|${SOMEONE})`;
+/** Kinder hängen auch an anderen Wörtern: „und 2 Kinder“, „mit 2 Kindern“, „và 2 con“, „, 2 bé“. */
+const WITH_KIDS = `(?:,|\\s(?:und|mit|và|với|&))\\s*(\\d{1,2})\\s*${KIDS}`;
 /** Zusätzlich zur genannten Person: „+2“ oder „(+ chồng)“ am Ende. */
-const COMPANIONS = new RegExp(`\\s*(?:${ADDED}|\\(\\s*${ADDED}\\s*\\))$`, 'i');
+const COMPANIONS = new RegExp(`(?:\\s*(?:${ADDED}|\\(\\s*${ADDED}\\s*\\))|${WITH_KIDS})$`, 'i');
 /** Alle zusammen: „(4)“, „(4 người)“ oder „4 Personen“ am Ende. Ohne Klammer und Wort ist eine Zahl Teil des Namens. */
 const TOTAL = new RegExp(
   `(?:\\s*\\(\\s*(\\d{1,3})(?:\\s*${PERSONS})?\\s*\\)|(?:^|[\\s,:])(\\d{1,3})\\s*${PERSONS})$`,
   'i',
 );
+
+/** Eine Zelle, in der nur eine Telefonnummer steht. Ein Datum hat höchstens acht Ziffern. */
+const PHONE_CELL = /^\+?[\d\s./()-]+$/;
+/** Eine Nummer hinter dem Namen, gern mit „Tel.“ oder „SĐT“ davor. Sie beginnt mit 0 oder der Landesvorwahl. */
+const PHONE_AT_END =
+  /[\s,:;(–—-]*(?:(?:telefon|tel|handy|mobil|sđt|đt|điện thoại|zalo)\.?:?\s*)?((?:\+\d{2}|(?<!\d)0)[\d\s./()-]*\d)\)?$/i;
+
+function isPhone(text: string): boolean {
+  const digits = text.replace(/\D/g, '').length;
+  return digits >= 9 && digits <= 15;
+}
+
+/** Trennt eine Telefonnummer am Ende ab. */
+function splitPhone(part: string): { rest: string; phone?: string } {
+  const text = part.trimEnd();
+  const match = PHONE_AT_END.exec(text);
+  if (!match || !isPhone(match[1]!)) return { rest: part };
+  return { rest: text.slice(0, match.index), phone: match[1]!.trim() };
+}
 
 /**
  * Vergleichsschlüssel für Namen und Angaben: Groß/Klein und mehrfacher Leerraum sind egal,
@@ -50,24 +75,31 @@ interface Counted {
   total?: boolean;
 }
 
-/** Trennt eine Personenangabe am Ende ab; ohne Angabe bleibt `companions` offen. */
+/** Trennt Personenangaben am Ende ab, auch mehrere („+ vợ + 2 con“); ohne Angabe bleibt `companions` offen. */
 function splitCount(part: string): Counted {
-  const text = part.trim();
-  const added = COMPANIONS.exec(text);
-  const match = added ?? TOTAL.exec(text);
-  const plain = { rest: text.replace(/\s+/g, ' ') };
-  if (!match) return plain;
-  // Eine Gesamtzahl zählt die genannte Person mit. „+ chồng“ trägt keine Ziffer und ist eine Person.
-  const count = Number(match[1] ?? match[2] ?? 1) - (added ? 0 : 1);
+  let text = part.trim();
+  let added = 0;
+  let found = false;
+  for (let match = COMPANIONS.exec(text); match; match = COMPANIONS.exec(text)) {
+    // „+ chồng“ trägt keine Ziffer und ist eine Person.
+    added += Number(match[1] ?? match[2] ?? match[3] ?? 1);
+    found = true;
+    text = text.slice(0, match.index).trimEnd();
+  }
+  // Der Trenner vor der Angabe gehört nicht zum Namen.
+  const tidy = (rest: string): string => rest.replace(/\s*[,:–—-]$/, '').replace(/\s+/g, ' ').trim();
+  const alone: Counted = found
+    ? { rest: tidy(text), companions: Math.min(MAX_COMPANIONS, added), total: false }
+    : { rest: text.replace(/\s+/g, ' ') };
+
+  const match = TOTAL.exec(text);
+  if (!match) return alone;
+  // Eine Gesamtzahl zählt die genannte Person mit.
+  const count = Number(match[1] ?? match[2]) - 1;
   const before = text.slice(0, match.index);
   // „Nhà gái (30 người)“ ist eine Zwischensumme, „4 - 5 người“ eine Spanne: Beides sagt nichts über eine Einladung.
-  if (!added && (count > MAX_COMPANIONS || /\d\s*[–—-]$/.test(before))) return plain;
-  const rest = before
-    // Der Trenner vor der Angabe gehört nicht zum Namen.
-    .replace(/\s*[,:–—-]$/, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return { rest, companions: Math.min(MAX_COMPANIONS, Math.max(0, count)), total: !added };
+  if (count > MAX_COMPANIONS || /\d\s*[–—-]$/.test(before)) return alone;
+  return { rest: tidy(before), companions: Math.min(MAX_COMPANIONS, Math.max(0, count) + added), total: !found };
 }
 
 export function parseGuestLines(text: string, knownNames: readonly string[] = []): ParsedGuest[] {
@@ -81,8 +113,16 @@ export function parseGuestLines(text: string, knownNames: readonly string[] = []
     const entryLine = line.trimStart().replace(MARKER, '');
     // „Bên nội:“ gliedert die Liste und ist niemand.
     if (entryLine.trimEnd().endsWith(':')) continue;
-    const [first = '', ...columns] = entryLine.split(/[\t;]/);
-    const person = splitCount(first);
+    const cells = entryLine.split(/[\t;]/);
+    // Eine Telefonspalte ist kein Haushalt, gleich an welcher Stelle sie steht.
+    const isPhoneCell = (cell: string): boolean => PHONE_CELL.test(cell.trim()) && isPhone(cell);
+    const [first = '', ...columns] = cells.filter((cell) => !isPhoneCell(cell));
+    // Hinter der Nummer kann noch die Begleitung stehen: „Gast 0900 000 000 +2“.
+    const counted = splitCount(first);
+    const called = splitPhone(counted.rest);
+    const inner = called.phone === undefined ? undefined : splitCount(called.rest);
+    const person: Counted = inner ? { ...inner, companions: counted.companions ?? inner.companions } : counted;
+    const phone = clip(called.phone ?? cells.find(isPhoneCell) ?? '', MAX_LENGTH.short);
     const name = clip(person.rest, MAX_LENGTH.name);
     let count = person.companions;
     let household = '';
@@ -110,9 +150,16 @@ export function parseGuestLines(text: string, knownNames: readonly string[] = []
       if (count !== undefined) same.count = Math.max(same.count ?? 0, count);
       same.guest.companions = same.count ?? 0;
       if (!same.guest.household && household) same.guest.household = household;
+      if (!same.guest.phone && phone) same.guest.phone = phone;
       continue;
     }
-    const guest = { name, companions: count ?? 0, ...(household && { household }), exists: known.has(key) };
+    const guest: ParsedGuest = {
+      name,
+      companions: count ?? 0,
+      ...(household && { household }),
+      ...(phone && { phone }),
+      exists: known.has(key),
+    };
     found.push(guest);
     byName.set(key, [...namesakes, { guest, count }]);
   }

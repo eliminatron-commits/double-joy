@@ -2,19 +2,20 @@
   // Einträge mit Datum als Liste: links das Kalenderblatt, rechts Haken, Betrag oder Personenzahl.
   import { clock } from '../../lib/clock.svelte';
   import { eventTitle, itemTitle, taskTitle, weddingDate } from '../../lib/data.svelte';
-  import { store } from '../../lib/db/store.svelte';
   import { dayParts, formatDistance, formatMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import type { AgendaEntry } from '../../lib/model/agenda';
   import { isTaskOverdue } from '../../lib/model/selectors';
-  import type { TaskRecord } from '../../lib/model/types';
+  import type { PlannedTask } from '../../lib/model/task-standing';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { open, push } from '../../lib/ui/nav.svelte';
   import TaskCheck from '../../lib/ui/TaskCheck.svelte';
   import { showToast } from '../../lib/ui/toast.svelte';
+  import { obligationNote } from '../budget/amounts';
   import EventSheet from '../program/EventSheet.svelte';
   import TaskSheet from '../tasks/TaskSheet.svelte';
+  import { toggleTask } from '../tasks/toggle';
 
   interface Props {
     entries: readonly AgendaEntry[];
@@ -36,7 +37,7 @@
       case 'event':
         return entry.event.id;
       case 'payment':
-        return entry.item.id;
+        return entry.key;
       default:
         return `${entry.kind}:${entry.day}`;
     }
@@ -63,7 +64,7 @@
       entry.kind === 'event'
         ? [entry.event.start, entry.event.place].filter(Boolean).join(' · ')
         : entry.kind === 'payment'
-          ? t('calendar.kinds.payment')
+          ? (obligationNote(entry) ?? t('calendar.kinds.payment'))
           : entry.kind === 'arrival' || entry.kind === 'departure'
             ? entry.guests.map((guest) => guest.name).join(', ')
             : '';
@@ -99,12 +100,9 @@
     return undefined;
   }
 
-  function toggle(task: TaskRecord): void {
-    const done = !task.done;
-    void store.update('task', task.id, { done });
-    if (done) {
-      showToast(t('tasks.lantern'), t('common.undo'), () => void store.update('task', task.id, { done: false }));
-    }
+  function toggle(task: PlannedTask): void {
+    const undo = toggleTask(task);
+    if (!task.done) showToast(t('tasks.lantern'), t('common.undo'), undo);
   }
 </script>
 

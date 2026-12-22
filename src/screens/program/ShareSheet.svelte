@@ -51,7 +51,7 @@
       // Notizen sind für das Paar, die Datei geht an andere.
       events: shown.flatMap((day) => day.events).map((event) => ({ ...event, note: '' })),
       tasks: [],
-      items: [],
+      payments: [],
       wedding: wedding(),
       texts: { eventTitle, taskTitle: () => '', paymentTitle: () => '' },
       now: new Date(),

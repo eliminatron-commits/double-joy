@@ -4,9 +4,9 @@
 // und beim Abgleich gibt es keinen fortgeschriebenen Rest, der auseinanderlaufen könnte.
 
 import { effectivePlan, type Headcount } from './headcount';
-import { startCategoryId } from './ids';
+import { startCategoryId, templateCategoryKey } from './ids';
 import { budgetProgress, inBoth, paymentsOf, sumPayments, totalsFromNative } from './selectors';
-import type { BudgetItemRecord, Currency, PaymentRecord } from './types';
+import type { BudgetItemRecord, Currency, Day, PaymentRecord } from './types';
 
 export function isShare(item: BudgetItemRecord): boolean {
   return item.title.trim() === '' && !item.vendorId && item.categoryId !== undefined;
@@ -55,6 +55,14 @@ export function settledPlan(item: BudgetItemRecord, payments: readonly PaymentRe
     .flatMap((payment) => payment.settles ?? [])
     .sort((a, b) => b.plan - a.plan)
     .find(({ plan, rate }) => standing(plan, item.currency, own, rate) !== 'open')?.plan;
+}
+
+/** Vorlagen-Kategorien, deren Kosten mit der Zahl der Gäste steigen und fallen. */
+const PER_GUEST: ReadonlySet<string> = new Set(['catering', 'invitations']);
+
+/** Ob ein Anteil dieser Kategorie mit der Gästezahl mitwächst; `includes`: die Kategorie, die er mit abdeckt. */
+export function growsWithGuests(categoryId: string | undefined, includes?: string): boolean {
+  return [categoryId, includes].some((id) => PER_GUEST.has(templateCategoryKey(id) ?? ''));
 }
 
 /** Der Anteil, in dem ein Posten schon enthalten ist; undefined, wenn er obendrauf kommt. */
@@ -115,17 +123,21 @@ export function plannedFrom(
 }
 
 /**
- * Die Posten mit ausgerechnetem Planbetrag (`per` aufgelöst), jeder Anteil ohne das schon Verplante. Ein ganz
- * verplanter Anteil fehlt, solange keine Zahlung an ihm hängt. Ohne eigene Frist gilt für einen Posten die seines
- * Anteils: So bleibt fällig, was fällig war, gleich wie das Paar den Anteil aufteilt.
+ * Die Posten mit ausgerechnetem Planbetrag (Preisform aufgelöst), jeder Anteil ohne das schon Verplante. Ein ganz
+ * verplanter Anteil fehlt, solange keine Zahlung an ihm hängt. Ohne eigene Frist und ohne Raten gilt für einen Posten
+ * die Frist seines Anteils: So bleibt fällig, was fällig war, gleich wie das Paar den Anteil aufteilt. Zahlungen nach
+ * `today` sind erst geplant.
  */
 export function plannedBudget(
   items: readonly BudgetItemRecord[],
   payments: readonly PaymentRecord[],
   head: Headcount,
   rate: number | undefined,
+  today?: Day,
 ): BudgetItemRecord[] {
-  const settled = new Map(items.map((item) => [item.id, settledPlan(item, payments)]));
+  // Erst eine geleistete Zahlung schließt einen Anteil ab, nicht schon eine für später eingetragene.
+  const paid = payments.filter(({ date }) => today === undefined || date <= today);
+  const settled = new Map(items.map((item) => [item.id, settledPlan(item, paid)]));
   const open = items.filter(({ id }) => settled.get(id) === undefined);
   const byShare = plannedByShare(items, open, head);
   return items.flatMap((item) => {
@@ -136,10 +148,14 @@ export function plannedBudget(
     // „Je Person“ ohne Gäste ergibt 0, ist aber nicht verbraucht: Die Zeile bleibt, damit sich das ändern lässt.
     const waiting = full === 0 && item.plan > 0;
     if (planned > 0 && plan === 0 && !waiting && !payments.some((payment) => payment.budgetItemId === item.id)) return [];
-    const copy: BudgetItemRecord = { ...item, plan, dueDate: item.dueDate ?? shareOf(item, items)?.dueDate };
-    if (settled.get(item.id) !== undefined) delete copy.dueDate;
-    // Fällige Zahlungen rechnen `per` selbst aus und vervielfachten sonst ein zweites Mal.
-    delete copy.per;
+    // Die Preisform ist ausgerechnet: Fällige Zahlungen rechneten sie sonst ein zweites Mal hinein.
+    const { per: _per, min: _min, extra: _extra, service: _service, tax: _tax, forGuests: _forGuests, ...rest } = item;
+    const copy: BudgetItemRecord = { ...rest, plan, dueDate: item.dueDate ?? shareOf(item, items)?.dueDate };
+    if (settled.get(item.id) !== undefined) {
+      delete copy.dueDate;
+      delete copy.instalments;
+    }
+    if (copy.instalments?.length) delete copy.dueDate;
     return [copy];
   });
 }

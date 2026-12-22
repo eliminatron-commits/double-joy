@@ -11,6 +11,9 @@ export const vendors: typeof de = {
   showCancelled: { one: 'Xem {n} nhà cung cấp đã hủy', other: 'Xem {n} nhà cung cấp đã hủy' },
   hideCancelled: 'Ẩn nhà cung cấp đã hủy',
   from: 'từ {price}',
+  listPrice: '{price} {basis}',
+  needsGuests: 'Cần số khách để ra giá cuối',
+  endPrice: 'Giá cuối cùng',
   cheapest: 'Giá thấp nhất',
   noValue: '–',
   path: {
@@ -296,11 +299,8 @@ export const vendors: typeof de = {
   offer: {
     newTitle: 'Báo giá mới',
     editTitle: 'Sửa báo giá',
-    price: 'Tổng giá',
-    perTableCheck: {
-      one: 'Đây là giá mỗi bàn? Với {n} bàn thì tổng là {total}.',
-      other: 'Đây là giá mỗi bàn? Với {n} bàn thì tổng là {total}.',
-    },
+    price: 'Giá',
+    per: 'Giá tính theo',
     values: 'Mục so sánh',
     valueLabel: 'Tên mục',
     valueValue: 'Giá trị',
@@ -352,8 +352,9 @@ export const vendors: typeof de = {
   compareView: {
     title: 'So sánh: {category}',
     table: 'Bảng so sánh',
-    price: 'Giá',
+    price: 'Giá cuối cùng',
     cheapest: 'Giá thấp nhất là',
+    basedOn: { one: 'Tính cho {n} khách, {tables}.', other: 'Tính cho {n} khách, {tables}.' },
     book: 'Đặt nơi này',
     bookNamed: 'Đặt nơi này: {vendor}, {offer}',
     withoutOffer: 'Chưa có báo giá',

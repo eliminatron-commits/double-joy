@@ -2,30 +2,25 @@
   import { untrack } from 'svelte';
   import { head, itemTitle, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatMoney } from '../../lib/i18n/format';
+  import { formatNumber } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
+  import { effectivePlan } from '../../lib/model/headcount';
+  import { inPercent } from '../../lib/model/instalments';
+  import { isPlainPrice, pricingOf } from '../../lib/model/pricing';
   import { isShare, plannedFrom, shareFor, shareOf } from '../../lib/model/shares';
-  import {
-    DEFAULT_TABLE_SEATS,
-    MAX_LENGTH,
-    type BudgetItemRecord,
-    type Currency,
-    type Day,
-    type PlanBasis,
-  } from '../../lib/model/types';
+  import { MAX_LENGTH, type BudgetItemRecord, type Currency, type Day, type Pricing } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import AmountField from '../../lib/ui/AmountField.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryField from '../../lib/ui/CategoryField.svelte';
   import DateField from '../../lib/ui/DateField.svelte';
-  import Segmented from '../../lib/ui/Segmented.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { showToast } from '../../lib/ui/toast.svelte';
-  import { basisCount } from './amounts';
   import { reducedCategory, removeBudgetItem, reopenShare } from './open-part';
+  import PricingFields from './PricingFields.svelte';
   import { leadCurrency } from './view.svelte';
 
   interface Props {
@@ -47,13 +42,23 @@
   let title = $state(shownTitle);
   /**
    * Vom Anteil einer Kategorie steht im Feld, was noch nicht verplant ist, wie überall in der App. Gespeichert
-   * wird der ganze Anteil. „Je Person“ und „je Tisch“ gelten immer für die ganze Kategorie.
+   * wird der ganze Anteil. „Je Person“ und „je Tisch“ gelten immer für die ganze Kategorie. Ein Betrag, der mit der
+   * Gästezahl mitwächst, steht da, wie er für die heutige Zahl gilt.
    */
   const share = item && isShare(item);
-  const shown = share && !item.per ? plannedItems().find((entry) => entry.id === item.id)?.plan : item?.plan;
+  const plain = !item || isPlainPrice(item);
+  const shown = !item
+    ? undefined
+    : share && plain
+      ? plannedItems().find((entry) => entry.id === item.id)?.plan
+      : item.forGuests && plain
+        ? effectivePlan(item, head())
+        : item.plan;
   let plan = $state<number | null>(shown ?? null);
   let currency = $state<Currency>(item?.currency ?? leadCurrency());
-  let basis = $state<PlanBasis | 'total'>(item?.per ?? 'total');
+  const before: Pricing = item ? pricingOf(item) : {};
+  let pricing = $state<Pricing>(before);
+  let pricingValid = $state(true);
   let dueDate = $state<Day | undefined>(item?.dueDate);
   let categoryId = $state<string | undefined>(item ? item.categoryId : untrack(() => category));
   let note = $state(item?.note ?? '');
@@ -66,24 +71,12 @@
     return from?.dueDate ? from : undefined;
   });
 
-  const valid = $derived(title.trim() !== '' && plan !== null);
+  const valid = $derived(title.trim() !== '' && plan !== null && pricingValid);
 
-  const basisOptions = $derived([
-    { value: 'total' as const, label: t('budget.item.perTotal') },
-    { value: 'person' as const, label: t('budget.item.perPerson') },
-    { value: 'table' as const, label: t('budget.item.perTable') },
-  ]);
-
-  /** „52 Personen × 18,00 € = 936,00 €“, solange getippt wird. */
-  const sum = $derived.by(() => {
-    if (basis === 'total' || plan === null) return undefined;
-    const count = basisCount(basis, head());
-    return t('budget.item.sum', {
-      count: tn(basis === 'person' ? 'budget.persons' : 'budget.tables', count),
-      amount: formatMoney(plan, currency),
-      total: formatMoney(plan * count, currency),
-    });
-  });
+  /** In Raten vereinbart: Dann trägt jede Rate ihren eigenen Termin. */
+  const parted = $derived(Boolean(liveItem?.instalments?.length));
+  const grows = $derived(Boolean(item?.forGuests) && isPlainPrice(pricing) && head().expected > 0);
+  const repriced = $derived(JSON.stringify(pricingOf(pricing)) !== JSON.stringify(before));
 
   function titleToSave(): string {
     const entered = title.trim();
@@ -93,12 +86,14 @@
     return entered;
   }
 
-  function planToSave(entered: number, untitled: boolean): number {
-    if (!item || !share || !untitled || basis !== 'total') return entered;
-    if (entered === shown && currency === item.currency && !item.per) return item.plan;
+  function planToSave(entered: number, untitled: boolean): Pick<BudgetItemRecord, 'plan' | 'forGuests'> {
+    // Unverändert bleibt der gespeicherte Betrag samt der Gästezahl, für die er galt: So rundet kein Speichern nach.
+    const kept = item && entered === shown && currency === item.currency && !repriced && (untitled || !share);
+    if (kept) return { plan: item.plan, forGuests: item.forGuests };
+    const forGuests = grows ? head().expected : undefined;
     // Kein Rest mehr heißt: kein Anteil. Mitgespeichertes käme mit dem nächsten Tageskurs als Kleinbetrag zurück.
-    if (entered === 0) return 0;
-    return entered + plannedFrom(item, store.list('budgetItem'), head(), currentRate(), currency);
+    if (!item || !share || !untitled || !isPlainPrice(pricing) || entered === 0) return { plan: entered, forGuests };
+    return { plan: entered + plannedFrom(item, store.list('budgetItem'), head(), currentRate(), currency), forGuests };
   }
 
   async function save(): Promise<void> {
@@ -108,26 +103,32 @@
       const name = titleToSave();
       const data = {
         title: name,
-        plan: planToSave(plan, name === ''),
-        per: basis === 'total' ? undefined : basis,
+        ...planToSave(plan, name === ''),
+        per: pricing.per,
+        min: pricing.min,
+        extra: pricing.extra,
+        service: pricing.service,
+        tax: pricing.tax,
         currency,
         categoryId,
         dueDate,
+        ...(item?.instalments?.length &&
+          currency !== item.currency && { instalments: inPercent(effectivePlan(item, head()), item.instalments) }),
         note,
       };
-      const before = liveItem && reducedCategory(liveItem);
+      const reducedBefore = liveItem && reducedCategory(liveItem);
       const saved = item
         ? await store.update('budgetItem', item.id, changedFields(item, data))
         : await store.create('budgetItem', data);
       // Verglichen mit dem Feld, nicht mit dem Datensatz: Der neue ganze Anteil kann zufällig der alte sein.
-      if (share && (plan !== shown || currency !== item.currency || basis !== (item.per ?? 'total'))) {
+      if (share && (plan !== shown || currency !== item.currency || repriced)) {
         await reopenShare(item.id);
       }
       if (saved && !item) oncreated?.(saved);
       onclose();
       // Der Rest der Kategorie wird kleiner: Das steht an einer anderen Stelle der Liste.
       const reduced = saved && reducedCategory(saved);
-      if (reduced && reduced !== before) showToast(t('budget.item.adjusted', { category: reduced }));
+      if (reduced && reduced !== reducedBefore) showToast(t('budget.item.adjusted', { category: reduced }));
     } finally {
       saving = false;
     }
@@ -150,25 +151,26 @@
   primaryDisabled={!valid}
 >
   <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} />
-  <Segmented label={t('budget.item.per')} showLabel options={basisOptions} bind:value={basis} />
   <AmountField label={t('budget.item.plan')} bind:amount={plan} bind:currency />
-  {#if basis !== 'total'}
-    <div class="basis">
-      {#if head().expected === 0}
-        <p>{t('budget.item.noGuests')}</p>
-      {:else}
-        {#if sum}<p class="sum">{sum}</p>{/if}
-        <p>{basis === 'table' ? t('budget.item.tableHint', { seats: DEFAULT_TABLE_SEATS }) : t('budget.item.sumHint')}</p>
-      {/if}
-    </div>
-  {/if}
-  <CategoryField bind:value={categoryId} />
-  <DateField
-    label={t('budget.item.dueDate')}
-    bind:value={dueDate}
-    fallback={dueFrom?.dueDate}
-    hint={dueFrom && !dueDate ? t('budget.item.dueShared', { title: itemTitle(dueFrom) }) : t('budget.item.dueHint')}
+  <PricingFields
+    label={t('budget.item.per')}
+    price={plan}
+    {currency}
+    bind:pricing
+    bind:valid={pricingValid}
+    hint={grows ? tn('budget.item.grows', head().expected, { n: formatNumber(head().expected) }) : undefined}
   />
+  <CategoryField bind:value={categoryId} />
+  {#if parted}
+    <p class="parted">{t('budget.instalments.set')}</p>
+  {:else}
+    <DateField
+      label={t('budget.item.dueDate')}
+      bind:value={dueDate}
+      fallback={dueFrom?.dueDate}
+      hint={dueFrom && !dueDate ? t('budget.item.dueShared', { title: itemTitle(dueFrom) }) : t('budget.item.dueHint')}
+    />
+  {/if}
   <TextArea label={t('common.note')} bind:value={note} />
   {#if item}
     <Button variant="danger" block onclick={() => void remove()}>{t('common.delete')}</Button>
@@ -176,22 +178,9 @@
 </Sheet>
 
 <style>
-  .basis {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 12px 14px;
-    background: var(--c-gold-soft);
-    border-left: 3px solid var(--c-gold);
-    border-radius: var(--radius-small);
+  .parted {
     font-size: var(--fs-small);
     color: var(--c-text-muted);
-  }
-
-  .sum {
-    font-size: var(--fs-body);
-    font-weight: 600;
-    color: var(--c-text);
-    font-variant-numeric: tabular-nums;
+    text-wrap: pretty;
   }
 </style>

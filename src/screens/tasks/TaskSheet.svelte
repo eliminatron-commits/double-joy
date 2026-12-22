@@ -1,12 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
-  import { taskTitle, weddingDate } from '../../lib/data.svelte';
+  import { plannedTasks, taskTitle, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
   import { formatOffset } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { addDays, effectiveDay, isRelativeDue } from '../../lib/model/dates';
+  import { toggled } from '../../lib/model/task-standing';
   import { MAX_LENGTH, type Day, type Due, type TaskRecord } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryField from '../../lib/ui/CategoryField.svelte';
@@ -23,6 +24,7 @@
   import Chip from '../../lib/ui/Chip.svelte';
   import { destinationOf, type Destination } from './destination';
   import { sameDayNextMonth } from './due';
+  import { standingText } from './standing-text';
 
   interface Props {
     /** Kennung der Aufgabe; ohne Angabe entsteht eine neue. */
@@ -37,6 +39,9 @@
   // Das Formular arbeitet auf einer Kopie, die beim Öffnen entsteht.
   const task: TaskRecord | undefined = untrack(() => store.get('task', taskId));
   const originalDue: Due | undefined = task?.due;
+  /** Mit ausgerechnetem Tag und dem Stand, den die Daten zeigen. */
+  const planned = untrack(() => plannedTasks().find(({ id }) => id === taskId));
+  const suggested = planned?.soft && planned.due && 'date' in planned.due ? planned.due.date : undefined;
 
   let title = $state(task ? taskTitle(task) : '');
   // Eine relative Frist wird nicht zum Wert des Datumsfelds: Es zeigt nur den daraus berechneten Tag.
@@ -46,7 +51,7 @@
   let dueRemoved = $state(false);
   let categoryId = $state<string | undefined>(task?.categoryId);
   let note = $state(task?.note ?? '');
-  let done = $state(task?.done ?? false);
+  let done = $state(planned?.done ?? false);
   /** Zuletzt mit „Speichern und weitere“ angelegt. */
   let savedTitle = $state('');
   let saving = $state(false);
@@ -87,8 +92,15 @@
     return entered;
   }
 
+  /** Vorschlag der Vorlage, dessen Tag an die verbleibende Zeit angepasst ist. */
+  const fitted = $derived(
+    relativeHint !== undefined && suggested !== undefined && suggested !== effectiveDay(relativeHint, weddingDate()),
+  );
+
   function data() {
-    return { title: titleToSave(), due: dueToSave(), categoryId, note, done };
+    // Gespeichert wird der Haken nur, wenn ihn jemand bewegt hat: Sonst hielte das Formular fest, was sich ableitet.
+    const check = planned && done !== planned.done ? toggled(planned) : { done: task?.done ?? done, own: task?.own };
+    return { title: titleToSave(), due: dueToSave(), categoryId, note, ...check };
   }
 
   async function save(): Promise<void> {
@@ -151,6 +163,13 @@
     <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} enterkeyhint="done" />
   </div>
 
+  {#if planned?.standing}
+    <p class="standing">
+      {standingText(planned.standing)}
+      {#if !planned.done}<span>{t('tasks.byItself')}</span>{/if}
+    </p>
+  {/if}
+
   {#if destination}
     <List>
       <ListRow
@@ -167,9 +186,11 @@
     <DateField
       label={t('tasks.due')}
       bind:value={date}
-      fallback={effectiveDay(relativeHint, weddingDate())}
+      fallback={relativeHint && (suggested ?? effectiveDay(relativeHint, weddingDate()))}
       oncleared={removeDue}
-      hint={relativeHint ? t('tasks.fromTemplate', { offset: formatOffset(relativeHint.offsetDays) }) : undefined}
+      hint={fitted
+        ? t('tasks.fitted')
+        : relativeHint && t('tasks.fromTemplate', { offset: formatOffset(relativeHint.offsetDays) })}
     />
     <div class="quick" role="group" aria-label={t('tasks.dueQuick')}>
       {#each quickDays as { label, day: quick } (quick)}
@@ -214,6 +235,20 @@
     font-weight: 600;
     color: var(--c-ok);
     overflow-wrap: anywhere;
+  }
+
+  .standing {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .standing span {
+    font-size: var(--fs-small);
+    font-weight: 400;
+    color: var(--c-text-muted);
   }
 
   .place {

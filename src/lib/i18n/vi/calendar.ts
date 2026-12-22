@@ -71,5 +71,6 @@ export const calendar: typeof de = {
     share: 'Chia sẻ lịch',
     later: 'Nếu sau này có thay đổi, hãy chia sẻ lại. Lịch iPhone không tự cập nhật.',
     payment: 'Thanh toán: {title}',
+    part: 'Thanh toán: {title}, đợt {index}',
   },
 };

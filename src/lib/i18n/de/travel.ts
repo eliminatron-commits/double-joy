@@ -33,7 +33,7 @@ export const travel = {
   missingFields: 'Es fehlt: {fields}',
   diet: 'Essen',
   dietNone: 'Noch keine Angaben. Tragt Ernährung und Allergien direkt beim Gast ein.',
-  dietHint: 'Begleitpersonen zählen mit.',
+  dietHint: 'Je Gast zählt eine Person, wenn ihr dort nichts anderes eintragt.',
   copyText: 'Text kopieren',
   copyHead: { one: 'Essen für {n} erwartete Person', other: 'Essen für {n} erwartete Personen' },
   copyLine: '{label}: {persons} ({names})',

@@ -1,13 +1,22 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
-  import { categories, categoryName, head, itemTitle, plannedItems, wedding } from '../../lib/data.svelte';
+  import {
+    budgetSummary,
+    categories,
+    categoryName,
+    forecast,
+    head,
+    itemTitle,
+    openPayments,
+    wedding,
+  } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatDistance, formatMoney, formatNumber, formatRate, formatWholeMoney } from '../../lib/i18n/format';
-  import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
-  import { openPayments } from '../../lib/model/headcount';
-  import { budgetProgress, categoryOf, inBoth, summarizeBudget } from '../../lib/model/selectors';
-  import { CURRENCIES, type BudgetItemRecord } from '../../lib/model/types';
+  import { t, tn } from '../../lib/i18n/index.svelte';
+  import type { Obligation } from '../../lib/model/instalments';
+  import { budgetProgress, categoryOf, frameStanding, inBoth } from '../../lib/model/selectors';
+  import { CURRENCIES } from '../../lib/model/types';
   import { currentRate, effectiveRate } from '../../lib/rates/rates.svelte';
   import { ATTRIBUTION } from '../../lib/rates/sources';
   import Button from '../../lib/ui/Button.svelte';
@@ -16,22 +25,29 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
-  import { frameStanding, perPersonText, planAndPaid } from './amounts';
+  import EstimateSheet from '../guests/EstimateSheet.svelte';
+  import Medal from '../settings/Medal.svelte';
+  import { obligationNote, perPersonText, planAndPaid } from './amounts';
   import CategorySection from './CategorySection.svelte';
   import DayLeaf from './DayLeaf.svelte';
   import Figures from './Figures.svelte';
+  import { forecastGap, verdictOf } from './forecast-text';
   import FrameSheet from './FrameSheet.svelte';
   import ItemSheet from './ItemSheet.svelte';
   import PaymentSheet from './PaymentSheet.svelte';
+  import SavingsSheet from './SavingsSheet.svelte';
+  import { canSettle, settle } from './settle';
   import { starterSlices, traySlices } from './slices';
   import { starterCategories } from './starter';
   import Starter from './Starter.svelte';
   import Tray from './Tray.svelte';
   import { budgetView, leadCurrency } from './view.svelte';
+  import WhatIfSheet from './WhatIfSheet.svelte';
 
-  const summary = $derived(
-    summarizeBudget(plannedItems(), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
-  );
+  /** So viele fällige Zahlungen stehen gleich da; mehr füllten mit Raten den ganzen Bildschirm. */
+  const DUE_SHOWN = 4;
+
+  const summary = $derived(budgetSummary());
   const lead = $derived(leadCurrency());
   /** Ohne Posten beginnt das Budget mit einer Summe und ihrer Aufteilung. */
   const starting = $derived(summary.groups.length === 0);
@@ -39,7 +55,11 @@
   // Ohne Beträge bliebe das Tablett leer.
   const slices = $derived(traySlices(summary).filter((slice) => slice.plan > 0 || slice.paid > 0));
   const each = $derived(perPersonText(summary.plan, head().expected, lead));
-  const due = $derived(openPayments(plannedItems(), store.list('payment'), head(), currentRate()));
+  const due = $derived(openPayments());
+  let allDue = $state(false);
+  const dueShown = $derived(allDue || due.length <= DUE_SHOWN + 1 ? due : due.slice(0, DUE_SHOWN));
+  const pot = $derived(forecast());
+  const verdict = $derived(pot && verdictOf(pot));
   const unused = $derived(
     categories().filter((category) => !summary.groups.some((group) => group.category?.id === category.id)),
   );
@@ -72,8 +92,10 @@
 
   /** Formular für einen neuen Posten, wahlweise mit vorgewählter Kategorie. */
   let creating = $state<{ category?: string }>();
-  let settling = $state<BudgetItemRecord>();
+  let settling = $state<Obligation>();
   let framing = $state(false);
+  let saving = $state(false);
+  let guessing = $state<'estimate' | 'whatIf'>();
   let showUnused = $state(false);
 
   /** Im Tablett gewählte Kategorie; '' steht für „ohne Kategorie“. */
@@ -174,39 +196,75 @@
     <Starter {offered} {chosen} onsingle={() => (creating = {})} />
   {:else}
     {#if due.length > 0}
-      <List heading={t('budget.due.heading')} large>
-        {#each due as { item, dueDate, rest, currency, counter } (item.id)}
-          {@const late = dueDate < clock.today}
-          {@const approx = rest === undefined || currency === lead ? undefined : (counter ?? inBoth(rest, currency, currentRate())?.[lead])}
-          <ListRow
-            title={itemTitle(item)}
-            flag={late ? t('budget.due.overdue') : undefined}
-            subtitle={formatDistance(clock.today, dueDate)}
-            chevron={false}
-            onclick={() => push('budgetItem', { id: item.id })}
-          >
-            {#snippet leading()}<DayLeaf day={dueDate} {late} />{/snippet}
-            {#snippet action()}
-              <span class="settle">
-                <span class="amount">{rest === undefined ? t('common.rateMissing') : formatMoney(rest, currency)}</span>
-                <!-- Fett steht, was zu überweisen ist; vergleichbar wird es erst in der Währung des Schalters. -->
-                {#if approx !== undefined}
-                  <span class="approx">{t('budget.about', { amount: formatMoney(approx, lead) })}</span>
-                {/if}
-                <Button
-                  variant="plain"
-                  small
-                  onclick={() => (settling = item)}
-                  aria-label={t('budget.due.settleItem', { title: itemTitle(item) })}
-                >
-                  {t('budget.due.settle')}
-                </Button>
-              </span>
-            {/snippet}
-          </ListRow>
-        {/each}
-      </List>
+      <div class="due">
+        <List heading={t('budget.due.heading')} large>
+          {#each dueShown as entry (entry.key)}
+            {@const { item, dueDate, rest, currency, counter } = entry}
+            {@const late = dueDate < clock.today}
+            {@const approx = rest === undefined || currency === lead ? undefined : (counter ?? inBoth(rest, currency, currentRate())?.[lead])}
+            <ListRow
+              title={itemTitle(item)}
+              flag={late ? t('budget.due.overdue') : undefined}
+              subtitle={[obligationNote(entry), formatDistance(clock.today, dueDate)].filter(Boolean).join(' · ')}
+              chevron={false}
+              onclick={() => push('budgetItem', { id: item.id })}
+            >
+              {#snippet leading()}<DayLeaf day={dueDate} {late} />{/snippet}
+              {#snippet action()}
+                <span class="settle">
+                  <span class="amount">{rest === undefined ? t('common.rateMissing') : formatMoney(rest, currency)}</span>
+                  <!-- Fett steht, was zu überweisen ist; vergleichbar wird es erst in der Währung des Schalters. -->
+                  {#if approx !== undefined}
+                    <span class="approx">{t('budget.about', { amount: formatMoney(approx, lead) })}</span>
+                  {/if}
+                  {#if canSettle(entry)}
+                    <Button
+                      variant="plain"
+                      small
+                      onclick={() => void settle(entry)}
+                      aria-label={t('budget.due.payItem', { title: itemTitle(item) })}
+                    >
+                      {t('budget.due.pay')}
+                    </Button>
+                  {:else}
+                    <Button
+                      variant="plain"
+                      small
+                      onclick={() => (settling = entry)}
+                      aria-label={t('budget.due.settleItem', { title: itemTitle(item) })}
+                    >
+                      {t('budget.due.settle')}
+                    </Button>
+                  {/if}
+                </span>
+              {/snippet}
+            </ListRow>
+          {/each}
+        </List>
+        {#if dueShown.length < due.length}
+          <Button small onclick={() => (allDue = true)}>{tn('budget.due.all', due.length)}</Button>
+        {/if}
+      </div>
     {/if}
+
+    <List heading={t('budget.forecast.title')} large>
+      <ListRow
+        title={verdict?.title ?? t(wedding()?.savings ? 'budget.forecast.edit' : 'budget.forecast.setUp')}
+        subtitle={verdict?.text ?? forecastGap()}
+        onclick={() => (pot ? push('forecast') : (saving = true))}
+      >
+        {#snippet leading()}
+          <Medal icon={verdict?.short ? 'warn' : pot ? 'check' : 'budget'} />
+        {/snippet}
+      </ListRow>
+      <ListRow
+        title={t('budget.whatIf.open')}
+        subtitle={t(wedding()?.estimate ? 'budget.whatIf.openHint' : 'budget.whatIf.none')}
+        onclick={() => (guessing = wedding()?.estimate ? 'whatIf' : 'estimate')}
+      >
+        {#snippet leading()}<Medal icon="guests" />{/snippet}
+      </ListRow>
+    </List>
 
     <div class="categories">
       <h2 class="type-display">{t('budget.categories')}</h2>
@@ -270,7 +328,13 @@
 {/if}
 {#if framing}<FrameSheet onclose={() => (framing = false)} />{/if}
 {#if settling}
-  <PaymentSheet item={settling} settle onclose={() => (settling = undefined)} />
+  <PaymentSheet item={settling.item} due={settling} onclose={() => (settling = undefined)} />
+{/if}
+{#if saving}<SavingsSheet onclose={() => (saving = false)} />{/if}
+{#if guessing === 'estimate'}
+  <EstimateSheet onclose={() => (guessing = undefined)} />
+{:else if guessing === 'whatIf'}
+  <WhatIfSheet onclose={() => (guessing = undefined)} />
 {/if}
 
 <style>
@@ -391,6 +455,17 @@
 
   .frame :global(svg) {
     flex: none;
+  }
+
+  .due {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .due > :global(.group) {
+    align-self: stretch;
   }
 
   .settle {

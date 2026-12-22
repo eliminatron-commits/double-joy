@@ -48,6 +48,8 @@
   // Vorschläge stehen in der Sprache dieses Geräts, damit ihre Chips als gewählt gelten.
   const shownDiet = untrack(() => dietText(guest?.diet ?? ''));
   let diet = $state(shownDiet);
+  /** Für wie viele des Eintrags die Angabe gilt; ohne Begleitung ist es immer einer. */
+  let dietCount = $state(guest?.dietCount ?? 1);
   let invited = $state<Day | undefined>(guest?.invited);
   let note = $state(guest?.note ?? '');
   let savedName = $state('');
@@ -75,6 +77,7 @@
       phone: phone.trim() || undefined,
       // Unverändert bleibt der gespeicherte Wortlaut: Sonst schriebe jedes Speichern die Sprache um.
       diet: guest && diet === shownDiet ? guest.diet : diet.trim() || undefined,
+      dietCount: diet.trim() !== '' && dietCount > 1 && companions > 0 ? Math.min(dietCount, companions + 1) : undefined,
       invited,
       note,
       fromGermany,
@@ -105,7 +108,7 @@
   async function saveAndNext(): Promise<void> {
     if (!canSave) return;
     const entry = data();
-    const typed = { name, companions, phone, diet, invited, note, fromGermany, arrival, departure, lodging };
+    const typed = { name, companions, phone, diet, dietCount, invited, note, fromGermany, arrival, departure, lodging };
     // Zuerst leeren: Ein zweites Tippen während des Speicherns legt keinen Doppelgänger an.
     // Die Statuszeile wird dabei geleert, damit auch ein zweiter Gast mit gleichem Namen angesagt wird.
     savedName = '';
@@ -114,6 +117,7 @@
     companions = 0;
     phone = '';
     diet = '';
+    dietCount = 1;
     invited = undefined;
     note = '';
     fromGermany = false;
@@ -126,7 +130,7 @@
       savedName = entry.name;
     } catch {
       // Die Eingabe nicht verlieren, wenn das Speichern scheitert.
-      ({ name, companions, phone, diet, invited, note, fromGermany, arrival, departure, lodging } = typed);
+      ({ name, companions, phone, diet, dietCount, invited, note, fromGermany, arrival, departure, lodging } = typed);
       saveFailed = true;
     }
   }
@@ -222,6 +226,14 @@
       {/each}
       <Chip onclick={chooseAllergy}>{t('guests.dietChoices.allergy')}</Chip>
     </div>
+    {#if diet.trim() !== '' && companions > 0}
+      <Stepper
+        label={t('guests.dietCount')}
+        bind:value={() => Math.min(dietCount, companions + 1), (count) => (dietCount = count)}
+        min={1}
+        max={companions + 1}
+      />
+    {/if}
   </div>
   <div>
     <Toggle

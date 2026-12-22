@@ -7,6 +7,7 @@
 
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { newId, startCategoryId } from '../model/ids';
+import { isPlainPrice } from '../model/pricing';
 import {
   MIGRATIONS,
   migrateRecord,
@@ -455,7 +456,7 @@ export class Store {
   /** Ein Posten des Budget-Starts, an dem außer dem Betrag nichts geändert ist, oder seine Löschmarke. */
   #isTrial(item: AnyRecord): boolean {
     if (item.type !== 'budgetItem' || item.deleted) return item.type === 'budgetItem';
-    if (item.title || item.note || item.dueDate || item.per || item.vendorId) return false;
+    if (item.title || item.note || item.dueDate || item.instalments || !isPlainPrice(item) || item.vendorId) return false;
     // Nur eigene Zahlungen: Die des anderen Geräts können mit einer früheren Seite schon da sein, warten aber nicht.
     return !this.list('payment').some((payment) => payment.budgetItemId === item.id && this.#outbox.has(payment.id));
   }

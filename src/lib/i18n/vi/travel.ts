@@ -35,7 +35,7 @@ export const travel: typeof de = {
   missingFields: 'Còn thiếu: {fields}',
   diet: 'Ăn uống',
   dietNone: 'Chưa có thông tin. Hãy điền chế độ ăn và dị ứng ở từng khách mời.',
-  dietHint: 'Đã tính cả người đi cùng.',
+  dietHint: 'Mỗi khách tính một suất, trừ khi hai bạn ghi khác ở khách đó.',
   copyText: 'Sao chép nội dung',
   copyHead: { one: 'Suất ăn cho {n} người dự kiến đến', other: 'Suất ăn cho {n} người dự kiến đến' },
   copyLine: '{label}: {persons} ({names})',

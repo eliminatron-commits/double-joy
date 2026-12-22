@@ -1,6 +1,7 @@
 // Was beim Eintragen, Buchen, Bezahlen und Löschen mit dem Anteil der Kategorie geschieht. Gerechnet wird in shares.ts.
 
-import { categoryName, head } from '../../lib/data.svelte';
+import { clock } from '../../lib/clock.svelte';
+import { categoryName, head, paidPayments } from '../../lib/data.svelte';
 import { store } from '../../lib/db/store.svelte';
 import { t } from '../../lib/i18n/index.svelte';
 import { paymentsOf, titleCategory } from '../../lib/model/selectors';
@@ -11,7 +12,7 @@ import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
 
 /** Ein Anteil, von dem andere Posten abgehen: noch nicht ganz bezahlt. */
 export function isOpenShare(item: BudgetItemRecord): boolean {
-  return isShare(item) && settledPlan(item, store.list('payment')) === undefined;
+  return isShare(item) && settledPlan(item, paidPayments()) === undefined;
 }
 
 /** Name der Kategorie, deren offener Rest um diesen Posten kleiner ist; undefined, wenn sich nichts ändert. */
@@ -20,7 +21,7 @@ export function reducedCategory(item: BudgetItemRecord): string | undefined {
   const share = shareOf(item, items.filter(isOpenShare));
   if (!share) return undefined;
   const rest = (among: BudgetItemRecord[]): number =>
-    plannedBudget(among, store.list('payment'), head(), currentRate()).find(({ id }) => id === share.id)?.plan ?? 0;
+    plannedBudget(among, store.list('payment'), head(), currentRate(), clock.today).find(({ id }) => id === share.id)?.plan ?? 0;
   if (rest(items) === rest(items.filter(({ id }) => id !== item.id))) return undefined;
   return categoryName(titleCategory(share, store.list('category')));
 }

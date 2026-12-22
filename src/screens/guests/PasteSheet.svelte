@@ -4,7 +4,7 @@
   import { formatNumber } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
   import { newId } from '../../lib/model/ids';
-  import { parseGuestLines } from '../../lib/model/paste-names';
+  import { parseGuestLines, type ParsedGuest } from '../../lib/model/paste-names';
   import { knownHouseholds, partySize } from '../../lib/model/selectors';
   import { MAX_LENGTH, type DataOf, type Side } from '../../lib/model/types';
   import Avatar from '../../lib/ui/Avatar.svelte';
@@ -54,6 +54,7 @@
         companions: entry.companions,
         note: '',
         fromGermany,
+        ...(entry.phone && { phone: entry.phone }),
       } satisfies DataOf<'guest'>,
     }));
     try {
@@ -69,8 +70,12 @@
     });
   }
 
-  function details(entry: { companions: number; household?: string }): string {
-    return [entry.companions > 0 ? tn('guests.companions', entry.companions) : '', entry.household ?? '']
+  function details(entry: ParsedGuest): string {
+    return [
+      entry.companions > 0 ? tn('guests.companions', entry.companions) : '',
+      entry.household ?? '',
+      entry.phone ?? '',
+    ]
       .filter((part) => part !== '')
       .join(' · ');
   }

@@ -8,6 +8,8 @@
 import { budgetIdForVendor, seatId, templateCategoryKey } from './ids';
 import { compareDue, effectiveDay, isOverdue } from './dates';
 import { convert, isValidRate, type DualAmount } from './money';
+import { endPrice, needsHeadcount } from './pricing';
+import type { Headcount } from './headcount';
 import { CURRENCIES } from './types';
 import type {
   BudgetItemRecord,
@@ -17,6 +19,7 @@ import type {
   GiftRecord,
   GuestRecord,
   GuestStatus,
+  Money,
   OfferRecord,
   PaymentRecord,
   SeatRecord,
@@ -93,15 +96,18 @@ export function titleCategory(
 
 // ───────────────────────────── Aufgaben ─────────────────────────────
 
-export interface SortedTasks {
+/** Aufgaben kommen gespeichert oder ausgerechnet (`plannedTasks`); `soft` kennzeichnet einen Vorschlag der Vorlage. */
+type AnyTask = TaskRecord & { soft?: boolean };
+
+export interface SortedTasks<T extends TaskRecord = TaskRecord> {
   /** Offene Aufgaben nach Frist; überfällige stehen dadurch oben. */
-  open: TaskRecord[];
+  open: T[];
   /** Erledigte Aufgaben nach Frist. */
-  done: TaskRecord[];
+  done: T[];
 }
 
-export function sortTasks(tasks: readonly TaskRecord[], weddingDate: Day | undefined): SortedTasks {
-  const byDue = (a: TaskRecord, b: TaskRecord) =>
+export function sortTasks<T extends TaskRecord>(tasks: readonly T[], weddingDate: Day | undefined): SortedTasks<T> {
+  const byDue = (a: T, b: T) =>
     compareDue(a.due, b.due, weddingDate) || a.id.localeCompare(b.id);
   return {
     open: tasks.filter((task) => !task.done).sort(byDue),
@@ -109,12 +115,18 @@ export function sortTasks(tasks: readonly TaskRecord[], weddingDate: Day | undef
   };
 }
 
-export function isTaskOverdue(task: TaskRecord, weddingDate: Day | undefined, now: Day): boolean {
-  return !task.done && isOverdue(task.due, weddingDate, now);
+/** Überfällig ist nur, wofür das Paar selbst einen Tag gesetzt hat; ein Vorschlag ist dann „jetzt dran“. */
+export function isTaskOverdue(task: AnyTask, weddingDate: Day | undefined, now: Day): boolean {
+  return !task.done && !task.soft && isOverdue(task.due, weddingDate, now);
+}
+
+/** Ein Vorschlag, dessen Tag vorbei ist. */
+export function isTaskNow(task: AnyTask, weddingDate: Day | undefined, now: Day): boolean {
+  return !task.done && task.soft === true && isOverdue(task.due, weddingDate, now);
 }
 
 /** Die nächsten fälligen offenen Aufgaben für die Übersicht (überfällige zuerst). */
-export function nextTasks(tasks: readonly TaskRecord[], weddingDate: Day | undefined, count: number): TaskRecord[] {
+export function nextTasks<T extends TaskRecord>(tasks: readonly T[], weddingDate: Day | undefined, count: number): T[] {
   return sortTasks(tasks, weddingDate)
     .open.filter((task) => task.due !== undefined)
     .slice(0, count);
@@ -126,7 +138,7 @@ export interface TaskCounts {
   overdue: number;
 }
 
-export function countTasks(tasks: readonly TaskRecord[], weddingDate: Day | undefined, now: Day): TaskCounts {
+export function countTasks(tasks: readonly AnyTask[], weddingDate: Day | undefined, now: Day): TaskCounts {
   const counts: TaskCounts = { open: 0, done: 0, overdue: 0 };
   for (const task of tasks) {
     if (task.done) counts.done += 1;
@@ -378,6 +390,24 @@ export function budgetProgress(plan: Totals, actual: Totals): BudgetProgress | n
   };
 }
 
+/** Rund ein Euro: Was darunter liegt, stammt vom Umrechnen und nicht vom Planen. */
+const NEGLIGIBLE: Readonly<Record<Currency, number>> = { EUR: 1_00, VND: 30_000 };
+
+export interface FrameStanding {
+  kind: 'over' | 'under' | 'within';
+  amount: number;
+}
+
+/** Wie der Plan zum Rahmen des Paars steht, in dessen Währung. undefined, wenn sich beide ohne Kurs nicht vergleichen lassen. */
+export function frameStanding(plan: Totals, frame: Money): FrameStanding | undefined {
+  const { currency } = frame;
+  const planned = plan.total ? plan.total[currency] : plan.native[currency];
+  if (!plan.total && plan.native[currency === 'EUR' ? 'VND' : 'EUR'] !== 0) return undefined;
+  const amount = Math.abs(planned - frame.amount);
+  if (amount < NEGLIGIBLE[currency]) return { kind: 'within', amount: 0 };
+  return { kind: planned > frame.amount ? 'over' : 'under', amount };
+}
+
 /** Aus Summen je Währung die Gesamtsumme in beiden Währungen. */
 export function totalsFromNative(native: DualAmount, rate: number | undefined): Totals {
   if (!isValidRate(rate)) {
@@ -440,10 +470,31 @@ export function vendorPayments(
   return item ? paymentsOf(item.id, payments) : [];
 }
 
+/** Der Endpreis eines Angebots in seiner Währung; undefined, solange die Personenzahl fehlt, mit der es zu rechnen wäre. */
+export function offerTotal(offer: OfferRecord, head: Headcount): number | undefined {
+  return needsHeadcount(offer, head) ? undefined : endPrice(offer.price, offer, head);
+}
+
+export type AreaStanding = { kind: 'booked' | 'requested' | 'idea' } | { kind: 'offers'; count: number };
+
+/** Der Stand eines Bereichs: das Weiteste, was einer seiner Dienstleister erreicht hat. */
+export function areaStanding(vendors: readonly VendorRecord[], offers: readonly OfferRecord[]): AreaStanding {
+  const active = vendors.filter((vendor) => vendor.status !== 'cancelled');
+  if (active.some((vendor) => vendor.status === 'booked')) return { kind: 'booked' };
+  // Wer auf „Angebot“ steht, hat eines, auch wenn es hier noch nicht eingetragen ist.
+  const count = active.reduce(
+    (sum, vendor) =>
+      sum + Math.max(offers.filter((offer) => offer.vendorId === vendor.id).length, vendor.status === 'offer' ? 1 : 0),
+    0,
+  );
+  if (count > 0) return { kind: 'offers', count };
+  return { kind: active.some((vendor) => vendor.status === 'requested') ? 'requested' : 'idea' };
+}
+
 export interface ComparisonColumn {
   vendor: VendorRecord;
   offer: OfferRecord;
-  /** Preis in beiden Währungen; null ohne Kurs. */
+  /** Endpreis in beiden Währungen; null ohne Kurs oder solange die Personenzahl fehlt. */
   price: DualAmount | null;
   /** Werte in der Reihenfolge von `Comparison.labels`; undefined, wo das Angebot nichts nennt. */
   values: (string | undefined)[];
@@ -470,6 +521,7 @@ export function compareVendors(
   rate: number | undefined,
   locale: string,
   categories: readonly CategoryRecord[],
+  head: Headcount,
 ): Comparison {
   // Wie in der Liste: Ein Dienstleister mit gelöschter Kategorie gilt als „ohne Kategorie“.
   const inCategory = sortVendors(
@@ -500,7 +552,7 @@ export function compareVendors(
       columns.push({
         vendor,
         offer,
-        price: inBoth(offer.price, offer.currency, rate),
+        price: inBoth(offerTotal(offer, head) ?? NaN, offer.currency, rate),
         // Ein leer gelassener Wert gilt wie ein fehlender.
         values: keys.map(
           (key) => offer.values.find((value) => foldText(value.label) === key)?.value.trim() || undefined,

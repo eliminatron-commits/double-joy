@@ -1,12 +1,11 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { head } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import { formatMoney, formatNumber } from '../../lib/i18n/format';
-  import { i18n, inLocale, INTL_LOCALE, LOCALES, t, tn } from '../../lib/i18n/index.svelte';
+  import { i18n, inLocale, INTL_LOCALE, LOCALES, t } from '../../lib/i18n/index.svelte';
+  import { pricingOf } from '../../lib/model/pricing';
   import { categoryOf, knownOfferLabels } from '../../lib/model/selectors';
-  import { MAX_LENGTH, type Currency, type OfferRecord } from '../../lib/model/types';
+  import { MAX_LENGTH, type Currency, type OfferRecord, type Pricing } from '../../lib/model/types';
   import AmountField from '../../lib/ui/AmountField.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
@@ -14,6 +13,7 @@
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { removeWithUndo } from '../../lib/ui/toast.svelte';
+  import PricingFields from '../budget/PricingFields.svelte';
   import { offersInCategory, offerSuggestions, type SuggestionKey } from './vendor-logic';
 
   interface Props {
@@ -38,6 +38,8 @@
   let title = $state(offer?.title ?? '');
   let price = $state<number | null>(offer?.price ?? null);
   let currency = $state<Currency>(offer?.currency ?? 'EUR');
+  let pricing = $state<Pricing>(offer ? pricingOf(offer) : {});
+  let pricingValid = $state(true);
   let rows = $state<Row[]>((offer?.values ?? []).map((entry) => ({ key: nextKey++, ...entry })));
   let note = $state(offer?.note ?? '');
 
@@ -56,12 +58,7 @@
   });
   /** Ein Wert ohne Bezeichnung ließe sich nicht vergleichen; statt ihn zu verwerfen, wird er angemahnt. */
   const unlabeled = (row: Row): boolean => row.label.trim() === '' && row.value.trim() !== '';
-  const canSave = $derived(title.trim() !== '' && price !== null && !rows.some(unlabeled));
-  // Säle und Caterer nennen den Preis je Tisch; hier gilt die Gesamtsumme, also rechnet eine Zeile vor.
-  const tables = $derived.by(() => {
-    const tpl = categoryOf(store.get('vendor', vendorId)?.categoryId, store.list('category'))?.tpl;
-    return tpl === 'venue' || tpl === 'catering' ? head().tables : 0;
-  });
+  const canSave = $derived(title.trim() !== '' && price !== null && pricingValid && !rows.some(unlabeled));
 
   let section: HTMLElement;
 
@@ -93,6 +90,11 @@
       title: title.trim(),
       price,
       currency,
+      per: pricing.per,
+      min: pricing.min,
+      extra: pricing.extra,
+      service: pricing.service,
+      tax: pricing.tax,
       // Ganz leere Zeilen entfallen.
       values: rows
         .map((row) => ({ label: row.label.trim(), value: row.value.trim() }))
@@ -122,11 +124,7 @@
 >
   <TextField label={t('common.title')} bind:value={title} maxlength={MAX_LENGTH.title} enterkeyhint="next" />
   <AmountField label={t('vendors.offer.price')} bind:amount={price} bind:currency />
-  {#if price && tables > 1}
-    <p class="per-table">
-      {tn('vendors.offer.perTableCheck', tables, { n: formatNumber(tables), total: formatMoney(price * tables, currency) })}
-    </p>
-  {/if}
+  <PricingFields label={t('vendors.offer.per')} {price} {currency} bind:pricing bind:valid={pricingValid} />
 
   <section class="values" bind:this={section} aria-label={t('vendors.offer.values')}>
     <h3>{t('vendors.offer.values')}</h3>
@@ -185,11 +183,6 @@
     flex-direction: column;
     align-items: stretch;
     gap: var(--gap-small);
-  }
-
-  .per-table {
-    font-size: var(--fs-small);
-    color: var(--c-text-muted);
   }
 
   h3 {

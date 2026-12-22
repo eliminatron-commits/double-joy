@@ -30,6 +30,7 @@ export const exports = {
     budget: 'budget',
     guests: 'gaeste',
     vendors: 'dienstleister',
+    seating: 'tischplan',
   },
   csv: {
     heading: 'Export',
@@ -77,12 +78,15 @@ export const exports = {
       budgetItem: 'Budgetposten',
       offerTitle: 'Angebot',
       price: 'Preis',
+      basis: 'Preis gilt',
+      endPrice: 'Endpreis',
       values: 'Vergleichswerte',
     },
   },
   pdf: {
     button: 'Übersicht als PDF',
     title: 'Double Joy – Übersicht',
+    seatingTitle: 'Double Joy – Gäste und Tischplan',
     wedding: 'Hochzeit am {date}',
     created: 'Erstellt am {date}',
     page: 'Seite {page} von {pages}',

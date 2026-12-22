@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { categoryName, plannedItems } from '../../lib/data.svelte';
+  import { clock } from '../../lib/clock.svelte';
+  import { categoryName, head, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { budgetCsv, csvFile, guestsCsv, vendorsCsv, type CsvEnv } from '../../lib/export/csv';
   import ShareButton from '../../lib/export/ShareButton.svelte';
@@ -19,6 +20,7 @@
           payments: store.list('payment'),
           vendors: store.list('vendor'),
           categories: store.list('category'),
+          today: clock.today,
         },
         env(),
       ),
@@ -47,6 +49,7 @@
           offers: store.list('offer'),
           items: store.list('budgetItem'),
           categories: store.list('category'),
+          head: head(),
         },
         env(),
       ),

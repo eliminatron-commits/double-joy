@@ -1,0 +1,16 @@
+// Was die App über den Stand einer Aufgabe weiß, in Worten: „Gebucht: …“, „3 Angebote, noch nicht gebucht“.
+
+import { formatNumber } from '../../lib/i18n/format';
+import { t, tn } from '../../lib/i18n/index.svelte';
+import type { TaskStanding } from '../../lib/model/task-standing';
+
+export function standingText({ kind, n = 0, of = 0, name = '' }: TaskStanding): string {
+  switch (kind) {
+    case 'offers':
+    case 'unseated':
+    case 'unpaid':
+      return tn(`tasks.standing.${kind}`, n, { n: formatNumber(n) });
+    default:
+      return t(`tasks.standing.${kind}`, { n: formatNumber(n), of: formatNumber(of), name });
+  }
+}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
-  import { categoryName, eventTitle, wedding } from '../../lib/data.svelte';
+  import { categoryName, eventTitle, head, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatMoney } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
@@ -39,7 +39,7 @@
   const vendor = $derived(store.get('vendor', params.id));
   const category = $derived(categoryOf(vendor?.categoryId, store.list('category')));
   const offers = $derived(offersOf(params.id, store.list('offer'), INTL_LOCALE[i18n.locale]));
-  const best = $derived(offers.length > 1 ? cheapest(offers, currentRate()) : []);
+  const best = $derived(offers.length > 1 ? cheapest(offers, head(), currentRate()) : []);
 
   const station = $derived(vendor && statusOf(vendor, offers));
   /** Eingetragen wird erst, wo es etwas zu buchen gibt – bei „Idee“ ohne Angebot käme der Knopf zu früh. */
@@ -177,7 +177,7 @@
                   <span class="title">{offer.title}</span>
                   {#if best.includes(offer)}<Badge label={t('vendors.cheapest')} tone="ok" />{/if}
                 </span>
-                <Price {offer} large />
+                <Price {offer} large detail />
                 {#if offer.values.length > 0}
                   <span class="facts">
                     {#each offer.values as fact, index (index)}

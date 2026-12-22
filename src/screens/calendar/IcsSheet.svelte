@@ -1,10 +1,10 @@
 <script lang="ts">
   // Termine als Kalenderdatei weitergeben: iOS bietet im Teilen-Menü an, sie in den Kalender zu übernehmen.
-  import { agendaInput, eventTitle, itemTitle, taskTitle } from '../../lib/data.svelte';
+  import { agendaInput, eventTitle, itemTitle, openPayments, taskTitle } from '../../lib/data.svelte';
   import { icsFile } from '../../lib/export/ics';
   import ShareButton from '../../lib/export/ShareButton.svelte';
   import { t, tn } from '../../lib/i18n/index.svelte';
-  import { openPayments } from '../../lib/model/headcount';
+  import type { OpenPayment } from '../../lib/model/instalments';
   import { eventDay } from '../../lib/model/program';
   import { taskDay } from '../../lib/model/selectors';
   import Sheet from '../../lib/ui/Sheet.svelte';
@@ -16,17 +16,22 @@
   let { onclose }: Props = $props();
 
   const entries = $derived.by(() => {
-    const { tasks, events, items, payments, head, rate, wedding } = agendaInput();
+    const { tasks, events, wedding } = agendaInput();
     return {
       wedding,
       tasks: tasks.filter((task) => !task.done && taskDay(task, wedding?.date)),
       events: events.filter((event) => eventDay(event, wedding)),
-      items: openPayments(items, payments, head, rate).map(({ item }) => item),
+      payments: openPayments(),
     };
   });
   const count = $derived(
-    (entries.wedding?.date ? 1 : 0) + entries.tasks.length + entries.events.length + entries.items.length,
+    (entries.wedding?.date ? 1 : 0) + entries.tasks.length + entries.events.length + entries.payments.length,
   );
+
+  function paymentTitle({ item, part }: OpenPayment): string {
+    const title = itemTitle(item);
+    return part ? t('calendar.ics.part', { title, index: part.index + 1 }) : t('calendar.ics.payment', { title });
+  }
 
   function make(): File {
     return icsFile({
@@ -34,7 +39,7 @@
       texts: {
         eventTitle,
         taskTitle,
-        paymentTitle: (item) => t('calendar.ics.payment', { title: itemTitle(item) }),
+        paymentTitle,
         weddingTitle: t('calendar.kinds.wedding'),
       },
       now: new Date(),

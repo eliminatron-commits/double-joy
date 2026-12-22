@@ -2,12 +2,12 @@
   import lantern from '../../assets/lack/laterne.webp';
   import { SvelteSet } from 'svelte/reactivity';
   import { clock } from '../../lib/clock.svelte';
-  import { categories, categoryName, weddingDate } from '../../lib/data.svelte';
+  import { categories, categoryName, plannedTasks, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatMonth, formatNumber, formatOffset } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { countTasks, sortTasks, taskDay } from '../../lib/model/selectors';
-  import type { TaskRecord } from '../../lib/model/types';
+  import type { PlannedTask } from '../../lib/model/task-standing';
   import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryMark from '../../lib/ui/CategoryMark.svelte';
@@ -18,9 +18,11 @@
   import { showToast } from '../../lib/ui/toast.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
   import LanternChain from './LanternChain.svelte';
+  import PlanRefresh from './PlanRefresh.svelte';
   import TaskRow from './TaskRow.svelte';
   import TaskSheet from './TaskSheet.svelte';
   import { timeline, type TimelineGroup } from './timeline';
+  import { toggleTask } from './toggle';
   import WeddingBand from './WeddingBand.svelte';
 
   /** So lange bleibt eine abgehakte Aufgabe stehen, damit man ihre Laterne angehen sieht. */
@@ -34,7 +36,7 @@
   /** Schon als erledigt gespeichert, steht aber noch im Zeitstrahl. */
   const held = new SvelteSet<string>();
 
-  const all = $derived(store.list('task'));
+  const all = $derived(plannedTasks());
   /** Leer, und auch die Vorlage steht nicht mehr zur Wahl: Das Bild füllt die Seite. */
   const bare = $derived(all.length === 0 && Boolean(store.meta.onboarded));
   const counts = $derived(countTasks(all, weddingDate(), clock.today));
@@ -65,6 +67,8 @@
     switch (group.kind) {
       case 'overdue':
         return t('tasks.overdueHeading');
+      case 'now':
+        return t('tasks.nowHeading');
       case 'month':
         return formatMonth(group.month);
       case 'offset':
@@ -81,27 +85,28 @@
   }
 
   /** Steht die Aufgabe am selben Tag wie die davor? */
-  function repeats(tasks: readonly TaskRecord[], index: number): boolean {
+  function repeats(tasks: readonly PlannedTask[], index: number): boolean {
     const day = taskDay(tasks[index]!, weddingDate());
     return index > 0 && day !== undefined && day === taskDay(tasks[index - 1]!, weddingDate());
   }
 
-  function setOpen(id: string): void {
-    held.delete(id);
-    void store.update('task', id, { done: false });
-  }
-
-  function toggle(task: TaskRecord, row: HTMLElement): void {
-    if (task.done || held.has(task.id)) {
-      setOpen(task.id);
+  function toggle(shown: PlannedTask, row: HTMLElement): void {
+    // Eine gehaltene steht hier noch als offen, ist aber schon erledigt: Es gilt der Stand von jetzt.
+    const task = all.find(({ id }) => id === shown.id) ?? shown;
+    if (task.done) {
+      held.delete(task.id);
+      toggleTask(task);
       return;
     }
     if (typeof row.animate === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       held.add(task.id);
       setTimeout(() => void release(task.id, row), HOLD_MS);
     }
-    void store.update('task', task.id, { done: true });
-    showToast(t('tasks.lantern'), t('common.undo'), () => setOpen(task.id));
+    const undo = toggleTask(task);
+    showToast(t('tasks.lantern'), t('common.undo'), () => {
+      held.delete(task.id);
+      undo();
+    });
   }
 
   /** Die Zeile schließt sich, erst dann wandert die Aufgabe zu den erledigten. */
@@ -164,6 +169,7 @@
       </div>
     {/if}
 
+    <PlanRefresh />
     {#if nothingOpen}<p>{t('tasks.allDone')}</p>{/if}
 
     <div class="timeline">

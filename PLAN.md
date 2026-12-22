@@ -724,6 +724,58 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 
 ---
 
+## Phase 8 – „Die App führt“: Lagebild, Gästezahl, Saal und Geld
+
+- **Ziel:** Aus dem Planungsbuch wird ein Planer, der führt: Die Startseite sagt, ob das Paar im Plan liegt und was diese Woche dran ist, Aufgaben kennen den Stand der App, und die Geldfragen „Was kostet der Saal wirklich?“, „Was wird wann fällig?“ und „Reicht das Geld?“ haben eine Antwort.
+- **Anlass:** Fünf unabhängige Kritiker haben den Nutzen der App bewertet (22.12.2026). Der Auftraggeber hat Paket 1 und 2 des Vorschlags samt Gästeschätzung freigegeben, einschließlich Auslieferung auf `main` nach grüner Prüfung.
+- **Nicht in dieser Phase:** Reisen des Paars, mehrere Feiern, Gästerunde, Endspurt (Paket 3 und 4). Papiere für die Trauung und Erinnerungen aufs iPhone bleiben Nicht-Ziele, bis der Auftraggeber dazu entscheidet. Einladungskarten bleiben, wie sie sind.
+
+**Paket 1: Die App führt euch**
+
+- **Gästezahl schätzen** (`wedding.estimate`): eine Frage am Anfang, auf Wunsch getrennt nach Seite der Braut, Seite des Bräutigams und gemeinsamen Freunden. Erwartet werden Zusagen, Offene und die Personen, die zur Schätzung noch in der Liste fehlen; stehen so viele in der Liste wie geschätzt oder gilt die Liste als vollständig, zählt nur sie. Es gibt weiter genau eine Personenzahl (`head()`), nach der Budget, Tische und Anfragen rechnen.
+- **Mitwachsender Anteil** (`budgetItem.forGuests`): Beim Budget-Start gelten Essen und Einladungen für die geschätzte Gästezahl und verändern sich mit ihr im gleichen Verhältnis.
+- **Lagebild** auf der Startseite: ein Satz, höchstens drei Dinge dieser Woche mit dem Knopf, der sie erledigt, darunter „Klemmt gerade“ und was danach kommt. Reihenfolge: Zahlungen, Termine und selbst gesetzte Fristen, dann die offenen Grundfragen, dann was anderes aufhält (Saal, Gästeliste, Rahmen), dann der Rest. Gerechnet in `focus.ts`.
+- **Aufgaben haken sich selbst ab** (`task-standing.ts`): Der Stand wird aus den Daten abgeleitet und nie gespeichert, mit dem Grund in der Zeile. Von Hand öffnen gilt (`task.own`), bis jemand sie wieder abhakt.
+- **Fristen passen sich an** (`plan-days.ts`): `wedding.planFrom` merkt sich, seit wann geplant wird (gesetzt mit dem Datum, mit „Vorlage laden“ und mit „Plan auffrischen“). Die Abstände der Vorlage werden auf die Zeit bis zum Fest gestaucht, die Reihenfolge bleibt, die letzten 90 Tage bleiben, wie sie sind. Gespeichert bleibt der Abstand. Vorschläge der Vorlage heißen „jetzt dran“; „überfällig“ sind nur Zahlungen, Termine und selbst gesetzte Tage.
+
+**Paket 2: Saal und Geld**
+
+- **Endpreis** (`pricing.ts`): Ein Angebot gilt gesamt, je Person oder je Tisch, dazu Mindestzahl, einmaliger Betrag, Service und Steuer in Prozent. Endpreis = (Preis × höhere Zahl aus Gästen und Mindestzahl + einmaliger Betrag) × (1 + Service) × (1 + Steuer). Vergleich und „günstigster“ nehmen den Endpreis. Budgetposten tragen dieselben Angaben; beim Buchen gehen sie über, und der Posten wächst mit der Gästezahl.
+- **Raten** (`instalments.ts`): je Posten mehrere, als Betrag oder Prozent, am festen Tag oder mit Abstand zum Hochzeitstag. Die letzte ist immer der ausgerechnete Rest. Zahlungen decken die Raten in ihrer Reihenfolge; „bezahlt“ trägt die Zahlung mit einem Tippen ein. Jede offene Rate steht einzeln in Budget, Startseite, Kalender und Kalenderdatei.
+- **Reicht das Geld?** (`forecast.ts`): Das Paar nennt, was zurückgelegt ist und was jeden Monat dazukommt, ein gemeinsamer Topf. Die App rechnet je Monat, was fällig ist und was übrig bleibt; Beträge ohne Frist zählen zum Monat der Hochzeit und werden genannt. Fehlt Geld, nennt sie Monat, Betrag und die nötige Mehrrate.
+- **Was wäre, wenn:** ein Regler für die Gästezahl zeigt Tische, Summe und Abstand zum Rahmen. Gespeichert wird erst mit „Übernehmen“, und zwar als Schätzung.
+
+**Fehler aus der Kritikerrunde**
+
+- PDF aus dem Tischplan ohne Budget · Zahlungen mit künftigem Datum zählen erst ab diesem Tag als bezahlt und stehen bis dahin als geplant da · Essensangaben zählen je Person statt je Familie (`guest.dietCount`) · Beim Einfügen werden Telefonnummern und „+ 2 Kinder“ erkannt.
+
+**Teilschritte**
+
+- [ ] **8.1 Modell** – Schema 5, `pricing.ts`, `instalments.ts`, `forecast.ts`, `plan-days.ts`, `task-standing.ts`, `focus.ts`, Schätzung in `headcount.ts`. Check: `tests/unit`.
+- [ ] **8.2 Startseite und Aufgaben** – Lagebild, abgeleiteter Stand, „Plan auffrischen“. Check: `tests/component/overview.test.ts`, `tests/component/tasks.test.ts`, `e2e/overview.spec.ts`, `e2e/tasks.spec.ts`.
+- [ ] **8.3 Budget** – Raten, Monatsblick, Gästeregler, Budget-Start mit Gästezahl. Check: `tests/component/budget*.test.ts`, `e2e/budget*.spec.ts`.
+- [ ] **8.4 Dienstleister** – Preisform im Angebot, Endpreis in Liste, Seite und Vergleich, Buchen. Check: `tests/component/vendors.test.ts`, `e2e/vendors.spec.ts`.
+- [ ] **8.5 Gäste** – Schätzung, Einfügen, Essen je Person, PDF. Check: `tests/component/guests.test.ts`, `e2e/guests.spec.ts`, `e2e/pdf.spec.ts`.
+- [ ] **8.6 Prüfung** – voller Lauf, Layout-Prüfung in beiden Sprachen, Kritikerrunde, Review. Check: alle Befehle aus CLAUDE.md grün.
+- [ ] **8.7 Auslieferung** – Doku, Push auf `main`, Live-Prüfung.
+
+**Akzeptanzkriterien**
+
+- P8-A1: Eine geschätzte Gästezahl wirkt ohne Gästeliste auf Budget, Tischzahl und Anfragen; mit Liste gilt sie nur für die fehlenden Personen und endet mit „Liste vollständig“. Die Gästeseite nennt beide Zahlen („64 von etwa 150 eingetragen“).
+- P8-A2: Die Startseite nennt in einem Satz den Stand und höchstens drei Dinge dieser Woche, jedes führt mit einem Tippen dorthin, wo es erledigt wird. Ohne Hochzeitsdatum behauptet sie nie, dass nichts drängt.
+- P8-A3: Aufgaben der Vorlage sind erledigt, sobald die Daten es zeigen, mit sichtbarem Grund; fällt der Grund weg, sind sie wieder offen; von Hand Geöffnetes bleibt offen.
+- P8-A4: Für jedes künftige Hochzeitsdatum liegt beim Laden der Vorlage keine Aufgabe in der Vergangenheit, und ihre Reihenfolge bleibt; „überfällig“ heißen nur Zahlungen, Termine und selbst gesetzte Tage; „Plan auffrischen“ verteilt Liegengebliebenes neu und lässt sich zurücknehmen.
+- P8-A5: Ein Angebot mit Tischpreis, Service und Steuer zeigt den Endpreis für die eigene Gästezahl; Vergleich und „günstigster“ richten sich danach.
+- P8-A6: Beim Buchen entsteht ein Budgetposten mit derselben Preisform; ändert sich die Gästezahl, ändert sich sein Betrag.
+- P8-A7: Raten ergeben zusammen immer den Planbetrag, wandern mit dem Hochzeitsdatum, erscheinen einzeln in Budget, Startseite, Kalender und Kalenderdatei und lassen sich mit einem Tippen als bezahlt eintragen und zurücknehmen.
+- P8-A8: Aus Rücklage und Monatsbetrag sagt die App, ob das Geld reicht, in welchem Monat es knapp wird und wie viel im Monat fehlt; Beträge ohne Frist sind darin enthalten und genannt.
+- P8-A9: Der Gästeregler zeigt Kosten und Tische für jede Gästezahl, ohne etwas zu speichern; „Übernehmen“ ändert nur die Schätzung.
+- P8-A10: PDF aus dem Tischplan ohne Budget; künftige Zahlungen zählen nicht als bezahlt; Essensangaben zählen je Person; Telefonnummern und Kinder werden beim Einfügen erkannt.
+- P8-A11: Ein Stand aus Schema 4 wird ohne Verlust übernommen; ein Gerät mit altem Stand meldet „Update nötig“.
+- P8-A12: Alle neuen und geänderten Bildschirme und Sheets bestehen `expectScreenOk` in beiden Sprachen.
+
+---
+
 ## Änderungslog
 
 | Datum | Änderung | Anlass |
@@ -784,3 +836,4 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 | 2026-12-22 | „Nach Updates suchen“ gibt nach zehn Sekunden ohne Antwort des Browsers auf | WebKit beendet `registration.update()` ohne Netz gelegentlich nie |
 | 2026-12-22 | Zwischenauslieferung in der Nacht (Stand vor der Kritikerrunde), danach die Endfassung | Freigabe für Phase 7; so liegt auch bei einem Abbruch ein geprüfter Stand bereit |
 | 2026-12-22 | „Bewegung reduzieren“ schaltet Animationen ganz ab, statt sie auf 0,001 ms zu kürzen; „Gekoppelt“ erscheint im selben Blatt wie das Warten davor | Der Lauf vor der Auslieferung fand ein Blatt, das unter dem Bildschirm stehen blieb. Nachgestellt: In WebKit kam mit 0,001 ms etwa jedes dritte Blatt verspätet, einzelne nie; ohne Animation keines von 3000 |
+| 2026-12-22 | **Phase 8 „Die App führt“:** Gästeschätzung, Lagebild, selbst abhakende Aufgaben, angepasste Fristen, Endpreis, Raten, Monatsblick, Gästeregler, vier Fehler. `SCHEMA_VERSION` 5: Der Preis eines Angebots und eines Postens kann jetzt je Person oder Tisch mit Zuschlägen gelten; bis beide iPhones aktualisiert sind, meldet das ältere „Update nötig“ | Fünf Kritiker zum Nutzen der App; Paket 1 und 2 vom Auftraggeber freigegeben |

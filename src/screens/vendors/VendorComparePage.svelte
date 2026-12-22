@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { categoryName } from '../../lib/data.svelte';
+  import { categoryName, head } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
+  import { formatNumber } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
-  import { categoryOf, compareVendors, type ComparisonColumn } from '../../lib/model/selectors';
+  import { categoryOf, compareVendors, offerTotal, type ComparisonColumn } from '../../lib/model/selectors';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -12,6 +13,7 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { pop, push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
+  import EstimateSheet from '../guests/EstimateSheet.svelte';
   import { announceBooked } from './booking.svelte';
   import Price from './Price.svelte';
   import Seal from './Seal.svelte';
@@ -33,13 +35,18 @@
       currentRate(),
       INTL_LOCALE[i18n.locale],
       store.list('category'),
+      head(),
     ),
   );
   const columns = $derived(comparison.columns);
-  const hasRate = $derived(columns.every((column) => column.price !== null));
+  /** Ein Preis je Tisch ohne Gästezahl lässt sich nicht vergleichen. */
+  const waiting = $derived(columns.some(({ offer }) => offerTotal(offer, head()) === undefined));
+  const hasRate = $derived(waiting || columns.every((column) => column.price !== null));
+  const counted = $derived(!waiting && columns.some(({ offer }) => offer.per));
+  let estimating = $state(false);
   const best = $derived.by(() => {
     if (columns.length < 2) return [];
-    const offers = cheapest(columns.map((column) => column.offer), currentRate());
+    const offers = cheapest(columns.map((column) => column.offer), head(), currentRate());
     return columns.filter((column) => offers.includes(column.offer));
   });
 
@@ -94,7 +101,7 @@
             <th scope="row">{t('vendors.compareView.price')}</th>
             {#each columns as column (column.offer.id)}
               <td class:best={best.includes(column)}>
-                <Price offer={column.offer} />
+                <Price offer={column.offer} detail />
                 {#if best.includes(column)}
                   <span class="tag"><Badge label={t('vendors.cheapest')} tone="ok" /></span>
                 {/if}
@@ -135,6 +142,20 @@
         </tfoot>
       </table>
     </div>
+    {#if waiting}
+      <div class="ask">
+        <p>{t('budget.pricing.needsGuests')}</p>
+        <Button small onclick={() => (estimating = true)}>{t('budget.pricing.estimate')}</Button>
+      </div>
+    {:else if counted}
+      {@const { expected, tables } = head()}
+      <p class="note">
+        {tn('vendors.compareView.basedOn', expected, {
+          n: formatNumber(expected),
+          tables: tn('budget.tables', tables, { n: formatNumber(tables) }),
+        })}
+      </p>
+    {/if}
     {#if !hasRate}
       <p class="note">{t('common.rateMissing')}</p>
     {/if}
@@ -148,6 +169,8 @@
     </List>
   {/if}
 </Screen>
+
+{#if estimating}<EstimateSheet onclose={() => (estimating = false)} />{/if}
 
 <style>
   .summary {
@@ -256,6 +279,14 @@
     font-weight: 600;
   }
 
+  .ask {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .ask p,
   .note {
     color: var(--c-text-muted);
     font-size: var(--fs-small);

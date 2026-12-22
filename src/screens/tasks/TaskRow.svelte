@@ -4,13 +4,14 @@
   import { dayParts } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { taskDay } from '../../lib/model/selectors';
-  import type { TaskRecord } from '../../lib/model/types';
+  import type { PlannedTask } from '../../lib/model/task-standing';
   import CategoryMark from '../../lib/ui/CategoryMark.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
   import TaskCheck from '../../lib/ui/TaskCheck.svelte';
+  import { standingText } from './standing-text';
 
   interface Props {
-    task: TaskRecord;
+    task: PlannedTask;
     /** Laterne an; eine eben abgehakte Aufgabe steht so noch kurz im Zeitstrahl. */
     done: boolean;
     late?: boolean;
@@ -29,13 +30,17 @@
   let anchor = $state<HTMLElement>();
 
   const category = $derived(store.get('category', task.categoryId));
+  /** Der Grund, warum die Aufgabe erledigt ist oder was noch fehlt; er gehört zur Aufgabe, nicht zur Kategorie. */
+  const subtitle = $derived(
+    [task.standing && standingText(task.standing), category && categoryName(category)].filter(Boolean).join(' · '),
+  );
   const day = $derived(taskDay(task, weddingDate()));
   const parts = $derived(day ? dayParts(day) : undefined);
 </script>
 
 <ListRow
   title={taskTitle(task)}
-  subtitle={category ? categoryName(category) : undefined}
+  subtitle={subtitle || undefined}
   flag={late ? t('tasks.overdue') : undefined}
   muted={task.done}
   chevron={false}

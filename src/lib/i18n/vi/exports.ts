@@ -31,6 +31,7 @@ export const exports: typeof de = {
     budget: 'ngan-sach',
     guests: 'khach-moi',
     vendors: 'nha-cung-cap',
+    seating: 'so-do-ban',
   },
   csv: {
     heading: 'Xuất dữ liệu',
@@ -78,12 +79,15 @@ export const exports: typeof de = {
       budgetItem: 'Khoản ngân sách',
       offerTitle: 'Báo giá',
       price: 'Giá',
+      basis: 'Giá tính theo',
+      endPrice: 'Giá cuối cùng',
       values: 'Giá trị so sánh',
     },
   },
   pdf: {
     button: 'Tổng quan (PDF)',
     title: 'Double Joy – Tổng quan',
+    seatingTitle: 'Double Joy – Khách mời và sơ đồ bàn',
     wedding: 'Ngày cưới: {date}',
     created: 'Tạo ngày {date}',
     page: 'Trang {page}/{pages}',

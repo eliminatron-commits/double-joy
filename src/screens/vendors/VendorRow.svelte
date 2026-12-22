@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { head } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { offersOf } from '../../lib/model/selectors';
@@ -21,7 +22,7 @@
   let { vendor, quiet = false }: Props = $props();
 
   const offers = $derived(offersOf(vendor.id, store.list('offer')));
-  const best = $derived(cheapest(offers, currentRate())[0]);
+  const best = $derived(cheapest(offers, head(), currentRate())[0]);
 </script>
 
 <li class="row">

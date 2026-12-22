@@ -55,6 +55,9 @@ export interface PdfEnv {
   categoryName: (category: CategoryRecord | undefined) => string;
 }
 
+/** `all`: die ganze Übersicht. `seating`: Gästeliste und Tischplan für Saal und Familie, ohne ein Wort über Geld. */
+export type PdfScope = 'all' | 'seating';
+
 /** Die beiden Schnitte als TTF-Bytes. */
 export interface PdfFonts {
   regular: Uint8Array;
@@ -113,8 +116,14 @@ interface FontMetadata {
   characterToGlyph: (codePoint: number) => number;
 }
 
-export async function buildPdf(data: PdfData, env: PdfEnv, fonts: PdfFonts): Promise<Uint8Array<ArrayBuffer>> {
+export async function buildPdf(
+  data: PdfData,
+  env: PdfEnv,
+  fonts: PdfFonts,
+  scope: PdfScope = 'all',
+): Promise<Uint8Array<ArrayBuffer>> {
   const { t } = env;
+  const title = t(scope === 'all' ? 'exports.pdf.title' : 'exports.pdf.seatingTitle');
   const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true });
   doc.addFileToVFS('BeVietnamPro-Regular.ttf', toBase64(fonts.regular));
   doc.addFileToVFS('BeVietnamPro-SemiBold.ttf', toBase64(fonts.semibold));
@@ -193,7 +202,7 @@ export async function buildPdf(data: PdfData, env: PdfEnv, fonts: PdfFonts): Pro
   // ───────────── Kopf ─────────────
   style('bold', 20, ACCENT);
   y += 20;
-  doc.text(clean(t('exports.pdf.title')), MARGIN, y);
+  doc.text(clean(title), MARGIN, y);
   y += 4;
   if (data.weddingDate) paragraph(t('exports.pdf.wedding', { date: env.formatDay(data.weddingDate, 'long') }), 'bold');
   paragraph(t('exports.pdf.created', { date: env.formatDay(data.today, 'long') }), 'normal', MUTED);
@@ -201,57 +210,59 @@ export async function buildPdf(data: PdfData, env: PdfEnv, fonts: PdfFonts): Pro
   rule(1.5);
 
   // ───────────── Budget ─────────────
-  heading(t('exports.pdf.budget'));
-  const rate = data.rate?.rate;
-  const summary = summarizeBudget(live(data.items), live(data.payments), live(data.categories), rate, env.locale);
-  if (summary.groups.length === 0) {
-    paragraph(t('exports.pdf.noItems'), 'normal', MUTED);
-  } else {
-    // Mit Kurs: alles in EUR und in VND. Ohne Kurs: die Summen je Währung, wie eingegeben – auch wenn
-    // fixierte Kurse einzelner Zahlungen eine Gesamtsumme hergäben; sonst widerspräche sie dem Hinweis.
-    const converted = rate !== undefined && summary.plan.total !== null && summary.actual.total !== null;
-    const totalsRow = (label: string, totals: Totals): RowInput => {
-      const amounts = converted && totals.total ? totals.total : totals.native;
-      return [cell(label), right(money(amounts.EUR, 'EUR')), right(money(amounts.VND, 'VND'))];
-    };
-    table({
-      head: [['', right('EUR'), right('VND')]],
-      body: [totalsRow(t('exports.pdf.plan'), summary.plan), totalsRow(t('exports.pdf.actual'), summary.actual)],
-      bodyStyles: { fontStyle: 'bold' },
-      alternateRowStyles: {},
-      columnStyles: { 1: { cellWidth: 130 }, 2: { cellWidth: 150 } },
-    });
-    paragraph(rateNote(data.rate, converted, env), 'normal', MUTED);
+  if (scope === 'all') {
+    heading(t('exports.pdf.budget'));
+    const rate = data.rate?.rate;
+    const summary = summarizeBudget(live(data.items), live(data.payments), live(data.categories), rate, env.locale);
+    if (summary.groups.length === 0) {
+      paragraph(t('exports.pdf.noItems'), 'normal', MUTED);
+    } else {
+      // Mit Kurs: alles in EUR und in VND. Ohne Kurs: die Summen je Währung, wie eingegeben – auch wenn
+      // fixierte Kurse einzelner Zahlungen eine Gesamtsumme hergäben; sonst widerspräche sie dem Hinweis.
+      const converted = rate !== undefined && summary.plan.total !== null && summary.actual.total !== null;
+      const totalsRow = (label: string, totals: Totals): RowInput => {
+        const amounts = converted && totals.total ? totals.total : totals.native;
+        return [cell(label), right(money(amounts.EUR, 'EUR')), right(money(amounts.VND, 'VND'))];
+      };
+      table({
+        head: [['', right('EUR'), right('VND')]],
+        body: [totalsRow(t('exports.pdf.plan'), summary.plan), totalsRow(t('exports.pdf.actual'), summary.actual)],
+        bodyStyles: { fontStyle: 'bold' },
+        alternateRowStyles: {},
+        columnStyles: { 1: { cellWidth: 130 }, 2: { cellWidth: 150 } },
+      });
+      paragraph(rateNote(data.rate, converted, env), 'normal', MUTED);
 
-    const paid = (line: BudgetLine): string => {
-      const currency = line.item.currency;
-      const { total, native } = line.actual;
-      if (total) return money(total[currency], currency);
-      const other = currency === 'EUR' ? 'VND' : 'EUR';
-      if (native[other] === 0) return money(native[currency], currency);
-      return `${money(native.EUR, 'EUR')} + ${money(native.VND, 'VND')}`;
-    };
-    const body: RowInput[] = [];
-    for (const group of summary.groups) {
-      body.push([
-        {
-          content: clean(env.categoryName(group.category)),
-          colSpan: 3,
-          styles: { fontStyle: 'bold', textColor: ACCENT, fillColor: false },
-        },
-      ]);
-      for (const line of group.lines) {
-        // Ein Posten ohne eigenen Titel heißt wie seine Kategorie.
-        const title = line.item.title.trim() !== '' ? line.item.title : env.categoryName(titleCategory(line.item, live(data.categories)));
-        body.push([cell(title), right(money(line.item.plan, line.item.currency)), right(paid(line))]);
+      const paid = (line: BudgetLine): string => {
+        const currency = line.item.currency;
+        const { total, native } = line.actual;
+        if (total) return money(total[currency], currency);
+        const other = currency === 'EUR' ? 'VND' : 'EUR';
+        if (native[other] === 0) return money(native[currency], currency);
+        return `${money(native.EUR, 'EUR')} + ${money(native.VND, 'VND')}`;
+      };
+      const body: RowInput[] = [];
+      for (const group of summary.groups) {
+        body.push([
+          {
+            content: clean(env.categoryName(group.category)),
+            colSpan: 3,
+            styles: { fontStyle: 'bold', textColor: ACCENT, fillColor: false },
+          },
+        ]);
+        for (const line of group.lines) {
+          // Ein Posten ohne eigenen Titel heißt wie seine Kategorie.
+          const title = line.item.title.trim() !== '' ? line.item.title : env.categoryName(titleCategory(line.item, live(data.categories)));
+          body.push([cell(title), right(money(line.item.plan, line.item.currency)), right(paid(line))]);
+        }
       }
+      table({
+        head: [[cell(t('exports.pdf.columns.item')), right(t('exports.pdf.columns.planned')), right(t('exports.pdf.columns.paid'))]],
+        body,
+        alternateRowStyles: {},
+        columnStyles: { 1: { cellWidth: 110 }, 2: { cellWidth: 150 } },
+      });
     }
-    table({
-      head: [[cell(t('exports.pdf.columns.item')), right(t('exports.pdf.columns.planned')), right(t('exports.pdf.columns.paid'))]],
-      body,
-      alternateRowStyles: {},
-      columnStyles: { 1: { cellWidth: 110 }, 2: { cellWidth: 150 } },
-    });
   }
 
   // ───────────── Gäste ─────────────
@@ -330,11 +341,11 @@ export async function buildPdf(data: PdfData, env: PdfEnv, fonts: PdfFonts): Pro
     style('normal', 8, MUTED);
     doc.setDrawColor(...ACCENT).setLineWidth(0.5);
     doc.line(MARGIN, pageHeight - MARGIN - 8, pageWidth - MARGIN, pageHeight - MARGIN - 8);
-    doc.text(clean(t('exports.pdf.title')), MARGIN, pageHeight - MARGIN + 4);
+    doc.text(clean(title), MARGIN, pageHeight - MARGIN + 4);
     doc.text(clean(t('exports.pdf.page', { page, pages })), pageWidth - MARGIN, pageHeight - MARGIN + 4, { align: 'right' });
   }
 
-  doc.setProperties({ title: clean(t('exports.pdf.title')), creator: 'Double Joy' });
+  doc.setProperties({ title: clean(title), creator: 'Double Joy' });
   return new Uint8Array(doc.output('arraybuffer'));
 }
 

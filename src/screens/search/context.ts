@@ -1,13 +1,14 @@
 // Die Detailzeile eines Treffers: höchstens zwei Angaben, an denen man ihn erkennt.
 
-import { categoryName, plannedItems, weddingDate } from '../../lib/data.svelte';
+import { categoryName, head, plannedItems, plannedTasks, weddingDate } from '../../lib/data.svelte';
 import { store } from '../../lib/db/store.svelte';
 import { formatDay, formatDue, formatMoney, formatNumber, formatOffset } from '../../lib/i18n/format';
 import { i18n, t, tn } from '../../lib/i18n/index.svelte';
 import { effectiveDay } from '../../lib/model/dates';
 import { listProgress } from '../../lib/model/lists';
-import { statusOf } from '../../lib/model/selectors';
+import { offerTotal, statusOf } from '../../lib/model/selectors';
 import { statusLabel } from '../guests/labels';
+import { listPrice } from '../vendors/vendor-logic';
 import { meaningOf } from './guide';
 import type { SearchTarget } from './view';
 
@@ -19,7 +20,7 @@ function category(id: string | undefined): string | undefined {
 function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] {
   switch (kind) {
     case 'task': {
-      const task = store.get('task', id);
+      const task = plannedTasks().find((entry) => entry.id === id);
       return [task?.done ? t('tasks.done') : formatDue(task?.due, weddingDate()), category(task?.categoryId)];
     }
     case 'guest': {
@@ -36,7 +37,8 @@ function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] 
     }
     case 'offer': {
       const offer = store.get('offer', id);
-      return [parentTitle, offer && formatMoney(offer.price, offer.currency)];
+      const total = offer && offerTotal(offer, head());
+      return [parentTitle, offer && (total === undefined ? listPrice(offer) : formatMoney(total, offer.currency))];
     }
     case 'budgetItem': {
       const item = plannedItems().find((entry) => entry.id === id);

@@ -3,7 +3,14 @@
   import { store } from '../../lib/db/store.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
-  import { categoryOf, groupVendors, sortVendors, statusOf } from '../../lib/model/selectors';
+  import {
+    areaStanding,
+    categoryOf,
+    groupVendors,
+    sortVendors,
+    statusOf,
+    type AreaStanding,
+  } from '../../lib/model/selectors';
   import type { VendorRecord } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryMark from '../../lib/ui/CategoryMark.svelte';
@@ -17,7 +24,7 @@
   import BookingPath from './BookingPath.svelte';
   import FirstAreas from './FirstAreas.svelte';
   import Seal from './Seal.svelte';
-  import { bookingAreas, comparable, PATH, pathCounts, standing, type Standing, type Station } from './vendor-logic';
+  import { bookingAreas, comparable, PATH, pathCounts, type Station } from './vendor-logic';
   import VendorRow from './VendorRow.svelte';
   import VendorSheet from './VendorSheet.svelte';
 
@@ -59,7 +66,7 @@
   const booked = $derived(areas.filter((area) => area.booked).length);
   const open = $derived(areas.filter((area) => !area.started).map((area) => area.category));
 
-  function standingText(state: Standing): string {
+  function standingText(state: AreaStanding): string {
     return state.kind === 'offers' ? tn('vendors.standing.offers', state.count) : t(`vendors.standing.${state.kind}`);
   }
 </script>
@@ -111,7 +118,7 @@
     <FirstAreas categories={open} onselect={(category) => (adding = { categoryId: category.id })} />
   {:else}
     {#each groups as group (group.category?.id ?? '')}
-      {@const state = standing(group.vendors, offers)}
+      {@const state = areaStanding(group.vendors, offers)}
       <section class="area">
         <header>
           <CategoryMark category={group.category} />

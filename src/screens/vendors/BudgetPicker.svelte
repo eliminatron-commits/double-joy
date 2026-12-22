@@ -1,10 +1,10 @@
 <script lang="ts">
   // Der Preis, der als Plan gilt – und ob schon Gezahltes zu diesem Dienstleister gehört.
-  import { itemTitle, plannedItems } from '../../lib/data.svelte';
-  import { store } from '../../lib/db/store.svelte';
+  import { head, itemTitle, paidPayments, plannedItems } from '../../lib/data.svelte';
   import { formatMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
-  import { paymentsOf, sumPayments } from '../../lib/model/selectors';
+  import { isPlainPrice } from '../../lib/model/pricing';
+  import { offerTotal, paymentsOf, sumPayments } from '../../lib/model/selectors';
   import type { OfferRecord, VendorRecord } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import List from '../../lib/ui/List.svelte';
@@ -14,6 +14,7 @@
   import { planAndPaid } from '../budget/amounts';
   import { paidShare } from '../budget/open-part';
   import { booking, createBudgetItem } from './booking.svelte';
+  import { listPrice } from './vendor-logic';
 
   interface Props {
     vendor: VendorRecord;
@@ -29,10 +30,17 @@
   });
   const paidText = $derived.by(() => {
     if (!share) return '';
-    const paid = sumPayments(paymentsOf(share.id, store.list('payment')), currentRate());
+    const paid = sumPayments(paymentsOf(share.id, paidPayments()), currentRate());
     return planAndPaid(paid, paid, share.currency).paid.main;
   });
   let takeover = $state(true);
+
+  /** Der Endpreis, dahinter der genannte Preis, wenn er etwas anderes sagt. */
+  function priceText(offer: OfferRecord): string {
+    const total = offerTotal(offer, head());
+    if (total === undefined || isPlainPrice(offer)) return listPrice(offer);
+    return `${formatMoney(total, offer.currency)} · ${listPrice(offer)}`;
+  }
 </script>
 
 <Sheet open title={t('vendors.budget.create')} onclose={() => (booking.picking = undefined)}>
@@ -44,7 +52,7 @@
     {#each offers as offer (offer.id)}
       <ListRow
         title={offer.title}
-        subtitle={formatMoney(offer.price, offer.currency)}
+        subtitle={priceText(offer)}
         onclick={() => void createBudgetItem(vendor.id, offer, takeover)}
       />
     {/each}

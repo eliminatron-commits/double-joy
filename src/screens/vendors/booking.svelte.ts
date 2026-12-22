@@ -4,8 +4,9 @@
 import { store } from '../../lib/db/store.svelte';
 import { t } from '../../lib/i18n/index.svelte';
 import { budgetIdForVendor } from '../../lib/model/ids';
+import { pricingOf } from '../../lib/model/pricing';
 import { categoryOf, linkedBudgetItem, offersOf } from '../../lib/model/selectors';
-import type { Currency, OfferRecord } from '../../lib/model/types';
+import type { Money, OfferRecord, Pricing } from '../../lib/model/types';
 import { currentPage, push } from '../../lib/ui/nav.svelte';
 import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
 import { movePayments, paidShare, reducedCategory } from '../budget/open-part';
@@ -24,7 +25,7 @@ function openItem(id: string): void {
  */
 export async function createBudgetItem(
   vendorId: string,
-  offer: { price: number; currency: Currency } | undefined,
+  offer: ({ price: number; currency: Money['currency'] } & Pricing) | undefined,
   takeover = false,
 ): Promise<void> {
   booking.picking = undefined;
@@ -37,6 +38,8 @@ export async function createBudgetItem(
     categoryId: category?.id,
     plan: offer?.price ?? 0,
     currency: offer?.currency ?? 'EUR',
+    // Der Posten rechnet wie das Angebot: Mit jeder Zusage oder Absage stimmt auch sein Betrag.
+    ...pricingOf(offer ?? {}),
     note: '',
     vendorId: vendor.id,
   };

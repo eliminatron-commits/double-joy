@@ -4,13 +4,16 @@
 import { clock } from '../clock.svelte';
 import type { exports as de } from '../i18n/de/exports';
 import type { t as translate } from '../i18n/index.svelte';
+import type { Headcount } from '../model/headcount';
 import { MINOR_UNITS } from '../model/money';
 import {
   categoryOf,
   giftsOf,
   linkedBudgetItem,
   offersOf,
+  offerTotal,
   partySize,
+  paymentsOf,
   sortGuests,
   sortVendors,
   statusOf,
@@ -22,6 +25,7 @@ import type {
   BudgetItemRecord,
   CategoryRecord,
   Currency,
+  Day,
   GiftRecord,
   GuestRecord,
   OfferRecord,
@@ -117,6 +121,8 @@ export interface BudgetCsvData {
   payments: readonly PaymentRecord[];
   vendors: readonly VendorRecord[];
   categories: readonly CategoryRecord[];
+  /** Zahlungen nach diesem Tag stehen in der Liste, zählen aber noch nicht als bezahlt. */
+  today: Day;
 }
 
 export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
@@ -124,7 +130,9 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
   const vendors = live(data.vendors);
   // Zahlungen ohne bestehenden Posten zählt summarizeBudget nicht.
   const categories = live(data.categories);
-  const summary = summarizeBudget(items, live(data.payments), categories, undefined, env.locale);
+  const booked = live(data.payments);
+  const paid = booked.filter(({ date }) => date <= data.today);
+  const summary = summarizeBudget(items, paid, categories, undefined, env.locale);
   const lines = summary.groups.flatMap((group) => group.lines.map((line) => ({ group, line })));
 
   const rows: Row[] = [
@@ -155,7 +163,7 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
   rows.push([]);
   rows.push(header(env, ['item', 'date', 'kind', 'amount', 'currency', 'fixedRate']));
   for (const { group, line } of lines) {
-    for (const payment of line.payments) {
+    for (const payment of paymentsOf(line.item.id, booked)) {
       rows.push([
         itemTitle(env, line.item, categories),
         { day: payment.date },
@@ -215,6 +223,7 @@ export interface VendorsCsvData {
   offers: readonly OfferRecord[];
   items: readonly BudgetItemRecord[];
   categories: readonly CategoryRecord[];
+  head: Headcount;
 }
 
 export function vendorsCsv(data: VendorsCsvData, env: CsvEnv): Row[] {
@@ -249,13 +258,16 @@ export function vendorsCsv(data: VendorsCsvData, env: CsvEnv): Row[] {
   }
 
   rows.push([]);
-  rows.push(header(env, ['vendor', 'offerTitle', 'price', 'currency', 'values']));
+  rows.push(header(env, ['vendor', 'offerTitle', 'price', 'basis', 'endPrice', 'currency', 'values']));
   for (const vendor of vendors) {
     for (const offer of offersOf(vendor.id, offers, env.locale)) {
+      const total = offerTotal(offer, data.head);
       rows.push([
         vendor.name,
         offer.title,
         { amount: offer.price, currency: offer.currency },
+        env.t(`budget.basis.${offer.per ?? 'total'}` as const),
+        total === undefined ? '' : { amount: total, currency: offer.currency },
         offer.currency,
         offer.values.map((entry) => `${entry.label}: ${entry.value}`).join(' | '),
       ]);

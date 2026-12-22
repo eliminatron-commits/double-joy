@@ -2,12 +2,13 @@
 // kommen von außen; so bleibt die Aufbereitung ohne Speicher und Sprachzustand prüfbar.
 
 import { addDays, effectiveDay, today } from '../model/dates';
-import type { BudgetItemRecord, Day, EventRecord, TaskRecord, Time, WeddingRecord } from '../model/types';
+import type { OpenPayment } from '../model/instalments';
+import type { Day, EventRecord, TaskRecord, Time, WeddingRecord } from '../model/types';
 
 export interface IcsTexts {
   eventTitle: (event: EventRecord) => string;
   taskTitle: (task: TaskRecord) => string;
-  paymentTitle: (item: BudgetItemRecord) => string;
+  paymentTitle: (payment: OpenPayment) => string;
   /** Titel des Hochzeitstags; ohne ihn kommt der Tag nicht als eigener Eintrag mit. */
   weddingTitle?: string;
 }
@@ -15,8 +16,8 @@ export interface IcsTexts {
 export interface IcsInput {
   events: readonly EventRecord[];
   tasks: readonly TaskRecord[];
-  /** Posten mit noch offenem Betrag; ohne `dueDate` erscheinen sie nicht. */
-  items: readonly BudgetItemRecord[];
+  /** Offene Beträge mit Tag; jede Rate ist ein eigener Eintrag. */
+  payments: readonly OpenPayment[];
   wedding: Pick<WeddingRecord, 'date'> | undefined;
   texts: IcsTexts;
   now: Date;
@@ -123,7 +124,7 @@ function vevent(entry: Entry, stamp: string): string[] {
   return lines;
 }
 
-export function createIcs({ events, tasks, items, wedding, texts, now }: IcsInput): string {
+export function createIcs({ events, tasks, payments, wedding, texts, now }: IcsInput): string {
   const entries: Entry[] = [];
   let needsZone = false;
 
@@ -160,13 +161,12 @@ export function createIcs({ events, tasks, items, wedding, texts, now }: IcsInpu
     });
   }
 
-  for (const item of items) {
-    if (!item.dueDate) continue;
+  for (const payment of payments) {
     entries.push({
-      id: item.id,
-      title: texts.paymentTitle(item),
-      when: allDay(item.dueDate),
-      description: item.note.trim(),
+      id: payment.key,
+      title: texts.paymentTitle(payment),
+      when: allDay(payment.dueDate),
+      description: payment.item.note.trim(),
       alarm: ALARM.payment,
     });
   }

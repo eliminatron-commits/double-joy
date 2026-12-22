@@ -69,5 +69,6 @@ export const calendar = {
     share: 'Termine teilen',
     later: 'Ändert ihr später etwas, teilt die Termine noch einmal. Der iPhone-Kalender erfährt davon nicht von selbst.',
     payment: 'Zahlung: {title}',
+    part: 'Zahlung: {title}, {index}. Rate',
   },
 };

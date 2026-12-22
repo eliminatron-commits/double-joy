@@ -11,6 +11,9 @@ export const vendors = {
   from: 'ab {price}',
   cheapest: 'Günstigster Preis',
   noValue: '–',
+  listPrice: '{price} {basis}',
+  needsGuests: 'Endpreis erst mit Gästezahl',
+  endPrice: 'Endpreis',
   path: {
     areas: { one: 'von {n} Bereich gebucht', other: 'von {n} Bereichen gebucht' },
     filter: 'Weg zur Buchung, filtert die Liste',
@@ -295,11 +298,8 @@ export const vendors = {
   offer: {
     newTitle: 'Neues Angebot',
     editTitle: 'Angebot bearbeiten',
-    price: 'Gesamtpreis',
-    perTableCheck: {
-      one: 'Preis je Tisch? Bei {n} Tisch wären es {total}.',
-      other: 'Preis je Tisch? Bei {n} Tischen wären es {total}.',
-    },
+    price: 'Preis',
+    per: 'Der Preis gilt',
     values: 'Vergleichswerte',
     valueLabel: 'Bezeichnung',
     valueValue: 'Wert',
@@ -351,8 +351,9 @@ export const vendors = {
   compareView: {
     title: 'Vergleich: {category}',
     table: 'Vergleichstabelle',
-    price: 'Preis',
+    price: 'Endpreis',
     cheapest: 'Am günstigsten ist',
+    basedOn: { one: 'Gerechnet mit {n} Gast, {tables}.', other: 'Gerechnet mit {n} Gästen, {tables}.' },
     book: 'Diesen buchen',
     bookNamed: 'Diesen buchen: {vendor}, {offer}',
     withoutOffer: 'Ohne Angebot',

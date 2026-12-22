@@ -1,0 +1,175 @@
+// Das Lagebild der Startseite: Liegen wir im Plan, was ist diese Woche dran, was klemmt? Rechnet auf denselben
+// Einträgen wie der Kalender, damit nirgends etwas anderes steht.
+
+import { agenda, type AgendaEntry, type AgendaInput } from './agenda';
+import { addDays } from './dates';
+import type { Forecast } from './forecast';
+import { obligations } from './instalments';
+import { areaStanding, frameStanding, linkedBudgetItem, sortCategories, sortVendors, taskDay, type Totals } from './selectors';
+import type { PlannedTask } from './task-standing';
+import type { BudgetItemRecord, CategoryRecord, Currency, Day, OfferRecord, VendorRecord } from './types';
+
+/** So viele Dinge nennt die Startseite für diese Woche. */
+const WEEK_ITEMS = 3;
+/** Heute und die sechs Tage danach. */
+const WEEK_DAYS = 6;
+/** So weit reicht „Danach“. */
+const AHEAD_DAYS = 120;
+const NEXT_ITEMS = 3;
+/** Ab so vielen liegengebliebenen Vorschlägen hilft kein „gut im Plan“ mehr, sondern ein neuer Zeitplan. */
+export const CATCH_UP = 5;
+/** So lange vor dem Tag der Aufgabe wird eine offene Entscheidung zum Thema. */
+const DECIDE_DAYS = 30;
+
+/** Woran alles andere hängt, in dieser Reihenfolge. */
+const BLOCKERS: readonly string[] = ['venue', 'guestListDraft', 'budgetFrame'];
+
+export type FocusEntry =
+  | Extract<AgendaEntry, { kind: 'payment' | 'event' | 'task' }>
+  /** Grundfragen, ohne die Budget und Tische nur geraten sind. */
+  | { kind: 'askGuests' }
+  | { kind: 'askBudget' };
+
+export type Stuck =
+  | { kind: 'overFrame'; amount: number; currency: Currency }
+  | { kind: 'short'; month: string; amount: number; currency: Currency }
+  /** Gebucht, aber ohne Betrag im Budget. */
+  | { kind: 'noAmount'; vendor: VendorRecord }
+  /** Gebucht, aber niemand weiß, wann zu zahlen ist. */
+  | { kind: 'noDue'; item: BudgetItemRecord }
+  /** Angebote liegen vor, und die Zeit läuft. */
+  | { kind: 'decide'; category: CategoryRecord; count: number };
+
+export interface Focus {
+  /**
+   * noDate: Ohne Datum gibt es keinen Plan, in dem man liegen könnte. late: Zahlungen oder eigene Fristen sind
+   * vorbei. catchUp: Es ist viel liegen geblieben. money: Die Zeit stimmt, das Geld nicht. after: Das Fest ist vorbei.
+   */
+  mood: 'noDate' | 'late' | 'catchUp' | 'money' | 'onTrack' | 'after';
+  /** Zahl der überfälligen Zahlungen und eigenen Fristen. */
+  late: number;
+  /** Zahl der Vorschläge, deren Tag vorbei ist. */
+  behind: number;
+  /** Höchstens drei, das Wichtigste zuerst. */
+  week: FocusEntry[];
+  /** So viele wären es insgesamt. */
+  weekTotal: number;
+  stuck: Stuck[];
+  next: AgendaEntry[];
+}
+
+export interface FocusInput extends AgendaInput {
+  today: Day;
+  vendors: readonly VendorRecord[];
+  offers: readonly OfferRecord[];
+  categories: readonly CategoryRecord[];
+  /** Summe des Plans, wie sie das Budget zeigt. */
+  plan: Totals;
+  forecast: Forecast | undefined;
+}
+
+function isDone(tasks: readonly PlannedTask[], tpl: string): boolean {
+  return tasks.some((task) => task.tpl === tpl && task.done);
+}
+
+/** Was klemmt, unabhängig vom Tag. `shown`: Aufgaben, die schon in der Woche stehen. */
+function stuckOf(input: FocusInput, shown: readonly FocusEntry[]): Stuck[] {
+  const { wedding, today, head, items, plan, forecast: money } = input;
+  const stuck: Stuck[] = [];
+
+  if (wedding?.budget) {
+    const standing = frameStanding(plan, wedding.budget);
+    if (standing?.kind === 'over') {
+      stuck.push({ kind: 'overFrame', amount: standing.amount, currency: wedding.budget.currency });
+    }
+  }
+  if (money?.short) {
+    stuck.push({ kind: 'short', month: money.short.month, amount: money.short.amount, currency: money.currency });
+  }
+
+  for (const category of sortCategories(input.categories)) {
+    const standing = areaStanding(
+      input.vendors.filter(({ categoryId }) => categoryId === category.id),
+      input.offers,
+    );
+    if (standing.kind !== 'offers') continue;
+    const pressing = input.tasks.some((task) => {
+      const day = task.categoryId === category.id && task.standing?.kind === 'offers' && !task.done && taskDay(task, wedding?.date);
+      return day && day <= addDays(today, DECIDE_DAYS) && !shown.some((entry) => entry.kind === 'task' && entry.task.id === task.id);
+    });
+    if (pressing) stuck.push({ kind: 'decide', category, count: standing.count });
+  }
+
+  const booked = sortVendors(input.vendors.filter(({ status }) => status === 'booked'), input.locale);
+  for (const vendor of booked) {
+    const item = linkedBudgetItem(vendor.id, items);
+    // Ohne Gästezahl ist jeder Preis je Person noch 0: Danach fragt die Startseite schon.
+    if (!item || (item.plan === 0 && head.expected > 0)) stuck.push({ kind: 'noAmount', vendor });
+  }
+  const vendors = new Set(booked.map(({ id }) => id));
+  const when = { weddingDate: wedding?.date, today };
+  const undated = obligations(items, input.payments, head, input.rate, when).filter(
+    ({ item, dueDate }) => !dueDate && item.vendorId && vendors.has(item.vendorId),
+  );
+  for (const item of new Set(undated.map((entry) => entry.item))) stuck.push({ kind: 'noDue', item });
+  return stuck;
+}
+
+export function focus(input: FocusInput): Focus {
+  const { wedding, today, tasks } = input;
+  const weekEnd = addDays(today, WEEK_DAYS);
+  const after = wedding?.date !== undefined && wedding.date < today;
+
+  const upToWeek = agenda({ ...input, includeDone: false }, '0000-01-01', weekEnd);
+  // Programmpunkte der Festtage sind nichts, was noch zu erledigen wäre; sie stehen unter „Danach“.
+  const hard = upToWeek.filter(
+    (entry): entry is FocusEntry & AgendaEntry =>
+      entry.kind === 'payment' ||
+      (entry.kind === 'task' && !entry.task.soft) ||
+      (entry.kind === 'event' && entry.event.appointment === true && entry.day >= today),
+  );
+
+  const asks: FocusEntry[] = [];
+  if (!after && !wedding?.estimate && !isDone(tasks, 'guestListDraft')) asks.push({ kind: 'askGuests' });
+  if (!after && !wedding?.budget && !isDone(tasks, 'budgetFrame')) asks.push({ kind: 'askBudget' });
+
+  // Eine Grundfrage ist der Einstieg in ihre Aufgabe: Beides zugleich wäre dasselbe zweimal.
+  const asked = (tpl: string | undefined): boolean =>
+    asks.some(({ kind }) => tpl === (kind === 'askGuests' ? 'guestListDraft' : 'budgetFrame'));
+  const rank = (task: PlannedTask): number => {
+    const place = BLOCKERS.indexOf(task.tpl ?? '');
+    return place < 0 ? BLOCKERS.length : place;
+  };
+  const soft = upToWeek
+    .filter((entry) => entry.kind === 'task')
+    .filter(({ task }) => task.soft && !asked(task.tpl))
+    .sort((a, b) => rank(a.task) - rank(b.task));
+
+  const all = [...hard, ...asks, ...soft];
+  const week = all.slice(0, WEEK_ITEMS);
+  const late = hard.filter((entry) => entry.kind !== 'event' && 'day' in entry && entry.day < today).length;
+  const behind = soft.filter(({ day }) => day < today).length;
+  const stuck = stuckOf(input, week);
+
+  let mood: Focus['mood'] = 'onTrack';
+  if (!wedding?.date) mood = 'noDate';
+  else if (after) mood = 'after';
+  else if (late > 0) mood = 'late';
+  else if (behind >= CATCH_UP) mood = 'catchUp';
+  else if (stuck.some(({ kind }) => kind === 'overFrame' || kind === 'short')) mood = 'money';
+
+  const next = agenda({ ...input, includeDone: false }, today, addDays(today, AHEAD_DAYS))
+    .filter(
+      (entry) =>
+        entry.kind !== 'wedding' &&
+        (entry.day > weekEnd || entry.kind === 'arrival' || entry.kind === 'departure' || isProgram(entry, today)),
+    )
+    .slice(0, NEXT_ITEMS);
+
+  return { mood, late, behind, week, weekTotal: all.length, stuck, next };
+}
+
+/** Punkte von heute mit Uhrzeit zeigt der Festtag-Block der Startseite. */
+function isProgram(entry: AgendaEntry, today: Day): boolean {
+  return entry.kind === 'event' && !entry.event.appointment && !(entry.day === today && entry.event.start);
+}

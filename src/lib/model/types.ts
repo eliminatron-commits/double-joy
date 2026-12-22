@@ -2,7 +2,7 @@
 // Beträge sind ganze Zahlen in der kleinsten Einheit der eingegebenen Währung (Cent bzw. Đồng).
 
 /** Version des Datensatz-Schemas. Bei jeder Änderung erhöhen und in migrations.ts einen Schritt ergänzen. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export type Currency = 'EUR' | 'VND';
 export const CURRENCIES: readonly Currency[] = ['EUR', 'VND'];
@@ -28,6 +28,34 @@ export type VendorStatus = 'idea' | 'requested' | 'offer' | 'booked' | 'cancelle
 export type PaymentKind = 'deposit' | 'rest';
 /** Bezugsgröße eines Planbetrags: je erwarteter Person oder je Tisch; ohne Angabe gilt er als Gesamtbetrag. */
 export type PlanBasis = 'person' | 'table';
+
+/**
+ * Wie sich aus einem genannten Preis der Endpreis ergibt (pricing.ts). Säle nennen oft den Preis je Tisch, dazu
+ * kommen Service und Steuer. Ohne Angaben ist der Preis schon der Endpreis.
+ */
+export interface Pricing {
+  per?: PlanBasis;
+  /** So viele Personen bzw. Tische werden mindestens berechnet; nur mit `per`. */
+  min?: number;
+  /** Einmalig dazu, z. B. die Saalmiete; in der Währung des Preises. */
+  extra?: number;
+  /** Zuschlag in Prozent, der noch nicht im Preis steckt. */
+  service?: number;
+  /** Steuer in Prozent auf Preis und Service, wenn sie noch nicht im Preis steckt. */
+  tax?: number;
+}
+
+/** Eine Rate. Die letzte eines Postens trägt immer den Rest; ihre Höhe wird ausgerechnet (instalments.ts). */
+export interface Instalment {
+  /** Eindeutig innerhalb des Postens. */
+  id: string;
+  /** Fester Betrag in der Währung des Postens … */
+  amount?: number;
+  /** … oder Anteil am Planbetrag in Prozent. */
+  percent?: number;
+  /** Fester Tag oder Abstand zum Hochzeitstag; ein Abstand wandert mit dem Datum. */
+  due?: Due;
+}
 
 interface Base<T extends string> {
   id: string;
@@ -56,6 +84,18 @@ export interface WeddingRecord extends Base<'wedding'> {
   replyBy?: Day;
   /** Der Rahmen des Paars: was die Hochzeit insgesamt kosten darf. */
   budget?: Money;
+  /**
+   * Mit wie vielen Personen das Paar rechnet, solange die Gästeliste noch wächst (headcount.ts). `closed`: Die
+   * Liste ist vollständig, ab dann zählt nur noch sie.
+   */
+  estimate?: { total: number; split?: Record<Side, number>; closed?: boolean };
+  /** Seit diesem Tag gilt der Plan: Auf die Zeit von hier bis zum Fest verteilen sich die Vorschläge der Vorlage. */
+  planFrom?: Day;
+  /**
+   * Der gemeinsame Topf: am Tag `asOf` zurückgelegt und was seitdem jeden Monat dazukommt. `at` ist der Zeitpunkt
+   * (Millisekunden): Er sagt, welche Zahlungen desselben Tages in `saved` schon fehlen.
+   */
+  savings?: { saved: number; monthly: number; currency: Currency; asOf: Day; at: number };
 }
 
 /** Einzelstück `setting:rate`: der manuelle Kurs (VND je 1 EUR) als Rückfall. */
@@ -85,18 +125,23 @@ export interface TaskRecord extends Base<'task'> {
   due?: Due;
   categoryId?: string;
   done: boolean;
+  /** Von Hand wieder geöffnet: Der abgeleitete Stand (task-standing.ts) hakt sie nicht mehr ab. */
+  own?: boolean;
   note: string;
 }
 
-export interface BudgetItemRecord extends Base<'budgetItem'> {
+export interface BudgetItemRecord extends Base<'budgetItem'>, Pricing {
   categoryId?: string;
   title: string;
-  /** Gesamtbetrag; mit `per` der Betrag je Person bzw. je Tisch. */
+  /** Gesamtbetrag; mit `per` der Betrag je Person bzw. je Tisch, dazu die übrigen Angaben aus `Pricing`. */
   plan: number;
-  per?: PlanBasis;
+  /** Der Anteil einer Kategorie gilt für so viele Personen und verändert sich mit der Gästezahl im gleichen Verhältnis. */
+  forGuests?: number;
   currency: Currency;
-  /** Bis wann der offene Rest zu zahlen ist. */
+  /** Bis wann der offene Rest zu zahlen ist. Mit Raten gelten deren Tage. */
   dueDate?: Day;
+  /** Mehrere Raten in der Reihenfolge, in der sie fällig werden. */
+  instalments?: Instalment[];
   note: string;
   /** Verknüpfter Dienstleister. */
   vendorId?: string;
@@ -138,9 +183,10 @@ export interface OfferValue {
   value: string;
 }
 
-export interface OfferRecord extends Base<'offer'> {
+export interface OfferRecord extends Base<'offer'>, Pricing {
   vendorId: string;
   title: string;
+  /** Der genannte Preis; was daraus insgesamt wird, sagt `Pricing`. */
   price: number;
   currency: Currency;
   values: OfferValue[];
@@ -161,6 +207,8 @@ export interface GuestRecord extends Base<'guest'> {
   phone?: string;
   /** Ernährung und Unverträglichkeiten, z. B. „vegetarisch“. */
   diet?: string;
+  /** Für wie viele Personen des Eintrags `diet` gilt; ohne Angabe für eine. */
+  dietCount?: number;
   /** Tag, an dem die Einladung verschickt wurde. */
   invited?: Day;
 }
@@ -274,4 +322,6 @@ export const MAX_LENGTH = {
   note: 3000,
   /** Höchstzahl frei benennbarer Vergleichswerte je Angebot. */
   offerValues: 20,
+  /** Höchstzahl der Raten je Posten. */
+  instalments: 12,
 } as const;

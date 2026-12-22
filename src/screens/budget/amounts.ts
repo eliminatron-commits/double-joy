@@ -2,15 +2,15 @@
 // Gerechnet wird in selectors.ts und headcount.ts.
 
 import { formatMoney, formatNumber } from '../../lib/i18n/format';
-import { costPerPerson, openPayments, type Headcount } from '../../lib/model/headcount';
+import { t } from '../../lib/i18n/index.svelte';
+import { costPerPerson, type Headcount } from '../../lib/model/headcount';
+import type { Obligation } from '../../lib/model/instalments';
+import { priceCount } from '../../lib/model/pricing';
 import type { BudgetProgress, Totals } from '../../lib/model/selectors';
 import {
   CURRENCIES,
   type BudgetItemRecord,
   type Currency,
-  type Day,
-  type Money,
-  type PaymentRecord,
 } from '../../lib/model/types';
 
 export interface AmountText {
@@ -71,48 +71,16 @@ export function perPersonText(plan: Totals, persons: number, lead: Currency): st
   return each === undefined ? undefined : formatMoney(each, currency);
 }
 
-/** Rund ein Euro: Was darunter liegt, stammt vom Umrechnen und nicht vom Planen. */
-const NEGLIGIBLE: Readonly<Record<Currency, number>> = { EUR: 1_00, VND: 30_000 };
-
-export interface FrameStanding {
-  kind: 'over' | 'under' | 'within';
-  amount: number;
-}
-
-/** Wie der Plan zum Rahmen des Paars steht, in dessen Währung. undefined, wenn sich beide ohne Kurs nicht vergleichen lassen. */
-export function frameStanding(plan: Totals, frame: Money): FrameStanding | undefined {
-  const { currency } = frame;
-  const planned = plan.total ? plan.total[currency] : plan.native[currency];
-  if (!plan.total && plan.native[otherOf(currency)] !== 0) return undefined;
-  const amount = Math.abs(planned - frame.amount);
-  if (amount < NEGLIGIBLE[currency]) return { kind: 'within', amount: 0 };
-  return { kind: planned > frame.amount ? 'over' : 'under', amount };
-}
-
-/** Womit ein Betrag „je Person“ oder „je Tisch“ malgenommen wird. */
-export function basisCount(per: NonNullable<BudgetItemRecord['per']>, head: Headcount): number {
-  return per === 'person' ? head.expected : head.tables;
-}
-
 /** „52 × 18,00 €“ für einen gespeicherten Posten je Person oder Tisch. */
 export function derivation(item: BudgetItemRecord, head: Headcount): string | undefined {
   if (!item.per) return undefined;
-  return `${formatNumber(basisCount(item.per, head))} × ${formatMoney(item.plan, item.currency)}`;
+  return `${formatNumber(priceCount(item, head))} × ${formatMoney(item.plan, item.currency)}`;
 }
 
-/**
- * Der offene Rest eines Postens in seiner Währung – dieselbe Rechnung wie bei den fälligen Zahlungen,
- * auch ohne Fälligkeit. undefined, wenn er sich ohne Kurs nicht nennen lässt.
- */
-export function openRest(
-  item: BudgetItemRecord,
-  payments: readonly PaymentRecord[],
-  head: Headcount,
-  rate: number | undefined,
-  today: Day,
-): number | undefined {
-  const [open] = openPayments([{ ...item, dueDate: item.dueDate ?? today }], payments, head, rate);
-  return open ? open.rest : 0;
+/** „2. Rate von 3“ oder „geplante Zahlung“; undefined beim einfachen Rest. */
+export function obligationNote({ part, payment }: Pick<Obligation, 'part' | 'payment'>): string | undefined {
+  if (payment) return t('budget.due.planned');
+  return part && t('budget.due.part', { index: part.index + 1, count: part.count });
 }
 
 export interface QuickAmount {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { categoryName, eventTitle, listItemTitle, listName, plannedItems, taskTitle } from '../../lib/data.svelte';
+  import { categoryName, eventTitle, listItemTitle, listName, plannedItems, plannedTasks, taskTitle } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
@@ -40,7 +40,7 @@
   onMount(() => box?.querySelector('input')?.focus({ preventScroll: true }));
 
   const data = $derived<SearchData>({
-    tasks: store.list('task'),
+    tasks: plannedTasks(),
     guests: store.list('guest'),
     gifts: store.list('gift'),
     vendors: store.list('vendor'),

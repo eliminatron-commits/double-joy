@@ -1,7 +1,10 @@
 // Auswertungen der Dienstleister, die nur dieses Modul braucht: der Weg zur Buchung, die Bereiche,
-// das günstigste Angebot und Vorschläge für Vergleichswerte. Reine Funktionen.
+// das günstigste Angebot, der genannte Preis als Text und Vorschläge für Vergleichswerte.
 
-import { categoryOf, foldText, inBoth, sortCategories, statusOf } from '../../lib/model/selectors';
+import { formatMoney, formatNumber } from '../../lib/i18n/format';
+import { t } from '../../lib/i18n/index.svelte';
+import type { Headcount } from '../../lib/model/headcount';
+import { categoryOf, foldText, inBoth, offerTotal, sortCategories, statusOf } from '../../lib/model/selectors';
 import type { CategoryRecord, OfferRecord, VendorRecord, VendorStatus } from '../../lib/model/types';
 
 /** Die Stationen auf dem Weg zur Buchung; „abgesagt“ liegt daneben. */
@@ -56,35 +59,35 @@ export function bookingAreas(categories: readonly CategoryRecord[], vendors: rea
     .filter((area) => area.started || BOOKABLE.has(area.category.tpl ?? ''));
 }
 
-export type Standing = { kind: 'booked' | 'requested' | 'idea' } | { kind: 'offers'; count: number };
-
-/** Der Stand eines Bereichs: das Weiteste, was einer seiner Dienstleister erreicht hat. */
-export function standing(vendors: readonly VendorRecord[], offers: readonly OfferRecord[]): Standing {
-  const active = vendors.filter((vendor) => vendor.status !== 'cancelled');
-  if (active.some((vendor) => vendor.status === 'booked')) return { kind: 'booked' };
-  // Wer auf „Angebot“ steht, hat eines, auch wenn es hier noch nicht eingetragen ist.
-  const count = active.reduce(
-    (sum, vendor) =>
-      sum + Math.max(offers.filter((offer) => offer.vendorId === vendor.id).length, vendor.status === 'offer' ? 1 : 0),
-    0,
-  );
-  if (count > 0) return { kind: 'offers', count };
-  return { kind: active.some((vendor) => vendor.status === 'requested') ? 'requested' : 'idea' };
-}
-
 /** Ein Vergleich lohnt ab zwei Dienstleistern mit Angebot. */
 export function comparable(vendors: readonly VendorRecord[], offers: readonly OfferRecord[]): boolean {
   return vendors.filter((vendor) => offers.some((offer) => offer.vendorId === vendor.id)).length >= 2;
 }
 
+/** Der Preis, wie er auf dem Angebot steht: „4.500.000 ₫ je Tisch“, mit Service und Steuer, wenn sie dazukommen. */
+export function listPrice({ price, currency, per, extra, service, tax }: OfferRecord): string {
+  const parts = [
+    per
+      ? t('vendors.listPrice', { price: formatMoney(price, currency), basis: t(`budget.basis.${per}`) })
+      : formatMoney(price, currency),
+    extra && formatMoney(extra, currency),
+    service && t('budget.pricing.lineService', { percent: formatNumber(service, 2) }),
+    tax && t('budget.pricing.lineTax', { percent: formatNumber(tax, 2) }),
+  ];
+  return parts.filter(Boolean).join(' + ');
+}
+
 /**
- * Die günstigsten Angebote (bei gleichem Preis mehrere). Leer, wenn sich die Preise nicht vergleichen
- * lassen: verschiedene Währungen ohne Kurs.
+ * Die günstigsten Angebote nach Endpreis (bei gleichem Preis mehrere). Leer, wenn sich die Preise nicht vergleichen
+ * lassen: verschiedene Währungen ohne Kurs oder ein Preis je Tisch ohne Gästezahl.
  */
-export function cheapest(offers: readonly OfferRecord[], rate: number | undefined): OfferRecord[] {
+export function cheapest(offers: readonly OfferRecord[], head: Headcount, rate: number | undefined): OfferRecord[] {
   const oneCurrency = offers.every((offer) => offer.currency === offers[0]!.currency);
   // Verglichen wird in Đồng, der feineren Einheit; in einer einzigen Währung ganz ohne Umrechnung.
-  const prices = offers.map((offer) => (oneCurrency ? offer.price : inBoth(offer.price, offer.currency, rate)?.VND));
+  const prices = offers.map((offer) => {
+    const total = offerTotal(offer, head);
+    return oneCurrency || total === undefined ? total : inBoth(total, offer.currency, rate)?.VND;
+  });
   if (prices.includes(undefined)) return [];
   const lowest = Math.min(...(prices as number[]));
   return offers.filter((_, index) => prices[index] === lowest);

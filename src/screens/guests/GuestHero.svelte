@@ -1,16 +1,19 @@
 <script lang="ts">
   // Kopf der Gästeliste: wie viele Menschen kommen, wer geantwortet hat, und die Wege zu Tischplan & Co.
-  import { head } from '../../lib/data.svelte';
+  import { head, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { countGuests } from '../../lib/model/selectors';
   import Icon, { type IconName } from '../../lib/ui/Icon.svelte';
   import { push } from '../../lib/ui/nav.svelte';
+  import EstimateSheet from './EstimateSheet.svelte';
   import SeatRow from './SeatRow.svelte';
 
   const counts = $derived(countGuests(store.list('guest')));
   const expected = $derived(head().expected);
+  const estimate = $derived(wedding()?.estimate);
+  let estimating = $state(false);
 
   const links = $derived<{ page: string; icon: IconName; label: string }[]>([
     { page: 'seating', icon: 'seating', label: t('guests.views.seating') },
@@ -33,6 +36,19 @@
   </p>
 {/if}
 
+<button type="button" class="estimate" onclick={() => (estimating = true)}>
+  <span>
+    {#if !estimate}
+      {t('guests.estimate.set')}
+    {:else if estimate.closed}
+      {t('guests.estimate.closed')}
+    {:else}
+      {t('guests.estimate.listed', { n: formatNumber(counts.persons), of: formatNumber(estimate.total) })}
+    {/if}
+  </span>
+  <Icon name="edit" size={18} />
+</button>
+
 <div class="links">
   {#each links as link (link.page)}
     <button type="button" onclick={() => push(link.page)}>
@@ -41,6 +57,8 @@
     </button>
   {/each}
 </div>
+
+{#if estimating}<EstimateSheet onclose={() => (estimating = false)} />{/if}
 
 <style>
   .expected {
@@ -94,8 +112,27 @@
     gap: 6px;
   }
 
-  .replies + .links {
-    margin-top: 22px;
+  /* Wie der Rahmen im Budget: eine Zeile auf Lack, die sich antippen lässt. */
+  .estimate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: var(--tap);
+    margin: 14px 0 18px;
+    padding: 6px 0 0;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--c-lack-line);
+    color: var(--c-on-lack);
+    font-size: var(--fs-small);
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .estimate :global(svg) {
+    flex: none;
   }
 
   .links button {

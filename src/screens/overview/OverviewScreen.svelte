@@ -1,14 +1,12 @@
 <script lang="ts">
   import { clock } from '../../lib/clock.svelte';
-  import { agendaInput, categories, coupleNames, head, plannedItems, wedding } from '../../lib/data.svelte';
+  import { budgetSummary, categories, coupleNames, head, plannedTasks, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDay, formatNumber } from '../../lib/i18n/format';
-  import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
-  import { agenda, overdue, type AgendaEntry } from '../../lib/model/agenda';
-  import { addDays, diffDays } from '../../lib/model/dates';
+  import { formatDay, formatNumber, formatWholeMoney } from '../../lib/i18n/format';
+  import { t, tn } from '../../lib/i18n/index.svelte';
+  import { diffDays } from '../../lib/model/dates';
   import { startCategoryId } from '../../lib/model/ids';
-  import { countGuests, countTasks, summarizeBudget, sumGifts } from '../../lib/model/selectors';
-  import { currentRate } from '../../lib/rates/rates.svelte';
+  import { countGuests, countTasks, frameStanding, sumGifts } from '../../lib/model/selectors';
   import { sync } from '../../lib/sync/engine.svelte';
   import SyncStatus from '../../lib/sync/SyncStatus.svelte';
   import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
@@ -23,7 +21,6 @@
   import { starterCategories } from '../budget/starter';
   import Tray from '../budget/Tray.svelte';
   import { leadCurrency } from '../budget/view.svelte';
-  import AgendaList from '../calendar/AgendaList.svelte';
   import ReplyBar from '../guests/ReplyBar.svelte';
   import Medal from '../settings/Medal.svelte';
   import JoinSheet from '../settings/pairing/JoinSheet.svelte';
@@ -31,6 +28,7 @@
   import Countdown from './Countdown.svelte';
   import DailyPhrase from './DailyPhrase.svelte';
   import FestDay from './FestDay.svelte';
+  import FocusSection from './FocusSection.svelte';
   import Painting from './Painting.svelte';
   import QuickAdd from './QuickAdd.svelte';
   import Tools from './Tools.svelte';
@@ -45,7 +43,7 @@
   const date = $derived(wedding()?.date);
   const days = $derived(date ? diffDays(clock.today, date) : undefined);
   const names = $derived(coupleNames());
-  const allTasks = $derived(store.list('task'));
+  const allTasks = $derived(plannedTasks());
   /** Der Budget-Start entscheidet nichts über Vorlage und Koppeln: Seine Posten zählen hier nicht. */
   const ownItems = $derived(store.list('budgetItem').some((item) => startCategoryId(item.id) === undefined));
   const counts = $derived(countTasks(allTasks, date, clock.today));
@@ -53,28 +51,8 @@
   const counting = $derived(days !== undefined && days <= 0 && days >= -COUNTING_DAYS);
   const envelopes = $derived(sumGifts(store.list('gift'), store.list('guest')).count);
 
-  /** Überfälliges zuerst, dann was in den nächsten Monaten ansteht. */
-  const upcoming = $derived.by((): AgendaEntry[] => {
-    const input = agendaInput();
-    const late = overdue(input, clock.today);
-    const next = agenda(input, clock.today, addDays(clock.today, 120)).filter(
-      (entry) =>
-        entry.kind !== 'wedding' &&
-        // Punkte von heute mit Uhrzeit zeigt der Festtag-Block, solange sie nicht vorbei sind.
-        !(entry.kind === 'event' && entry.day === clock.today && entry.event.start && !entry.event.appointment),
-    );
-    return [
-      // Viele alte Aufgaben sollen weder eine überfällige Zahlung noch das Nächste verdrängen.
-      ...late.filter((entry) => entry.kind === 'payment').slice(0, 2),
-      ...late.filter((entry) => entry.kind === 'task').slice(0, 3),
-      ...next,
-    ].slice(0, 6);
-  });
-
   // Dieselbe Rechnung wie auf dem Budget-Bildschirm, damit die Zahlen übereinstimmen.
-  const budget = $derived(
-    summarizeBudget(plannedItems(), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
-  );
+  const budget = $derived(budgetSummary());
   /** Ohne Posten zeigt das Tablett schon den Vorschlag, zu dem der Tipp führt. */
   const slices = $derived(
     budget.groups.length > 0
@@ -84,6 +62,22 @@
   const guests = $derived(countGuests(store.list('guest')));
   const amounts = $derived(planAndPaid(budget.plan, budget.actual, leadCurrency()));
   const each = $derived(perPersonText(budget.plan, head().expected, leadCurrency()));
+  /** Wie weit der Plan vom Rahmen entfernt ist; ohne Rahmen stehen dort die Kosten je Person. */
+  const frame = $derived.by(() => {
+    const goal = wedding()?.budget;
+    const standing = goal && frameStanding(budget.plan, goal);
+    if (!standing) return undefined;
+    const amount = formatWholeMoney(standing.amount, goal.currency);
+    if (standing.kind === 'within') return t('overview.frameWithin');
+    return t(standing.kind === 'over' ? 'overview.frameOver' : 'overview.frameUnder', { amount });
+  });
+  const estimate = $derived(wedding()?.estimate);
+  /** „64 von etwa 150 eingetragen“, solange die Liste noch wächst. */
+  const listed = $derived(
+    estimate && !estimate.closed && guests.persons < estimate.total
+      ? t('overview.guestsListed', { n: formatNumber(guests.persons), of: formatNumber(estimate.total) })
+      : undefined,
+  );
 </script>
 
 <Screen title={names ?? t('common.appName')}>
@@ -136,23 +130,7 @@
     </List>
   {/if}
 
-  <div class="section">
-    <div class="heading">
-      <h2 class="type-display">{t('overview.next')}</h2>
-      <Button variant="secondary" small onclick={() => (adding = true)} aria-label={t('overview.quickAdd')}>
-        <Icon name="plus" size={18} />{t('common.add')}
-      </Button>
-    </div>
-    {#if upcoming.length > 0}
-      <AgendaList entries={upcoming} />
-    {:else}
-      <p class="muted">{t('overview.nextNone')}</p>
-    {/if}
-    <div class="links">
-      <Button variant="plain" small onclick={() => openTab('tasks')}>{t('overview.allTasks')}</Button>
-      <Button variant="plain" small onclick={() => push('calendar')}>{t('overview.toCalendar')}</Button>
-    </div>
-  </div>
+  <FocusSection onadd={() => (adding = true)} />
 
   <div class="section">
     <h2 class="type-display">{t('overview.standing')}</h2>
@@ -164,7 +142,9 @@
           {#if budget.groups.length > 0}
             <span class="value">{amounts.paid.main}</span>
             <span class="muted">{t('overview.budgetPaid', { plan: amounts.plan.main })}</span>
-            {#if each !== undefined}
+            {#if frame}
+              <span class="muted">{frame}</span>
+            {:else if each !== undefined}
               <span class="muted">{t('overview.perPerson', { amount: each })}</span>
             {/if}
           {:else}
@@ -183,9 +163,10 @@
               <span class="open">{t('overview.guestsOpen', { n: formatNumber(guests.open) })}</span>
               <span class="no">{t('overview.guestsNo', { n: formatNumber(guests.declined) })}</span>
             </span>
-          {:else}
+          {:else if !listed}
             <span class="muted">{t('overview.guestsNone')}</span>
           {/if}
+          {#if listed}<span class="muted">{listed}</span>{/if}
         </span>
         <span class="chevron"><Icon name="chevron" size={18} /></span>
       </button>
@@ -269,17 +250,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-  }
-
-  .section + .section {
     margin-top: 14px;
-  }
-
-  .heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--gap-small);
   }
 
   .links {

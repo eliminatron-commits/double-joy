@@ -1,11 +1,20 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
-  import { categories, categoryName, head, itemTitle, plannedItems } from '../../lib/data.svelte';
+  import {
+    categories,
+    categoryName,
+    head,
+    itemTitle,
+    obligations,
+    paidPayments,
+    plannedItems,
+  } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatDistance, formatMoney, formatNumber, formatRate } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { effectivePlan } from '../../lib/model/headcount';
+  import type { Obligation } from '../../lib/model/instalments';
   import { budgetProgress, categoryOf, inBoth, summarizeBudget } from '../../lib/model/selectors';
   import { isShare, plannedFrom } from '../../lib/model/shares';
   import type { PaymentRecord } from '../../lib/model/types';
@@ -17,12 +26,14 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { pop, push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
-  import { derivation, openRest } from './amounts';
+  import { derivation, obligationNote } from './amounts';
   import DayLeaf from './DayLeaf.svelte';
   import Figures from './Figures.svelte';
+  import InstalmentsSheet from './InstalmentsSheet.svelte';
   import ItemSheet from './ItemSheet.svelte';
   import { isOpenShare } from './open-part';
   import PaymentSheet from './PaymentSheet.svelte';
+  import { canSettle, settle } from './settle';
   import { leadCurrency } from './view.svelte';
 
   interface Props {
@@ -37,21 +48,21 @@
   /** Mit ausgerechnetem Planbetrag; das Formular bekommt den gespeicherten Posten. */
   const planned = $derived(plannedItems().filter((entry) => entry.id === params.id));
   const line = $derived(
-    summarizeBudget(
-      planned,
-      store.list('payment'),
-      categories(),
-      currentRate(),
-    ).groups[0]?.lines[0],
+    summarizeBudget(planned, paidPayments(), categories(), currentRate()).groups[0]?.lines[0],
   );
   const progress = $derived.by(() => {
     const compared = line && budgetProgress(line.plan, line.actual);
     return line && isOpenShare(line.item) && compared?.over ? null : compared;
   });
-  const rest = $derived(line && openRest(line.item, store.list('payment'), head(), currentRate(), clock.today));
-  /** Ein offener Rest mit Fälligkeit steht als nächster Schritt am Ende der Zeitleiste. */
-  const dueDate = $derived(rest === 0 ? undefined : line?.item.dueDate);
-  const late = $derived(dueDate !== undefined && dueDate < clock.today);
+  /**
+   * Was noch zu zahlen ist, steht als nächster Schritt am Ende der Zeitleiste, ohne Termin zuletzt. Der noch nicht
+   * verplante Teil einer Kategorie ist keine Rechnung: Ohne Frist steht er dort nicht.
+   */
+  const open = $derived(
+    obligations()
+      .filter((entry) => entry.item.id === params.id && (entry.dueDate || entry.part || !isOpenShare(entry.item)))
+      .sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9')),
+  );
   /** „52 × 18,00 €“, oder wie viel eines Anteils schon in anderen Posten steckt. */
   const how = $derived.by(() => {
     // Ein ganz bezahlter Anteil steht mit festem Betrag da; „52 × 18,00 €“ stimmte nach der nächsten Absage nicht mehr.
@@ -65,14 +76,23 @@
   });
 
   let editing = $state(false);
-  // `payment` fehlt beim Anlegen; `settle` belegt den offenen Rest vor.
-  let paymentSheet = $state<{ payment?: PaymentRecord; settle?: boolean }>();
+  let parting = $state(false);
+  // `payment` fehlt beim Anlegen; `due` belegt vor, was damit beglichen wird.
+  let paymentSheet = $state<{ payment?: PaymentRecord; due?: Obligation }>();
 
   // Wurde der Posten gelöscht oder der Anteil ganz verplant (auch auf dem anderen Gerät), gibt es hier nichts mehr
   // zu zeigen. Ein offenes Blatt bleibt dabei stehen: Die Eingabe gilt noch, solange es den Datensatz gibt.
   $effect(() => {
-    if (!item || (!line && !editing && !paymentSheet)) untrack(pop);
+    if (!item || (!line && !editing && !parting && !paymentSheet)) untrack(pop);
   });
+
+  /** Womit die Zeile beginnt: „Rest: 4.000 €“, eine Rate oder eine schon eingetragene Zahlung. */
+  function amountText({ rest, currency, part, payment }: Obligation): string {
+    if (payment) return formatMoney(payment.amount, payment.currency);
+    if (rest === undefined) return t('common.rateMissing');
+    const amount = formatMoney(rest, currency);
+    return part ? amount : t('budget.quick.rest', { amount });
+  }
 
   /** Die Zahlung in der anderen Währung, zu ihrem fixierten Kurs, sonst zum geltenden. */
   function converted(payment: PaymentRecord): string | undefined {
@@ -129,7 +149,7 @@
 
     <section class="payments">
       <h2 class="type-display">{t('budget.payments')}</h2>
-      {#if line.payments.length > 0 || dueDate}
+      {#if line.payments.length > 0 || open.length > 0}
         <ol>
           {#each line.payments as payment (payment.id)}
             {@const other = converted(payment)}
@@ -154,44 +174,62 @@
               </button>
             </li>
           {/each}
-          {#if dueDate}
+          {#each open as entry (entry.key)}
+            {@const { dueDate, payment } = entry}
+            {@const late = dueDate !== undefined && dueDate < clock.today}
+            {@const note = obligationNote(entry)}
             <li class="due">
-              <DayLeaf day={dueDate} {late} />
+              {#if dueDate}<DayLeaf day={dueDate} {late} />{:else}<span class="undated"></span>{/if}
               <span class="node" aria-hidden="true"></span>
-              <button type="button" class="entry" onclick={() => (paymentSheet = { settle: true })}>
+              <button type="button" class="entry" onclick={() => (paymentSheet = payment ? { payment } : { due: entry })}>
                 <span class="text">
-                  <span class="amount">
-                    {rest === undefined
-                      ? t('common.rateMissing')
-                      : t('budget.quick.rest', { amount: formatMoney(rest, item.currency) })}
-                  </span>
-                  <span class="sub">{t('budget.due.on', { date: formatDay(dueDate) })}</span>
+                  <span class="amount">{amountText(entry)}</span>
+                  {#if note}<span class="sub">{note}</span>{/if}
                   <span class="sub">
-                    {#if late}<strong>{t('budget.due.overdue')}</strong>{' · '}{/if}{formatDistance(clock.today, dueDate)}
+                    {dueDate ? t('budget.due.on', { date: formatDay(dueDate) }) : t('budget.due.noDate')}
                   </span>
+                  {#if dueDate}
+                    <span class="sub">
+                      {#if late}<strong>{t('budget.due.overdue')}</strong>{' · '}{/if}{formatDistance(clock.today, dueDate)}
+                    </span>
+                  {/if}
                 </span>
-                <span class="chevron"><Icon name="chevron" size={18} /></span>
               </button>
+              {#if canSettle(entry)}
+                <span class="settle">
+                  <Button small onclick={() => void settle(entry)} aria-label={t('budget.due.payItem', { title: amountText(entry) })}>
+                    {t('budget.due.pay')}
+                  </Button>
+                </span>
+              {/if}
             </li>
-          {/if}
+          {/each}
         </ol>
       {:else}
         <p class="empty">{t('budget.noPayments')}</p>
       {/if}
     </section>
 
-    <Button variant="primary" block onclick={() => (paymentSheet = {})}>{t('budget.addPayment')}</Button>
+    <div class="actions">
+      <Button variant="primary" block onclick={() => (paymentSheet = {})}>{t('budget.addPayment')}</Button>
+      {#if line.item.plan > 0 && open.length > 0}
+        <Button block onclick={() => (parting = true)}>{t('budget.instalments.title')}</Button>
+      {/if}
+    </div>
   </Screen>
 {/if}
 
 {#if item && editing}
   <ItemSheet {item} onclose={() => (editing = false)} />
 {/if}
+{#if line && parting}
+  <InstalmentsSheet item={line.item} onclose={() => (parting = false)} />
+{/if}
 {#if item && paymentSheet}
   <PaymentSheet
-    item={line?.item ?? { ...item, plan: 0, per: undefined }}
+    item={line?.item ?? { ...item, plan: 0, per: undefined, extra: undefined }}
     payment={paymentSheet.payment}
-    settle={paymentSheet.settle}
+    due={paymentSheet.due}
     onclose={() => (paymentSheet = undefined)}
   />
 {/if}
@@ -323,6 +361,28 @@
   .due .node::after {
     background: var(--c-surface);
     border: 2px solid var(--c-gold);
+  }
+
+  /* So breit wie ein Kalenderblatt: Der Faden läuft auch ohne Termin gerade weiter. */
+  .undated {
+    flex: none;
+    width: 40px;
+  }
+
+  .settle {
+    display: flex;
+    align-items: center;
+    padding-right: var(--bleed-right);
+  }
+
+  .due .entry {
+    padding-right: 8px;
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
 
   .entry {

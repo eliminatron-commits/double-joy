@@ -1,7 +1,6 @@
 <script lang="ts">
   // Bevor jemand eingetragen ist: die Bereiche, in denen man bucht, mit der Aufgabe, die dort als Nächstes ansteht.
-  import { categoryName, taskTitle, weddingDate } from '../../lib/data.svelte';
-  import { store } from '../../lib/db/store.svelte';
+  import { categoryName, plannedTasks, taskTitle, weddingDate } from '../../lib/data.svelte';
   import { formatDue } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { nextTasks } from '../../lib/model/selectors';
@@ -20,7 +19,7 @@
 
   function next(category: CategoryRecord): string | undefined {
     const [task] = nextTasks(
-      store.list('task').filter((entry) => entry.categoryId === category.id),
+      plannedTasks().filter((entry) => entry.categoryId === category.id),
       weddingDate(),
       1,
     );

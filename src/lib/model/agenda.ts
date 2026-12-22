@@ -1,22 +1,22 @@
 // Alles mit Datum an einer Stelle: für Kalender und Startseite.
 
 import { addDays, diffDays } from './dates';
-import { openPayments, type Headcount, type OpenPayment } from './headcount';
+import type { Headcount } from './headcount';
+import { openPayments, type OpenPayment } from './instalments';
 import { eventDay, sortEvents } from './program';
 import { partySize, sortGuests, sortTasks, taskDay } from './selectors';
+import type { PlannedTask } from './task-standing';
 import type {
   BudgetItemRecord,
-  Currency,
   Day,
   EventRecord,
   GuestRecord,
   PaymentRecord,
-  TaskRecord,
   WeddingRecord,
 } from './types';
 
 export interface AgendaInput {
-  tasks: readonly TaskRecord[];
+  tasks: readonly PlannedTask[];
   events: readonly EventRecord[];
   items: readonly BudgetItemRecord[];
   payments: readonly PaymentRecord[];
@@ -24,6 +24,8 @@ export interface AgendaInput {
   wedding: WeddingRecord | undefined;
   rate: number | undefined;
   head: Headcount;
+  /** Zahlungen nach diesem Tag sind erst geplant; ohne Angabe gelten alle als geleistet. */
+  today?: Day;
   includeDone?: boolean;
   /** Für die Namensfolge bei An- und Abreisen. */
   locale?: string;
@@ -32,8 +34,8 @@ export interface AgendaInput {
 export type AgendaEntry =
   | { kind: 'wedding'; day: Day; wedding: WeddingRecord }
   | { kind: 'event'; day: Day; event: EventRecord }
-  | { kind: 'task'; day: Day; task: TaskRecord }
-  | { kind: 'payment'; day: Day; item: BudgetItemRecord; rest: OpenPayment['rest']; currency: Currency }
+  | { kind: 'task'; day: Day; task: PlannedTask }
+  | ({ kind: 'payment'; day: Day } & OpenPayment)
   | { kind: 'arrival' | 'departure'; day: Day; guests: GuestRecord[]; persons: number };
 
 export type AgendaKind = AgendaEntry['kind'];
@@ -75,8 +77,9 @@ export function agenda(input: AgendaInput, from: Day, to: Day): AgendaEntry[] {
     if (day) entries.push({ kind: 'task', day, task });
   }
 
-  for (const { item, dueDate, rest, currency } of openPayments(input.items, input.payments, input.head, input.rate)) {
-    entries.push({ kind: 'payment', day: dueDate, item, rest, currency });
+  const when = { weddingDate: wedding?.date, today: input.today };
+  for (const payment of openPayments(input.items, input.payments, input.head, input.rate, when)) {
+    entries.push({ ...payment, kind: 'payment', day: payment.dueDate });
   }
 
   entries.push(...travel(input, 'arrival'), ...travel(input, 'departure'));
@@ -87,11 +90,18 @@ export function agenda(input: AgendaInput, from: Day, to: Day): AgendaEntry[] {
     .sort((a, b) => a.day.localeCompare(b.day) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
 }
 
-/** Was vor heute fällig war und noch offen ist: Aufgaben und Zahlungen, älteste zuerst. */
+function past(input: AgendaInput, now: Day): AgendaEntry[] {
+  return agenda({ ...input, includeDone: false }, '0000-01-01', addDays(now, -1));
+}
+
+/** Was vor heute fällig war und noch offen ist: Zahlungen und selbst gesetzte Fristen, älteste zuerst. */
 export function overdue(input: AgendaInput, now: Day): AgendaEntry[] {
-  return agenda({ ...input, includeDone: false }, '0000-01-01', addDays(now, -1)).filter(
-    (entry) => entry.kind === 'task' || entry.kind === 'payment',
-  );
+  return past(input, now).filter((entry) => entry.kind === 'payment' || (entry.kind === 'task' && !entry.task.soft));
+}
+
+/** Vorschläge der Vorlage, deren Tag vorbei ist: nicht überfällig, aber jetzt dran. */
+export function dueNow(input: AgendaInput, now: Day): AgendaEntry[] {
+  return past(input, now).filter((entry) => entry.kind === 'task' && entry.task.soft);
 }
 
 /** Ein Montag, von dem aus sich der Wochentag zählen lässt. */

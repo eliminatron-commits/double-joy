@@ -1,3 +1,4 @@
+import { refreshPlan, weddingDate } from '../data.svelte';
 import { store } from '../db/store.svelte';
 import { templateCategoryId, templateTaskId } from '../model/ids';
 import { TEMPLATE_CATEGORIES, TEMPLATE_TASKS, templateOrderBase } from './template';
@@ -27,6 +28,8 @@ export async function applyTemplate(): Promise<number> {
     },
   }));
   const created = await store.createIfAbsent([...categories, ...tasks]);
+  // Steht das Datum schon länger, beginnt der Plan trotzdem erst jetzt.
+  if (created > 0 && weddingDate()) await refreshPlan();
   await store.setMeta('onboarded', true);
   return created;
 }

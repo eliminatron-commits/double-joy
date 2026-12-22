@@ -50,6 +50,44 @@ const settlement: Check = (value) => {
   return amount(candidate.plan) && optional(positive)(candidate.rate);
 };
 
+const percent: Check = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
+
+const SIDES = ['bride', 'groom', 'both'] as const;
+
+const estimate: Check = (value) => {
+  if (value === null || typeof value !== 'object') return false;
+  const { total, split, closed } = value as { total?: unknown; split?: unknown; closed?: unknown };
+  const parts = split as Record<string, unknown> | null | undefined;
+  return (
+    count(total) &&
+    optional(flag)(closed) &&
+    (parts === undefined || (parts !== null && typeof parts === 'object' && SIDES.every((side) => count(parts[side]))))
+  );
+};
+
+const savings: Check = (value) => {
+  if (value === null || typeof value !== 'object') return false;
+  const { saved, monthly, currency: unit, asOf, at } = value as Record<string, unknown>;
+  return amount(saved) && amount(monthly) && currency(unit) && isDay(asOf) && count(at);
+};
+
+const instalments: Check = (value) =>
+  Array.isArray(value) &&
+  value.every((entry) => {
+    if (entry === null || typeof entry !== 'object') return false;
+    const part = entry as { id?: unknown; amount?: unknown; percent?: unknown; due?: unknown };
+    return text(part.id) && optional(amount)(part.amount) && optional(percent)(part.percent) && optional(due)(part.due);
+  });
+
+/** Die Angaben aus `Pricing`, bei Angebot und Budgetposten dieselben. */
+const pricing: Record<string, Check> = {
+  per: optional(oneOf('person', 'table')),
+  min: optional(count),
+  extra: optional(amount),
+  service: optional(percent),
+  tax: optional(percent),
+};
+
 const offerValues: Check = (value) =>
   Array.isArray(value) &&
   value.every(
@@ -71,6 +109,9 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     birthB: optional(isDay),
     replyBy: optional(isDay),
     budget: optional(money),
+    estimate: optional(estimate),
+    planFrom: optional(isDay),
+    savings: optional(savings),
   },
   rate: { manual: optional(positive) },
   profile: { name: text },
@@ -81,15 +122,18 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     due: optional(due),
     categoryId: optional(text),
     done: flag,
+    own: optional(flag),
     note: text,
   },
   budgetItem: {
     categoryId: optional(text),
     title: text,
     plan: amount,
-    per: optional(oneOf('person', 'table')),
+    ...pricing,
+    forGuests: optional(count),
     currency,
     dueDate: optional(isDay),
+    instalments: optional(instalments),
     note: text,
     vendorId: optional(text),
     includes: optional(text),
@@ -115,7 +159,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     notes: text,
     rating: optional((value) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5),
   },
-  offer: { vendorId: text, title: text, price: amount, currency, values: offerValues, note: text },
+  offer: { vendorId: text, title: text, price: amount, ...pricing, currency, values: offerValues, note: text },
   guest: {
     name: text,
     side: oneOf('bride', 'groom', 'both'),
@@ -129,6 +173,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     lodging: optional(text),
     phone: optional(text),
     diet: optional(text),
+    dietCount: optional(count),
     invited: optional(isDay),
   },
   gift: { guestId: text, amount, currency, note: text },

@@ -6,6 +6,7 @@
   import { formatMoney, formatNumber } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
+  import { itemRest, type Obligation } from '../../lib/model/instalments';
   import { closesShare } from '../../lib/model/shares';
   import { parseRate } from '../../lib/model/money';
   import { currentRate } from '../../lib/rates/rates.svelte';
@@ -25,32 +26,32 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { removeWithUndo } from '../../lib/ui/toast.svelte';
-  import { openRest, quickAmounts, type QuickAmount } from './amounts';
+  import { quickAmounts, type QuickAmount } from './amounts';
 
   interface Props {
     /** Mit ausgerechnetem Planbetrag. */
     item: BudgetItemRecord;
     /** Ohne Zahlung legt das Blatt eine neue an. */
     payment?: PaymentRecord;
-    /** Neue Zahlung über den offenen Rest. */
-    settle?: boolean;
+    /** Was mit einer neuen Zahlung beglichen wird: belegt Betrag und Art vor. */
+    due?: Obligation;
     onclose: () => void;
   }
 
-  let { item, payment, settle = false, onclose }: Props = $props();
+  let { item, payment, due, onclose }: Props = $props();
 
   // Beim Bearbeiten zählt die Zahlung selbst nicht: „Rest“ heißt, was sie decken müsste.
   const others = $derived(store.list('payment').filter((entry) => entry.id !== payment?.id));
-  const rest = $derived(openRest(item, others, head(), currentRate(), clock.today));
+  const rest = $derived(itemRest(item, others, head(), currentRate()).rest);
   const quick = $derived(quickAmounts(item.plan, rest));
 
-  let amount = $state<number | null>(untrack(() => payment?.amount ?? (settle && rest ? rest : null)));
+  let amount = $state<number | null>(untrack(() => payment?.amount ?? due?.rest ?? null));
   // svelte-ignore state_referenced_locally
   let currency = $state<Currency>(payment?.currency ?? item.currency);
   // svelte-ignore state_referenced_locally
   let date = $state<Day | undefined>(payment?.date ?? clock.today);
   // svelte-ignore state_referenced_locally
-  let kind = $state<PaymentKind>(payment?.kind ?? (settle ? 'rest' : 'deposit'));
+  let kind = $state<PaymentKind>(payment?.kind ?? (due && (!due.part || due.part.index === due.part.count - 1) ? 'rest' : 'deposit'));
   // svelte-ignore state_referenced_locally
   let rateText = $state(payment?.fixedRate === undefined ? '' : formatNumber(payment.fixedRate, 2));
   let saving = false;
@@ -89,8 +90,8 @@
   // Blatt danach, solange nach diesem Betrag noch etwas offen bleibt.
   let restDue = $state<Day>();
   const askDue = $derived.by(() => {
-    if (payment || item.dueDate || amount === null || amount <= 0) return false;
-    return openRest(item, [...others, entered(amount)], head(), currentRate(), clock.today) !== 0;
+    if (payment || item.dueDate || item.instalments?.length || amount === null || amount <= 0) return false;
+    return itemRest(item, [...others, entered(amount)], head(), currentRate()).rest !== 0;
   });
 
   const kindOptions = $derived(
@@ -110,9 +111,9 @@
       if (payment) await store.update('payment', payment.id, changedFields(payment, data));
       else {
         // Vor dem Anlegen gelesen: Danach zählt die Zahlung schon selbst, und die Frage wäre eine andere.
-        const due = askDue ? restDue : undefined;
+        const day = askDue ? restDue : undefined;
         await store.create('payment', data);
-        if (due) await store.update('budgetItem', item.id, { dueDate: due });
+        if (day) await store.update('budgetItem', item.id, { dueDate: day });
       }
       onclose();
     } finally {
@@ -150,7 +151,11 @@
       </div>
     </div>
   {/if}
-  <DateField label={t('common.date')} bind:value={date} />
+  <DateField
+    label={t('common.date')}
+    bind:value={date}
+    hint={date !== undefined && date > clock.today ? t('budget.payment.future') : undefined}
+  />
   {#if askDue}
     <DateField label={t('budget.payment.restDue')} bind:value={restDue} hint={t('budget.item.dueHint')} />
   {/if}
