@@ -6,8 +6,9 @@ import { clock } from '../../src/lib/clock.svelte';
 import { formatDay, formatMoney } from '../../src/lib/i18n/format';
 import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
 import { addDays } from '../../src/lib/model/dates';
-import { headcount, openPayments } from '../../src/lib/model/headcount';
-import { budgetIdForVendor } from '../../src/lib/model/ids';
+import { headcount } from '../../src/lib/model/headcount';
+import { openPayments } from '../../src/lib/model/instalments';
+import { budgetIdForVendor, WEDDING_ID } from '../../src/lib/model/ids';
 import { mailLink, mapLink, phoneLink, zaloLink } from '../../src/lib/model/selectors';
 import { contextOf } from '../../src/screens/search/context';
 import type { DataOf } from '../../src/lib/model/types';
@@ -18,6 +19,9 @@ import VendorPage from '../../src/screens/vendors/VendorPage.svelte';
 import VendorsScreen from '../../src/screens/vendors/VendorsScreen.svelte';
 import VendorSheet from '../../src/screens/vendors/VendorSheet.svelte';
 
+process.env.TZ = 'Europe/Berlin';
+const TODAY = '2026-12-22';
+
 // Formatierte Beträge enthalten geschützte Leerzeichen; die Testbibliothek normalisiert sie.
 const money = (minor: number, currency: 'EUR' | 'VND') => formatMoney(minor, currency).replace(/\s+/g, ' ');
 const norm = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -26,11 +30,15 @@ let n = 0;
 const RATE = 25000;
 
 beforeEach(async () => {
+  // Zahlungen zählen erst ab ihrem Tag: Ohne feste Uhr hinge „bezahlt“ vom Datum des Laufs ab.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${TODAY}T09:00:00`) });
+  clock.today = TODAY;
   n += 1;
   await store.init({ dbName: `vendors-${n}` });
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -421,7 +429,7 @@ describe('Dienstleister: Seite', () => {
   const addOffer = async (): Promise<void> => {
     await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
     await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: 'Paket Eins' } });
-    await fireEvent.input(within(sheet()).getByLabelText('Gesamtpreis'), { target: { value: '100' } });
+    await fireEvent.input(within(sheet()).getByLabelText('Preis'), { target: { value: '100' } });
     await save();
   };
   const steps = () => within(screen.getByRole('radiogroup', { name: 'Status' }));
@@ -669,8 +677,8 @@ describe('Dienstleister: Seite', () => {
     expect(primary.disabled).toBe(true);
 
     await fireEvent.input(form.getByLabelText('Titel'), { target: { value: '  Paket Zwei ' } });
-    await fireEvent.input(form.getByLabelText('Gesamtpreis'), { target: { value: '1.500' } });
-    await fireEvent.blur(form.getByLabelText('Gesamtpreis'));
+    await fireEvent.input(form.getByLabelText('Preis'), { target: { value: '1.500' } });
+    await fireEvent.blur(form.getByLabelText('Preis'));
     expect(primary.disabled).toBe(false);
 
     for (let i = 0; i < 3; i += 1) await fireEvent.click(form.getByRole('button', { name: 'Vergleichswert hinzufügen' }));
@@ -708,57 +716,239 @@ describe('Dienstleister: Seite', () => {
     ]);
   });
 
-  it('rechnet bei Saal und Essen vor, was ein Preis je Tisch für alle Tische wäre', async () => {
-    await store.create('guest', {
+  const guestsOf = (persons: number) =>
+    store.create('guest', {
       name: 'Gast Eins',
       side: 'both',
       household: '',
       status: 'open',
-      companions: 51,
+      companions: persons - 1,
       note: '',
       fromGermany: false,
     });
-    const line = () => sheet().querySelector('.per-table');
-    const openOffer = async (tpl: string): Promise<void> => {
-      cleanup();
-      const category = await store.create('category', { name: '', tpl, order: 1 });
-      const created = await store.create('vendor', vendor({ categoryId: category.id }));
-      render(VendorPage, { params: { id: created.id } });
-      await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
-      await fireEvent.input(within(sheet()).getByLabelText('Gesamtpreis'), { target: { value: '4500000' } });
-      await fireEvent.click(within(sheet()).getByRole('radio', { name: 'VND' }));
-    };
-    for (const tpl of ['venue', 'catering']) {
-      await openOffer(tpl);
-      expect(norm(line()!.textContent)).toBe(`Preis je Tisch? Bei 6 Tischen wären es ${money(27_000_000, 'VND')}.`);
-    }
-    await openOffer('music');
-    expect(line()).toBeNull();
+
+  /** Öffnet das Formular eines neuen Angebots, mit Titel und Preis in Đồng. */
+  async function newOfferInDong(price: string): Promise<void> {
+    await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: 'Paket Saal' } });
+    await fireEvent.input(within(sheet()).getByLabelText('Preis'), { target: { value: price } });
+    await fireEvent.click(within(sheet()).getByRole('radio', { name: 'VND' }));
+  }
+  const type = (label: string, value: string) =>
+    fireEvent.input(within(sheet()).getByLabelText(label), { target: { value } });
+  const basis = (name: 'gesamt' | 'je Person' | 'je Tisch') =>
+    fireEvent.click(within(sheet()).getByRole('radio', { name }));
+  const more = () => fireEvent.click(within(sheet()).getByRole('button', { name: 'Mindestzahl, Service und Steuer' }));
+  const saveButton = () => within(sheet()).getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
+  const preview = () => norm(sheet().querySelector('.pricing .result')?.textContent ?? null);
+  const previewLines = () => [...sheet().querySelectorAll('.pricing dl > div')].map((row) => norm(row.textContent));
+
+  it('rechnet im Formular den Endpreis für die eigene Gästezahl vor und speichert die Preisform', async () => {
+    await guestsOf(52);
+    const created = await store.create('vendor', vendor());
+    render(VendorPage, { params: { id: created.id } });
+    await newOfferInDong('4500000');
+    // Ein Gesamtpreis ohne Zuschläge ist schon der Endpreis: Es gibt nichts vorzurechnen.
+    expect(sheet().querySelector('.pricing .result')).toBeNull();
+
+    // 52 Personen sind 6 Tische zu zehn Plätzen.
+    await basis('je Tisch');
+    await waitFor(() => expect(preview()).toContain(`6 Tische × ${money(4_500_000, 'VND')} = ${money(27_000_000, 'VND')}`));
+
+    await more();
+    await type('Einmalig dazu (VND)', '2000000');
+    await type('Service in %', '5');
+    await type('Steuer in %', '10');
+    // (27.000.000 + 2.000.000) × 1,05 = 30.450.000, darauf 10 % Steuer = 33.495.000.
+    await waitFor(() =>
+      expect(previewLines()).toEqual([
+        `einmalig dazu+ ${money(2_000_000, 'VND')}`,
+        `5 % Service+ ${money(1_450_000, 'VND')}`,
+        `10 % Steuer+ ${money(3_045_000, 'VND')}`,
+        `Endpreis${money(33_495_000, 'VND')}`,
+      ]),
+    );
+    expect(preview()).not.toContain('Die Mindestzahl gilt');
+
+    // Acht Tische werden mindestens berechnet: (36.000.000 + 2.000.000) × 1,155 = 43.890.000.
+    await type('Mindestens berechnete Tische', '8');
+    await waitFor(() => expect(previewLines().at(-1)).toBe(`Endpreis${money(43_890_000, 'VND')}`));
+    expect(preview()).toContain(`8 Tische × ${money(4_500_000, 'VND')} = ${money(36_000_000, 'VND')}`);
+    expect(preview()).toContain('Die Mindestzahl gilt: Ihr rechnet mit weniger.');
+
+    await save();
+    expect(store.list('offer')[0]).toMatchObject({
+      price: 4_500_000,
+      currency: 'VND',
+      per: 'table',
+      min: 8,
+      extra: 2_000_000,
+      service: 5,
+      tax: 10,
+    });
+    // Die Seite zeigt groß den Endpreis und darunter den genannten Preis.
+    const card = norm(screen.getByText('Paket Saal').closest('li')!.textContent);
+    expect(card).toContain(money(43_890_000, 'VND'));
+    expect(card).toContain(
+      `${money(4_500_000, 'VND')} je Tisch + ${money(2_000_000, 'VND')} + 5 % Service + 10 % Steuer`,
+    );
   });
 
-  it('rechnet ohne Gäste, mit einem einzigen Tisch oder ohne Betrag nichts vor', async () => {
-    const category = await store.create('category', { name: '', tpl: 'venue', order: 1 });
-    const created = await store.create('vendor', vendor({ categoryId: category.id }));
+  it('rechnet je Person mit den Gästen und zeigt ohne Betrag nichts', async () => {
+    await guestsOf(52);
+    const created = await store.create('vendor', vendor());
     render(VendorPage, { params: { id: created.id } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
-    await fireEvent.input(within(sheet()).getByLabelText('Gesamtpreis'), { target: { value: '100' } });
-    expect(sheet().querySelector('.per-table')).toBeNull();
-    const first = await store.create('guest', {
-      name: 'Gast Eins',
-      side: 'both',
-      household: '',
-      status: 'open',
-      companions: 0,
-      note: '',
-      fromGermany: false,
-    });
-    // Ein Tisch wiederholte nur den eingetragenen Betrag und wirkte wie eine Bestätigung.
-    await tick();
-    expect(sheet().querySelector('.per-table')).toBeNull();
-    await store.update('guest', first.id, { companions: 10 });
-    await waitFor(() => expect(sheet().querySelector('.per-table')).not.toBeNull());
-    await fireEvent.input(within(sheet()).getByLabelText('Gesamtpreis'), { target: { value: '' } });
-    expect(sheet().querySelector('.per-table')).toBeNull();
+    await newOfferInDong('900000');
+    await basis('je Person');
+    await waitFor(() => expect(preview()).toContain(`52 Personen × ${money(900_000, 'VND')} = ${money(46_800_000, 'VND')}`));
+    await more();
+    expect(within(sheet()).getByLabelText('Mindestens berechnete Personen')).toBeTruthy();
+    expect(within(sheet()).queryByLabelText('Mindestens berechnete Tische')).toBeNull();
+    await type('Preis', '');
+    await waitFor(() => expect(sheet().querySelector('.pricing .result')).toBeNull());
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('sperrt das Speichern, solange eine Prozentzahl, Anzahl oder ein Betrag unlesbar ist', async () => {
+    await guestsOf(52);
+    const created = await store.create('vendor', vendor());
+    render(VendorPage, { params: { id: created.id } });
+    await newOfferInDong('4500000');
+    await basis('je Tisch');
+    await more();
+    expect(saveButton().disabled).toBe(false);
+    const invalid = 'Bitte eine Zahl von 0 bis 100 eingeben';
+
+    for (const [label, bad] of [
+      ['Service in %', 'fünf'],
+      ['Service in %', '101'],
+      ['Steuer in %', '-8'],
+      ['Steuer in %', '8,555'],
+    ] as const) {
+      await type(label, bad);
+      await waitFor(() => expect(saveButton().disabled, bad).toBe(true));
+      expect(within(sheet()).getAllByText(invalid), bad).toHaveLength(1);
+      await type(label, '');
+      await waitFor(() => expect(saveButton().disabled, bad).toBe(false));
+      expect(within(sheet()).queryByText(invalid)).toBeNull();
+    }
+    await type('Mindestens berechnete Tische', 'viele');
+    await waitFor(() => expect(saveButton().disabled).toBe(true));
+    expect(within(sheet()).getByText('Bitte eine ganze Zahl eingeben')).toBeTruthy();
+    // Gilt der Preis gesamt, gibt es die Mindestzahl nicht mehr, und ihr Fehler sperrt nichts.
+    await basis('gesamt');
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    await type('Einmalig dazu (VND)', 'abc');
+    await waitFor(() => expect(saveButton().disabled).toBe(true));
+    await type('Einmalig dazu (VND)', '');
+    // Komma, Punkt und Prozentzeichen sind lesbar.
+    await type('Service in %', '5,5');
+    await type('Steuer in %', '8 %');
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    await save();
+    const stored = store.list('offer')[0]!;
+    expect(stored).toMatchObject({ service: 5.5, tax: 8 });
+    expect([stored.per, stored.min, stored.extra]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('fragt ohne Gäste nach der Gästezahl und rechnet, sobald sie geschätzt ist', async () => {
+    const created = await store.create('vendor', vendor());
+    render(VendorPage, { params: { id: created.id } });
+    await newOfferInDong('4500000');
+    await basis('je Tisch');
+    await waitFor(() => expect(preview()).toContain('sobald sie eure ungefähre Gästezahl kennt'));
+    expect(preview()).not.toContain('×');
+
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Gästezahl schätzen' }));
+    const estimate = within(screen.getByRole('dialog', { name: t('guests.estimate.title') }));
+    await fireEvent.input(estimate.getByLabelText(t('guests.estimate.number')), { target: { value: '120' } });
+    await fireEvent.click(estimate.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: t('guests.estimate.title') })).toBeNull());
+    // 120 geschätzte Gäste sind 12 Tische.
+    await waitFor(() => expect(preview()).toContain(`12 Tische × ${money(4_500_000, 'VND')} = ${money(54_000_000, 'VND')}`));
+    await save();
+    expect(store.list('offer')[0]).toMatchObject({ per: 'table', price: 4_500_000 });
+  });
+
+  it('füllt beim Bearbeiten die Preisform wieder ein und entfernt, was geleert wird', async () => {
+    await guestsOf(52);
+    const created = await store.create('vendor', vendor());
+    const stored = await store.create(
+      'offer',
+      offer(created.id, {
+        price: 4_500_000,
+        currency: 'VND',
+        per: 'table',
+        min: 8,
+        extra: 2_000_000,
+        service: 5,
+        tax: 10,
+      }),
+    );
+    render(VendorPage, { params: { id: created.id } });
+    await fireEvent.click(screen.getByText('Paket Eins'));
+    const value = (label: string) => (within(sheet()).getByLabelText(label) as HTMLInputElement).value;
+    expect(within(sheet()).getByRole('radio', { name: 'je Tisch' }).getAttribute('aria-checked')).toBe('true');
+    expect(
+      ['Mindestens berechnete Tische', 'Einmalig dazu (VND)', 'Service in %', 'Steuer in %'].map(value),
+    ).toEqual(['8', '2.000.000', '5', '10']);
+    // Speichern ohne Änderung schreibt nichts.
+    await save();
+    expect(store.get('offer', stored.id)).toEqual(stored);
+
+    await fireEvent.click(screen.getByText('Paket Eins'));
+    await type('Service in %', '');
+    await type('Einmalig dazu (VND)', '');
+    await basis('gesamt');
+    await save();
+    const after = store.get('offer', stored.id)!;
+    expect(after.tax).toBe(10);
+    expect([after.per, after.min, after.extra, after.service]).toEqual([undefined, undefined, undefined, undefined]);
+    // 4.500.000 und 10 % Steuer.
+    expect(norm(screen.getByText('Paket Eins').closest('li')!.textContent)).toContain(money(4_950_000, 'VND'));
+  });
+
+  it('zeigt ohne Gästezahl den genannten Preis mit dem Hinweis und nennt keinen günstigsten', async () => {
+    const created = await store.create('vendor', vendor());
+    await store.create('offer', offer(created.id, { title: 'Paket A', price: 4_500_000, currency: 'VND', per: 'table' }));
+    await store.create('offer', offer(created.id, { title: 'Paket B', price: 30_000_000, currency: 'VND' }));
+    const page = render(VendorPage, { params: { id: created.id } });
+    const card = norm(screen.getByText('Paket A').closest('li')!.textContent);
+    expect(card).toContain(`${money(4_500_000, 'VND')} je Tisch`);
+    expect(card).toContain('Endpreis erst mit Gästezahl');
+    expect(screen.queryByText('Günstigster Preis')).toBeNull();
+    page.unmount();
+    // In der Liste lässt sich kein „ab …“ nennen.
+    render(VendorsScreen);
+    const row = screen.getByText('Saal Süd').closest('li')!;
+    expect(within(row).getByText('2 Angebote')).toBeTruthy();
+    expect(norm(row.textContent)).not.toContain('ab ');
+  });
+
+  it('richtet Liste und Seite nach dem Endpreis: Der kleinere genannte Preis ist nicht der günstigste', async () => {
+    await setRate();
+    await guestsOf(80);
+    const created = await store.create('vendor', vendor());
+    // Genannt sind 4,5 Millionen je Tisch; für 8 Tische mit 5 % und 10 % sind es 41.580.000.
+    await store.create(
+      'offer',
+      offer(created.id, { title: 'Paket A', price: 4_500_000, currency: 'VND', per: 'table', service: 5, tax: 10 }),
+    );
+    await store.create('offer', offer(created.id, { title: 'Paket B', price: 30_000_000, currency: 'VND' }));
+    const list = render(VendorsScreen);
+    const row = screen.getByText('Saal Süd').closest('li')!;
+    // 30.000.000 ₫ bei Kurs 25.000 sind 1.200 €.
+    expect(within(row).getByText(`ab ${money(120_000, 'EUR')}`)).toBeTruthy();
+    expect(within(row).getByText(money(30_000_000, 'VND'))).toBeTruthy();
+    list.unmount();
+
+    render(VendorPage, { params: { id: created.id } });
+    expect(screen.getByText('Günstigster Preis').closest('li')!.textContent).toContain('Paket B');
+    const card = norm(screen.getByText('Paket A').closest('li')!.textContent);
+    // 41.580.000 ₫ sind 1.663,20 €.
+    expect(card).toContain(money(166_320, 'EUR'));
+    expect(card).toContain(money(41_580_000, 'VND'));
+    expect(card).toContain(`${money(4_500_000, 'VND')} je Tisch + 5 % Service + 10 % Steuer`);
   });
 
   it('schlägt bekannte Bezeichnungen vor und entfernt eine Zeile', async () => {
@@ -789,13 +979,16 @@ describe('Dienstleister: Seite', () => {
         .getAllByRole('button')
         .map((button) => norm(button.textContent));
     expect(chips()[0]).toBe('Sức chứa');
-    expect(chips()).toContain('Mindestzahl Gäste');
+    expect(chips()).toContain('Stunden');
     expect(chips()).not.toContain('Plätze');
-
-    await fireEvent.click(form.getByRole('button', { name: 'Mindestzahl Gäste' }));
-    expect((form.getByLabelText('Bezeichnung') as HTMLInputElement).value).toBe('Mindestzahl Gäste');
-    await waitFor(() => expect(document.activeElement).toBe(form.getByLabelText('Wert')));
+    // Preis je Tisch und Mindestzahl stehen in eigenen Feldern.
+    expect(chips()).not.toContain('Preis je Tisch');
     expect(chips()).not.toContain('Mindestzahl Gäste');
+
+    await fireEvent.click(form.getByRole('button', { name: 'Stunden' }));
+    expect((form.getByLabelText('Bezeichnung') as HTMLInputElement).value).toBe('Stunden');
+    await waitFor(() => expect(document.activeElement).toBe(form.getByLabelText('Wert')));
+    expect(chips()).not.toContain('Stunden');
   });
 
   it('zeigt Angebotspreise in beiden Währungen, ohne Kurs nur in der eigenen', async () => {
@@ -904,13 +1097,13 @@ describe('Dienstleister: Vergleich', () => {
     expect(header[1]).toContain('Saal Süd');
 
     const byLabel = new Map(rows.slice(1, -1).map((row) => [within(row).getByRole('rowheader').textContent, cells(row)]));
-    const [north, south] = byLabel.get('Preis')!;
+    const [north, south] = byLabel.get('Endpreis')!;
     expect(north).toBe(`${money(Math.round((100000000 * 100) / RATE), 'EUR')} ${money(100000000, 'VND')}`);
     expect(south).toBe(`${money(200000, 'EUR')} ${money(2000 * RATE, 'VND')} Günstigster Preis`);
     // „Plätze“ und „plätze“ teilen eine Zeile (benannt nach dem ersten Auftreten); wo nichts steht, steht ein Strich.
     expect(byLabel.get('plätze')).toEqual(['120', '80']);
     expect(byLabel.get('Preis pro Tisch')).toEqual(['450', '–']);
-    // Kopf, Preis und zwei Werte, unten die Knöpfe zum Buchen.
+    // Kopf, Endpreis und zwei Werte, unten die Knöpfe zum Buchen.
     expect(rows).toHaveLength(1 + 3 + 1);
     expect(cells(rows.at(-1)!)).toEqual(['', 'Diesen buchen', 'Diesen buchen']);
 
@@ -925,7 +1118,7 @@ describe('Dienstleister: Vergleich', () => {
     render(VendorComparePage, { params: { categoryId: '' } });
     expect(screen.getByRole('heading', { name: 'Vergleich: Ohne Kategorie' })).toBeTruthy();
     const rowheaders = within(screen.getByRole('table')).getAllByRole('rowheader').map((cell) => cell.textContent);
-    expect(rowheaders).toEqual(['Preis']);
+    expect(rowheaders).toEqual(['Endpreis']);
     expect(screen.getByText(money(200000, 'EUR'))).toBeTruthy();
     expect(screen.getByText('Kurs fehlt')).toBeTruthy();
   });
@@ -950,6 +1143,53 @@ describe('Dienstleister: Vergleich', () => {
     expect(store.list('budgetItem')[0]).toMatchObject({ id: budgetIdForVendor(one.id), plan: 300000, vendorId: one.id });
     tapToast('Zum Posten');
     expect(lastPage()).toEqual({ name: 'budgetItem', params: { id: budgetIdForVendor(one.id) } });
+  });
+
+  it('vergleicht nach dem Endpreis, nennt die Gästezahl dahinter und bucht mit derselben Preisform', async () => {
+    const one = await store.create('vendor', vendor({ name: 'Saal Süd', status: 'offer' }));
+    const two = await store.create('vendor', vendor({ name: 'Saal Nord', status: 'offer' }));
+    const pricing = { per: 'table', service: 5, tax: 10 } as const;
+    await store.create('offer', offer(one.id, { title: 'Paket A', price: 4_500_000, currency: 'VND', ...pricing }));
+    await store.create('offer', offer(two.id, { title: 'Paket B', price: 40_000_000, currency: 'VND' }));
+    await store.create('wedding', { estimate: { total: 80 } }, WEDDING_ID);
+    render(VendorComparePage, { params: { categoryId: '' } });
+    const priceRow = () =>
+      within(within(screen.getByRole('table')).getByRole('rowheader', { name: 'Endpreis' }).closest('tr')!)
+        .getAllByRole('cell')
+        .map((cell) => norm(cell.textContent));
+    // Spalten: Saal Nord (40.000.000) vor Saal Süd (8 Tische: 41.580.000).
+    expect(priceRow()[0]).toBe(`${money(40_000_000, 'VND')} Günstigster Preis`);
+    expect(priceRow()[1]).toContain(money(41_580_000, 'VND'));
+    expect(priceRow()[1]).toContain(`${money(4_500_000, 'VND')} je Tisch + 5 % Service + 10 % Steuer`);
+    expect(priceRow()[1]).not.toContain('Günstigster Preis');
+    expect(screen.getByText('Gerechnet mit 80 Gästen, 8 Tische.')).toBeTruthy();
+
+    // Mit 70 Gästen sind es 7 Tische: 36.382.500, nun das günstigste.
+    await store.update('wedding', WEDDING_ID, { estimate: { total: 70 } });
+    await waitFor(() => expect(priceRow()[1]).toContain(`${money(36_382_500, 'VND')}`));
+    expect(priceRow()[1]).toContain('Günstigster Preis');
+    expect(priceRow()[0]).not.toContain('Günstigster Preis');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Diesen buchen: Saal Süd, Paket A' }));
+    await waitFor(() => expect(toast.current?.text).toBe('Gebucht'));
+    tapToast('Budgetposten anlegen');
+    await waitFor(() => expect(store.list('budgetItem')).toHaveLength(1));
+    expect(store.list('budgetItem')[0]).toMatchObject({ plan: 4_500_000, currency: 'VND', ...pricing });
+  });
+
+  it('fragt im Vergleich ohne Gästezahl danach und nennt keinen günstigsten', async () => {
+    const one = await store.create('vendor', vendor({ name: 'Saal Süd' }));
+    const two = await store.create('vendor', vendor({ name: 'Saal Nord' }));
+    await store.create('offer', offer(one.id, { price: 4_500_000, currency: 'VND', per: 'table' }));
+    await store.create('offer', offer(two.id, { price: 40_000_000, currency: 'VND' }));
+    render(VendorComparePage, { params: { categoryId: '' } });
+    const table = within(screen.getByRole('table'));
+    expect(table.getByText('Endpreis erst mit Gästezahl')).toBeTruthy();
+    expect(screen.queryByText('Günstigster Preis')).toBeNull();
+    expect(screen.queryByText('Am günstigsten ist')).toBeNull();
+    expect(screen.queryByText(/Gerechnet mit/)).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Gästezahl schätzen' }));
+    expect(screen.getByRole('dialog', { name: t('guests.estimate.title') })).toBeTruthy();
   });
 
   it('zeigt ohne Angebote den Leerzustand', async () => {
@@ -1064,6 +1304,108 @@ describe('Dienstleister: Budgetposten', () => {
     // 4 Personen × 50 € = 200 €
     expect(text).toContain(`${money(5000, 'EUR')} von ${money(20000, 'EUR')} bezahlt`);
     expect(text).toContain(`Offen ${money(15000, 'EUR')}`);
+  });
+
+  it('übernimmt beim Buchen die Preisform in den Posten; sein Betrag folgt der Gästezahl', async () => {
+    await setRate();
+    const guest = await store.create('guest', {
+      name: 'Gast Eins',
+      side: 'both',
+      household: '',
+      status: 'yes',
+      companions: 51,
+      note: '',
+      fromGermany: false,
+    });
+    const created = await store.create('vendor', vendor({ status: 'booked' }));
+    const pricing = { per: 'table', min: 5, extra: 2_000_000, service: 5, tax: 10 } as const;
+    await store.create('offer', offer(created.id, { title: 'Paket B', price: 4_500_000, currency: 'VND', ...pricing }));
+    render(VendorPage, { params: { id: created.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Budgetposten anlegen' }));
+    // Zur Wahl steht der Endpreis, dahinter der genannte: 6 Tische, (27 + 2) Millionen × 1,155.
+    const choice = norm(within(sheet()).getByText('Paket B').closest('li')!.textContent);
+    expect(choice).toContain(
+      `${money(33_495_000, 'VND')} · ${money(4_500_000, 'VND')} je Tisch + ${money(2_000_000, 'VND')} + 5 % Service + 10 % Steuer`,
+    );
+    await fireEvent.click(within(sheet()).getByText('Paket B'));
+
+    await waitFor(() => expect(store.list('budgetItem')).toHaveLength(1));
+    const stored = store.list('budgetItem')[0]!;
+    expect(stored).toMatchObject({ id: budgetIdForVendor(created.id), plan: 4_500_000, currency: 'VND', ...pricing });
+    const row = () => norm(linkedRow().textContent);
+    // Bei Kurs 25.000 sind 33.495.000 ₫ genau 1.339,80 €.
+    await waitFor(() => expect(row()).toContain(`von ${money(133_980, 'EUR')}`));
+
+    // 72 Personen: 8 Tische, (36 + 2) Millionen × 1,155 = 43.890.000 ₫.
+    await store.update('guest', guest.id, { companions: 71 });
+    await waitFor(() => expect(row()).toContain(`von ${money(175_560, 'EUR')}`));
+    // 10 Personen wären 1 Tisch, berechnet werden 5: (22,5 + 2) Millionen × 1,155 = 28.297.500 ₫.
+    await store.update('guest', guest.id, { companions: 9 });
+    await waitFor(() => expect(row()).toContain(`von ${money(113_190, 'EUR')}`));
+    // Gespeichert bleibt die Preisform, nicht der ausgerechnete Betrag.
+    expect(store.list('budgetItem')[0]).toEqual(stored);
+  });
+
+  it('zählt eine Zahlung mit künftigem Datum erst ab diesem Tag und zeigt sie bis dahin als geplant', async () => {
+    const created = await store.create('vendor', vendor({ status: 'booked' }));
+    const later = addDays(TODAY, 10);
+    const due = addDays(TODAY, 30);
+    const item = await store.create(
+      'budgetItem',
+      { title: 'Saal Süd', plan: 100_000, currency: 'EUR', dueDate: due, note: '', vendorId: created.id },
+      budgetIdForVendor(created.id),
+    );
+    const pay = (amount: number, date: string) =>
+      store.create('payment', { budgetItemId: item.id, amount, currency: 'EUR', date, kind: 'deposit' });
+    await pay(30_000, TODAY);
+    await pay(20_000, later);
+    render(VendorPage, { params: { id: created.id } });
+
+    const row = () => norm(linkedRow().textContent);
+    expect(row()).toContain(`${money(30_000, 'EUR')} von ${money(100_000, 'EUR')} bezahlt`);
+    expect(row()).toContain(`Offen ${money(70_000, 'EUR')}`);
+    const payments = () =>
+      within(screen.getByRole('heading', { name: 'Zahlungen' }).closest('section')!)
+        .getAllByRole('listitem')
+        .map((entry) => norm(entry.textContent));
+    expect(payments()).toHaveLength(2);
+    expect(payments().filter((text) => text.includes('geplant'))).toEqual([
+      expect.stringContaining(money(20_000, 'EUR')),
+    ]);
+    expect(screen.getByText(`geplante Zahlung: Fällig am ${formatDay(later)}`)).toBeTruthy();
+
+    // Ist der Tag da, zählt sie, und es bleibt der Rest mit seiner Frist.
+    clock.today = later;
+    await waitFor(() => expect(row()).toContain(`${money(50_000, 'EUR')} von ${money(100_000, 'EUR')} bezahlt`));
+    expect(payments().join(' ')).not.toContain('geplant');
+    expect(screen.getByText(`Fällig am ${formatDay(due)}`)).toBeTruthy();
+  });
+
+  it('nennt bei Raten die nächste offene mit ihrer Nummer', async () => {
+    const created = await store.create('vendor', vendor({ status: 'booked' }));
+    const first = addDays(TODAY, 5);
+    const second = addDays(TODAY, 40);
+    const item = await store.create(
+      'budgetItem',
+      {
+        title: 'Saal Süd',
+        plan: 100_000,
+        currency: 'EUR',
+        note: '',
+        vendorId: created.id,
+        instalments: [
+          { id: 'a', percent: 30, due: { date: first } },
+          { id: 'b', due: { date: second } },
+        ],
+      },
+      budgetIdForVendor(created.id),
+    );
+    render(VendorPage, { params: { id: created.id } });
+    expect(screen.getByText(`1. Rate von 2: Fällig am ${formatDay(first)}`)).toBeTruthy();
+    // 30 % sind bezahlt: Offen ist nur noch der Rest.
+    await store.create('payment', { budgetItemId: item.id, amount: 30_000, currency: 'EUR', date: TODAY, kind: 'deposit' });
+    await waitFor(() => expect(screen.getByText(`2. Rate von 2: Fällig am ${formatDay(second)}`)).toBeTruthy());
+    expect(screen.queryByText(/1\. Rate von 2/)).toBeNull();
   });
 
   it('zeigt bei nicht gebuchten Dienstleistern keinen Budgetbereich', async () => {

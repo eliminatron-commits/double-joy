@@ -219,7 +219,7 @@ describe('Essen', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
     await fill();
-    await store.create('guest', guest({ name: 'Gast Drei', fromGermany: false, diet: 'Vegetarisch', companions: 1 }));
+    await store.create('guest', guest({ name: 'Gast Drei', fromGermany: false, diet: 'Vegetarisch', companions: 1, dietCount: 2 }));
     await store.create('guest', guest({ name: 'Gast Vier', fromGermany: false, diet: 'Allergie gegen Nüsse' }));
     await store.create('guest', guest({ name: 'Gast Fünf', fromGermany: false, diet: 'vegan', status: 'no' }));
     render(TravelPage);
@@ -239,13 +239,19 @@ describe('Essen', () => {
 
   it('zählt Vorschläge aus beiden Sprachen zusammen und zeigt sie in der eigenen', async () => {
     await store.create('guest', guest({ name: 'Gast Eins', diet: 'ăn chay' }));
-    await store.create('guest', guest({ name: 'Gast Zwei', diet: 'vegetarisch', companions: 1 }));
+    await store.create('guest', guest({ name: 'Gast Zwei', diet: 'vegetarisch', companions: 1, dietCount: 2 }));
     render(TravelPage);
     const food = section('Essen');
     expect(titles(food)).toEqual(['vegetarisch']);
     expect(within(food).getByText('3 Personen')).toBeTruthy();
     applyLocale('vi');
     await waitFor(() => expect(titles(section('Ăn uống'))).toEqual(['ăn chay']));
+  });
+
+  it('zählt eine Angabe nur für eine Person, solange nichts anderes vermerkt ist', async () => {
+    await store.create('guest', guest({ name: 'Gast Eins', diet: 'vegetarisch', companions: 3 }));
+    render(TravelPage);
+    expect(within(section('Essen')).getByText('1 Person')).toBeTruthy();
   });
 
   it('sagt ohne Angaben, wo sie herkommen', async () => {

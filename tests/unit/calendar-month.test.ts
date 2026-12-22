@@ -67,7 +67,7 @@ describe('Zellen des Monatsblatts', () => {
         day,
         [
           ...entries.get(day)!,
-          { kind: 'payment', day, item, rest: 1, currency: 'EUR' },
+          { kind: 'payment', day, dueDate: day, key: item.id, item, rest: 1, currency: 'EUR' },
           { kind: 'event', day, event },
         ],
       ],

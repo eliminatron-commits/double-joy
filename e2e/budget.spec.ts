@@ -448,17 +448,14 @@ for (const locale of ['de', 'vi'] as const) {
     await expect(groupOf(page, 'Kategorie Zwei').getByRole('listitem')).toContainText(`${persons} × ${x.money(each, 'EUR')}`);
     await expect(groupOf(page, 'Kategorie Zwei').getByRole('listitem')).toContainText(x.money(total, 'EUR'));
 
-    // Fällige Zahlung: überfällig als Wort, „Bezahlt“ belegt den Rest vor.
+    // Fällige Zahlung: überfällig als Wort, „Bezahlt“ trägt den Rest mit einem Tippen ein.
     const dueList = page.locator('section.group', { has: page.getByRole('heading', { name: x.t('budget.due.heading') }) });
     const late = dueList.getByRole('listitem').first();
     await expect(late).toContainText('Posten Saal');
     await expect(late).toContainText(x.t('budget.due.overdue'));
     await expect(late).toContainText(x.money(75_000, 'EUR'));
-    await late.getByRole('button', { name: x.t('budget.due.settleItem', { title: 'Posten Saal' }), exact: true }).tap();
-    const form = sheet(page, x.t('budget.payment.newTitle'));
-    await expect(form.getByText(`= ${x.money(75_000, 'EUR')}`)).toBeVisible();
-    await checkScreen(page, locale, 'payment-settle');
-    await saveSheet(form, x);
+    await late.getByRole('button', { name: x.t('budget.due.payItem', { title: 'Posten Saal' }), exact: true }).tap();
+    await expect(page.getByRole('status')).toContainText(x.t('budget.due.paid', { amount: x.money(75_000, 'EUR') }));
     await expect(dueList.getByRole('listitem')).toHaveCount(1);
     const stored = (await liveRecords(page, 'payment')).find((record) => record.amount === 75_000);
     expect(stored).toMatchObject({ budgetItemId: 'd1', currency: 'EUR', kind: 'rest', date: TODAY });
@@ -474,7 +471,7 @@ for (const locale of ['de', 'vi'] as const) {
       x.t('budget.item.sum', { count: x.tn('budget.persons', persons), amount: x.money(each, 'EUR'), total: x.money(total, 'EUR') }),
     );
     await checkScreen(page, locale, 'budget-item-per-person');
-    await edit.getByRole('radio', { name: x.t('budget.item.perTable'), exact: true }).tap();
+    await edit.getByRole('radio', { name: x.t('budget.basis.table'), exact: true }).tap();
     await saveSheet(edit, x);
     await expectRecord(page, 'd2', { per: 'table', plan: each });
   });

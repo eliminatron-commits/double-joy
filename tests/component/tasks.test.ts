@@ -1,11 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
-import { setWeddingDate, taskTitle } from '../../src/lib/data.svelte';
+import { setWeddingDate, taskTitle, updateWedding, weddingDate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import { formatDay, formatOffset } from '../../src/lib/i18n/format';
+import { t, tn } from '../../src/lib/i18n/index.svelte';
 import { formatLunar } from '../../src/lib/lunar/format';
+import { addDays } from '../../src/lib/model/dates';
 import { MAX_LENGTH, type DataOf } from '../../src/lib/model/types';
+import { applyTemplate } from '../../src/lib/template/apply';
 import { nav, resetNav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
 import TasksScreen from '../../src/screens/tasks/TasksScreen.svelte';
@@ -119,6 +122,8 @@ describe('Aufgaben: Formular', () => {
 describe('Aufgaben: Zeitstrahl', () => {
   it('sortiert nach Frist mit überfälligen oben, zeigt das Überfällig-Zeichen und klappt Erledigte ein', async () => {
     await setWeddingDate('2027-06-15');
+    // Geplant wird schon länger als die anderthalb Jahre der Vorlage: Ihre Abstände gelten unverändert.
+    await updateWedding({ planFrom: '2025-12-01' });
     await store.create('task', task({ title: 'Ohne Frist gemerkt' }));
     await store.create('task', task({ title: 'Relativ', due: { offsetDays: -180 } }));
     await store.create('task', task({ title: 'Später', due: { date: '2026-09-01' } }));
@@ -537,5 +542,138 @@ describe('Aufgaben: Weg in den Bereich', () => {
     const select = within(sheet()).getByLabelText('Kategorie') as HTMLSelectElement;
     await fireEvent.change(select, { target: { value: select.options[1]!.value } });
     expect(link()).toBeNull();
+  });
+});
+
+describe('Aufgaben: Vorschläge der Vorlage', () => {
+  it('nennt einen Vorschlag nach seinem Tag „jetzt dran“ und nicht überfällig', async () => {
+    await setWeddingDate('2027-06-15');
+    await updateWedding({ planFrom: '2025-12-01' });
+    // 400 Tage vor dem 15.6.2027 ist der 11.5.2026, also vor heute (15.6.2026).
+    await store.create('task', task({ title: 'Vorschlag', due: { offsetDays: -400 } }));
+    await store.create('task', task({ title: 'Selbst gesetzt', due: { date: '2026-06-01' } }));
+    render(TasksScreen);
+    expect(headings().slice(0, 2)).toEqual([t('tasks.overdueHeading'), t('tasks.nowHeading')]);
+    expect(within(rows()[1]!).queryByText(t('tasks.overdue'))).toBeNull();
+    expect(screen.getByText(tn('tasks.overdueCount', 1))).toBeTruthy();
+  });
+
+  it.each([1, 30, 100, 400])(
+    'legt beim Laden der Vorlage %i Tage vor dem Fest nichts in die Vergangenheit',
+    async (days) => {
+      await setWeddingDate(addDays(clock.today, days));
+      await applyTemplate();
+      render(TasksScreen);
+      expect(headings()).not.toContain(t('tasks.overdueHeading'));
+      expect(headings()).not.toContain(t('tasks.nowHeading'));
+      expect(screen.queryByRole('button', { name: t('tasks.refresh.action') })).toBeNull();
+      expect(weddingDate()).toBe(addDays(clock.today, days));
+    },
+  );
+
+  it('bietet „Plan auffrischen“ an und räumt damit „Jetzt dran“ ab', async () => {
+    await setWeddingDate('2026-09-23');
+    await updateWedding({ planFrom: '2025-01-01' });
+    for (const name of ['Eins', 'Zwei', 'Drei', 'Vier', 'Fünf']) {
+      await store.create('task', task({ title: name, due: { offsetDays: -200 } }));
+    }
+    render(TasksScreen);
+    expect(headings()).toContain(t('tasks.nowHeading'));
+    await fireEvent.click(screen.getByRole('button', { name: t('tasks.refresh.action') }));
+    await waitFor(() => expect(headings()).not.toContain(t('tasks.nowHeading')));
+    await waitFor(() => expect(toast.current?.actionLabel).toBe(t('common.undo')));
+    toast.current!.action!();
+    await waitFor(() => expect(headings()).toContain(t('tasks.nowHeading')));
+  });
+});
+
+describe('Aufgaben: hakt sich selbst ab', () => {
+  async function venueTask() {
+    const category = await store.create('category', { name: '', tpl: 'venue', order: 1 });
+    const created = await store.create('task', task({ title: '', tpl: 'venue', categoryId: category.id }));
+    const hall = await store.create('vendor', {
+      name: 'Saal Süd',
+      categoryId: category.id,
+      phone: '',
+      zalo: '',
+      email: '',
+      address: '',
+      status: 'booked',
+      notes: '',
+    });
+    return { created, hall };
+  }
+
+  const booked = () => t('tasks.standing.booked', { n: '0', of: '0', name: 'Saal Süd' });
+  const subtitle = () => rows()[0]!.querySelector('.subtitle')!.textContent!;
+  const showDone = () => fireEvent.click(screen.getByRole('button', { name: tn('tasks.showDone', 1) }));
+
+  it('ist mit dem gebuchten Saal erledigt, nennt den Grund und ist ohne Buchung wieder offen', async () => {
+    const { created, hall } = await venueTask();
+    render(TasksScreen);
+    await showDone();
+    expect(subtitle()).toContain(booked());
+    expect(check(rows()[0]!, 'als offen markieren')).toBeTruthy();
+    // Abgeleitet, nie gespeichert.
+    expect(store.get('task', created.id)).toMatchObject({ done: false, updatedAt: created.updatedAt });
+
+    await store.update('vendor', hall.id, { status: 'requested' });
+    await waitFor(() => expect(check(rows()[0]!, 'als erledigt markieren')).toBeTruthy());
+    expect(subtitle()).toContain(t('tasks.standing.requested'));
+  });
+
+  it('bleibt offen, wenn man sie von Hand öffnet, bis man sie wieder abhakt', async () => {
+    const { created } = await venueTask();
+    render(TasksScreen);
+    await showDone();
+    await fireEvent.click(check(rows()[0]!, 'als offen markieren'));
+    await waitFor(() => expect(store.get('task', created.id)).toMatchObject({ done: false, own: true }));
+    // Auch nach dem Neuladen aus der Datenbank.
+    await store.init({ dbName: `tasks-${n}` });
+    await waitFor(() => expect(check(rows()[0]!, 'als erledigt markieren')).toBeTruthy());
+    expect(subtitle()).toContain(booked());
+    expect(screen.queryByRole('button', { name: tn('tasks.showDone', 1) })).toBeNull();
+
+    await fireEvent.click(check(rows()[0]!, 'als erledigt markieren'));
+    await waitFor(() => expect(store.get('task', created.id)?.done).toBe(true));
+    expect(store.get('task', created.id)?.own).toBeUndefined();
+    toast.current!.action!();
+    await waitFor(() => expect(store.get('task', created.id)).toMatchObject({ done: false, own: true }));
+  });
+
+  it('zeigt den Grund im Formular und schreibt den abgeleiteten Haken nicht fest', async () => {
+    const { created } = await venueTask();
+    render(TasksScreen);
+    await showDone();
+    await fireEvent.click(screen.getByText(taskTitle(created)));
+    const form = within(sheet());
+    expect(form.getByText(booked())).toBeTruthy();
+    expect((form.getByRole('switch', { name: 'Erledigt' }) as HTMLInputElement).checked).toBe(true);
+    await fireEvent.input(form.getByLabelText('Notiz'), { target: { value: 'Mẫu Ắng fragen' } });
+    await save();
+    expect(store.get('task', created.id)).toMatchObject({ note: 'Mẫu Ắng fragen', done: false });
+    expect(store.get('task', created.id)?.own).toBeUndefined();
+  });
+
+  it('merkt sich das Ausschalten von „Erledigt“ im Formular', async () => {
+    const { created } = await venueTask();
+    render(TasksScreen);
+    await showDone();
+    await fireEvent.click(screen.getByText(taskTitle(created)));
+    await fireEvent.click(within(sheet()).getByRole('switch', { name: 'Erledigt' }));
+    await save();
+    expect(store.get('task', created.id)).toMatchObject({ done: false, own: true });
+    await waitFor(() => expect(check(rows()[0]!, 'als erledigt markieren')).toBeTruthy());
+  });
+
+  it('sagt bei einer offenen Aufgabe, was fehlt, und dass sie sich selbst abhakt', async () => {
+    await updateWedding({ estimate: { total: 150 } });
+    await store.create('task', task({ title: '', tpl: 'guestListDraft' }));
+    render(TasksScreen);
+    const reason = t('tasks.standing.listed', { n: '0', of: '150', name: '' });
+    expect(subtitle()).toContain(reason);
+    await fireEvent.click(screen.getByText(taskTitle(store.list('task')[0]!)));
+    expect(within(sheet()).getByText(reason, { exact: false })).toBeTruthy();
+    expect(within(sheet()).getByText(t('tasks.byItself'))).toBeTruthy();
   });
 });

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  costPerPerson,
-  effectivePlan,
-  headcount,
-  openPayments,
-} from '../../src/lib/model/headcount';
+import { costPerPerson, effectivePlan, headcount, headFor } from '../../src/lib/model/headcount';
+import { openPayments } from '../../src/lib/model/instalments';
 import { budgetProgress, sumPayments, summarizeBudget, totalsFromNative } from '../../src/lib/model/selectors';
 import { plannedBudget } from '../../src/lib/model/shares';
 import type { BudgetItemRecord, GuestRecord, PaymentRecord } from '../../src/lib/model/types';
@@ -31,12 +27,74 @@ const head = headcount([
 
 describe('Personenzahl', () => {
   it('zählt Zusagen und Offene mit Begleitung, Absagen nicht', () => {
-    expect(head).toEqual({ confirmed: 9, open: 2, expected: 11, tables: 2 });
+    expect(head).toEqual({ confirmed: 9, open: 2, missing: 0, expected: 11, tables: 2 });
   });
 
   it('braucht ohne Gäste keinen Tisch und bei genau zehn Personen einen', () => {
-    expect(headcount([])).toEqual({ confirmed: 0, open: 0, expected: 0, tables: 0 });
+    expect(headcount([])).toEqual({ confirmed: 0, open: 0, missing: 0, expected: 0, tables: 0 });
     expect(headcount([guest('a', { companions: 9 })]).tables).toBe(1);
+  });
+});
+
+describe('Geschätzte Gästezahl', () => {
+  // In der Liste: 9 Zusagen, 2 Offene und 6 Absagen, zusammen 17 Personen.
+  const list = [
+    guest('a', { status: 'yes', companions: 8 }),
+    guest('b', { companions: 1 }),
+    guest('c', { status: 'no', companions: 5 }),
+  ];
+
+  it('gilt ohne Gästeliste ganz', () => {
+    expect(headcount([], { total: 120 })).toEqual({ confirmed: 0, open: 0, missing: 120, expected: 120, tables: 12 });
+  });
+
+  it('ergänzt nur, wer zur Schätzung noch in der Liste fehlt; Abgesagte stehen schon darin', () => {
+    expect(headcount(list, { total: 100 })).toEqual({ confirmed: 9, open: 2, missing: 83, expected: 94, tables: 10 });
+  });
+
+  it('sinkt mit einer Absage sofort', () => {
+    const open = [list[0]!, list[1]!];
+    const declined = [list[0]!, guest('b', { status: 'no', companions: 1 })];
+    expect(headcount(open, { total: 100 }).expected).toBe(100);
+    expect(headcount(declined, { total: 100 }).expected).toBe(98);
+  });
+
+  it.each([17, 10])('zählt nur die Liste, sobald so viele darin stehen wie geschätzt oder mehr (%i)', (total) => {
+    expect(headcount(list, { total })).toMatchObject({ missing: 0, expected: 11, tables: 2 });
+  });
+
+  it('zählt nur die Liste, wenn sie als vollständig gilt', () => {
+    expect(headcount(list, { total: 100, closed: true })).toMatchObject({ missing: 0, expected: 11, tables: 2 });
+  });
+
+  it('rechnet für „Was wäre, wenn“ mit einer anderen Zahl und deren Tischen, die Liste bleibt', () => {
+    const head = headcount(list, { total: 100 });
+    expect(headFor(71, head)).toEqual({ ...head, expected: 71, tables: 8 });
+    expect(head.expected).toBe(94);
+  });
+});
+
+describe('Mitwachsender Anteil', () => {
+  const growing = item('essen', 10_000, { forGuests: 100 });
+  const at = (persons: number) => headFor(persons, headcount([]));
+
+  it('verändert sich mit der Gästezahl im gleichen Verhältnis', () => {
+    expect([150, 100, 50].map((persons) => effectivePlan(growing, at(persons)))).toEqual([15_000, 10_000, 5_000]);
+    // 1.000 Cent für 3 Personen sind für 2 gerundet 667.
+    expect(effectivePlan(item('x', 1_000, { forGuests: 3 }), at(2))).toBe(667);
+  });
+
+  it('bleibt ohne jede Gästezahl beim gespeicherten Betrag', () => {
+    expect(effectivePlan(growing, at(0))).toBe(10_000);
+  });
+
+  it('bekommt Service und Steuer auf den mitgewachsenen Betrag', () => {
+    // 20.000 × 1,05 × 1,10
+    expect(effectivePlan({ ...growing, service: 5, tax: 10 }, at(200))).toBe(23_100);
+  });
+
+  it('wächst bei einem Preis je Person nicht noch einmal im Verhältnis', () => {
+    expect(effectivePlan(item('x', 100, { per: 'person', forGuests: 100 }), at(150))).toBe(15_000);
   });
 });
 
@@ -164,5 +222,31 @@ describe('Offene Zahlungen', () => {
     ];
     expect(openPayments([item('a', 10_000)], paid(1_250_000), head, undefined)).toEqual([]);
     expect(openPayments([item('a', 10_000)], paid(1_000_000), head, undefined).map((entry) => entry.rest)).toEqual([1000]);
+  });
+});
+
+describe('Künftige Zahlungen', () => {
+  const items = [item('a', 1000)];
+  const paid = payment('z1', 'a', 400);
+  const later = payment('z2', 'a', 250, { date: '2027-06-10' });
+  const open = (payments: readonly PaymentRecord[], today?: string) =>
+    openPayments(items, payments, head, undefined, { today }).map((entry) => [entry.key, entry.dueDate, entry.rest]);
+
+  it('stehen bis zu ihrem Tag als geplant da und gehen vom übrigen Rest ab', () => {
+    expect(open([paid, later], '2027-04-15')).toEqual([
+      ['a', '2027-05-01', 350],
+      ['z2', '2027-06-10', 250],
+    ]);
+    expect(openPayments(items, [paid, later], head, undefined, { today: '2027-04-15' })[1]!.payment).toEqual(later);
+  });
+
+  it('zählen ab ihrem Tag als bezahlt, ohne Angabe von heute sofort', () => {
+    expect(open([paid, later], '2027-06-09')).toHaveLength(2);
+    expect(open([paid, later], '2027-06-10')).toEqual([['a', '2027-05-01', 350]]);
+    expect(open([paid, later])).toEqual([['a', '2027-05-01', 350]]);
+  });
+
+  it('lassen neben sich keinen Rest, wenn sie alles decken', () => {
+    expect(open([paid, payment('z3', 'a', 600, { date: '2027-06-10' })], '2027-04-15')).toEqual([['z3', '2027-06-10', 600]]);
   });
 });

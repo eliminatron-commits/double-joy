@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { headcount } from '../../src/lib/model/headcount';
+import { itemRest } from '../../src/lib/model/instalments';
 import { budgetProgress, totalsFromNative, type Totals } from '../../src/lib/model/selectors';
 import type { BudgetItemRecord, GuestRecord, PaymentRecord } from '../../src/lib/model/types';
-import { derivation, openRest, perPersonText, planAndPaid, quickAmounts, restText } from '../../src/screens/budget/amounts';
+import { derivation, perPersonText, planAndPaid, quickAmounts, restText } from '../../src/screens/budget/amounts';
 
 const RATE = 25_000;
 const TODAY = '2027-01-01';
@@ -82,10 +83,10 @@ describe('Posten je Person oder Tisch', () => {
   });
 
   it('kennt den offenen Rest auch ohne Fälligkeit', () => {
-    expect(openRest(item({ plan: 1_000, per: 'person' }), [payment(2_000)], head, RATE, TODAY)).toBe(10_000);
-    expect(openRest(item(), [payment(10_000)], head, RATE, TODAY)).toBe(0);
-    expect(openRest(item(), [payment(12_000)], head, RATE, TODAY)).toBe(0);
-    expect(openRest(item(), [payment(500_000, { currency: 'VND' })], head, undefined, TODAY)).toBeUndefined();
+    expect(itemRest(item({ plan: 1_000, per: 'person' }), [payment(2_000)], head, RATE).rest).toBe(10_000);
+    expect(itemRest(item(), [payment(10_000)], head, RATE).rest).toBe(0);
+    expect(itemRest(item(), [payment(12_000)], head, RATE).rest).toBe(0);
+    expect(itemRest(item(), [payment(500_000, { currency: 'VND' })], head, undefined).rest).toBeUndefined();
   });
 });
 

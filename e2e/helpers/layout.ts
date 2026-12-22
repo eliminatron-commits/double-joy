@@ -131,7 +131,7 @@ export async function expectInputContrast(page: Page): Promise<void> {
     };
     const out: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>('input, select, textarea')) {
-      if (['checkbox', 'radio', 'file'].includes((el as HTMLInputElement).type)) continue;
+      if (['checkbox', 'radio', 'file', 'range'].includes((el as HTMLInputElement).type)) continue;
       let node: Element | null = el;
       while (node && (rgba(getComputedStyle(node).backgroundColor)[3] ?? 1) === 0) node = node.parentElement;
       const back = luminance(rgba(node ? getComputedStyle(node).backgroundColor : 'rgb(255,255,255)'));

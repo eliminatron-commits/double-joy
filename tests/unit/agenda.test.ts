@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { agenda, monthGrid, monthMap, overdue, type AgendaInput } from '../../src/lib/model/agenda';
+import { agenda, dueNow, monthGrid, monthMap, overdue, type AgendaInput } from '../../src/lib/model/agenda';
 import { headcount } from '../../src/lib/model/headcount';
 import { itemsOf, listProgress, nextOrder, sortLists } from '../../src/lib/model/lists';
+import type { PlannedTask } from '../../src/lib/model/task-standing';
 import type {
   BudgetItemRecord,
   EventRecord,
   GuestRecord,
   ListItemRecord,
   ListRecord,
+  PaymentRecord,
   TaskRecord,
   WeddingRecord,
 } from '../../src/lib/model/types';
@@ -15,7 +17,7 @@ import type {
 const base = { updatedAt: 1, deleted: false } as const;
 const wedding: WeddingRecord = { ...base, id: 'setting:wedding', type: 'wedding', date: '2028-03-01' };
 
-const task = (id: string, extra: Partial<TaskRecord> = {}): TaskRecord => ({
+const task = (id: string, extra: Partial<PlannedTask> = {}): TaskRecord & PlannedTask => ({
   ...base, id, type: 'task', title: id, done: false, note: '', ...extra,
 });
 const guest = (id: string, extra: Partial<GuestRecord> = {}): GuestRecord => ({
@@ -92,6 +94,70 @@ describe('Agenda', () => {
     expect(ids(input({ tasks: full.tasks }), '2028-03-02')).toEqual(['fest']);
     // Auch eine offene Zahlung bleibt nach ihrem Tag offen, ein vergangener Programmpunkt nicht.
     expect(ids(full, '2028-03-02')).toEqual(['relativ', 'fest', 'saal']);
+  });
+
+  const idOf = (entry: ReturnType<typeof agenda>[number]) =>
+    entry.kind === 'task' ? entry.task.id : entry.kind === 'payment' ? entry.item.id : entry.kind;
+
+  it('nennt einen Vorschlag der Vorlage nie überfällig, sondern „jetzt dran“ (P8-A4)', () => {
+    const source = input({
+      wedding,
+      items: [item],
+      events: [event],
+      tasks: [
+        task('vorschlag', { due: { date: '2028-02-01' }, soft: true }),
+        task('selbst', { due: { date: '2028-02-02' } }),
+        task('erledigt', { due: { date: '2028-02-01' }, soft: true, done: true }),
+        task('heute', { due: { date: '2028-03-02' }, soft: true }),
+      ],
+    });
+    expect(overdue(source, '2028-03-02').map(idOf)).toEqual(['selbst', 'saal']);
+    expect(dueNow(source, '2028-03-02').map(idOf)).toEqual(['vorschlag']);
+  });
+});
+
+describe('Zahlungen in der Agenda', () => {
+  const payments = (source: AgendaInput) =>
+    agenda(source, '0000-01-01', '9999-12-31').flatMap((entry) => (entry.kind === 'payment' ? [entry] : []));
+  const rated: BudgetItemRecord = {
+    ...item,
+    plan: 1000_00,
+    dueDate: undefined,
+    instalments: [
+      { id: 'anzahlung', percent: 30, due: { date: '2027-05-01' } },
+      { id: 'zweite', amount: 200_00, due: { offsetDays: -30 } },
+      { id: 'rest', due: { offsetDays: 0 } },
+    ],
+  };
+
+  it('stehen je Rate einzeln, ergeben zusammen den Planbetrag und wandern mit dem Datum (P8-A7)', () => {
+    const rows = (date: string) =>
+      payments(input({ wedding: { ...wedding, date }, items: [rated] })).map(({ day, rest }) => [day, rest]);
+    expect(rows('2028-03-01')).toEqual([
+      ['2027-05-01', 300_00],
+      ['2028-01-31', 200_00],
+      ['2028-03-01', 500_00],
+    ]);
+    expect(rows('2028-04-01')).toEqual([
+      ['2027-05-01', 300_00],
+      ['2028-03-02', 200_00],
+      ['2028-04-01', 500_00],
+    ]);
+  });
+
+  const later: PaymentRecord = {
+    ...base, id: 'geplant', type: 'payment', budgetItemId: item.id, amount: 200, currency: 'EUR', date: '2028-01-15',
+    kind: 'deposit',
+  };
+  const rows = (today: string) =>
+    payments(input({ items: [item], payments: [later], today })).map(({ day, rest }) => [day, rest]);
+
+  it('zeigen eine Zahlung mit künftigem Datum bis dahin als geplant (P8-A10)', () => {
+    expect(rows('2028-01-14')).toEqual([
+      ['2028-01-15', 200],
+      ['2028-03-01', 300],
+    ]);
+    expect(rows('2028-01-15')).toEqual([['2028-03-01', 300]]);
   });
 });
 

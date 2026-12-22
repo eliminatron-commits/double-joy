@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { PlannedTask } from '../../src/lib/model/task-standing';
 import type { TaskRecord } from '../../src/lib/model/types';
 import { sameDayNextMonth } from '../../src/screens/tasks/due';
 import { LANTERN_SPOTS, LANTERNS, lanternGlow } from '../../src/screens/tasks/lanterns';
@@ -101,6 +102,32 @@ describe('Zeitstrahl der Aufgaben', () => {
       'offset 7: nach',
       'none: ohne',
     ]);
+  });
+});
+
+describe('Vorschläge der Vorlage im Zeitstrahl', () => {
+  const soft = (id: string, date: string, done = false): PlannedTask => ({ ...task(id, { date }, done), soft: true });
+
+  it('stehen nach ihrem Tag unter „jetzt dran“, hinter dem selbst Gesetzten und nie unter „überfällig“', () => {
+    const tasks = [
+      soft('vorschlag-alt', '2026-10-01'),
+      task('selbst', { date: '2026-12-01' }),
+      soft('vorschlag-gestern', '2026-12-20'),
+      soft('vorschlag-heute', TODAY),
+      soft('fertig', '2026-10-01', true),
+      task('januar', { date: '2027-01-02' }),
+    ];
+    expect(brief(tasks, WEDDING)).toEqual([
+      'overdue: selbst',
+      'now: vorschlag-alt,vorschlag-gestern',
+      '2026-12 (-15): vorschlag-heute',
+      '2027-01 (-14): januar',
+      'wedding 2028-03-04',
+    ]);
+  });
+
+  it('bilden ohne Überfälliges die erste Gruppe', () => {
+    expect(brief([soft('vorschlag', '2026-12-01')], WEDDING)).toEqual(['now: vorschlag', 'wedding 2028-03-04']);
   });
 });
 

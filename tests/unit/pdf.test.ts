@@ -286,6 +286,32 @@ describe.each(['de', 'vi'] as const)('PDF: Inhalt (%s)', (locale) => {
   });
 });
 
+describe.each(['de', 'vi'] as const)('PDF: aus dem Tischplan (%s)', (locale) => {
+  it('zeigt Gäste und Tischplan unter eigenem Titel, ohne ein Wort über Geld', async () => {
+    const bytes = await buildPdf(sampleData(), env(locale), fonts, 'seating');
+    const text = (await readPdf(bytes)).join(' ');
+    const title = flat(t('exports.pdf.seatingTitle'));
+    // Einmal als Überschrift, einmal in der Fußzeile.
+    expect(text.split(title)).toHaveLength(3);
+    expect(text).not.toContain(flat(t('exports.pdf.title')));
+    const task = getDocument({ data: bytes.slice(), verbosity: 0 });
+    const doc = await task.promise;
+    expect((await doc.getMetadata()).info).toMatchObject({ Title: t('exports.pdf.seatingTitle') });
+    await task.destroy();
+
+    const guests = section(text, t('exports.pdf.guests'), t('exports.pdf.seating'));
+    for (const name of [SEATED, AT_DELETED_TABLE, WITHOUT_SEAT, DECLINED]) expect(guests).toContain(name);
+    expect(text).toContain(TABLE_NAME);
+
+    // Kein Abschnitt, kein Posten, kein Betrag und kein Kurs.
+    expect(text).not.toContain(flat(t('exports.pdf.budget')));
+    expect(text).not.toMatch(/[€₫]/);
+    for (const word of ['Kategorie Ếch', 'Áo dài Ẫu', 'Tiệc Ợ Ỹ', 'Posten Ohne', formatRate(RATE)]) {
+      expect(text).not.toContain(flat(word));
+    }
+  });
+});
+
 describe('PDF: Zeichen ohne Glyphe', () => {
   const hasGlyph = (codePoint: number) => codePoint < 0x2000;
 
@@ -326,6 +352,17 @@ describe('PDF: viele Zeilen', () => {
 describe('PDF: Datei aus dem Speicher', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  /** Die Schriften kommen über ihre Asset-Adressen; hier von der Platte. */
+  const fontsFromDisk = (): string[] => {
+    const fetched: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      fetched.push(url);
+      const name = url.split('/').pop()!.split('?')[0]!;
+      return new Response(readFileSync(new URL(`../../src/assets/fonts/${name}`, import.meta.url)));
+    });
+    return fetched;
+  };
+
   it('baut aus dem aktuellen Stand eine application/pdf mit dem Kalendertag der App im Namen', async () => {
     await store.init({ dbName: 'pdf-file' });
     await store.create('wedding', { date: '2028-02-05' }, WEDDING_ID);
@@ -345,13 +382,7 @@ describe('PDF: Datei aus dem Speicher', () => {
     // Ein Tag, den keine Uhr liefert: Der Name muss aus clock.today kommen.
     clock.today = '2031-02-03';
 
-    // Die Schriften kommen über ihre Asset-Adressen; hier von der Platte.
-    const fetched: string[] = [];
-    vi.stubGlobal('fetch', async (url: string) => {
-      fetched.push(url);
-      const name = url.split('/').pop()!.split('?')[0]!;
-      return new Response(readFileSync(new URL(`../../src/assets/fonts/${name}`, import.meta.url)));
-    });
+    const fetched = fontsFromDisk();
 
     applyLocale('vi');
     const file = await pdfFile();
@@ -369,5 +400,44 @@ describe('PDF: Datei aus dem Speicher', () => {
     // „Je Person“ steht hochgerechnet da: drei Personen zu 18,00 €.
     expect(text).toContain(flat(formatMoney(5400, 'EUR')));
     expect(text).not.toContain(flat(formatMoney(1800, 'EUR')));
+  });
+
+  it('zählt eine Zahlung mit künftigem Datum erst ab diesem Tag als bezahlt', async () => {
+    await store.init({ dbName: 'pdf-future' });
+    const item = await store.create('budgetItem', { title: 'Saal', plan: 10_000, currency: 'EUR', note: '' });
+    const pay = (amount: number, date: string) =>
+      store.create('payment', { budgetItemId: item.id, amount, currency: 'EUR', date, kind: 'deposit' });
+    await pay(1_000, '2031-02-03');
+    await pay(3_000, '2031-02-04');
+    fontsFromDisk();
+    const budget = async (today: string): Promise<string> => {
+      clock.today = today;
+      const file = await pdfFile();
+      return (await readPdf(new Uint8Array(await file.arrayBuffer()))).join(' ');
+    };
+    const actual = (amount: number) => `${t('exports.pdf.actual')} ${flat(formatMoney(amount, 'EUR'))}`;
+    expect(await budget('2031-02-03')).toContain(actual(1_000));
+    expect(await budget('2031-02-04')).toContain(actual(4_000));
+  });
+
+  it.each([
+    ['de', 'tischplan'],
+    ['vi', 'so-do-ban'],
+  ] as const)('heißt aus dem Tischplan nach dem Tischplan und lässt das Budget weg (%s)', async (locale, part) => {
+    await store.init({ dbName: `pdf-seating-${locale}` });
+    await store.create('budgetItem', { title: 'Posten Geheim', plan: 123_400, currency: 'EUR', note: '' });
+    await store.create('guest', {
+      name: SEATED, side: 'bride', household: '', status: 'yes', companions: 0, note: '', fromGermany: false,
+    });
+    clock.today = '2031-02-03';
+    fontsFromDisk();
+    applyLocale(locale);
+    const file = await pdfFile('seating');
+    expect(file.name).toBe(`double-joy-${part}-2031-02-03.pdf`);
+    const text = (await readPdf(new Uint8Array(await file.arrayBuffer()))).join(' ');
+    expect(text).toContain(flat(t('exports.pdf.seatingTitle')));
+    expect(text).toContain(SEATED);
+    expect(text).not.toContain('Posten Geheim');
+    expect(text).not.toContain('€');
   });
 });

@@ -186,3 +186,88 @@ describe('parseGuestLines', () => {
     expect(parseGuestLines('gast eins\nGast Zwei', ['Gast Eins']).map((g) => g.exists)).toEqual([true, false]);
   });
 });
+
+describe('Telefonnummern beim Einfügen (P8-A10)', () => {
+  const called = (phone: string, companions = 0) => ({ ...entry('Gast Eins', companions), phone });
+
+  it.each([
+    ['Gast Eins 0900 000 000', '0900 000 000'],
+    ['Gast Eins, 0900000000', '0900000000'],
+    ['Gast Eins: 0151-000 000 00', '0151-000 000 00'],
+    ['Gast Eins - +49 151 00000000', '+49 151 00000000'],
+    ['Gast Eins +84 000 0000001', '+84 000 0000001'],
+    ['Gast Eins (0900 000 000)', '0900 000 000'],
+    ['Gast Eins, Tel. 0900 000 000', '0900 000 000'],
+    ['Gast Eins SĐT: 0900 000 000', '0900 000 000'],
+    ['Gast Eins điện thoại 0900 000 000', '0900 000 000'],
+    ['Gast Eins Zalo: 0900.000.000', '0900.000.000'],
+    ['Gast Eins\t0900 000 000', '0900 000 000'],
+    ['Gast Eins; +49 151 00000000', '+49 151 00000000'],
+  ])('trennt die Nummer in „%s“ vom Namen', (line, phone) => {
+    expect(parseGuestLines(line)).toEqual([called(phone)]);
+  });
+
+  it.each([
+    'Gast Eins 0900 000 000 +2',
+    'Gast Eins +2 0900 000 000',
+    'Gast Eins (3), 0900 000 000',
+    'Gast Eins 0900 000 000 (3)',
+    'Gast Eins\t0900 000 000\t+2',
+    'Gast Eins; 2 Kinder; 0900 000 000',
+  ])('findet Nummer und Begleitung in „%s“', (line) => {
+    const [guest] = parseGuestLines(line);
+    expect(guest).toMatchObject({ name: 'Gast Eins', phone: '0900 000 000' });
+  });
+
+  it('zählt die Begleitung neben der Nummer mit', () => {
+    expect(parseGuestLines('Gast Eins 0900 000 000 +2')).toEqual([called('0900 000 000', 2)]);
+    expect(parseGuestLines('Gast Eins (3), 0900 000 000')).toEqual([called('0900 000 000', 2)]);
+    expect(parseGuestLines('Gast Eins\t0900 000 000\t+2')).toEqual([called('0900 000 000', 2)]);
+  });
+
+  it('hält eine Telefonspalte nicht für den Haushalt', () => {
+    expect(parseGuestLines('Gast Eins\t0900 000 000\tHaus Muster')).toEqual([
+      { ...called('0900 000 000'), household: 'Haus Muster' },
+    ]);
+  });
+
+  it.each(['Tel. 0900 000 000', 'SĐT: 0900 000 000'])('erkennt die Nummer auch in der Spalte „%s“', (cell) => {
+    expect(parseGuestLines(`Gast Eins\t${cell}`)).toEqual([called('0900 000 000')]);
+  });
+
+  it.each(['Gast Eins 12.03.2028', 'Gast Eins 02.02.2028', 'Gast Eins 0900', 'Gast Nummer 123456789', 'Gast 4'])(
+    'hält in „%s“ nichts für eine Nummer',
+    (line) => {
+      expect(parseGuestLines(line)).toEqual([entry(line)]);
+    },
+  );
+
+  it('übergeht eine Zeile, in der nur eine Nummer steht', () => {
+    expect(parseGuestLines('0900 000 000\n+49 151 00000000')).toEqual([]);
+  });
+
+  it('behält bei Dubletten die Nummer', () => {
+    expect(parseGuestLines('Gast Eins\nGast Eins 0900 000 000')).toEqual([called('0900 000 000')]);
+  });
+});
+
+describe('Kinder beim Einfügen (P8-A10)', () => {
+  it.each([
+    ['Gast Eins + 2 Kinder', 2],
+    ['Gast Eins +1 Kind', 1],
+    ['Gast Eins (+ 2 Kinder)', 2],
+    ['Gast Eins und 2 Kinder', 2],
+    ['Gast Eins mit 2 Kindern', 2],
+    ['Gast Eins & 1 Kind', 1],
+    ['Gast Eins, 2 Kinder', 2],
+    ['Gast Eins và 2 con', 2],
+    ['Gast Eins với 2 cháu', 2],
+    ['Gast Eins, 2 bé', 2],
+    ['Gast Eins + 2 trẻ em', 2],
+    ['Gast Eins + chồng + 2 con', 3],
+    ['Gast Eins + Frau und 2 Kinder', 3],
+    ['Gast Eins + Kind', 1],
+  ])('zählt in „%s“ die Kinder als Begleitung', (line, companions) => {
+    expect(parseGuestLines(line)).toEqual([entry('Gast Eins', companions)]);
+  });
+});

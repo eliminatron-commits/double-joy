@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { headcount } from '../../src/lib/model/headcount';
 import { budgetIdForVendor, seatId } from '../../src/lib/model/ids';
 import {
   budgetProgress,
@@ -7,6 +8,9 @@ import {
   countTasks,
   filterGuests,
   foldText,
+  frameStanding,
+  isTaskNow,
+  isTaskOverdue,
   groupVendors,
   knownHouseholds,
   knownOfferLabels,
@@ -18,6 +22,7 @@ import {
   nextTableOrder,
   nextTasks,
   offersOf,
+  offerTotal,
   NO_GUEST_FILTER,
   overBy,
   phoneLink,
@@ -47,6 +52,8 @@ import type {
 
 const base = { updatedAt: 1, deleted: false } as const;
 const RATE = 27_000;
+/** Ohne Gäste und Schätzung; für Gesamtpreise braucht es keine Zahl. */
+const NOBODY = headcount([]);
 
 const task = (id: string, extra: Partial<TaskRecord> = {}): TaskRecord => ({
   ...base, id, type: 'task', title: id, done: false, note: '', ...extra,
@@ -107,6 +114,18 @@ describe('Aufgaben', () => {
     expect(countTasks(tasks, wedding, '2027-06-01')).toEqual({ open: 5, done: 1, overdue: 2 });
     // Ohne Hochzeitsdatum sind relative Fristen nie überfällig.
     expect(countTasks(tasks, undefined, '2027-06-01')).toEqual({ open: 5, done: 1, overdue: 1 });
+  });
+
+  it('nennt einen verstrichenen Vorschlag der Vorlage „jetzt dran“ und nie überfällig', () => {
+    const day = '2027-06-01';
+    const own = task('selbst', { due: { date: '2027-05-01' } });
+    const suggested = { ...task('vorschlag', { due: { date: '2027-05-01' } }), soft: true };
+    expect([isTaskOverdue(own, wedding, day), isTaskNow(own, wedding, day)]).toEqual([true, false]);
+    expect([isTaskOverdue(suggested, wedding, day), isTaskNow(suggested, wedding, day)]).toEqual([false, true]);
+    // Erledigt oder noch nicht verstrichen ist weder das eine noch das andere.
+    expect(isTaskNow({ ...suggested, done: true }, wedding, day)).toBe(false);
+    expect(isTaskNow(suggested, wedding, '2027-05-01')).toBe(false);
+    expect(countTasks([own, suggested], wedding, day)).toEqual({ open: 2, done: 0, overdue: 1 });
   });
 
   it('nennt die nächsten fälligen offenen Aufgaben', () => {
@@ -427,6 +446,24 @@ describe('Budget mit festem Kurs 27.000', () => {
   });
 });
 
+describe('Plan gegen den Rahmen', () => {
+  const planned = (eur: number, vnd: number, rate: number | undefined) => totalsFromNative({ EUR: eur, VND: vnd }, rate);
+  const frame = { amount: 1_000_000, currency: 'EUR' } as const;
+
+  it('nennt in der Währung des Rahmens, wie viel darüber oder darunter geplant ist', () => {
+    expect(frameStanding(planned(1_200_000, 0, RATE), frame)).toEqual({ kind: 'over', amount: 200_000 });
+    // 27.000.000 ₫ sind bei 27.000 genau 1.000 €; zusammen mit 8.000 € bleiben 1.000 € Luft.
+    expect(frameStanding(planned(800_000, 27_000_000, RATE), frame)).toEqual({ kind: 'under', amount: 100_000 });
+    expect(frameStanding(planned(1_000_099, 0, RATE), frame)).toEqual({ kind: 'within', amount: 0 });
+    expect(frameStanding(planned(1_000_100, 0, RATE), frame)).toEqual({ kind: 'over', amount: 100 });
+  });
+
+  it('vergleicht ohne Kurs nur, was in der Währung des Rahmens geplant ist', () => {
+    expect(frameStanding(planned(900_000, 0, undefined), frame)).toEqual({ kind: 'under', amount: 100_000 });
+    expect(frameStanding(planned(900_000, 1, undefined), frame)).toBeUndefined();
+  });
+});
+
 describe('Dienstleister', () => {
   const categories = [category('catering', 2), category('location', 1)];
   const vendors = [
@@ -444,7 +481,7 @@ describe('Dienstleister', () => {
   ];
 
   it('stellt die Angebote einer Kategorie nebeneinander und rechnet in beide Währungen um', () => {
-    const comparison = compareVendors(vendors, offers, 'location', RATE, 'de-DE', categories);
+    const comparison = compareVendors(vendors, offers, 'location', RATE, 'de-DE', categories, NOBODY);
     expect(comparison.columns.map((c) => c.vendor.id)).toEqual(['Saal Nord', 'Saal Süd']);
     expect(comparison.withoutOffer.map((v) => v.id)).toEqual(['Saal West']);
     expect(comparison.labels).toEqual(['kapazitat', 'Parkplätze', 'Preis pro Tisch']);
@@ -458,9 +495,9 @@ describe('Dienstleister', () => {
   it('zählt Dienstleister mit gelöschter Kategorie zu „ohne Kategorie“', () => {
     const orphan = [vendor('Saal Verwaist', { categoryId: 'gibt-es-nicht' }), vendor('Saal Frei', {})];
     const priced = [offer('o5', 'Saal Verwaist', 100, 'EUR'), offer('o6', 'Saal Frei', 200, 'EUR')];
-    const comparison = compareVendors(orphan, priced, undefined, RATE, 'de-DE', categories);
+    const comparison = compareVendors(orphan, priced, undefined, RATE, 'de-DE', categories, NOBODY);
     expect(comparison.columns.map((c) => c.vendor.id)).toEqual(['Saal Frei', 'Saal Verwaist']);
-    expect(compareVendors(orphan, priced, 'gibt-es-nicht', RATE, 'de-DE', categories).columns).toEqual([]);
+    expect(compareVendors(orphan, priced, 'gibt-es-nicht', RATE, 'de-DE', categories, NOBODY).columns).toEqual([]);
   });
 
   it('sortiert Titel und Namen nach der App-Sprache, nicht nach der des Geräts', () => {
@@ -474,7 +511,7 @@ describe('Dienstleister', () => {
     const offers = titles.map((title) => offer(title, 'Saal Süd', 100, 'EUR', [[title, '1']]));
     expect(offersOf('Saal Süd', offers, 'vi-VN').map((entry) => entry.title)).toEqual(vi);
     // Auch der Vergleich ordnet die Angebote eines Dienstleisters in dieser Folge.
-    const compared = compareVendors([vendor('Saal Süd', { status: 'offer' })], offers, undefined, RATE, 'vi-VN', []);
+    const compared = compareVendors([vendor('Saal Süd', { status: 'offer' })], offers, undefined, RATE, 'vi-VN', [], NOBODY);
     expect(compared.columns.map((column) => column.offer.title)).toEqual(vi);
     expect(knownOfferLabels(offers, 'vi-VN')).toEqual(vi);
 
@@ -494,8 +531,38 @@ describe('Dienstleister', () => {
     expect(groupVendors([], categories, 'de-DE')).toEqual([]);
   });
 
+  const perTable: OfferRecord = {
+    ...offer('tisch', 'Saal Süd', 4_500_000, 'VND'),
+    per: 'table',
+    service: 5,
+    tax: 10,
+  };
+
+  it('rechnet den Endpreis eines Angebots für die eigene Gästezahl', () => {
+    // 80 Gäste sind 8 Tische: 36.000.000 × 1,05 = 37.800.000, × 1,10 = 41.580.000.
+    expect(offerTotal(perTable, headcount([], { total: 80 }))).toBe(41_580_000);
+    // 81 Gäste brauchen den neunten Tisch: 40.500.000 × 1,155.
+    expect(offerTotal(perTable, headcount([], { total: 81 }))).toBe(46_777_500);
+    // Je Person mit Mindestzahl und Saalmiete: (100 × 20 € + 500 €) × 1,08.
+    const perPerson: OfferRecord = { ...offer('kopf', 'x', 2_000, 'EUR'), per: 'person', min: 100, extra: 50_000, tax: 8 };
+    expect(offerTotal(perPerson, headcount([], { total: 80 }))).toBe(270_000);
+    expect(offerTotal(offer('fest', 'x', 100, 'EUR'), NOBODY)).toBe(100);
+    expect(offerTotal(perTable, NOBODY)).toBeUndefined();
+  });
+
+  it('vergleicht Endpreise, nicht die genannten Preise', () => {
+    const compared = compareVendors(vendors, [perTable], 'location', RATE, 'de-DE', categories, headcount([], { total: 80 }));
+    // 41.580.000 ₫ bei Kurs 27.000 sind 1.540 €.
+    expect(compared.columns[0]!.price).toEqual({ EUR: 154_000, VND: 41_580_000 });
+  });
+
+  it('hat im Vergleich keinen Preis, solange die Gästezahl fehlt', () => {
+    const compared = compareVendors(vendors, [perTable], 'location', RATE, 'de-DE', categories, NOBODY);
+    expect(compared.columns[0]!.price).toBeNull();
+  });
+
   it('zeigt ohne Kurs keine umgerechneten Preise', () => {
-    expect(compareVendors(vendors, offers, 'location', undefined, 'de-DE', categories).columns[0]!.price).toBeNull();
+    expect(compareVendors(vendors, offers, 'location', undefined, 'de-DE', categories, NOBODY).columns[0]!.price).toBeNull();
   });
 
   it('macht aus der Eingabe einen Kartenlink oder meldet, dass es keiner ist', () => {
@@ -511,7 +578,7 @@ describe('Dienstleister', () => {
   it('behandelt einen leer gelassenen Vergleichswert wie einen fehlenden', () => {
     const two = [vendor('Saal A', { categoryId: 'location' }), vendor('Saal B', { categoryId: 'location' })];
     const filled = [offer('o7', 'Saal A', 100, 'EUR', [['Gäste', '  ']]), offer('o8', 'Saal B', 100, 'EUR', [['Gäste', '200']])];
-    expect(compareVendors(two, filled, 'location', RATE, 'de-DE', categories).columns.map((c) => c.values)).toEqual([[undefined], ['200']]);
+    expect(compareVendors(two, filled, 'location', RATE, 'de-DE', categories, NOBODY).columns.map((c) => c.values)).toEqual([[undefined], ['200']]);
   });
 
   it('schlägt vorhandene Vergleichswerte vor', () => {

@@ -33,6 +33,7 @@ import {
   WEDDING,
   type Texts,
 } from './helpers/data';
+import { suggestedDay } from '../src/lib/model/plan-days';
 import { TEMPLATE_CATEGORIES, TEMPLATE_TASKS } from '../src/lib/template/template';
 
 interface TaskSpec {
@@ -307,20 +308,21 @@ test('Vorlage: angeboten, geladen, Fristen folgen dem Hochzeitsdatum, bearbeiten
   await about.getByLabel(x.t('settings.wedding.date'), { exact: true }).fill(WEDDING);
   await saveSheet(about, x);
   await tab(page, 'tasks');
-  // Der Saal wäre bei diesem Datum schon überfällig, die Ringe stehen in ihrem Monat.
+  // Bis zum Fest bleibt weniger Zeit, als die Vorlage vorsieht: Ihre Fristen rücken zusammen, keine liegt in der
+  // Vergangenheit, und das Datum selbst ist damit erledigt.
   expect(dayPlus(WEDDING, venue.offsetDays!) < TODAY).toBe(true);
-  await expect(rowsUnder(page, x.t('tasks.overdueHeading')).filter({ hasText: x.t('template.tasks.venue') })).toHaveCount(1);
-  const rings = dayPlus(WEDDING, TEMPLATE_TASKS.find((entry) => entry.key === 'rings')!.offsetDays!);
+  await expect(page.getByRole('heading', { name: x.t('tasks.overdueHeading'), exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: x.t('tasks.nowHeading'), exact: true })).toHaveCount(0);
+  await expect(mainOf(page).getByText(x.t('tasks.progress', { done: 1, all: storedTasks.length }), { exact: true })).toBeVisible();
+  const rings = suggestedDay(TEMPLATE_TASKS.find((entry) => entry.key === 'rings')!.offsetDays!, WEDDING, TODAY);
   const ringsRow = rowsUnder(page, x.month(rings)).filter({ hasText: x.t('template.tasks.rings') });
-  await expect(ringsRow.locator('.leaf .day')).toHaveText(String(Number(rings.slice(8))));
-  const overdue = TEMPLATE_TASKS.filter((entry) => entry.offsetDays !== undefined && dayPlus(WEDDING, entry.offsetDays) < TODAY).length;
-  await expect(page.getByRole('listitem').filter({ hasText: x.t('tasks.overdue') })).toHaveCount(overdue);
+  await expect(ringsRow).toHaveCount(1);
 
   // Eine Vorlagen-Aufgabe ändern: eigener Titel, relative Frist bleibt.
   await venueRow.getByRole('button').first().tap();
   const form = sheet(page, x.t('tasks.editTitle'));
   await expect(form.getByLabel(x.t('common.title'), { exact: true })).toHaveValue(x.t('template.tasks.venue'));
-  await expect(form.getByText(x.t('tasks.fromTemplate', { offset: venueOffset }))).toBeVisible();
+  await expect(form.getByText(x.t('tasks.fitted'))).toBeVisible();
   await form.getByLabel(x.t('common.title'), { exact: true }).fill('Saal besichtigen (angepasst)');
   await saveSheet(form, x);
   expect(await recordById(page, 'tpl:task:venue')).toMatchObject({

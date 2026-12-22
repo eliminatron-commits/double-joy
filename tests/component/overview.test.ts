@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
-import { categories, setWeddingDate, taskTitle, weddingDate } from '../../src/lib/data.svelte';
+import { categories, setWeddingDate, taskTitle, updateWedding, weddingDate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
 import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
@@ -66,12 +66,18 @@ const guest = (data: Partial<DataOf<'guest'>>): DataOf<'guest'> => ({
 const glance = (label: string): HTMLElement =>
   screen.getByText(label, { selector: '.glance .label' }).closest('button') as HTMLElement;
 
-/** Die Zeilen unter „Als Nächstes“; nach der Feier steht darüber eine eigene Zeile zum Zählen. */
-const nextRows = (): HTMLElement[] =>
-  within(screen.getByRole('heading', { name: t('overview.next') }).closest('.section') as HTMLElement).queryAllByRole(
-    'listitem',
-  );
+/** Die Dinge dieser Woche: die einzige Liste des Lagebilds ohne Überschrift. */
+const weekRows = (): HTMLElement[] => {
+  const list = [...document.querySelectorAll<HTMLElement>('.focus > section')].find((entry) => !entry.querySelector('h2'));
+  return list ? within(list).getAllByRole('listitem') : [];
+};
+/** Die Zeilen unter „Danach“; nach der Feier steht darüber eine eigene Zeile zum Zählen. */
+const laterRows = (): HTMLElement[] => {
+  const heading = screen.queryByRole('heading', { name: t('overview.focus.later') });
+  return heading ? within(heading.closest('section') as HTMLElement).getAllByRole('listitem') : [];
+};
 const titlesOf = (rows: HTMLElement[]) => rows.map((row) => row.querySelector('.title')?.textContent);
+const QUESTIONS = () => [t('overview.focus.askGuests'), t('overview.focus.askBudget')];
 
 /** Der Countdown als gesprochener Satz; sichtbar stehen Zahl und Einheit getrennt. */
 const spokenCountdown = () => screen.getByTestId('countdown').textContent;
@@ -98,7 +104,7 @@ describe('Startseite: Festtag', () => {
     expect(nav.stacks.overview.at(-1)?.name).toBe('program');
   });
 
-  it('nennt unter „Als Nächstes“ keine Programmpunkte von heute, auch nicht nach dem letzten', async () => {
+  it('nennt unter „Danach“ keine Programmpunkte von heute mit Uhrzeit, auch nicht nach dem letzten', async () => {
     await setWeddingDate(TODAY);
     for (const hour of ['05', '06', '07', '08', '09', '10']) {
       await store.create('event', event(`Punkt ${hour}`, `${hour}:00`, `${hour}:30`));
@@ -108,16 +114,18 @@ describe('Startseite: Festtag', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${TODAY}T23:45:00`) });
     render(OverviewScreen);
     expect(screen.queryByTestId('fest-day')).toBeNull();
-    expect(titlesOf(nextRows())).toEqual(['Irgendwann heute', 'Heute noch']);
+    expect(titlesOf(weekRows())).toEqual(['Heute noch']);
+    expect(titlesOf(laterRows())).toEqual(['Irgendwann heute']);
   });
 
-  it('nennt einen Termin mit Dienstleistern von heute unter „Als Nächstes“, denn der Festtag-Block zeigt ihn nicht', async () => {
+  it('nennt einen Termin mit Dienstleistern von heute unter den Dingen der Woche, denn der Festtag-Block zeigt ihn nicht', async () => {
     await setWeddingDate(TODAY);
     await store.create('event', event('Tee', '09:00', '10:00'));
     await store.create('event', { ...event('Schlüssel abholen', '11:00', '11:30'), appointment: true });
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${TODAY}T08:30:00`) });
     render(OverviewScreen);
-    expect(titlesOf(nextRows())).toEqual(['Schlüssel abholen']);
+    expect(titlesOf(weekRows())).toEqual(['Schlüssel abholen']);
+    expect(laterRows()).toHaveLength(0);
     // Zum Festprogramm zählt er ebenfalls nicht.
     expect(screen.getByRole('button', { name: /Festprogramm/ }).textContent).toContain(tn('overview.facts.program', 1));
   });
@@ -197,6 +205,8 @@ describe('Startseite: Countdown', () => {
 describe('Startseite: Stand der Planung', () => {
   async function seed() {
     await setWeddingDate(addDays(TODAY, 100));
+    // Geplant wird schon länger als die anderthalb Jahre der Vorlage: Ihre Abstände gelten unverändert.
+    await updateWedding({ planFrom: addDays(TODAY, -600) });
     await store.create('task', task({ title: 'Überfällige Aufgabe', due: { date: addDays(TODAY, -3) } }));
     await store.create('task', task({ title: 'Nächste Aufgabe', due: { offsetDays: -90 } }));
     await store.create('task', task({ title: 'Ohne Frist' }));
@@ -232,39 +242,37 @@ describe('Startseite: Stand der Planung', () => {
     await store.create('guest', guest({ name: 'Gast Vier', status: 'yes' }));
   }
 
-  it('nennt Überfälliges zuerst, dann was ansteht; Erledigtes und Fristloses bleibt weg', async () => {
+  it('nennt Überfälliges zuerst, dann die offenen Fragen; Späteres steht unter „Danach“, Erledigtes und Fristloses nirgends', async () => {
     await seed();
     render(OverviewScreen);
-    const rows = nextRows();
-    expect(titlesOf(rows)).toEqual(['Überfällige Aufgabe', 'Nächste Aufgabe']);
-    expect(within(rows[0]!).getByText('überfällig')).toBeTruthy();
-    expect(within(rows[1]!).queryByText('überfällig')).toBeNull();
+    expect(titlesOf(weekRows())).toEqual(['Überfällige Aufgabe', ...QUESTIONS()]);
+    expect(titlesOf(laterRows())).toEqual(['Nächste Aufgabe']);
+    expect(within(weekRows()[0]!).getByText('überfällig')).toBeTruthy();
+    expect(within(laterRows()[0]!).queryByText('überfällig')).toBeNull();
   });
 
   it('nennt eine überfällige Zahlung, auch wenn viele Aufgaben überfällig sind', async () => {
     const day = addDays(TODAY, -1);
     await store.create('budgetItem', { title: 'Saalmiete', plan: 200_000, currency: 'EUR', note: '', dueDate: day });
     const { unmount } = render(OverviewScreen);
-    expect(titlesOf(nextRows())).toEqual(['Saalmiete']);
-    expect(within(nextRows()[0]!).getByText('überfällig')).toBeTruthy();
-    expect(screen.queryByText(t('overview.nextNone'))).toBeNull();
+    expect(titlesOf(weekRows())).toEqual(['Saalmiete', ...QUESTIONS()]);
+    expect(within(weekRows()[0]!).getByText('überfällig')).toBeTruthy();
+    expect(screen.queryByText(t('overview.focus.quiet'))).toBeNull();
     unmount();
 
     for (let i = 1; i <= 7; i += 1) await store.create('task', task({ title: `Versäumt ${i}`, due: { date: addDays(TODAY, -i) } }));
     render(OverviewScreen);
-    expect(titlesOf(nextRows())).toContain('Saalmiete');
+    expect(titlesOf(weekRows())).toContain('Saalmiete');
   });
 
-  it('zeigt höchstens sechs Einträge, davon höchstens drei überfällige', async () => {
-    for (let i = 1; i <= 7; i += 1) {
-      await store.create('task', task({ title: `Aufgabe ${i}`, due: { date: addDays(TODAY, i) } }));
-      await store.create('task', task({ title: `Versäumt ${i}`, due: { date: addDays(TODAY, -i) } }));
-    }
+  it('zeigt höchstens drei Dinge der Woche und drei danach und sagt, wie viele es sind', async () => {
+    for (let i = 1; i <= 10; i += 1) await store.create('task', task({ title: `Aufgabe ${i}`, due: { date: addDays(TODAY, i) } }));
+    for (let i = 1; i <= 7; i += 1) await store.create('task', task({ title: `Versäumt ${i}`, due: { date: addDays(TODAY, -i) } }));
     render(OverviewScreen);
-    const titles = titlesOf(nextRows());
-    expect(titles).toHaveLength(6);
-    expect(titles.filter((title) => title?.startsWith('Versäumt'))).toHaveLength(3);
-    expect(titles.slice(3)).toEqual(['Aufgabe 1', 'Aufgabe 2', 'Aufgabe 3']);
+    expect(titlesOf(weekRows())).toEqual(['Versäumt 7', 'Versäumt 6', 'Versäumt 5']);
+    expect(titlesOf(laterRows())).toEqual(['Aufgabe 7', 'Aufgabe 8', 'Aufgabe 9']);
+    // 7 versäumte, 6 in den nächsten sechs Tagen und die 2 Grundfragen.
+    expect(screen.getByText(flat(tn('overview.focus.first', 15, { n: '15' })))).toBeTruthy();
   });
 
   it('das Lackbild folgt Datum, Aufgaben und Mond: Boote nähern sich, je erledigter Aufgabe eine Laterne, Mondschatten je Tag', async () => {
@@ -301,9 +309,14 @@ describe('Startseite: Stand der Planung', () => {
     const done = store.list('task').length - open;
     expect(screen.getByText(flat(tn('overview.lanterns', done)))).toBeTruthy();
     const next = store.list('task').find((entry) => entry.title === 'Nächste Aufgabe')!;
-    await fireEvent.click(within(nextRows()[1]!).getByRole('button', { name: 'Nächste Aufgabe: ' + t('tasks.markDone') }));
+    // In dieser Woche dran: So steht sie mit ihrer Laterne auf der Startseite.
+    await store.update('task', next.id, { due: { date: addDays(TODAY, 2) } });
+    await waitFor(() => expect(titlesOf(weekRows())).toContain('Nächste Aufgabe'));
+    const row = weekRows().find((entry) => entry.querySelector('.title')?.textContent === 'Nächste Aufgabe')!;
+    await fireEvent.click(within(row).getByRole('button', { name: 'Nächste Aufgabe: ' + t('tasks.markDone') }));
     await waitFor(() => expect(store.get('task', next.id)?.done).toBe(true));
     expect(await screen.findByText(flat(tn('overview.lanterns', done + 1)))).toBeTruthy();
+    await waitFor(() => expect(toast.current?.actionLabel).toBe(t('common.undo')));
     toast.current!.action!();
     await waitFor(() => expect(store.get('task', next.id)?.done).toBe(false));
     expect(await screen.findByText(flat(tn('overview.lanterns', done)))).toBeTruthy();
@@ -438,10 +451,12 @@ describe('Vorlage anbieten', () => {
     render(OverviewScreen);
     await fireEvent.click(screen.getByRole('button', { name: 'Vorlage laden' }));
     await waitFor(() => expect(store.list('task').length).toBeGreaterThan(0));
-    const earliest = [...TEMPLATE_TASKS].filter((entry) => entry.offsetDays !== undefined).sort((a, b) => a.offsetDays! - b.offsetDays!)[0]!;
-    const first = store.get('task', templateTaskId(earliest.key))!;
-    expect(screen.getByText(taskTitle(first))).toBeTruthy();
+    // Die beiden frühesten Vorschläge (Rahmen, Gästeliste) stehen als Fragen da; als Aufgabe folgt der Saal.
+    const first = store.get('task', templateTaskId('venue'))!;
+    const german = taskTitle(first);
+    expect(screen.getByText(german)).toBeTruthy();
     applyLocale('vi');
+    expect(taskTitle(first)).not.toBe(german);
     await waitFor(() => expect(screen.getByText(taskTitle(first))).toBeTruthy());
   });
 
@@ -560,7 +575,7 @@ describe('Startseite: zweites iPhone', () => {
 describe('Startseite: Umschläge zählen', () => {
   const row = () => screen.queryByRole('button', { name: /^Umschläge zählen/ });
 
-  it('steht vom Hochzeitstag an vierzehn Tage lang über „Als Nächstes“ und führt zu den Geschenken', async () => {
+  it('steht vom Hochzeitstag an vierzehn Tage lang über dem Lagebild und führt zu den Geschenken', async () => {
     for (const [offset, shown] of [[1, false], [0, true], [-14, true], [-15, false]] as const) {
       await setWeddingDate(addDays(TODAY, offset));
       render(OverviewScreen);
@@ -572,7 +587,7 @@ describe('Startseite: Umschläge zählen', () => {
     await store.create('gift', { guestId: giver.id, amount: 5_000, currency: 'EUR', note: '' });
     render(OverviewScreen);
     expect(row()!.textContent).toContain(tn('overview.facts.gifts', 1));
-    const heading = screen.getByRole('heading', { name: 'Als Nächstes' });
+    const heading = screen.getByRole('heading', { name: t('overview.focus.mood.after') });
     expect(row()!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await fireEvent.click(row()!);
     expect(nav.stacks.overview.at(-1)?.name).toBe('gifts');

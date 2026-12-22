@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { clock } from '../../src/lib/clock.svelte';
+import { plannedTasks, refreshPlan, setWeddingDate, wedding } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import { dictionaries } from '../../src/lib/i18n/index.svelte';
 import { addDays, effectiveDay } from '../../src/lib/model/dates';
@@ -162,5 +164,75 @@ describe('Erster Start', () => {
     await declineTemplate();
     expect(store.meta.onboarded).toBe(true);
     expect(store.everything()).toHaveLength(0);
+  });
+});
+
+describe('Vorlage und verbleibende Zeit (P8-A4)', () => {
+  const realToday = clock.today;
+  const TODAY = '2027-03-10';
+
+  beforeEach(() => {
+    clock.today = TODAY;
+  });
+  afterAll(() => {
+    clock.today = realToday;
+  });
+
+  /** Ein Datum, das schon länger eingetragen ist: ohne Planbeginn, wie aus Schema 4. */
+  const oldDate = (date: string) => store.create('wedding', { date }, 'setting:wedding');
+
+  /** Die Vorschläge der Vorlage in der Reihenfolge ihrer Abstände. */
+  const suggestions = () => {
+    const offsets = new Map(TEMPLATE_TASKS.map((task) => [task.key, task.offsetDays]));
+    return plannedTasks()
+      .filter((task) => offsets.get(task.tpl!) !== undefined)
+      .sort((a, b) => offsets.get(a.tpl!)! - offsets.get(b.tpl!)!)
+      .map((task) => (task.due as { date: string }).date);
+  };
+
+  it.each(['2027-03-11', '2027-04-01', '2027-06-30', '2027-12-24', '2028-09-09'])(
+    'legt beim Laden für das Fest am %s keine Aufgabe in die Vergangenheit und behält die Reihenfolge',
+    async (date) => {
+      await oldDate(date);
+      await applyTemplate();
+      expect(wedding()!.planFrom).toBe(TODAY);
+      const days = suggestions();
+      expect(days).toHaveLength(TEMPLATE_TASKS.filter((task) => task.offsetDays !== undefined).length);
+      expect(days.filter((day) => day < TODAY)).toEqual([]);
+      expect(days).toEqual([...days].sort());
+    },
+  );
+
+  it('speichert dabei weiter den Abstand, nicht den ausgerechneten Tag', async () => {
+    await oldDate('2027-06-30');
+    await applyTemplate();
+    expect(store.get('task', templateTaskId('venue'))!.due).toEqual({ offsetDays: -540 });
+  });
+
+  it('setzt ohne Hochzeitsdatum keinen Planbeginn; der kommt mit dem Datum', async () => {
+    await applyTemplate();
+    expect(wedding()?.planFrom).toBeUndefined();
+    await setWeddingDate('2027-09-01');
+    expect(wedding()!.planFrom).toBe(TODAY);
+    expect(suggestions().filter((day) => day < TODAY)).toEqual([]);
+  });
+
+  it('verschiebt den Planbeginn nicht, wenn nichts Neues geladen wird oder dasselbe Datum gespeichert wird', async () => {
+    await setWeddingDate('2027-09-01');
+    await applyTemplate();
+    clock.today = '2027-05-01';
+    await applyTemplate();
+    await setWeddingDate('2027-09-01');
+    expect(wedding()!.planFrom).toBe(TODAY);
+  });
+
+  it('verteilt mit „Plan auffrischen“ Liegengebliebenes neu ab heute', async () => {
+    await setWeddingDate('2027-09-01');
+    await applyTemplate();
+    clock.today = '2027-05-01';
+    expect(suggestions().filter((day) => day < clock.today).length).toBeGreaterThan(0);
+    await refreshPlan();
+    expect(wedding()!.planFrom).toBe('2027-05-01');
+    expect(suggestions().filter((day) => day < clock.today)).toEqual([]);
   });
 });

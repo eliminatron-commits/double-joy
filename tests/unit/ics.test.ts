@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createIcs, icsFile, type IcsInput } from '../../src/lib/export/ics';
-import type { BudgetItemRecord, EventRecord, TaskRecord } from '../../src/lib/model/types';
+import { headcount } from '../../src/lib/model/headcount';
+import { openPayments, type When } from '../../src/lib/model/instalments';
+import type { BudgetItemRecord, EventRecord, PaymentRecord, TaskRecord } from '../../src/lib/model/types';
 
 const base = { updatedAt: 1, deleted: false };
 
@@ -40,16 +42,31 @@ const item = (id: string, data: Partial<BudgetItemRecord> = {}): BudgetItemRecor
 const input = (data: Partial<IcsInput> = {}): IcsInput => ({
   events: [],
   tasks: [],
-  items: [],
+  payments: [],
   wedding: undefined,
   texts: {
     eventTitle: (entry) => entry.title,
     taskTitle: (entry) => entry.title,
-    paymentTitle: (entry) => `Zahlung: ${entry.title}`,
+    paymentTitle: ({ item, part }) => `Zahlung: ${item.title}${part ? ` (${part.index + 1}/${part.count})` : ''}`,
   },
   now: new Date('2026-05-06T07:08:09.123Z'),
   ...data,
 });
+
+const payment = (id: string, budgetItemId: string, amount: number, date: string): PaymentRecord => ({
+  ...base,
+  id,
+  type: 'payment',
+  budgetItemId,
+  amount,
+  currency: 'EUR',
+  date,
+  kind: 'deposit',
+});
+
+/** Was die App der Datei übergibt: die offenen Beträge mit Tag. */
+const open = (items: BudgetItemRecord[], payments: PaymentRecord[] = [], when: When = {}) =>
+  openPayments(items, payments, headcount([]), undefined, when);
 
 /** Hebt die Faltung auf und liefert die logischen Zeilen. */
 const unfold = (ics: string): string[] => ics.replace(/\r\n /g, '').split('\r\n').slice(0, -1);
@@ -252,9 +269,57 @@ describe('Kalenderdatei: Aufgaben und Zahlungen', () => {
   });
 
   it('trägt Zahlungen mit Fälligkeit ein und erinnert drei Tage vorher', () => {
-    const lines = only({ items: [item('p', { dueDate: '2027-02-10' }), item('ohne')] });
+    const lines = only({ payments: open([item('p', { dueDate: '2027-02-10' }), item('ohne')]) });
     expect(lines).toContain('SUMMARY:Zahlung: Posten p');
     expect(lines).toContain('DTSTART;VALUE=DATE:20270210');
     expect(lines).toContain('TRIGGER:-P2DT15H');
+  });
+
+  const inRates = item('saal', {
+    plan: 100_000,
+    note: 'laut Vertrag',
+    instalments: [
+      { id: 'a', percent: 30, due: { date: '2027-01-10' } },
+      { id: 'b', amount: 20_000, due: { offsetDays: -30 } },
+      { id: 'c', due: { offsetDays: -7 } },
+    ],
+  });
+  const entries = (data: Partial<IcsInput>) =>
+    vevents(createIcs(input(data))).map((lines) =>
+      ['UID:', 'DTSTART', 'SUMMARY:'].map((key) => lines.find((line) => line.startsWith(key))),
+    );
+
+  it('führt jede offene Rate als eigenen Eintrag mit eigener Kennung', () => {
+    const when = { weddingDate: '2027-03-14' };
+    const ics = createIcs(input({ payments: open([inRates], [], when) }));
+    expect(entries({ payments: open([inRates], [], when) })).toEqual([
+      ['UID:saal:a@double-joy', 'DTSTART;VALUE=DATE:20270110', 'SUMMARY:Zahlung: Posten saal (1/3)'],
+      ['UID:saal:b@double-joy', 'DTSTART;VALUE=DATE:20270212', 'SUMMARY:Zahlung: Posten saal (2/3)'],
+      ['UID:saal:c@double-joy', 'DTSTART;VALUE=DATE:20270307', 'SUMMARY:Zahlung: Posten saal (3/3)'],
+    ]);
+    for (const lines of vevents(ics)) {
+      expect(lines).toContain('DESCRIPTION:laut Vertrag');
+      expect(lines).toContain('TRIGGER:-P2DT15H');
+    }
+  });
+
+  it('lässt bezahlte Raten weg und verschiebt die übrigen mit dem Hochzeitsdatum bei gleicher Kennung', () => {
+    // 350 € decken die erste Rate (300 €) und 50 € der zweiten.
+    const paid = [payment('z', 'saal', 35_000, '2026-12-01')];
+    expect(entries({ payments: open([inRates], paid, { weddingDate: '2027-04-14' }) })).toEqual([
+      ['UID:saal:b@double-joy', 'DTSTART;VALUE=DATE:20270315', 'SUMMARY:Zahlung: Posten saal (2/3)'],
+      ['UID:saal:c@double-joy', 'DTSTART;VALUE=DATE:20270407', 'SUMMARY:Zahlung: Posten saal (3/3)'],
+    ]);
+  });
+
+  it('führt eine Zahlung mit künftigem Datum als eigenen Eintrag an ihrem Tag', () => {
+    const later = [payment('z', 'saal', 30_000, '2027-01-05')];
+    const when = { weddingDate: '2027-03-14', today: '2026-12-22' };
+    expect(entries({ payments: open([inRates], later, when) })).toEqual([
+      ['UID:z@double-joy', 'DTSTART;VALUE=DATE:20270105', 'SUMMARY:Zahlung: Posten saal'],
+      // Die 300 € sind damit verplant: Die erste Rate steht nicht noch einmal da.
+      ['UID:saal:b@double-joy', 'DTSTART;VALUE=DATE:20270212', 'SUMMARY:Zahlung: Posten saal (2/3)'],
+      ['UID:saal:c@double-joy', 'DTSTART;VALUE=DATE:20270307', 'SUMMARY:Zahlung: Posten saal (3/3)'],
+    ]);
   });
 });

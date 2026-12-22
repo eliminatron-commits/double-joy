@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { budgetCsv, csvFile, encodeCsv, guestsCsv, vendorsCsv, type CsvEnv, type Row } from '../../src/lib/export/csv';
 import { clock } from '../../src/lib/clock.svelte';
 import { applyLocale, t } from '../../src/lib/i18n/index.svelte';
+import { headcount } from '../../src/lib/model/headcount';
 import { budgetIdForVendor, seatId } from '../../src/lib/model/ids';
 import type {
   BudgetItemRecord,
@@ -191,6 +192,10 @@ const env: CsvEnv = {
 };
 
 const cells = (rows: readonly Row[]): string[][] => table_(encodeCsv(rows));
+/** Stichtag der Exporte; die Zahlungen der Beispiele liegen an oder vor ihm. */
+const TODAY = '2027-06-01';
+/** Ohne Gäste und Schätzung; für Gesamtpreise braucht es keine Zahl. */
+const NOBODY = headcount([]);
 
 describe('CSV: Budget', () => {
   const categories = [category('cat-saal', 'Saal Sued', 1)];
@@ -209,7 +214,7 @@ describe('CSV: Budget', () => {
     payment('p6', 'Saalmiete', 777, 'EUR', { deleted: true }),
   ];
   const vendors = [vendor('saal', { name: 'Saal Sued' })];
-  const rows = budgetCsv({ items, payments, vendors, categories }, env);
+  const rows = budgetCsv({ items, payments, vendors, categories, today: TODAY }, env);
   const parsed = cells(rows);
 
   it('hat übersetzte Kopfzeilen und je Posten eine Zeile, ohne gelöschte Posten', () => {
@@ -247,13 +252,30 @@ describe('CSV: Budget', () => {
     ]);
   });
 
+  it('führt Zahlungen mit künftigem Datum in der Liste, zählt sie aber erst ab diesem Tag als bezahlt', () => {
+    const due = [item('Saal', { plan: 100_000 })];
+    const booked = [
+      payment('p1', 'Saal', 30_000, 'EUR', { date: '2027-06-01' }),
+      payment('p2', 'Saal', 20_000, 'EUR', { date: '2027-06-02', kind: 'rest' }),
+    ];
+    const on = (today: string) => cells(budgetCsv({ items: due, payments: booked, vendors: [], categories: [], today }, env));
+    const before = on('2027-06-01');
+    // Bezahlt, Bezahlt EUR
+    expect(before[1]!.slice(4, 6)).toEqual(['300,00', '300,00']);
+    expect(before.slice(4).map((row) => [row[1], row[3]])).toEqual([
+      ['2027-06-01', '300,00'],
+      ['2027-06-02', '200,00'],
+    ]);
+    expect(on('2027-06-02')[1]!.slice(4, 6)).toEqual(['500,00', '500,00']);
+  });
+
   it('nennt einen Posten ohne Titel in beiden Blöcken wie seine Kategorie', () => {
     const untitled = [
       item('i1', { title: '', categoryId: 'cat-saal', plan: 1000 }),
       item('i2', { title: '', plan: 2000 }),
     ];
     const paid = [payment('p1', 'i1', 500, 'EUR'), payment('p2', 'i2', 500, 'EUR')];
-    const lines = cells(budgetCsv({ items: untitled, payments: paid, vendors: [], categories }, env));
+    const lines = cells(budgetCsv({ items: untitled, payments: paid, vendors: [], categories, today: TODAY }, env));
     expect(lines.slice(1, 3).map((row) => row[1])).toEqual(['Saal Sued', t('common.noCategory')]);
     expect(lines.slice(5).map((row) => row[0])).toEqual(['Saal Sued', t('common.noCategory')]);
   });
@@ -264,7 +286,7 @@ describe('CSV: Budget', () => {
       item('i2', { title: '', categoryId: 'tpl:cat:travel', plan: 2000 }),
     ];
     const named: CsvEnv = { ...env, categoryName: (entry) => (entry ? `Vorlage ${entry.tpl}` : t('common.noCategory')) };
-    const lines = cells(budgetCsv({ items: untitled, payments: [], vendors: [], categories }, named));
+    const lines = cells(budgetCsv({ items: untitled, payments: [], vendors: [], categories, today: TODAY }, named));
     // Die Gruppe selbst gibt es nicht mehr.
     expect(lines.slice(1, 3).map((row) => row[0])).toEqual([t('common.noCategory'), t('common.noCategory')]);
     expect(lines.slice(1, 3).map((row) => row[1])).toEqual(['Vorlage music', 'Vorlage travel']);
@@ -331,7 +353,7 @@ describe('CSV: Dienstleister', () => {
     { ...offer('Gestrichen', 'Saal Sued', 5, 'EUR'), deleted: true },
   ];
   const items = [item('Saalmiete', { id: budgetIdForVendor('Saal Sued') })];
-  const rows = vendorsCsv({ vendors, offers, items, categories }, env);
+  const rows = vendorsCsv({ vendors, offers, items, categories, head: NOBODY }, env);
   const all = cells(rows);
 
   it('schreibt je Dienstleister eine Zeile, sortiert nach Namen, ohne gelöschte', () => {
@@ -350,7 +372,7 @@ describe('CSV: Dienstleister', () => {
 
   it('nennt einen gebuchten Posten ohne Titel wie seine Kategorie', () => {
     const untitled = [item('i', { id: budgetIdForVendor('Saal Sued'), title: '', categoryId: 'cat-saal' })];
-    const lines = cells(vendorsCsv({ vendors, offers, items: untitled, categories }, env));
+    const lines = cells(vendorsCsv({ vendors, offers, items: untitled, categories, head: NOBODY }, env));
     expect(lines[2]!.at(-1)).toBe('Saal Sued');
     expect(lines[1]!.at(-1)).toBe('');
   });
@@ -359,7 +381,7 @@ describe('CSV: Dienstleister', () => {
     // Gespeichert bleibt die frühere Stufe; die Datei soll trotzdem sagen, was die App zeigt.
     const vendors = [vendor('a', { status: 'idea' }), vendor('b', { status: 'requested' }), vendor('c', { status: 'requested' })];
     const offers = [offer('o1', 'a', 100, 'EUR'), offer('o2', 'b', 100, 'EUR'), { ...offer('o3', 'c', 100, 'EUR'), deleted: true }];
-    const rows = vendorsCsv({ vendors, offers, items: [], categories: [] }, env);
+    const rows = vendorsCsv({ vendors, offers, items: [], categories: [], head: NOBODY }, env);
     const status = (key: 'offer' | 'requested') => t(`vendors.status.${key}`);
     expect(rows.slice(1, 4).map((row) => row[2])).toEqual([status('offer'), status('offer'), status('requested')]);
   });
@@ -368,7 +390,7 @@ describe('CSV: Dienstleister', () => {
     const rows = vendorsCsv(
       {
         vendors: [vendor('Foto Eins', { phone: '0912345678', zalo: '0900000000', address: '0123', notes: '0456', name: '0789' })],
-        offers: [], items: [], categories: [],
+        offers: [], items: [], categories: [], head: NOBODY,
       },
       env,
     );
@@ -378,7 +400,7 @@ describe('CSV: Dienstleister', () => {
     expect([row[1], row[7], row[9]]).toEqual(['0789', '0123', '0456']);
     // Nummern mit Zeichen bleiben, wie sie sind (außer dem Formelschutz bei führendem Plus).
     const other = cells(
-      vendorsCsv({ vendors: [vendor('Foto Zwei', { phone: '091 234 5678', zalo: '+84912345678' })], offers: [], items: [], categories: [] }, env),
+      vendorsCsv({ vendors: [vendor('Foto Zwei', { phone: '091 234 5678', zalo: '+84912345678' })], offers: [], items: [], categories: [], head: NOBODY }, env),
     )[1]!;
     expect(other.slice(4, 6)).toEqual(['091 234 5678', "'+84912345678"]);
   });
@@ -386,11 +408,37 @@ describe('CSV: Dienstleister', () => {
   it('schreibt die Angebote nach einer Leerzeile mit Vergleichswerten „Bezeichnung: Wert“, getrennt durch „ | “', () => {
     const blank = all.findIndex((row) => row.length === 1 && row[0] === '');
     expect(blank).toBe(3);
-    expect(all[blank + 1]).toEqual(['vendor', 'offerTitle', 'price', 'currency', 'values'].map((key) => t(`exports.csv.columns.${key}` as never)));
+    expect(all[blank + 1]).toEqual(
+      ['vendor', 'offerTitle', 'price', 'basis', 'endPrice', 'currency', 'values'].map((key) => t(`exports.csv.columns.${key}` as never)),
+    );
+    // Ein Gesamtpreis ohne Zuschläge ist selbst der Endpreis.
     expect(all.slice(blank + 2)).toEqual([
-      ['Saal Sued', 'Paket Gross', '90000000', 'VND', ''],
-      ['Saal Sued', 'Paket Klein', '3000,00', 'EUR', 'Stunden: 6 | Anfahrt: inklusive'],
+      ['Saal Sued', 'Paket Gross', '90000000', 'gesamt', '90000000', 'VND', ''],
+      ['Saal Sued', 'Paket Klein', '3000,00', 'gesamt', '3000,00', 'EUR', 'Stunden: 6 | Anfahrt: inklusive'],
     ]);
+  });
+
+  const priced: OfferRecord[] = [
+    { ...offer('A Tisch', 'Saal', 4_500_000, 'VND'), per: 'table', service: 5, tax: 10 },
+    { ...offer('B Kopf', 'Saal', 1_850, 'EUR'), per: 'person', min: 80, extra: 20_000, tax: 8 },
+    { ...offer('C Gesamt', 'Saal', 100_000, 'EUR'), service: 5 },
+  ];
+  const offerRows = (head: ReturnType<typeof headcount>) =>
+    cells(vendorsCsv({ vendors: [vendor('Saal')], offers: priced, items: [], categories: [], head }, env)).slice(-3);
+
+  it('nennt zum genannten Preis die Bezugsgröße und den Endpreis für die eigene Gästezahl', () => {
+    // 60 Gäste: 6 Tische × 4.500.000 × 1,155 = 31.185.000. Je Person gelten mindestens 80:
+    // (80 × 18,50 € + 200 €) × 1,08 = 1.814,40 €. Gesamt: 1.000 € + 5 % = 1.050 €.
+    expect(offerRows(headcount([], { total: 60 }))).toEqual([
+      ['Saal', 'A Tisch', '4500000', 'je Tisch', '31185000', 'VND', ''],
+      ['Saal', 'B Kopf', '18,50', 'je Person', '1814,40', 'EUR', ''],
+      ['Saal', 'C Gesamt', '1000,00', 'gesamt', '1050,00', 'EUR', ''],
+    ]);
+  });
+
+  it('lässt den Endpreis leer, solange es keine Zahl zum Malnehmen gibt', () => {
+    // Die Mindestzahl reicht zum Rechnen auch ohne Gäste.
+    expect(offerRows(NOBODY).map((row) => row[4])).toEqual(['', '1814,40', '1050,00']);
   });
 });
 

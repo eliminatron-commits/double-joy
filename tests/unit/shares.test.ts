@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { headcount, openPayments } from '../../src/lib/model/headcount';
+import { effectivePlan, headcount, headFor } from '../../src/lib/model/headcount';
 import { budgetIdForStart, templateCategoryId } from '../../src/lib/model/ids';
+import { openPayments } from '../../src/lib/model/instalments';
 import { closesShare, isShare, plannedBudget, shareOf } from '../../src/lib/model/shares';
 import type { BudgetItemRecord, PaymentRecord } from '../../src/lib/model/types';
 
@@ -81,6 +82,14 @@ describe('Ganz bezahlter Anteil', () => {
     expect(plan([cake], [pay(2000, { budgetItemId: cake.id, settles: { plan: 2000 } })])).toEqual([3000]);
   });
 
+  it('steht erst ab dem Tag der Zahlung fest, nicht schon, wenn sie für später eingetragen ist', () => {
+    const payments = [pay(4000, { settles: { plan: 4000 } })];
+    const on = (today: string) =>
+      plannedBudget([own, cake, flowers], payments, headcount([]), undefined, today).map((entry) => entry.plan);
+    expect(on('2026-12-31')).toEqual([3000, 3000, 1000]);
+    expect(on('2027-01-01')).toEqual([4000, 3000, 1000]);
+  });
+
   it('schließt mit der Zahlung ab, die den Rest deckt oder übersteigt, nicht mit einer weiteren danach', () => {
     const open = { ...own, plan: 4000 };
     expect(closesShare(open, pay(3999), [], undefined)).toBe(false);
@@ -120,5 +129,28 @@ describe('Frist des Anteils', () => {
   it('wird an einem ganz bezahlten Anteil nicht wieder fällig, gilt für die übrigen Posten aber weiter', () => {
     const paid = { ...deposit(own.id, 4000), settles: { plan: 4000 } };
     expect(due([own, item('Band', 3000)], [paid])).toMatchObject([{ item: { id: 'Band' }, dueDate: '2027-06-01' }]);
+  });
+});
+
+describe('Mitwachsender Anteil', () => {
+  const own = { ...share(CATERING, 7000), forGuests: 100 };
+  const cake = item('Torte', 3000);
+  const at = (persons: number, items: readonly BudgetItemRecord[] = [own, cake]) =>
+    plannedBudget(items, [], headFor(persons, headcount([])), undefined).map((entry) => [entry.id, entry.plan]);
+
+  it('wächst im Verhältnis der Gästezahl; davon geht ab, was einzeln eingetragen ist', () => {
+    expect(at(100)).toEqual([[own.id, 4000], ['Torte', 3000]]);
+    expect(at(150)).toEqual([[own.id, 7500], ['Torte', 3000]]);
+    expect(at(50)).toEqual([[own.id, 500], ['Torte', 3000]]);
+  });
+
+  it('fehlt, wenn er mit weniger Gästen ganz verplant ist', () => {
+    expect(at(20)).toEqual([['Torte', 3000]]);
+  });
+
+  it('wird beim erneuten Auflösen nicht noch einmal hochgerechnet', () => {
+    const head = headFor(150, headcount([]));
+    const [resolved] = plannedBudget([own], [], head, undefined);
+    expect(effectivePlan(resolved!, head)).toBe(10_500);
   });
 });

@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { beforeEach, describe, expect, it } from 'vitest';
 import { store } from '../../src/lib/db/store.svelte';
 import { formatMoney } from '../../src/lib/i18n/format';
-import { headcount, openPayments } from '../../src/lib/model/headcount';
+import { headcount } from '../../src/lib/model/headcount';
 import { RATE_ID } from '../../src/lib/model/ids';
+import { openPayments } from '../../src/lib/model/instalments';
 import { sumGifts } from '../../src/lib/model/selectors';
 import type { DataOf } from '../../src/lib/model/types';
 import { toast } from '../../src/lib/ui/toast.svelte';

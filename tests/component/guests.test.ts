@@ -601,6 +601,59 @@ describe('Gäste: Angaben im Formular', () => {
     expect(store.get('guest', created.id)?.diet).toBe('vegan');
   });
 
+  it('fragt erst mit Begleitung und Ernährung, für wie viele Personen die Angabe gilt', async () => {
+    render(GuestsScreen);
+    await openNew();
+    const form = within(sheet());
+    const count = () => form.queryByRole('group', { name: 'Gilt für so viele Personen' });
+    const companions = within(form.getByRole('group', { name: 'Begleitpersonen' }));
+    await fireEvent.input(form.getByLabelText('Name'), { target: { value: 'Gast Eins' } });
+    await fireEvent.input(form.getByLabelText('Ernährung'), { target: { value: 'vegan' } });
+    expect(count()).toBeNull();
+    for (let i = 0; i < 2; i += 1) await fireEvent.click(companions.getByRole('button', { name: 'Mehr' }));
+    const stepper = within(count()!);
+    expect(count()!.querySelector('output')?.textContent).toBe('1');
+    for (let i = 0; i < 5; i += 1) await fireEvent.click(stepper.getByRole('button', { name: 'Mehr' }));
+    // Höchstens der Gast und seine Begleitung.
+    expect(count()!.querySelector('output')?.textContent).toBe('3');
+    await saveInSheet();
+    await waitFor(() => expect(store.list('guest')).toHaveLength(1));
+    expect(store.list('guest')[0]).toMatchObject({ companions: 2, diet: 'vegan', dietCount: 3 });
+
+    // Für den nächsten Gast beginnt die Zahl wieder bei einer Person.
+    await fireEvent.input(form.getByLabelText('Name'), { target: { value: 'Gast Zwei' } });
+    await fireEvent.input(form.getByLabelText('Ernährung'), { target: { value: 'vegan' } });
+    await fireEvent.click(companions.getByRole('button', { name: 'Mehr' }));
+    expect(count()!.querySelector('output')?.textContent).toBe('1');
+    await saveInSheet();
+    await waitFor(() => expect(store.list('guest')).toHaveLength(2));
+    expect(store.list('guest').find((entry) => entry.name === 'Gast Zwei')?.dietCount).toBeUndefined();
+  });
+
+  it('kürzt die Zahl mit der Begleitung und verwirft sie ohne Ernährung', async () => {
+    const created = await store.create('guest', guest({ name: 'Gast Eins', companions: 3, diet: 'vegan', dietCount: 4 }));
+    render(GuestsScreen);
+    const edit = async () => {
+      await fireEvent.click(screen.getByText('Gast Eins'));
+      return within(sheet());
+    };
+    const save = async () => {
+      await saveInSheet();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    let form = await edit();
+    const fewer = within(form.getByRole('group', { name: 'Begleitpersonen' })).getByRole('button', { name: 'Weniger' });
+    await fireEvent.click(fewer);
+    await fireEvent.click(fewer);
+    await save();
+    expect(store.get('guest', created.id)).toMatchObject({ companions: 1, dietCount: 2 });
+
+    form = await edit();
+    await fireEvent.input(form.getByLabelText('Ernährung'), { target: { value: '' } });
+    await save();
+    expect(store.get('guest', created.id)?.dietCount).toBeUndefined();
+  });
+
   it('nimmt den Tag der Einladung beim Ausschalten wieder heraus', async () => {
     const created = await store.create('guest', guest({ name: 'Gast Eins', invited: '2027-12-15' }));
     render(GuestsScreen);
@@ -689,6 +742,26 @@ describe('Gäste: mehrere einfügen', () => {
     await waitFor(() => expect(store.list('guest').map((entry) => entry.companions).sort()).toEqual([0, 1, 3]));
   });
 
+  it('erkennt Telefonnummern und Kinder, zeigt sie in der Vorschau und speichert sie', async () => {
+    render(GuestsScreen);
+    await paste('Gast Eins 0900 000 000\nGast Zwei + 2 Kinder\nGast Drei\t+00 900 000 001\tHaus Nord\nMẫu Ắng + chồng + 2 con');
+    const preview = within(sheet())
+      .getAllByRole('listitem')
+      .map((entry) => entry.textContent?.replace(/\s+/g, ' ').trim());
+    expect(preview[0]).toContain('0900 000 000');
+    expect(preview[1]).toContain('+2 Begleitpersonen');
+    expect(within(sheet()).getByRole('heading', { name: '4 Einträge · 9 Personen' })).toBeTruthy();
+    await fireEvent.click(within(sheet()).getByRole('button', { name: '4 Gäste anlegen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const byName = (name: string) => store.list('guest').find((entry) => entry.name === name);
+    expect(byName('Gast Eins')).toMatchObject({ phone: '0900 000 000', companions: 0, household: '' });
+    expect(byName('Gast Zwei')).toMatchObject({ companions: 2 });
+    expect(byName('Gast Zwei')?.phone).toBeUndefined();
+    expect(byName('Gast Drei')).toMatchObject({ phone: '+00 900 000 001', household: 'Haus Nord' });
+    expect(byName('Mẫu Ắng')).toMatchObject({ companions: 3 });
+  });
+
   it('legt nichts an, wenn alle schon in der Liste stehen', async () => {
     await store.create('guest', guest({ name: 'Gast Eins' }));
     render(GuestsScreen);
@@ -717,6 +790,25 @@ describe('Gäste: Wege und Sprache', () => {
       expect(currentPage()?.name).toBe(page);
       resetNav();
     }
+  });
+
+  it('bietet die Schätzung schon ohne Gäste an und nennt danach, wie viele eingetragen sind', async () => {
+    render(GuestsScreen);
+    await fireEvent.click(screen.getByRole('button', { name: 'Gästezahl schätzen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Gäste ungefähr'), { target: { value: '150' } });
+    await saveInSheet();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('button', { name: '0 von etwa 150 eingetragen' })).toBeTruthy();
+    await store.create('guest', guest({ companions: 63 }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '64 von etwa 150 eingetragen' })).toBeTruthy());
+    // Die große Zahl im Kopf ist die, mit der geplant wird: 64 eingetragen und 86, die noch fehlen.
+    expect(document.querySelector('.expected .number')?.textContent).toBe('150');
+
+    await fireEvent.click(screen.getByRole('button', { name: '64 von etwa 150 eingetragen' }));
+    await fireEvent.click(within(sheet()).getByRole('switch', { name: 'Unsere Gästeliste ist vollständig' }));
+    await saveInSheet();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Liste vollständig' })).toBeTruthy());
+    expect(document.querySelector('.expected .number')?.textContent).toBe('64');
   });
 
   it('zeigt die Texte auf Vietnamesisch', async () => {

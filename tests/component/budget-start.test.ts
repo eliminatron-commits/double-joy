@@ -5,8 +5,9 @@ import { itemTitle, plannedItems, updateWedding, wedding } from '../../src/lib/d
 import { store } from '../../src/lib/db/store.svelte';
 import { formatMoney } from '../../src/lib/i18n/format';
 import { applyLocale } from '../../src/lib/i18n/index.svelte';
-import { headcount, openPayments } from '../../src/lib/model/headcount';
+import { headcount } from '../../src/lib/model/headcount';
 import { budgetIdForStart, templateCategoryId } from '../../src/lib/model/ids';
+import { openPayments } from '../../src/lib/model/instalments';
 import type { BudgetItemRecord, DataOf, OfferRecord } from '../../src/lib/model/types';
 import { TEMPLATE_CATEGORIES } from '../../src/lib/template/template';
 import { currentPage, push, resetNav } from '../../src/lib/ui/nav.svelte';
@@ -20,6 +21,9 @@ import { createBudgetItem } from '../../src/screens/vendors/booking.svelte';
 import VendorPage from '../../src/screens/vendors/VendorPage.svelte';
 
 let n = 0;
+/** Fest, damit die Zahlungen vom 1. Januar 2027 geleistet und die Fristen ab Februar noch offen sind. */
+const TODAY = '2027-01-15';
+const realToday = clock.today;
 const flat = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
 const money = (minor: number, currency: 'EUR' | 'VND') => flat(formatMoney(minor, currency));
 /** Die Posten, wie das Paar sie sieht: mit ausgerechneten Beträgen und ohne verbrauchte Anteile. */
@@ -30,6 +34,7 @@ const rest = (share: BudgetItemRecord) => items().find((item) => item.id === sha
 
 beforeEach(async () => {
   n += 1;
+  clock.today = TODAY;
   await store.init({ dbName: `budget-start-${n}` });
   budgetView.currency = 'EUR';
   budgetView.open = [];
@@ -40,6 +45,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  clock.today = realToday;
   vi.unstubAllGlobals();
   applyLocale('de');
 });
@@ -320,10 +326,14 @@ describe('Posten ohne Titel', () => {
   it('stehen auch in Terminlisten und unter den fälligen Zahlungen mit Namen', async () => {
     await category('catering');
     const item = await untitled({ dueDate: clock.today });
-    render(AgendaList, { entries: [{ kind: 'payment', day: clock.today, item, rest: item.plan, currency: 'EUR' }] });
+    render(AgendaList, {
+      entries: [
+        { kind: 'payment', day: clock.today, dueDate: clock.today, key: item.id, item, rest: item.plan, currency: 'EUR' },
+      ],
+    });
     expect(screen.getByText('Essen und Getränke')).toBeTruthy();
     render(BudgetScreen);
-    expect(screen.getByRole('button', { name: 'Zahlung eintragen: Essen und Getränke' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Als bezahlt eintragen: Essen und Getränke' })).toBeTruthy();
   });
 });
 

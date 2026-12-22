@@ -103,7 +103,7 @@ describe('dietSummary', () => {
   it('gruppiert gleiche Angaben nicht abgesagter Gäste, häufigste zuerst', () => {
     const list = [
       guest('a', { diet: 'Nussallergie' }),
-      guest('b', { diet: 'vegetarisch', companions: 2 }),
+      guest('b', { diet: 'vegetarisch', companions: 2, dietCount: 3 }),
       guest('c', { diet: ' Vegetarisch', fromGermany: false, status: 'open' }),
       guest('d', { diet: 'vegetarisch', status: 'no' }),
       guest('e', { diet: '  ' }),
@@ -113,6 +113,15 @@ describe('dietSummary', () => {
       ['vegetarisch', ['b', 'c'], 4],
       ['Nussallergie', ['a'], 1],
     ]);
+  });
+
+  it('zählt je Person: ohne Vermerk eine, sonst höchstens so viele, wie zum Eintrag gehören', () => {
+    const persons = (patch: Partial<GuestRecord>) => dietSummary([guest('a', { diet: 'vegan', ...patch })], 'de')[0]!.persons;
+    expect(persons({ companions: 3 })).toBe(1);
+    expect(persons({ companions: 3, dietCount: 2 })).toBe(2);
+    // Nachträglich weniger Begleitung: Der alte Vermerk zählt nicht über den Eintrag hinaus.
+    expect(persons({ companions: 1, dietCount: 4 })).toBe(2);
+    expect(persons({ companions: 0, dietCount: 4 })).toBe(1);
   });
 
   it('hält Angaben auseinander, die sich nur im Tonzeichen unterscheiden', () => {
