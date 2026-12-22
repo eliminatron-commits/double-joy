@@ -5,7 +5,7 @@ Phase 9 „Papierkram fürs Standesamt“ (Version 1.2.0) ist gebaut, geprüft u
 Änderungslog am Ende von `PLAN.md`, Kriterien mit Beleg in `tests.json`.
 
 ## Offene Punkte (priorisiert)
-1. Rückmeldung von beiden iPhones: aktualisieren (Datenformat 6, bis dahin „Update nötig“), koppeln, Gerätelisten
+1. Rückmeldung von beiden iPhones (Version 1.2.0 läuft auf beiden, bestätigt am 22.12.2026): koppeln, Gerätelisten
    Phase 7 bis 9 in `GERAETELISTE.md`.
 2. Vietnamesische Texte gegenlesen lassen, drei Tage mit einem gedruckten Kalender vergleichen.
 3. Übrige Punkte der Liste „Wartet auf den Auftraggeber“ in `PROGRESS.md`.

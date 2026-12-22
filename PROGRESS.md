@@ -19,9 +19,8 @@ Was nur ein iPhone oder ein Mensch prüfen kann, steht im nächsten Abschnitt.
 
 ## Wartet auf den Auftraggeber (in dieser Reihenfolge)
 
-1. **Beide iPhones aktualisieren** (Hinweis „Neue Version“ antippen; danach steht in den
-   Einstellungen „Version 1.2.0“), erst dann koppeln. Das Datenformat hat mit Phase 9 Version 6: Solange nur
-   ein Gerät aktualisiert ist, zeigt das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
+1. **Beide iPhones koppeln**, falls noch nicht geschehen. Aktualisiert sind sie: Der Auftraggeber hat am 22.12.2026 bestätigt, dass
+   beide Version 1.2.0 zeigen.
 2. **Gerätelisten Phase 7, 8 und 9** in `GERAETELISTE.md` durchgehen, dazu die Listen der Phasen 2 bis 5, soweit noch offen
    (Koppeln der beiden iPhones: Phase 3).
 3. **Vietnamesische Texte und die Vorlage gegenlesen** (Tabelle unten; Bräuche, Sätze, Programm und Kalender in der App).
