@@ -15,6 +15,8 @@ const EMPTY: SearchData = {
   listItems: [],
   tables: [],
   categories: [],
+  customs: [],
+  phrases: [],
 };
 
 const labels: SearchLabels = {

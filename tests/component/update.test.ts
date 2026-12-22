@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyUpdate,
+  CHECK_TIMEOUT_MS,
   checkForUpdate,
   initUpdates,
   MIN_CHECK_INTERVAL_MS,
@@ -23,9 +24,10 @@ class FakeRegistration extends EventTarget {
   active: FakeWorker | null = new FakeWorker();
   updateCalls = 0;
   /** Was die nächste Suche findet. */
-  next: 'same' | 'new' | 'offline' = 'same';
+  next: 'same' | 'new' | 'offline' | 'hangs' = 'same';
   async update(): Promise<void> {
     this.updateCalls += 1;
+    if (this.next === 'hangs') return new Promise(() => undefined);
     if (this.next === 'offline') throw new TypeError('Load failed');
     if (this.next === 'new') {
       this.waiting = new FakeWorker();
@@ -114,6 +116,19 @@ describe('Suche', () => {
     reg.next = 'new';
     expect(await checkForUpdate(true)).toBe('available');
     expect(update.available).toBe(true);
+  });
+
+  it('gibt eine Suche auf, die der Browser nie beendet, und lässt sich danach neu starten', async () => {
+    vi.useFakeTimers({ now: 1_000_000, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    await initUpdates(options);
+    reg.next = 'hangs';
+    const search = checkForUpdate(true);
+    await vi.advanceTimersByTimeAsync(CHECK_TIMEOUT_MS - 1);
+    expect(update.check).toBe('checking');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await search).toBe('error');
+    reg.next = 'same';
+    expect(await checkForUpdate(true)).toBe('current');
   });
 
   it('sucht bei Rückkehr in die App höchstens einmal pro Minute', async () => {

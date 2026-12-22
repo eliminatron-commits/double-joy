@@ -10,11 +10,13 @@ export async function settled(page: Page): Promise<void> {
       animation.playState === 'running' &&
       animation.timeline instanceof DocumentTimeline &&
       Number.isFinite(animation.effect?.getComputedTiming().endTime);
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter(ends)
-        .map((animation) => animation.finished.catch(() => undefined)),
-    );
+    // Ein Seitenwechsel beginnt erst mit dem nächsten Bild, und mit der alten Seite brechen auch ihre
+    // Animationen ab: Ruhe herrscht erst, wenn danach nichts Neues mehr läuft.
+    const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await frames();
+    for (let active = document.getAnimations().filter(ends); active.length > 0; active = document.getAnimations().filter(ends)) {
+      await Promise.all(active.map((animation) => animation.finished.catch(() => undefined)));
+      await frames();
+    }
   });
 }

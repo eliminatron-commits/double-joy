@@ -96,7 +96,11 @@ test('Rückkehr in die App findet die neue Version', async ({ page }) => {
   await expect(page.getByText('Neue Version')).toBeVisible();
 });
 
-test('Netz aus und neu laden: die App läuft samt Schrift und Bildern aus dem Precache', async ({ page }) => {
+test('Netz aus und neu laden: die App läuft samt Schrift und Bildern aus dem Precache', async ({ playwright }, testInfo) => {
+  // Ein Profil auf der Platte wie auf dem iPhone: Im flüchtigen Profil verliert WebKit nach dem Neuladen
+  // gelegentlich den ganzen Speicher der Seite, Datenbanken eingeschlossen.
+  const context = await playwright.webkit.launchPersistentContext(testInfo.outputPath('profil'));
+  const page = await context.newPage();
   await openControlled(page);
   await control('/__down?on=1');
   await page.reload();
@@ -125,7 +129,8 @@ test('Netz aus und neu laden: die App läuft samt Schrift und Bildern aus dem Pr
 
   await openSettings(page);
   await page.getByRole('button', { name: 'Nach Updates suchen' }).tap();
-  await expect(page.getByTestId('update-result')).toHaveText('Prüfung nicht möglich. Besteht eine Verbindung?');
+  // Ohne Antwort des Browsers gibt die Suche nach zehn Sekunden auf.
+  await expect(page.getByTestId('update-result')).toHaveText('Prüfung nicht möglich. Besteht eine Verbindung?', { timeout: 15_000 });
 
   // Auch die nachgeladenen Teile liegen im Precache: Das PDF entsteht ohne Netz.
   const download = page.waitForEvent('download');
@@ -133,6 +138,7 @@ test('Netz aus und neu laden: die App läuft samt Schrift und Bildern aus dem Pr
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^double-joy-uebersicht-\d{4}-\d{2}-\d{2}\.pdf$/);
   expect(readFileSync((await file.path())!).subarray(0, 4).toString('latin1')).toBe('%PDF');
+  await context.close();
 });
 
 test('zwei offene Fenster übernehmen die neue Version gemeinsam', async ({ page, context }) => {

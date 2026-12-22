@@ -4,6 +4,7 @@ import { store } from '../../src/lib/db/store.svelte';
 import { applyLocale, t } from '../../src/lib/i18n/index.svelte';
 import { SEARCH_LIMIT } from '../../src/lib/model/search';
 import type { DataOf } from '../../src/lib/model/types';
+import { PHRASES } from '../../src/lib/template/culture';
 import { applyListTemplate } from '../../src/lib/template/lists';
 import { currentPage, nav, pop, push } from '../../src/lib/ui/nav.svelte';
 import SearchPage from '../../src/screens/search/SearchPage.svelte';
@@ -31,6 +32,8 @@ const search = (value: string) => fireEvent.input(field(), { target: { value } }
 const headings = () => screen.queryAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
 const rows = () => screen.queryAllByRole('listitem');
 const tap = (text: string) => fireEvent.click(within(rows().find((row) => row.textContent!.includes(text))!).getByRole('button'));
+
+const phrase = (key: string) => PHRASES.find((entry) => entry.key === key)!;
 
 /** Von jeder Art ein Datensatz mit „Muster“ im Titel. */
 async function fill() {
@@ -123,7 +126,9 @@ describe('Suche: Ergebnisse', () => {
     for (let i = 0; i < SEARCH_LIMIT + 3; i += 1) await store.create('guest', guest({ name: `Gast ${i}` }));
     render(SearchPage);
     await search('gast');
-    expect(rows()).toHaveLength(SEARCH_LIMIT);
+    // Auch Bräuche und Sätze nennen Gäste; gezählt wird die Gruppe der Gäste.
+    const group = screen.getByRole('heading', { name: 'Gäste' }).closest('section')!;
+    expect(within(group).getAllByRole('listitem')).toHaveLength(SEARCH_LIMIT);
     expect(screen.getByText(`Die ersten ${SEARCH_LIMIT} von ${SEARCH_LIMIT + 3}`)).toBeTruthy();
   });
 
@@ -151,14 +156,14 @@ describe('Suche: Treffer öffnen', () => {
   });
 
   it('führt zu Posten, Dienstleister, Angebot, Liste, Eintrag und Tisch', async () => {
-    const { vendor, item, list, listItem } = await fill();
+    const { vendor, item, list, listItem, table } = await fill();
     const expected = [
       ['Muster Posten', 'budget', 'budgetItem', { id: item.id }],
       ['Muster Studio', 'vendors', 'vendor', { id: vendor.id }],
       ['Muster Angebot', 'vendors', 'vendor', { id: vendor.id }],
       ['Muster Liste', 'overview', 'list', { id: list.id }],
       ['Muster Eintrag', 'overview', 'list', { id: list.id, item: listItem.id }],
-      ['Muster Tisch', 'guests', 'seating', undefined],
+      ['Muster Tisch', 'guests', 'seating', { table: table.id }],
     ] as const;
     for (const [title, tab, name, params] of expected) {
       nav.tab = 'overview';
@@ -170,6 +175,34 @@ describe('Suche: Treffer öffnen', () => {
       expect(currentPage()?.name, title).toBe(name);
       expect(currentPage()?.params, title).toEqual(params);
       page.unmount();
+    }
+  });
+
+  it('öffnet den Umschlag, den Brauch und den Satz', async () => {
+    const { guest: giver } = await fill();
+    await store.create('gift', { guestId: giver.id, amount: 5000, currency: 'EUR', note: 'Goldkette' });
+    const page = render(SearchPage);
+    await search('goldkette');
+    await tap('Goldkette');
+    expect((within(screen.getByRole('dialog')).getByLabelText('Notiz') as HTMLTextAreaElement).value).toBe('Goldkette');
+    page.unmount();
+
+    render(SearchPage);
+    await search('vielen dank');
+    await tap(phrase('thanks').vi);
+    expect(currentPage()).toMatchObject({ name: 'culture', params: { view: 'phrases', phrase: 'thanks' } });
+    await search('polterabend');
+    await tap(t('culture.customs.polterabend.title'));
+    expect(currentPage()).toMatchObject({ name: 'culture', params: { view: 'customs', custom: 'polterabend' } });
+  });
+
+  it('nennt unter einem Satz genau einmal, was er heißt', async () => {
+    render(SearchPage);
+    const { vi, de } = phrase('thanks');
+    for (const query of [vi, de]) {
+      await search(query);
+      const text = rows().find((row) => row.textContent!.includes(vi))!.textContent!;
+      expect(text.split(de)).toHaveLength(2);
     }
   });
 

@@ -28,11 +28,20 @@ export const SEARCH_KINDS = [
   'list',
   'listItem',
   'table',
+  'custom',
+  'phrase',
 ] as const;
 
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
 export const SEARCH_LIMIT = 8;
+
+/** Ein mitgelieferter Text (Brauch oder Satz) in der Sprache der App. */
+export interface GuideEntry {
+  id: string;
+  title: string;
+  texts: readonly (string | undefined)[];
+}
 
 /** Nur nicht gelöschte Datensätze, wie `store.list` sie liefert. */
 export interface SearchData {
@@ -47,6 +56,8 @@ export interface SearchData {
   listItems: readonly ListItemRecord[];
   tables: readonly TableRecord[];
   categories: readonly CategoryRecord[];
+  customs: readonly GuideEntry[];
+  phrases: readonly GuideEntry[];
 }
 
 export interface SearchLabels {
@@ -180,6 +191,8 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
     list: [],
     listItem: [],
     table: [],
+    custom: [],
+    phrase: [],
   };
   const add = (candidate: Candidate, phones: (string | undefined)[] = []): void => {
     const numbers = phones.filter((phone): phone is string => !!phone);
@@ -249,6 +262,8 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
   for (const table of data.tables) {
     add({ kind: 'table', id: table.id, title: table.name, extra: [] });
   }
+  for (const { id, title, texts } of data.customs) add({ kind: 'custom', id, title, extra: [...texts] });
+  for (const { id, title, texts } of data.phrases) add({ kind: 'phrase', id, title, extra: [...texts] });
 
   const collator = new Intl.Collator(labels.locale, { sensitivity: 'base', numeric: true });
   const groups: SearchGroup[] = [];

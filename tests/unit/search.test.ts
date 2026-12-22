@@ -124,6 +124,8 @@ const data = (parts: Partial<SearchData>): SearchData => ({
   listItems: [],
   tables: [],
   categories: [],
+  customs: [],
+  phrases: [],
   ...parts,
 });
 
@@ -284,6 +286,8 @@ describe('Suche: Gruppen', () => {
         lists: [list('l', 'Muster')],
         listItems: [listItem('li', 'l', 'Muster')],
         tables: [table('ta', 'Muster')],
+        customs: [{ id: 'c', title: 'Muster', texts: [] }],
+        phrases: [{ id: 'p', title: 'Muster', texts: [] }],
       }),
       'muster',
       labels,
@@ -317,6 +321,20 @@ describe('Suche: Gruppen', () => {
     expect(hitsOf(parts, 'paket', 'listItem')).toEqual([
       { kind: 'listItem', id: 'a', title: 'Paket', rank: 0, parentId: 'l', parentTitle: 'Koffer' },
     ]);
+  });
+
+  it('findet einen Satz über seine Bedeutung und einen Brauch über seine Erklärung', () => {
+    const parts = {
+      customs: [{ id: 'c', title: 'Muster-Brauch', texts: ['Kurzfassung', 'Die Eltern reichen rote Umschläge.', undefined] }],
+      phrases: [{ id: 'p', title: 'Cảm ơn nhiều', texts: ['Vielen Dank'] }],
+    };
+    expect(hitsOf(parts, 'umschlage', 'custom')).toEqual([
+      { kind: 'custom', id: 'c', title: 'Muster-Brauch', rank: 3, detail: 'Die Eltern reichen rote Umschläge.' },
+    ]);
+    expect(hitsOf(parts, 'dank', 'phrase')).toEqual([
+      { kind: 'phrase', id: 'p', title: 'Cảm ơn nhiều', rank: 3, detail: 'Vielen Dank' },
+    ]);
+    expect(hitsOf(parts, 'cam on', 'phrase')[0]).toMatchObject({ rank: 0 });
   });
 
   it('begrenzt je Art und nennt die Gesamtzahl', () => {

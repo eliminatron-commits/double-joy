@@ -3,7 +3,7 @@ import type { search as de } from '../de/search';
 export const search: typeof de = {
   title: 'Tìm kiếm',
   placeholder: 'Tìm trong mọi mục',
-  hint: 'Tìm theo tên, công việc, ghi chú và số điện thoại. Không cần gõ dấu.',
+  hint: 'Tìm theo tên, công việc, ghi chú, số điện thoại, phong tục và mẫu câu. Không cần gõ dấu.',
   noResults: 'Không tìm thấy “{query}”',
   noResultsHint: 'Chỉ cần gõ một phần của từ, không cần gõ dấu.',
   recent: 'Vừa thay đổi',
@@ -21,5 +21,7 @@ export const search: typeof de = {
     list: 'Danh sách',
     listItem: 'Mục trong danh sách',
     table: 'Bàn tiệc',
+    custom: 'Phong tục',
+    phrase: 'Mẫu câu',
   },
 };

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { i18n, t } from '../../lib/i18n/index.svelte';
   import { PHRASE_GROUPS, PHRASES, type Phrase } from '../../lib/template/culture';
@@ -8,7 +9,14 @@
   import { CUSTOM_SYMBOLS, TONES_SYMBOL } from './symbols';
   import { phraseView } from './view';
 
-  let shown = $state.raw<Phrase>();
+  interface Props {
+    /** Dieser Satz steht beim Öffnen groß da. */
+    phrase?: string;
+  }
+
+  let { phrase: initial }: Props = $props();
+
+  let shown = $state.raw<Phrase | undefined>(untrack(() => PHRASES.find((phrase) => phrase.key === initial)));
   const opened = new SvelteSet<'say' | 'address'>();
 
   function toggle(key: 'say' | 'address'): void {

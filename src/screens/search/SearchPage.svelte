@@ -10,9 +10,11 @@
   import { currentPage, open, pop, push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import SearchField from '../../lib/ui/SearchField.svelte';
+  import GiftSheet from '../guests/GiftSheet.svelte';
   import GuestSheet from '../guests/GuestSheet.svelte';
   import EventSheet from '../program/EventSheet.svelte';
   import TaskSheet from '../tasks/TaskSheet.svelte';
+  import { customEntries, phraseEntries } from './guide';
   import HitRow from './HitRow.svelte';
   import { recentEntries, type SearchTarget } from './view';
 
@@ -26,7 +28,7 @@
 
   let query = $state(untrack(() => params.query ?? ''));
   let box = $state<HTMLElement>();
-  let sheet = $state<{ kind: 'task' | 'guest' | 'event'; id: string }>();
+  let sheet = $state<{ kind: 'task' | 'guest' | 'gift' | 'event'; id: string }>();
 
   // Die Eingabe steht auch im Seitenstapel: Wer von einem Treffer zurückkommt, findet seine Suche wieder.
   const page = untrack(currentPage);
@@ -48,6 +50,8 @@
     listItems: store.list('listItem'),
     tables: store.list('table'),
     categories: store.list('category'),
+    customs: customEntries(),
+    phrases: phraseEntries(i18n.locale),
   });
   const labels = $derived<SearchLabels>({
     taskTitle,
@@ -66,6 +70,7 @@
     switch (kind) {
       case 'task':
       case 'guest':
+      case 'gift':
       case 'event':
         sheet = { kind, id };
         break;
@@ -84,11 +89,14 @@
       case 'listItem':
         push('list', { id: parentId!, item: id });
         break;
-      case 'gift':
-        open('guests', 'gifts');
-        break;
       case 'table':
-        open('guests', 'seating');
+        open('guests', 'seating', { table: id });
+        break;
+      case 'custom':
+        push('culture', { view: 'customs', custom: id });
+        break;
+      case 'phrase':
+        push('culture', { view: 'phrases', phrase: id });
         break;
     }
   }
@@ -142,6 +150,8 @@
   <TaskSheet taskId={sheet.id} onclose={close} />
 {:else if sheet?.kind === 'guest'}
   <GuestSheet guestId={sheet.id} onclose={close} />
+{:else if sheet?.kind === 'gift'}
+  <GiftSheet giftId={sheet.id} onclose={close} />
 {:else if sheet?.kind === 'event'}
   <EventSheet eventId={sheet.id} onclose={close} />
 {/if}

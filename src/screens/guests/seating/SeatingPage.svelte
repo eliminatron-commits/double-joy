@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount, untrack } from 'svelte';
   import { store } from '../../../lib/db/store.svelte';
   import { formatNumber } from '../../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../../lib/i18n/index.svelte';
@@ -8,7 +9,7 @@
   import Button from '../../../lib/ui/Button.svelte';
   import EmptyState from '../../../lib/ui/EmptyState.svelte';
   import Icon from '../../../lib/ui/Icon.svelte';
-  import { pop } from '../../../lib/ui/nav.svelte';
+  import { currentPage, pop } from '../../../lib/ui/nav.svelte';
   import Screen from '../../../lib/ui/Screen.svelte';
   import { sideLabel } from '../labels';
   import { freeSeats } from './chairs';
@@ -20,6 +21,13 @@
   import TableCircle from './TableCircle.svelte';
   import TableDetailSheet from './TableDetailSheet.svelte';
   import TableSheet from './TableSheet.svelte';
+
+  interface Props {
+    /** `table` öffnet diesen Tisch gleich (aus der Suche). */
+    params?: { table?: string };
+  }
+
+  let { params = {} }: Props = $props();
 
   const SIDES: readonly Side[] = ['bride', 'groom', 'both'];
 
@@ -43,7 +51,12 @@
   let dragging = $state(false);
   /** undefined = zu; { id: undefined } = neue Tische. */
   let tableSheet = $state<{ id: string | undefined } | undefined>();
-  let detailId = $state<string | undefined>();
+  let detailId = $state<string | undefined>(untrack(() => params.table));
+  const page = untrack(currentPage);
+  // Gilt nur einmal: Wer den Bereich wechselt und zurückkommt, findet den Saal und nicht wieder den Tisch.
+  onMount(() => {
+    if (page?.name === 'seating') delete page.params?.table;
+  });
   let suggesting = $state(false);
   let sharing = $state(false);
 

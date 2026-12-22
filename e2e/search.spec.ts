@@ -96,6 +96,17 @@ test('jeder Treffer öffnet genau sein Ziel, die Eingabe bleibt', async ({ page 
     await page.locator('[data-tab="overview"]').tap();
     await expect(field).toHaveValue('muster');
   }
+
+  // Der Tisch steht gleich offen da; nach dem Schließen bleibt der Saal.
+  await hit(page, 'Muster Tisch').tap();
+  await expect(sheet(page, 'Muster Tisch')).toBeVisible();
+  await sheet(page, 'Muster Tisch').getByRole('button', { name: x.t('common.done'), exact: true }).tap();
+  await expect(title(page)).toHaveText(x.t('seating.title'));
+  await page.locator('[data-tab="overview"]').tap();
+
+  await field.fill('vielen dank');
+  await hit(page, 'Cảm ơn nhiều').tap();
+  await expect(page.getByRole('dialog').getByText('Cảm ơn nhiều')).toBeVisible();
 });
 
 for (const locale of ['de', 'vi'] as const) {

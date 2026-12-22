@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { store } from '../../src/lib/db/store.svelte';
 import { applyLocale } from '../../src/lib/i18n/index.svelte';
 import { seatId } from '../../src/lib/model/ids';
+import { currentPage, push } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
 import { MAX_LENGTH, type DataOf, type GuestRecord, type SeatRecord } from '../../src/lib/model/types';
 import { seatGuest } from '../../src/screens/guests/seating/seat';
@@ -287,6 +288,16 @@ describe('Tischplan: Belegung', () => {
     expect(hero()).toBe('0 von 4 Personen haben einen Platz Noch 10 Plätze frei');
     expect(within(dropArea('none')).getByText('4 Personen')).toBeTruthy();
     expect(dropArea('none').querySelectorAll('[data-drag-id]')).toHaveLength(2);
+  });
+
+  it('`params.table` öffnet den Tisch gleich, aber nicht noch einmal bei der Rückkehr auf die Seite', async () => {
+    const table = await store.create('table', { name: 'Tisch Eins', seats: 10, order: 1 });
+    push('seating', { table: table.id });
+    const first = render(SeatingPage, { params: currentPage()!.params });
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Tisch Eins' })).toBeTruthy();
+    first.unmount();
+    render(SeatingPage, { params: currentPage()!.params });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('zeigt die Texte auf Vietnamesisch', async () => {

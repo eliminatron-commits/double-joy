@@ -5,6 +5,7 @@ import { store } from '../../src/lib/db/store.svelte';
 import { applyLocale, t } from '../../src/lib/i18n/index.svelte';
 import { CUSTOMS, PHRASE_GROUPS, PHRASES } from '../../src/lib/template/culture';
 import { applyProgramTemplate } from '../../src/lib/template/program';
+import { currentPage, push } from '../../src/lib/ui/nav.svelte';
 import CulturePage from '../../src/screens/culture/CulturePage.svelte';
 import { splitTitle } from '../../src/screens/culture/view';
 
@@ -166,6 +167,16 @@ describe('Großanzeige', () => {
     expect(step('Nächster Satz').disabled).toBe(true);
     await fireEvent.click(step('Schließen'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('`params.phrase` zeigt den Satz gleich groß, aber nicht noch einmal bei der Rückkehr auf die Seite', async () => {
+    push('culture', { view: 'phrases', phrase: PHRASES[3]!.key });
+    const first = render(CulturePage, { params: currentPage()!.params });
+    expect(within(screen.getByRole('dialog')).getByText(PHRASES[3]!.vi)).toBeTruthy();
+    first.unmount();
+    render(CulturePage, { params: currentPage()!.params });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(PHRASES[3]!.vi)).toBeTruthy();
   });
 
   it('auf Vietnamesisch ist Deutsch das Lernziel, vorgelesen wird deutsch', async () => {

@@ -1,7 +1,7 @@
 export const search = {
   title: 'Suche',
   placeholder: 'Alles durchsuchen',
-  hint: 'Findet Namen, Aufgaben, Notizen und Telefonnummern. Tonzeichen könnt ihr weglassen.',
+  hint: 'Findet Namen, Aufgaben, Notizen, Telefonnummern, Bräuche und Sätze. Tonzeichen könnt ihr weglassen.',
   noResults: 'Keine Treffer für „{query}“',
   noResultsHint: 'Ein Teil des Worts genügt. Ohne Tonzeichen geht es auch.',
   recent: 'Zuletzt geändert',
@@ -20,5 +20,7 @@ export const search = {
     list: 'Listen',
     listItem: 'Listeneinträge',
     table: 'Tische',
+    custom: 'Bräuche',
+    phrase: 'Sätze',
   },
 };

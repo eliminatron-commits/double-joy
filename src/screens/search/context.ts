@@ -3,10 +3,11 @@
 import { categoryName, plannedItems, weddingDate } from '../../lib/data.svelte';
 import { store } from '../../lib/db/store.svelte';
 import { formatDay, formatDue, formatMoney, formatNumber, formatOffset } from '../../lib/i18n/format';
-import { t, tn } from '../../lib/i18n/index.svelte';
+import { i18n, t, tn } from '../../lib/i18n/index.svelte';
 import { effectiveDay } from '../../lib/model/dates';
 import { listProgress } from '../../lib/model/lists';
 import { statusLabel } from '../guests/labels';
+import { meaningOf } from './guide';
 import type { SearchTarget } from './view';
 
 function category(id: string | undefined): string | undefined {
@@ -14,7 +15,7 @@ function category(id: string | undefined): string | undefined {
   return record && categoryName(record);
 }
 
-function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] {
+function parts({ kind, id, parentTitle, detail }: SearchTarget): (string | undefined)[] {
   switch (kind) {
     case 'task': {
       const task = store.get('task', id);
@@ -55,6 +56,13 @@ function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] 
     case 'table': {
       const table = store.get('table', id);
       return [table && tn('search.seats', table.seats)];
+    }
+    case 'custom':
+      return [];
+    case 'phrase': {
+      const meaning = meaningOf(id, i18n.locale);
+      // Als Fundstelle steht die Bedeutung schon darunter.
+      return [meaning === detail ? undefined : meaning];
     }
   }
 }

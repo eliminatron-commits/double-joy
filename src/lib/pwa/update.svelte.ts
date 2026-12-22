@@ -16,6 +16,9 @@ export const update = $state({
 
 export const MIN_CHECK_INTERVAL_MS = 60_000;
 
+/** Sucht WebKit ohne Netz gerade selbst, bleibt unser `update()` für immer offen. */
+export const CHECK_TIMEOUT_MS = 10_000;
+
 let registration: ServiceWorkerRegistration | undefined;
 let lastCheck = 0;
 let reloading = false;
@@ -106,7 +109,11 @@ export async function checkForUpdate(manual: boolean): Promise<UpdateCheck> {
   lastCheck = now;
   update.check = 'checking';
   try {
-    await current.update();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Zeitüberschreitung')), CHECK_TIMEOUT_MS);
+    });
+    await Promise.race([current.update(), timeout]).finally(() => clearTimeout(timer));
     // update() ist nach dem Byte-Vergleich fertig; hat sich die sw.js geändert, steht die neue
     // Version jetzt unter `installing` oder schon unter `waiting`.
     update.check = current.installing || current.waiting ? 'available' : 'current';

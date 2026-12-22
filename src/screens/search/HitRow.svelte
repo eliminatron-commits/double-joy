@@ -26,6 +26,8 @@
     list: { icon: 'lists', tone: 'decoration' },
     listItem: { icon: 'check', tone: 'decoration' },
     table: { icon: 'seating', tone: 'catering' },
+    custom: { icon: 'culture', tone: 'music' },
+    phrase: { icon: 'culture', tone: 'music' },
   };
 
   const mark = $derived(MARKS[target.kind]);
