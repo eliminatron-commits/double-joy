@@ -3,7 +3,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { budgetSummary, categoryName, eventTitle, focusInput, itemTitle, taskTitle } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDistance, formatMoney, formatMonth, formatNumber, formatWholeMoney } from '../../lib/i18n/format';
+  import { formatDistance, formatMoney, formatMonth, formatNumber, formatRoughMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { focus, type FocusEntry, type Stuck } from '../../lib/model/focus';
   import { categoryOf } from '../../lib/model/selectors';
@@ -50,7 +50,7 @@
   });
   const week = $derived.by(() => {
     const { weekTotal } = picture;
-    if (weekTotal === 0) return picture.mood === 'after' ? undefined : t('overview.focus.quiet');
+    if (weekTotal === 0) return picture.mood === 'after' || picture.mood === 'today' ? undefined : t('overview.focus.quiet');
     const key = weekTotal > picture.week.length ? 'overview.focus.first' : 'overview.focus.week';
     return tn(key, weekTotal, { n: formatNumber(weekTotal) });
   });
@@ -93,7 +93,7 @@
     switch (stuck.kind) {
       case 'overFrame':
         return {
-          title: t('overview.focus.overFrame', { amount: formatWholeMoney(stuck.amount, stuck.currency) }),
+          title: t('overview.focus.overFrame', { amount: formatRoughMoney(stuck.amount, stuck.currency) }),
           hint: t('overview.focus.overFrameHint'),
           onclick: () => openTab('budget'),
         };
@@ -101,7 +101,7 @@
         return {
           title: t('overview.focus.short', {
             month: formatMonth(stuck.month),
-            amount: formatWholeMoney(stuck.amount, stuck.currency),
+            amount: formatRoughMoney(stuck.amount, stuck.currency),
           }),
           hint: t('overview.focus.shortHint'),
           onclick: () => open('budget', 'forecast'),
@@ -135,14 +135,14 @@
 </script>
 
 <div class="focus">
-  <div class="heading">
-    <div class="mood">
+  <div class="mood">
+    <div class="heading">
       <h2 class="type-display">{mood}</h2>
-      {#if week}<p>{week}</p>{/if}
+      <Button variant="secondary" small onclick={onadd} aria-label={t('overview.quickAdd')}>
+        <Icon name="plus" size={18} />{t('common.add')}
+      </Button>
     </div>
-    <Button variant="secondary" small onclick={onadd} aria-label={t('overview.quickAdd')}>
-      <Icon name="plus" size={18} />{t('common.add')}
-    </Button>
+    {#if week}<p>{week}</p>{/if}
   </div>
 
   {#if picture.week.length > 0}
@@ -262,6 +262,10 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
+  }
+
+  .heading > :global(button) {
+    flex: none;
   }
 
   .mood {

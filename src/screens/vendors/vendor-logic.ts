@@ -93,10 +93,10 @@ export function cheapest(offers: readonly OfferRecord[], head: Headcount, rate: 
   return offers.filter((_, index) => prices[index] === lowest);
 }
 
-/** Vorschläge für Vergleichswerte je Vorlagen-Kategorie; die Texte stehen unter `vendors.suggest`. */
+/** Vorschläge für Vergleichswerte je Vorlagen-Kategorie, ohne den Preis je Tisch (eigene Felder); Texte unter `vendors.suggest`. */
 const SUGGESTIONS = {
-  venue: ['perTable', 'minGuests', 'capacity', 'hours', 'included'],
-  catering: ['perTable', 'minGuests', 'courses', 'drinks', 'included'],
+  venue: ['capacity', 'hours', 'included'],
+  catering: ['courses', 'drinks', 'included'],
   attire: ['fittings', 'rental', 'included', 'delivery'],
   photoVideo: ['hours', 'pictures', 'team', 'delivery', 'included'],
   music: ['hours', 'team', 'equipment', 'included'],

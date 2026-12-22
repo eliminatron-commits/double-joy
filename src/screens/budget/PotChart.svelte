@@ -1,7 +1,7 @@
 <script lang="ts">
   // Der Topf am Ende jedes Monats als Balken auf Lack: Gold ist übrig, unter der Linie fehlt es. Ein Finger auf den
   // Balken liest einen Monat vor; dieselben Zahlen stehen als Text darüber und in der Liste darunter.
-  import { formatMonth, formatWholeMoney } from '../../lib/i18n/format';
+  import { formatMonth, formatRoughMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import type { Forecast, ForecastMonth } from '../../lib/model/forecast';
 
@@ -23,7 +23,7 @@
   const bottom = $derived(Math.max(0, ...months.map(({ balance }) => -balance)));
   const span = $derived(top + bottom || 1);
 
-  const money = (amount: number): string => formatWholeMoney(amount, forecast.currency);
+  const money = (amount: number): string => formatRoughMoney(amount, forecast.currency);
 
   function leftText({ balance }: ForecastMonth): string {
     return balance < 0
@@ -120,7 +120,7 @@
     margin-left: calc((100% / var(--n) - min(24px, 100% / var(--n) - 2px)) / 2);
     background: var(--c-gilt);
     border-radius: 4px 4px 0 0;
-    opacity: 0.55;
+    opacity: 0.6;
     transition: opacity 160ms var(--ease);
   }
 

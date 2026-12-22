@@ -158,7 +158,7 @@ export const budget = {
     remove: 'Rücklage entfernen',
   },
   whatIf: {
-    title: 'Was wäre, wenn …',
+    title: 'Gästezahl',
     open: 'Mehr oder weniger Gäste?',
     openHint: 'Sofort sehen, was das kostet',
     guests: 'Gäste',
@@ -174,7 +174,7 @@ export const budget = {
     seats: { one: 'Am letzten Tisch ist noch {n} Platz frei.', other: 'Am letzten Tisch sind noch {n} Plätze frei.' },
     full: 'Alle Tische sind voll.',
     nothing: 'Noch hängt kein Betrag an der Gästezahl. Tragt beim Saal oder Essen einen Preis je Tisch oder je Person ein.',
-    adopt: 'Damit rechnen',
+    adopt: 'Übernehmen',
     atLeast: 'In eurer Gästeliste stehen schon {n} Personen ohne Absage. Weniger geht erst, wenn jemand absagt.',
     none: 'Schätzt zuerst eure Gästezahl. Danach könnt ihr sie hier verschieben.',
   },

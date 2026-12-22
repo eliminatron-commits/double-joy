@@ -1,7 +1,7 @@
 // „Reicht das Geld?“ in Worten: dieselbe Aussage auf der Karte im Budget, auf der Seite und auf der Startseite.
 
 import { forecast, wedding } from '../../lib/data.svelte';
-import { formatMonth, formatWholeMoney } from '../../lib/i18n/format';
+import { formatMonth, formatRoughMoney } from '../../lib/i18n/format';
 import { t } from '../../lib/i18n/index.svelte';
 import type { Forecast } from '../../lib/model/forecast';
 
@@ -14,7 +14,7 @@ export interface Verdict {
 }
 
 export function verdictOf({ currency, months, tightest, short }: Forecast): Verdict {
-  const money = (amount: number): string => formatWholeMoney(amount, currency);
+  const money = (amount: number): string => formatRoughMoney(amount, currency);
   if (short) {
     const parts = [
       short.most > short.amount &&

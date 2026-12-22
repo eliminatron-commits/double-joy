@@ -2,7 +2,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { budgetSummary, categories, coupleNames, head, plannedTasks, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDay, formatNumber, formatWholeMoney } from '../../lib/i18n/format';
+  import { formatDay, formatNumber, formatRoughMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { diffDays } from '../../lib/model/dates';
   import { startCategoryId } from '../../lib/model/ids';
@@ -67,7 +67,7 @@
     const goal = wedding()?.budget;
     const standing = goal && frameStanding(budget.plan, goal);
     if (!standing) return undefined;
-    const amount = formatWholeMoney(standing.amount, goal.currency);
+    const amount = formatRoughMoney(standing.amount, goal.currency);
     if (standing.kind === 'within') return t('overview.frameWithin');
     return t(standing.kind === 'over' ? 'overview.frameOver' : 'overview.frameUnder', { amount });
   });

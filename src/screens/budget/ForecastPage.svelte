@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
   import { forecast, itemTitle, weddingDate } from '../../lib/data.svelte';
-  import { formatDay, formatMoney, formatMonth, formatWholeMoney } from '../../lib/i18n/format';
+  import { formatDay, formatMoney, formatMonth, formatRoughMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import type { Obligation } from '../../lib/model/instalments';
   import Button from '../../lib/ui/Button.svelte';
@@ -26,7 +26,7 @@
     if (!shown && !editing) untrack(pop);
   });
 
-  const money = (amount: number): string => formatWholeMoney(amount, shown!.currency);
+  const money = (amount: number): string => formatRoughMoney(amount, shown!.currency);
 
   function dueText({ dueDate }: Obligation): string {
     if (!dueDate) return t('budget.due.noDate');
@@ -37,7 +37,7 @@
 {#if shown && verdict}
   <Screen title={t('budget.forecast.page')} onback={pop}>
     {#snippet hero()}
-      <p class="verdict type-display">{verdict.title}</p>
+      <p class="verdict">{verdict.title}</p>
       {#if verdict.text}<p class="more">{verdict.text}</p>{/if}
       <PotChart forecast={shown} wedding={weddingDate()!.slice(0, 7)} />
       <p class="hint">{t('budget.forecast.chartHint')}</p>
@@ -89,8 +89,10 @@
 
 <style>
   .verdict {
+    /* Kein Schmuck: Der Schrift fehlen die Währungszeichen. */
     font-size: var(--fs-heading);
-    line-height: 1.2;
+    font-weight: 600;
+    line-height: 1.25;
     color: var(--c-gilt);
     text-wrap: balance;
   }

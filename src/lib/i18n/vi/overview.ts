@@ -29,10 +29,12 @@ export const overview: typeof de = {
   focus: {
     mood: {
       noDate: 'Trước tiên hãy chọn ngày, mọi việc còn lại sẽ có thứ tự.',
+      start: 'Bắt đầu từ đây nhé.',
       late: { one: '{n} mục đã quá hạn.', other: '{n} mục đã quá hạn.' },
       catchUp: 'Có vài việc bị trễ.',
       money: 'Thời gian thì ổn, nhưng tiền đang vướng.',
       onTrack: 'Hai bạn đang đúng kế hoạch.',
+      today: 'Hãy tận hưởng ngày vui của hai bạn.',
       after: 'Đám cưới đã xong rồi.',
     },
     week: { one: 'Tuần này có {n} việc.', other: 'Tuần này có {n} việc.' },

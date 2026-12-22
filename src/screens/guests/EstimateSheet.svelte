@@ -47,10 +47,12 @@
 
   /** Beim Einschalten bleibt die genannte Zahl stehen, bis die drei Felder eine andere ergeben. */
   function onsplit(on: boolean): void {
-    if (on && counted.every((part) => !part) && estimate) {
-      const half = Math.floor(estimate / 2);
-      parts = { bride: shown(half), groom: shown(estimate - half), both: '' };
-    } else if (!on && estimate) total = shown(estimate);
+    const all = parseCount(total);
+    const added = counted.reduce<number>((sum, part) => sum + (part ?? 0), 0);
+    if (on && added === 0 && all) {
+      const half = Math.floor(all / 2);
+      parts = { bride: shown(half), groom: shown(all - half), both: '' };
+    } else if (!on && added > 0) total = shown(added);
   }
 
   async function save(): Promise<void> {

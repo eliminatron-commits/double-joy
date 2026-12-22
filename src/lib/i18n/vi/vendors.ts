@@ -330,8 +330,6 @@ export const vendors: typeof de = {
     sum: 'Tổng',
   },
   suggest: {
-    perTable: 'Giá mỗi bàn',
-    minGuests: 'Số khách tối thiểu',
     capacity: 'Sức chứa',
     hours: 'Số giờ',
     included: 'Bao gồm',

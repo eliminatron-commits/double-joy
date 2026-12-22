@@ -110,7 +110,5 @@
 
   .foot {
     margin-top: 20px;
-    padding-top: 22px;
-    border-top: 1px solid var(--c-lack-line);
   }
 </style>

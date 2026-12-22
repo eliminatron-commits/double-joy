@@ -5,7 +5,6 @@
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
   import { categoryOf, compareVendors, offerTotal, type ComparisonColumn } from '../../lib/model/selectors';
   import { currentRate } from '../../lib/rates/rates.svelte';
-  import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryMark from '../../lib/ui/CategoryMark.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -84,7 +83,7 @@
     <!-- Der Bereich scrollt seitlich und muss dafür auch mit der Tastatur erreichbar sein. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="scroller" role="region" aria-label={t('vendors.compareView.table')} tabindex="0">
-      <table>
+      <table class:pair={columns.length === 2}>
         <thead>
           <tr>
             <td class="corner"></td>
@@ -103,7 +102,7 @@
               <td class:best={best.includes(column)}>
                 <Price offer={column.offer} detail />
                 {#if best.includes(column)}
-                  <span class="tag"><Badge label={t('vendors.cheapest')} tone="ok" /></span>
+                  <span class="tag">{t('vendors.cheapest')}</span>
                 {/if}
               </td>
             {/each}
@@ -226,6 +225,22 @@
     background: var(--c-surface);
   }
 
+  /* Zwei Angebote passen nebeneinander auf den Bildschirm; ab drei wird gewischt. */
+  .pair {
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .pair th,
+  .pair td {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .pair .corner {
+    width: calc(92px + var(--bleed-left));
+  }
+
   tfoot td {
     border-bottom: 0;
   }
@@ -269,6 +284,9 @@
   .tag {
     display: block;
     margin-top: 6px;
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    color: var(--c-ok);
   }
 
   .booked {

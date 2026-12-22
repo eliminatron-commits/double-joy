@@ -27,10 +27,12 @@ export const overview = {
   focus: {
     mood: {
       noDate: 'Zuerst das Datum, dann ordnet sich der Rest.',
+      start: 'So fangt ihr an.',
       late: { one: '{n} Termin ist überfällig.', other: '{n} Termine sind überfällig.' },
       catchUp: 'Einiges ist liegen geblieben.',
       money: 'Bei der Zeit seid ihr gut dabei, beim Geld klemmt es.',
       onTrack: 'Ihr liegt gut im Plan.',
+      today: 'Genießt euren Tag.',
       after: 'Das Fest ist gefeiert.',
     },
     week: { one: 'Diese Woche ist {n} Sache dran.', other: 'Diese Woche sind {n} Dinge dran.' },

@@ -42,10 +42,11 @@ export type Stuck =
 
 export interface Focus {
   /**
-   * noDate: Ohne Datum gibt es keinen Plan, in dem man liegen könnte. late: Zahlungen oder eigene Fristen sind
-   * vorbei. catchUp: Es ist viel liegen geblieben. money: Die Zeit stimmt, das Geld nicht. after: Das Fest ist vorbei.
+   * noDate, start: Ohne Datum oder ohne jeden Eintrag gibt es keinen Plan, in dem man liegen könnte. late: Zahlungen
+   * oder eigene Fristen sind vorbei. catchUp: Es ist viel liegen geblieben. money: Die Zeit stimmt, das Geld nicht.
+   * today, after: Es ist der Tag des Fests, oder es ist vorbei.
    */
-  mood: 'noDate' | 'late' | 'catchUp' | 'money' | 'onTrack' | 'after';
+  mood: 'noDate' | 'start' | 'late' | 'catchUp' | 'money' | 'onTrack' | 'today' | 'after';
   /** Zahl der überfälligen Zahlungen und eigenen Fristen. */
   late: number;
   /** Zahl der Vorschläge, deren Tag vorbei ist. */
@@ -119,6 +120,7 @@ export function focus(input: FocusInput): Focus {
   const { wedding, today, tasks } = input;
   const weekEnd = addDays(today, WEEK_DAYS);
   const after = wedding?.date !== undefined && wedding.date < today;
+  const planning = !wedding?.date || wedding.date > today;
 
   const upToWeek = agenda({ ...input, includeDone: false }, '0000-01-01', weekEnd);
   // Programmpunkte der Festtage sind nichts, was noch zu erledigen wäre; sie stehen unter „Danach“.
@@ -130,8 +132,8 @@ export function focus(input: FocusInput): Focus {
   );
 
   const asks: FocusEntry[] = [];
-  if (!after && !wedding?.estimate && !isDone(tasks, 'guestListDraft')) asks.push({ kind: 'askGuests' });
-  if (!after && !wedding?.budget && !isDone(tasks, 'budgetFrame')) asks.push({ kind: 'askBudget' });
+  if (planning && !wedding?.estimate && !isDone(tasks, 'guestListDraft')) asks.push({ kind: 'askGuests' });
+  if (planning && !wedding?.budget && !isDone(tasks, 'budgetFrame')) asks.push({ kind: 'askBudget' });
 
   // Eine Grundfrage ist der Einstieg in ihre Aufgabe: Beides zugleich wäre dasselbe zweimal.
   const asked = (tpl: string | undefined): boolean =>
@@ -154,6 +156,8 @@ export function focus(input: FocusInput): Focus {
   let mood: Focus['mood'] = 'onTrack';
   if (!wedding?.date) mood = 'noDate';
   else if (after) mood = 'after';
+  else if (!planning) mood = 'today';
+  else if (tasks.length === 0 && input.items.length === 0) mood = 'start';
   else if (late > 0) mood = 'late';
   else if (behind >= CATCH_UP) mood = 'catchUp';
   else if (stuck.some(({ kind }) => kind === 'overFrame' || kind === 'short')) mood = 'money';
@@ -162,6 +166,7 @@ export function focus(input: FocusInput): Focus {
     .filter(
       (entry) =>
         entry.kind !== 'wedding' &&
+        !(entry.kind === 'task' && asked(entry.task.tpl)) &&
         (entry.day > weekEnd || entry.kind === 'arrival' || entry.kind === 'departure' || isProgram(entry, today)),
     )
     .slice(0, NEXT_ITEMS);

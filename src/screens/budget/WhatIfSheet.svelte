@@ -1,9 +1,9 @@
 <script lang="ts">
-  // „Was wäre, wenn“: die Gästezahl verschieben und sofort sehen, was sie kostet. Gespeichert wird erst mit „Damit
-  // rechnen“.
+  // „Was wäre, wenn“: die Gästezahl verschieben und sofort sehen, was sie kostet. Gespeichert wird erst mit
+  // „Übernehmen“.
   import { head, planFor, setEstimate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatNumber, formatWholeMoney } from '../../lib/i18n/format';
+  import { formatNumber, formatRoughMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { tablesFor } from '../../lib/model/headcount';
   import { countGuests, type Totals } from '../../lib/model/selectors';
@@ -102,7 +102,7 @@
       <strong class:more={change > 0} class:less={change < 0}>
         {change === 0
           ? t('budget.whatIf.same')
-          : t(change < 0 ? 'budget.whatIf.saves' : 'budget.whatIf.costs', { amount: formatWholeMoney(Math.abs(change), currency) })}
+          : t(change < 0 ? 'budget.whatIf.saves' : 'budget.whatIf.costs', { amount: formatRoughMoney(Math.abs(change), currency) })}
       </strong>
     {/if}
   </div>
@@ -111,7 +111,7 @@
     <p class="hint">{t('budget.whatIf.nothing')}</p>
   {:else}
     <p class="hint">
-      {#if perTen && currency}{t('budget.whatIf.perTen', { amount: formatWholeMoney(perTen, currency) })}{/if}
+      {#if perTen && currency}{t('budget.whatIf.perTen', { amount: formatRoughMoney(perTen, currency) })}{/if}
       {free === 0 ? t('budget.whatIf.full') : tn('budget.whatIf.seats', free)}
     </p>
   {/if}

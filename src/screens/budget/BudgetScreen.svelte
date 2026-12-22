@@ -12,7 +12,7 @@
     wedding,
   } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDay, formatDistance, formatMoney, formatNumber, formatRate, formatWholeMoney } from '../../lib/i18n/format';
+  import { formatDay, formatDistance, formatMoney, formatNumber, formatRate, formatRoughMoney, formatWholeMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import type { Obligation } from '../../lib/model/instalments';
   import { budgetProgress, categoryOf, frameStanding, inBoth } from '../../lib/model/selectors';
@@ -71,7 +71,7 @@
     const shown = formatWholeMoney(frame.amount, frame.currency);
     const standing = frameStanding(summary.plan, frame);
     if (!standing) return t('budget.frame.plain', { frame: shown });
-    return t(`budget.frame.${standing.kind}`, { amount: formatWholeMoney(standing.amount, frame.currency), frame: shown });
+    return t(`budget.frame.${standing.kind}`, { amount: formatRoughMoney(standing.amount, frame.currency), frame: shown });
   });
 
   const other = $derived(CURRENCIES.find((currency) => currency !== lead)!);

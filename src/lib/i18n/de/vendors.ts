@@ -329,8 +329,6 @@ export const vendors = {
     sum: 'Summe',
   },
   suggest: {
-    perTable: 'Preis je Tisch',
-    minGuests: 'Mindestzahl Gäste',
     capacity: 'Plätze',
     hours: 'Stunden',
     included: 'Enthalten',

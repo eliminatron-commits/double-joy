@@ -160,7 +160,7 @@ export const budget: typeof de = {
     remove: 'Bỏ phần tiền để dành',
   },
   whatIf: {
-    title: 'Nếu như…',
+    title: 'Số khách',
     open: 'Thêm hay bớt khách?',
     openHint: 'Xem ngay chi phí thay đổi thế nào',
     guests: 'Khách',
@@ -176,7 +176,7 @@ export const budget: typeof de = {
     seats: { one: 'Bàn cuối còn trống {n} chỗ.', other: 'Bàn cuối còn trống {n} chỗ.' },
     full: 'Tất cả các bàn đều kín chỗ.',
     nothing: 'Chưa có khoản nào tính theo số khách. Hãy ghi giá mỗi bàn hoặc mỗi người cho sảnh hay tiệc.',
-    adopt: 'Tính theo số này',
+    adopt: 'Áp dụng',
     atLeast: 'Danh sách đã có {n} người chưa từ chối. Chỉ giảm được nữa khi có người báo không đến.',
     none: 'Hãy ước tính số khách trước. Sau đó hai bạn có thể thử tăng giảm ở đây.',
   },

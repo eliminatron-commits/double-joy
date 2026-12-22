@@ -46,6 +46,12 @@ export function formatWholeMoney(amount: number, currency: Currency): string {
   return currency === 'EUR' ? text.replace(/,00(?=\D*$)/, '') : text;
 }
 
+/** Ausgerechnete Größenordnung („es fehlen 5.111 €“): auf ganze Euro oder Tausend Đồng, Cent täuschten Genauigkeit vor. */
+export function formatRoughMoney(amount: number, currency: Currency): string {
+  const unit = currency === 'EUR' ? 100 : 1000;
+  return formatWholeMoney(Math.round(amount / unit) * unit || amount, currency);
+}
+
 /** Betrag ohne Währungszeichen für Eingabefelder, z. B. „1.234,56“. */
 export function formatAmountInput(minor: number, currency: Currency): string {
   const digits = currency === 'VND' ? 0 : 2;
