@@ -1,34 +1,86 @@
 # PROGRESS
 
-Stand: 17.12.2026 · Arbeitsweise laut PLAN.md Abschnitt 8.1: alle Phasen in einer Sitzung, Push nur auf den
-Sitzungs-Branch `claude/pensive-tesla-o5685p`, von dort auf `main` (Standard-Branch). Seit 17.12.2026 ist die App auf
-GitHub Pages ausgeliefert (erster Deploy: Stand `45c3a35`).
+Stand: 22.12.2026 · Phase 7 „Sơn mài“ ist gebaut, geprüft und ausgeliefert. Gearbeitet wird auf dem Sitzungs-Branch
+`claude/pensive-tesla-o5685p`, von dort geht jeder geprüfte Stand auf `main`; jeder Push auf `main` liefert aus.
 
 ## Kurzfassung
 
-Die App ist gebaut: Aufgaben, Budget in EUR und VND, Dienstleister mit Angebotsvergleich, Gäste mit Reise,
-Geldgeschenke, Tischplan mit Ziehen, PDF- und CSV-Export, Sicherung, Deutsch und Vietnamesisch, Update-Ablauf
-von Hand, verschlüsselter Abgleich zwischen zwei Geräten. Alles, was sich ohne iPhone, ohne Pages und ohne
-Cloudflare-Konto prüfen lässt, ist geprüft. Offen ist, was eine Entscheidung oder ein Gerät braucht – die
-Liste steht im nächsten Abschnitt.
+Aus der schlichten Listen-App ist ein Planungsbuch geworden: eigene Gestaltung nach der vietnamesischen Lackmalerei,
+eine lebende Startseite, dazu Mondkalender mit guten Tagen, Festprogramm mit Live-Ansicht, Termine mit Dienstleistern,
+Listen, Bräuche und Sätze, Anreise und Essen, Sitzvorschlag, Suche über alles, Budget je Person und je Tisch,
+Budgetvorschlag aus einer Summe mit dauerhaft sichtbarem Rahmen und fertige Anfragen an Dienstleister auf Vietnamesisch oder Deutsch.
+Unverändert: Daten auf dem Gerät, Abgleich Ende-zu-Ende-verschlüsselt, alles offline, Deutsch und Vietnamesisch.
+Was nur ein iPhone oder ein Mensch prüfen kann, steht im nächsten Abschnitt.
 
 ## Wartet auf den Auftraggeber (in dieser Reihenfolge)
 
-1. **iPhone-Modelle, iOS-Versionen und Anzeigezoom nennen** (bestimmt Startbild-Klassen und Gerätelisten).
-2. **Installieren** nach `INSTALL.md` und die **Geräteliste Phase 2** in `GERAETELISTE.md` durchgehen – bevor
-   echte Daten eingegeben werden.
-3. **Cloudflare – erledigt am 21.12.2026:** Der Sync-Server ist online und an der Live-App geprüft (Teilschritt 3.8 in
-   `PLAN.md`). Als Nächstes die beiden iPhones koppeln: Geräteliste Phase 3.
-4. **Gerätelisten Phase 3 bis 5** (Koppeln, CSV in Excel, Ziehen, PDF).
-5. **Vorlage und vietnamesische Texte gegenlesen** (Tabelle unten; Texte in der App).
-6. **Nutzungsbedingungen von open.er-api.com lesen** (zweite Kursquelle, Quellenhinweis steht in der App).
-7. Optional: Setup-Skript für die Cloud-Umgebung „double-joy“ (Teilschritt 1.13). Die Umgebung selbst besteht seit
-   17.12.2026 (eigene Netzfreigabe für die Live-Adresse), noch ohne Setup-Skript.
+1. **Beide iPhones aktualisieren** (Hinweis „Neue Version“ antippen; danach steht in den
+   Einstellungen „Version 1.0.0“), erst dann koppeln. Das Datenformat hat jetzt Version 4: Solange nur
+   ein Gerät aktualisiert ist, zeigt das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
+2. **Geräteliste Phase 7** in `GERAETELISTE.md` durchgehen, dazu die Listen der Phasen 2 bis 5, soweit noch offen
+   (Koppeln der beiden iPhones: Phase 3).
+3. **Vietnamesische Texte und die Vorlage gegenlesen** (Tabelle unten; Bräuche, Sätze, Programm und Kalender in der App).
+4. **Kalender vergleichen:** drei bekannte Tage mit einem gedruckten vietnamesischen Kalender (Tagesstern, gute Stunden).
+5. Modell, iOS-Version und Anzeigezoom des zweiten iPhones nennen (bestimmt die Startbild-Klassen).
+6. Nutzungsbedingungen von open.er-api.com lesen (zweite Kursquelle, Quellenhinweis steht in der App).
+7. Optional: Setup-Skript für die Cloud-Umgebung „double-joy“ (Teilschritt 1.13).
 8. **Definition of Done bestätigen.**
 
-## Abschlussbericht (Phase 6)
+## Bericht Phase 7
 
 ### Checks des letzten Laufs
+
+Lokal auf dem ausgelieferten Stand (22.12.2026):
+
+| Check | Ergebnis |
+|---|---|
+| `npm run check` | 707 Dateien, 0 Fehler, 0 Warnungen |
+| `npm test` | 75 Testdateien, 1522 Tests grün (Logik, Komponenten, Worker gegen lokale D1) |
+| `npm run build` und `scripts/check-build.mjs` | gebaut; 29 Dateien (2.107 KiB) im Precache; PDF und QR werden nachgeladen |
+| `npm run e2e` | 205 Tests grün (`webkit-iphone` und `chromium-touch`); Leistungstest mit 300 Gästen: Liste nach 127 ms, Bildabstand beim Scrollen 16,8 ms (95 %) |
+| `scripts/check-secrets.mjs` | kein Fund in 533 Dateien und der Historie |
+| `scripts/check-tests-json.mjs` | jede Kennung aus `PLAN.md` steht mit Status in `tests.json` |
+
+### Was geprüft wurde und wie
+
+- **Fehlersuche** (ein Finder je Bereich, jeder Fund gegengeprüft): 31 bestätigte Funde, alle behoben, jeder mit Test.
+- **Kritikerrunde an Bildschirmfotos** beider Sprachen (Gestaltung, Informationsgrafik, Kultur und Inhalt,
+  Vietnamesisch, Alltag des Paars): 40 Funde, bei der Gegenprüfung alle bestätigt, alle behoben. Die wichtigsten:
+  „kein traditioneller Vorbehalt“ stand da, obwohl das Kim-Lâu-Alter der Braut nicht geprüft war; der Tết-Tag galt als
+  guter Hochzeitstag; Vorlagen-Aufgaben zeigten im Formular „Kein Datum“; nach einer Anzahlung verschwand der offene
+  Rest aus den Terminen; das zweite iPhone bekam auf der Startseite keinen Weg zum Koppeln angeboten; die
+  Lernsätze der vietnamesischen Ansicht waren wörtlich übersetztes Deutsch.
+- **Budget-Start, Rahmen und Anfragen** kamen danach dazu und bekamen eigene Runden: eine Kritikerrunde an Fotos und fünf
+  Gegenprüfungen von Rechnung und Koppeln mit zusammen 49 Funden. Behoben sind alle bis auf zwei bewusste Entscheidungen:
+  Wer dem Anteil einer Kategorie einen eigenen Titel gibt, macht daraus einen eigenen Posten, der voll zählt; und wer
+  eine Sicherung einspielt, bevor er koppelt, kann einen gelöschten Posten zurückbekommen (siehe unten). Die wichtigsten:
+  Der gespeicherte Rest lief nach Preisänderungen auseinander (Rest, Frist und „ganz bezahlt“ werden jetzt immer
+  ausgerechnet); und war beim Koppeln nur eines der iPhones aktualisiert, gingen Namen, Ort und Budgetrahmen verloren.
+- **Offline:** WebKit beendet eine Update-Suche ohne Netz gelegentlich nie. Die App gibt sie jetzt nach zehn Sekunden auf
+  und lässt sich erneut fragen. Der Offline-Ablauf läuft im Test mit einem Profil auf der Platte wie auf dem iPhone; im
+  flüchtigen Testprofil verlor WebKit nach dem Neuladen gelegentlich den gesamten Speicher der Seite.
+
+### Offene Punkte aus Phase 7
+
+- **Einladungskarten** sind gebaut, aber auf Wunsch des Auftraggebers nicht weiter bearbeitet: ohne eigene Tests und ohne
+  Station im Bildschirm-Register (P7-A5).
+- Gelöschte Vorlagen-Einträge kommen auch nach dem Einspielen einer alten Sicherung nicht zurück (Löschmarke gewinnt).
+- Wer auf einem neuen iPhone erst eine Sicherung einspielt und dann koppelt, bekommt einen Posten des Budget-Starts
+  zurück, den das andere seither gelöscht hat (selten; noch einmal löschen genügt). Besser nur koppeln.
+- Nach „Neuer Code“ kann ein Hochzeitsfeld zurückkommen, das genau zwischen Umzug und erneutem Scannen geleert wurde
+  (sehr selten; einmal neu leeren genügt).
+- Wird ein Dienstleister umbenannt, während das andere iPhone offline an einem seiner Termine arbeitet, gewinnt die
+  spätere Änderung am Termin ganz.
+- Schon geladene Listen bekommen Einträge, die eine spätere Version der Vorlage ergänzt, nicht nachgereicht.
+- Ein Gast, der erst beim Zählen der Umschläge angelegt wird, steht als „Abgesagt“ in der Gästeliste (er zählt nicht mit).
+- Ein Termin am Hochzeitstag selbst könnte in der Auswahl der Einladungskarten stehen.
+- Die Gäste-CSV enthält Telefon, Ernährung und Einladungsdatum nicht.
+- CSV und PDF sprechen von „Soll“ und „Ist“, die Bildschirme von „Plan“ und „Bezahlt“.
+- Kim Lâu, Tam nương, Nguyệt kỵ und Tagesstern folgen der verbreiteten Zählweise; Familien und Regionen zählen teils anders.
+
+## Abschlussbericht (Phase 6, Stand 17./18.12.2026)
+
+### Checks am Ende von Phase 6
 
 Lokal auf dem Stand `671e40b` (17.12.2026), in dieser Reihenfolge:
 
@@ -163,6 +215,26 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 | P6-A10 | Review durch pruefer ohne offene Mängel. | erfüllt |
 | P6-A11 | Definition of Done vom Auftraggeber bestätigt. | offen |
 
+**Phase 7 – „Sơn mài“**
+
+| Kennung | Kriterium | Status |
+|---|---|---|
+| P7-A1 | Startseite zeigt Countdown, Nächstes und Stand; die Boote stehen je nach Abstand zum Hochzeitstag, jede erledigte Aufgabe trägt eine Laterne bei, der Mond stimmt mit der berechneten Phase überein. | erfüllt |
+| P7-A2 | Mondkalender stimmt mit veröffentlichten Tết-Daten und Schaltmonaten überein; der Kalender zeigt je Tag Monddatum, Einordnung und Einträge. | erfüllt |
+| P7-A3 | Festprogramm: Vorlage laden, ändern, löschen; am Festtag steht, was gerade läuft und was folgt. | erfüllt |
+| P7-A4 | Listen mit Vorlagen, Bräuche und Sätze in beiden Sprachen; Vorlagen kommen beim erneuten Laden nicht doppelt. | erfüllt |
+| P7-A5 | Einladungskarte entsteht auf dem Gerät als Bild, mit Namen des Gasts, in Deutsch, Vietnamesisch oder beiden, und lässt sich teilen. | vom Auftraggeber zu prüfen (gebaut, keine eigenen Tests) |
+| P7-A6 | Budget rechnet „je Person“ und „je Tisch“ mit der Gästeliste; Startseite, Budget und Kalender nennen dieselben Summen und Reste. | erfüllt |
+| P7-A7 | Sitzvorschlag setzt niemanden um, trennt keinen Haushalt bis 10 Personen und lässt sich vollständig zurücknehmen. | erfüllt |
+| P7-A8 | Anreise zählt je Tag die Anwesenden; Ernährung wird zusammengefasst, verschiedene Angaben bleiben getrennt. | erfüllt |
+| P7-A9 | Suche findet über alle Bereiche ohne Tonzeichen und öffnet den Treffer. | erfüllt |
+| P7-A10 | Gelöschtes lässt sich überall mit „Rückgängig“ zurückholen. | erfüllt |
+| P7-A11 | Ein Stand aus Schema 2 wird ohne Verlust übernommen; ein Gerät mit altem Stand meldet „Update nötig“, statt Daten zu verlieren. | erfüllt |
+| P7-A12 | Alle neuen Bildschirme und Sheets bestehen `expectScreenOk` in beiden Sprachen; reduzierte Bewegung wird geachtet. | erfüllt |
+| P7-A13 | App startet und bedient sich offline vollständig, auch mit Bildern und Schmuckschrift. | erfüllt |
+| P7-A14 | Aus einer Gesamtsumme entsteht ein Budgetplan, dessen Posten genau die Summe ergeben; „Rückgängig“ nimmt ihn zurück. | erfüllt |
+| P7-A15 | Die Anfrage an einen Dienstleister entsteht in der gewählten Sprache ohne Netz, nennt nur bekannte Angaben und ändert den Status erst auf Antippen. | erfüllt |
+
 **Qualitätskriterien**
 
 | Kennung | Kriterium | Status |
@@ -175,13 +247,13 @@ Der Beleg je Kriterium steht in `tests.json` (`evidence`); hier der Status.
 
 **Offen und warum**
 
-- P4-A9: Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)
+- P4-A9: Eingebaut und geprüft (tests/unit/template.test.ts: 33 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)
 - P6-A7: 66 von 69 Teilschritten erledigt. Offen, jeweils mit Vermerk am Teilschritt: 1.13 (Cloud-Umgebung), 4.1 (Gegenlesen der Vorlage), 6.8 (Bestätigung). Alle warten auf den Auftraggeber (PLAN 8.6); Abweichungen stehen im Änderungslog
 - P6-A11: wartet auf den Auftraggeber
 
 ### Teilschritte
 
-66 von 69 Teilschritten sind erledigt. Offen:
+Phase 7 ist vollständig (7.1 bis 7.7). Aus den Phasen 1 bis 6 sind 66 von 69 Teilschritten erledigt. Offen:
 
 - **1.13 Umgebung für Folgesitzungen** – braucht die Bestätigung des Auftraggebers (PLAN 8.6); bis dahin stellt `scripts/setup-webkit.sh` WebKit je Sitzung bereit.
 - **4.1 Vorlage als Liste** – Als Entwurf eingebaut; das Gegenlesen durch den Auftraggeber steht aus (P4-A9).
@@ -203,6 +275,12 @@ Vietnamesisch bei 440×956. Die Fotos liegen nach einem Lauf unter `test-results
 | Einstellungen | Anfang und Ende der Seite, Kategorien, neue Kategorie, Export, gekoppelt | `e2e/screens.spec.ts`, `e2e/settings.spec.ts`, `e2e/pdf.spec.ts` |
 | Kopplung | Code erzeugen mit QR-Code, Gerät koppeln | `e2e/sync.spec.ts` |
 | Hülle | leere Tabs, Querformat, Installationshinweis im Safari-Tab, Startbilder | `e2e/shell.spec.ts`, `e2e/install.spec.ts`, `e2e/startup-images.spec.ts` |
+| Kalender | Monat, Tag, gute Tage finden, Datum übernehmen, Termin, Kalenderdatei | `e2e/calendar.spec.ts` |
+| Festprogramm | Tage, Programmpunkt, Teilen, Live-Ansicht am Festtag | `e2e/program.spec.ts`, `e2e/overview.spec.ts` |
+| Listen | Übersicht, Liste, Eintrag, neue Liste | `e2e/lists.spec.ts` |
+| Bräuche und Sätze | Bräuche, Sätze, Satz groß | `e2e/culture.spec.ts` |
+| Anreise, Geschenke | Festwoche und Essen; Umschläge zählen | `e2e/guests.spec.ts`, `e2e/gifts.spec.ts` |
+| Suche | leer, Treffer je Bereich, keine Treffer | `e2e/search.spec.ts` |
 | Update | Hinweis, Übernahme, zwei Fenster, Start ohne Netz, PDF ohne Netz | `e2e/update.spec.ts` |
 
 ## Reviews und Fehlersuche
@@ -345,6 +423,7 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
 | A17 | 210 Tage vorher | Einladungen und Druck | Einladungen auf Deutsch und Vietnamesisch gestalten und drucken lassen | Thiết kế và in thiệp mời bằng tiếng Đức và tiếng Việt |
 | A18 | 180 Tage vorher | Kleidung und Ringe | Eheringe aussuchen und bestellen | Chọn và đặt nhẫn cưới |
 | A19 | 120 Tage vorher | Essen und Getränke | Menü verkosten und festlegen (auch für Gäste mit Allergien oder vegetarisch) | Ăn thử và chốt thực đơn (có phần cho khách dị ứng hoặc ăn chay) |
+| A33 | 120 Tage vorher | Sonstiges | Termin für die rechtliche Eheschließung festlegen (Standesamt oder đăng ký kết hôn) | Đặt lịch đăng ký kết hôn tại cơ quan có thẩm quyền (ở Việt Nam hoặc ở Đức) |
 | A20 | 120 Tage vorher | Einladungen und Druck | Einladungen verschicken oder übergeben | Gửi hoặc trao thiệp mời |
 | A21 | 90 Tage vorher | Kleidung und Ringe | Friseur und Make-up buchen, Probetermin machen | Đặt thợ làm tóc và trang điểm, hẹn ngày thử |
 | A22 | 90 Tage vorher | Zeremonien und Traditionen | Teezeremonie (dâng trà) mit den Familien planen | Lên kế hoạch lễ dâng trà với hai bên gia đình |

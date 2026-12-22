@@ -304,7 +304,7 @@
       "text": "Vorlage vom Auftraggeber gegengelesen und eingebaut; doppeltes Anwenden erzeugt keine Doppelten.",
       "check": "tests/unit/template.test.ts; Gegenlesen durch den Auftraggeber",
       "status": "offen",
-      "evidence": "Eingebaut und geprüft (tests/unit/template.test.ts: 32 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)"
+      "evidence": "Eingebaut und geprüft (tests/unit/template.test.ts: 33 Aufgaben, 10 Kategorien, doppeltes Anwenden ohne Doppelte, Gelöschtes kommt nicht zurück; e2e/overview.spec.ts). Offen: Gegenlesen durch den Auftraggeber – die Liste steht in PROGRESS.md (Abschnitt „Vorlage zum Gegenlesen“)"
     },
     {
       "id": "P4-A10",
@@ -536,7 +536,7 @@
       "text": "Mondkalender stimmt mit veröffentlichten Tết-Daten und Schaltmonaten überein; der Kalender zeigt je Tag Monddatum, Einordnung und Einträge.",
       "check": "tests/unit/lunar.test.ts, tests/component/calendar.test.ts, e2e/calendar.spec.ts",
       "status": "erfuellt",
-      "evidence": "tests/unit/lunar.test.ts: veröffentlichte Tết-Daten, Schaltmonate, lückenlos und umkehrbar von 1900 bis 2100, unabhängige Gegenprobe gegen den chinesischen Kalender der Laufzeitumgebung, Can Chi bekannter Tage und Jahre, Tagesstern, gute Stunden, Tam nương und Nguyệt kỵ. tests/component/calendar.test.ts und e2e/calendar.spec.ts: Monatsblatt, Tagesblatt mit Einträgen, gute Tage finden und übernehmen, Kalenderdatei"
+      "evidence": "tests/unit/lunar.test.ts: veröffentlichte Tết-Daten, Schaltmonate, lückenlos und umkehrbar von 1900 bis 2100, unabhängige Gegenprobe gegen den chinesischen Kalender der Laufzeitumgebung, Can Chi bekannter Tage und Jahre, Tagesstern, gute Stunden, Tam nương und Nguyệt kỵ. tests/component/calendar.test.ts und e2e/calendar.spec.ts: Monatsblatt, Tagesblatt mit Einträgen, gute Tage finden und übernehmen, Kalenderdatei; Tết-Tage, 7. Mondmonat und Kim Lâu mit festen Jahren"
     },
     {
       "id": "P7-A3",
@@ -544,7 +544,7 @@
       "text": "Festprogramm: Vorlage laden, ändern, löschen; am Festtag steht, was gerade läuft und was folgt.",
       "check": "tests/unit/program.test.ts, tests/unit/program-timeline.test.ts, tests/component/program.test.ts, e2e/program.spec.ts",
       "status": "erfuellt",
-      "evidence": "e2e/program.spec.ts „Vorlage laden, Tage wechseln, den Brauch nachlesen“, „Programmpunkt anlegen, ändern, löschen und zurückholen“, „am Festtag: was läuft, was gleich kommt, wo der Tag steht“ (de und vi, feste Uhr); über Mitternacht, Pausen und Überschneidungen in tests/unit/program.test.ts und tests/unit/program-timeline.test.ts"
+      "evidence": "e2e/program.spec.ts „Vorlage laden, Tage wechseln, den Brauch nachlesen“, „Programmpunkt anlegen, ändern, löschen und zurückholen“, „am Festtag: was läuft, was gleich kommt, wo der Tag steht“ (de und vi, feste Uhr); über Mitternacht, Pausen und Überschneidungen in tests/unit/program.test.ts und tests/unit/program-timeline.test.ts; Termine mit Dienstleistern zählen nicht zum Programm (tests/unit/program.test.ts, tests/component/program.test.ts)"
     },
     {
       "id": "P7-A4",
@@ -592,7 +592,7 @@
       "text": "Suche findet über alle Bereiche ohne Tonzeichen und öffnet den Treffer.",
       "check": "tests/unit/search.test.ts, tests/component/search.test.ts, e2e/search.spec.ts",
       "status": "erfuellt",
-      "evidence": "tests/unit/search.test.ts: alle Arten, ohne Groß/Klein und Tonzeichen (auch đ), Telefonnummern in jeder Schreibweise, Rangfolge. e2e/search.spec.ts „jeder Treffer öffnet genau sein Ziel, die Eingabe bleibt“"
+      "evidence": "tests/unit/search.test.ts: alle Arten, ohne Groß/Klein und Tonzeichen (auch đ), Telefonnummern in jeder Schreibweise, Rangfolge. e2e/search.spec.ts „jeder Treffer öffnet genau sein Ziel, die Eingabe bleibt“; Bräuche, Sätze und Tische eingeschlossen; wer Tonzeichen tippt, sieht den genauen Treffer zuerst"
     },
     {
       "id": "P7-A10",
@@ -615,7 +615,7 @@
       "phase": 7,
       "text": "Alle neuen Bildschirme und Sheets bestehen `expectScreenOk` in beiden Sprachen; reduzierte Bewegung wird geachtet.",
       "check": "e2e/screens.spec.ts, e2e/a11y.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "e2e/screens.spec.ts (Bildschirm-Register de und vi, dazu Querformat) und die Layout-Abläufe je Bereich, jeweils mit axe-core; Einladungskarten auf Wunsch ausgenommen. Reduzierte Bewegung: e2e/a11y.spec.ts"
     },
     {
@@ -623,8 +623,24 @@
       "phase": 7,
       "text": "App startet und bedient sich offline vollständig, auch mit Bildern und Schmuckschrift.",
       "check": "e2e/update.spec.ts, scripts/check-build.mjs",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "e2e/update.spec.ts „Netz aus und neu laden: die App läuft samt Schrift und Bildern aus dem Precache“: beide Schriften geladen, jedes Bild gezeichnet, jede Textur aus dem CSS abrufbar, PDF entsteht ohne Netz"
+    },
+    {
+      "id": "P7-A14",
+      "phase": 7,
+      "text": "Aus einer Gesamtsumme entsteht ein Budgetplan, dessen Posten genau die Summe ergeben; „Rückgängig“ nimmt ihn zurück.",
+      "check": "tests/unit/budget-starter.test.ts, tests/component/budget-start.test.ts, e2e/budget-start.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/budget-starter.test.ts: Summe und runde Beträge über viele Beträge, Währungen und Auswahlen; e2e/budget-start.spec.ts: Schnellwahl, Weglassen, Übernehmen, Rückgängig in beiden Sprachen; Rahmen und ausgerechneter Rest in tests/unit/shares.test.ts und tests/component/budget-start.test.ts"
+    },
+    {
+      "id": "P7-A15",
+      "phase": 7,
+      "text": "Die Anfrage an einen Dienstleister entsteht in der gewählten Sprache ohne Netz, nennt nur bekannte Angaben und ändert den Status erst auf Antippen.",
+      "check": "tests/unit/inquiry.test.ts, tests/component/inquiry.test.ts, e2e/inquiry.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/inquiry.test.ts: jede Kombination fehlender Angaben in beiden Sprachen ohne Lücken; e2e/inquiry.spec.ts: Sprache, Fragen, Kopieren, E-Mail, „Als angefragt markieren“"
     }
   ]
 }

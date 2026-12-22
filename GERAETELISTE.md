@@ -104,6 +104,10 @@ das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
 - [ ] Kalender: Drei bekannte Tage mit einem gedruckten vietnamesischen Kalender vergleichen – Monddatum, Tagesname, Tagesstern (hoàng đạo/hắc đạo) und gute Stunden.
 - [ ] Kalender → „In den iPhone-Kalender“ und Festprogramm → Teilen → „Als Kalenderdatei teilen“: Die Termine erscheinen im iPhone-Kalender am richtigen Tag zur richtigen Uhrzeit.
 - [ ] Sätze: Der Lautsprecher spricht Vietnamesisch (Stummschalter aus); auf dem vietnamesisch eingestellten Gerät Deutsch.
+- [ ] Kalender: „+ Termin“ mit Uhrzeit und Ort eines Dienstleisters eintragen – er steht auf der Startseite, im Kalender und beim Dienstleister, nicht im Festprogramm.
+- [ ] Aufgabe öffnen: „Weiter zu: …“ führt in den passenden Bereich.
+- [ ] Budget (solange es leer ist): Gesamtsumme eintippen, Bereiche weglassen, „Als Plan übernehmen“; darüber steht danach, ob ihr im Rahmen liegt.
+- [ ] Dienstleister ohne Angebot: „Anfrage schreiben“, Nachricht kopieren und in Zalo einfügen; „Teilen“ öffnet das Teilen-Menü.
 - [ ] Festprogramm: Vorlage laden, Zeiten und Orte an die eigene Feier anpassen; Reihenfolge und Bräuche mit der Familie abgleichen.
 - [ ] Einladungskarten: Karte für einen Gast erzeugen und teilen – Name und Text stimmen, das Bild ist scharf.
 - [ ] Gäste → „Mehrere einfügen“: Eine Namensliste aus Notizen oder Zalo einfügen; jeder Name wird ein Eintrag.

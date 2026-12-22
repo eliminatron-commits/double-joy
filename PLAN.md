@@ -105,20 +105,20 @@ Jeder Datensatz: `id` (Zeichenkette), `type`, `updatedAt` (Millisekunden), `dele
 
 | Typ | Kennung | Felder |
 |---|---|---|
-| `wedding` | fest `setting:wedding` | `date?` (Hochzeitsdatum), seit Schema 3 `nameA?`, `nameB?`, `place?`, `birthA?`, `birthB?`, `replyBy?` |
+| `wedding` | fest `setting:wedding` | `date?` (Hochzeitsdatum), seit Schema 3 `nameA?`, `nameB?`, `place?`, `birthA?`, `birthB?`, `replyBy?`, `budget?` (Rahmen: Betrag und Währung) |
 | `rate` | fest `setting:rate` | `manual?` (manueller Kurs, VND je 1 EUR) |
 | `profile` | fest `profile:a`, `profile:b` | seit Schema 2 nur noch Löschmarke aus Version 1 (Profile entfallen, Änderungslog 18.12.) |
 | `category` | zufällig bzw. `tpl:cat:<schlüssel>` | `name`, `tpl?`, `order` |
 | `task` | zufällig bzw. `tpl:task:<schlüssel>` | `title`, `tpl?`, `due?` (`{date}` oder `{offsetDays}`), `categoryId?`, `done`, `note` |
-| `budgetItem` | zufällig bzw. `budget:<vendorId>` | `categoryId?`, `title`, `plan`, `per?` (`person`/`table`, ohne Angabe Gesamtbetrag), `currency`, `dueDate?`, `note`, `vendorId?` |
-| `payment` | zufällig | `budgetItemId`, `amount`, `currency`, `date`, `kind` (`deposit`/`rest`), `fixedRate?` |
+| `budgetItem` | zufällig bzw. `budget:<vendorId>`, aus dem Budget-Start `budget:start:<categoryId>` | `categoryId?`, `title`, `plan`, `per?` (`person`/`table`, ohne Angabe Gesamtbetrag), `currency`, `dueDate?`, `note`, `vendorId?`, `includes?` (beim Budget-Start ausgelassene Kategorie, die dieser Anteil mit abdeckt). Ohne Titel und ohne Dienstleister ist ein Posten der Anteil seiner Kategorie: Angezeigt wird, was davon noch nicht in anderen Posten steckt; seine Frist gilt für alle Posten darin ohne eigene (`shares.ts`) |
+| `payment` | zufällig | `budgetItemId`, `amount`, `currency`, `date`, `kind` (`deposit`/`rest`), `fixedRate?`, `settles?` (die Zahlung hat einen Anteil ganz bezahlt: der Betrag, mit dem er feststeht, und der Kurs dieses Tages) |
 | `vendor` | zufällig | `name`, `categoryId?`, `phone`, `zalo`, `email`, `address`, `mapUrl?`, `status` (`idea`/`requested`/`offer`/`booked`/`cancelled`), `notes`, `rating?` (1–5) |
 | `offer` | zufällig | `vendorId`, `title`, `price`, `currency`, `values[]` (`label`, `value`), `note` |
 | `guest` | zufällig | `name`, `side` (`bride`/`groom`/`both`), `household`, `status` (`open`/`yes`/`no`), `companions`, `note`, `fromGermany`, `arrival?`, `departure?`, `lodging?`, seit Schema 3 `phone?`, `diet?`, `invited?` |
 | `gift` | zufällig | `guestId`, `amount`, `currency`, `note` |
 | `table` | zufällig | `name`, `seats` (Standard 10), `order` |
 | `seat` | fest `seat:<guestId>` | `guestId`, `tableId` (oder leer) |
-| `event` (Schema 3) | zufällig bzw. aus der Vorlage abgeleitet | `title`, `tpl?`, `on` (`{date}` oder `{offsetDays}`), `start?`, `end?`, `place`, `dress`, `note` |
+| `event` (Schema 3) | zufällig bzw. aus der Vorlage abgeleitet | `title`, `tpl?`, `on` (`{date}` oder `{offsetDays}`), `start?`, `end?`, `place`, `dress`, `note`, `appointment?` (Termin mit Dienstleistern: steht in Kalender, „Als Nächstes“, Suche und `.ics`, nicht im Festprogramm), `vendorId?` (Dienstleister des Termins) |
 | `list` (Schema 3) | zufällig bzw. aus der Vorlage abgeleitet | `name`, `tpl?`, `order` |
 | `listItem` (Schema 3) | zufällig bzw. aus der Vorlage abgeleitet | `listId`, `title`, `tpl?`, `done`, `order` |
 
@@ -312,7 +312,7 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 - **Löschmarken** tragen nur `id`, `type`, `updatedAt`, `deleted`. Eine Änderung an einem gelöschten Datensatz geschieht nicht; das erneute Anlegen einer festen Kennung beginnt mit frischen Feldern.
 - **Keine Kaskade.** Ein Datensatz zählt überall (Listen, Summen, Zähler, Belegung, CSV, PDF) nur, wenn er und sein Elterndatensatz bestehen: Zahlung → Budgetposten, Angebot → Dienstleister, Geschenk und Sitzplatz → Gast. Ein Sitzplatz an einem gelöschten Tisch gilt als nicht zugeordnet, eine gelöschte Kategorie als „ohne Kategorie“. Die Regel steht einmal in `selectors.ts`. Wird ein gelöschter verknüpfter Budgetposten erneut angelegt, erscheinen seine früheren Zahlungen wieder (gleiche Kennung).
 - **Vorlagen-Einträge** entstehen mit festem Zeitstempel 1 und nur, wo es die Kennung lokal noch nicht gibt (eine Löschmarke zählt als vorhanden). Sie überschreiben nichts, holen Gelöschtes nicht zurück und verlieren beim Abgleich gegen jede echte Änderung. Die Vorlage wird beim ersten Start und im Leerzustand von Aufgaben und Budget angeboten, bis sie geladen oder abgelehnt ist (V23 neu).
-- **Verknüpfter Budgetposten:** Titel = Name des Dienstleisters, Kategorie = dessen Kategorie; Planbetrag und Währung aus dem beim Anlegen gewählten Angebot oder leer. Ändert sich der Status später, bleibt der Posten bestehen.
+- **Verknüpfter Budgetposten:** Titel = Name des Dienstleisters, Kategorie = dessen Kategorie; Planbetrag und Währung aus dem beim Anlegen gewählten Angebot oder leer. Ändert sich der Status später, bleibt der Posten bestehen; ein Hinweis nennt ihn und führt hin. Der Preis steckt im Anteil der Kategorie, ebenso jeder selbst angelegte Posten: Der noch nicht verplante Rest wird immer ausgerechnet und nie gespeichert. Ist auf den Anteil schon gezahlt, fragt die App beim Anlegen, ob die Zahlungen zu diesem Dienstleister gehören. Ist „Saal“ beim Budget-Start ausgelassen, zählt sein Preis zum „Essen“ und umgekehrt.
 - **Schema-Version:** Ein neues optionales Feld erhöht sie nicht (dafür bleiben unbekannte Felder erhalten); neuer Typ, neuer Aufzählungswert oder geänderte Bedeutung erhöhen sie. Start-Migration und Migration beim Empfang ändern weder `updatedAt` noch die Warteschlange.
 - **Längengrenzen** für Texteingaben (`MAX_LENGTH`) halten jeden Datensatz unter der Servergrenze.
 - **Profile:** entfallen am 18.12.2026 – das Paar plant alles gemeinsam. Es gibt weder Profilnamen noch eine Profilwahl beim Koppeln; Aufgaben haben keine Zuständigkeit, Zahlungen kein „bezahlt von“. Profil-Datensätze aus Schema 1 werden bei der Migration zur Löschmarke.
@@ -331,7 +331,7 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 - **Auslöser zusätzlich:** App-Start, und beim Verlassen der App (`visibilitychange` → verborgen) ein sofortiger Sendeversuch mit `keepalive`, wenn der Body höchstens 60 KiB hat; sein Fehlschlag verlängert die Wartezeit nicht.
 - **Koppeln und Umzug:** Erzeugen eines Codes legt, falls es fehlt, das Einzelstück Hochzeitsdatum an (ohne Datum, Zeitstempel 1 – so entsteht der Raum auch bei leerem Bestand, und jede echte Eingabe gewinnt) und sendet sofort; der QR-Code erscheint erst nach dem ersten erfolgreichen Senden. Beitreten und Umzug reihen den gesamten Bestand ein und setzen die Marke auf 0. Beim Umzug in einen neuen Raum schreibt das Gerät in den alten Raum einen verschlüsselten Umzugs-Vermerk; ein Gerät, das ihn empfängt, hält an und zeigt „Das andere Gerät ist umgezogen – neuen Code scannen“. „Kopplung lösen“ entfernt Code, Schlüssel und Marke; die Daten bleiben. Was mit einem bekannt gewordenen Code vor dem Umzug abgerufen wurde, bleibt lesbar.
 - **Sicherung einspielen (E15 präzisiert):** Die Datei enthält alle Datensätze samt Löschmarken, Schema-Version und Datum – nie Meta-Werte, Code oder Schlüssel. Auf einem **nicht gekoppelten** Gerät behalten die Datensätze ihre Zeitstempel (identischer Stand einschließlich `updatedAt`); nach späterem Koppeln gewinnt je Datensatz weiter die letzte echte Änderung. Auf einem **gekoppelten** Gerät wird nach einer Rückfrage, die die Wirkung auf das zweite Gerät nennt, alles neu gestempelt. Lokal Zusätzliches erhält die Löschmarke, ausgenommen die Einstellungen (Hochzeitsdatum, Kurs). Nach einer Neuinstallation gilt: koppeln, nicht einspielen.
-- **Koppeln mit vorhandenen Daten (E16 präzisiert):** Je Datensatz gewinnt die letzte echte Änderung; Vorlagen-Einträge verlieren gegen jede Änderung.
+- **Koppeln mit vorhandenen Daten (E16 präzisiert):** Je Datensatz gewinnt die letzte echte Änderung; Vorlagen-Einträge verlieren gegen jede Änderung. Ausnahmen gibt es nur, solange zwei fremde Bestände zusammengeführt werden, also vom Beitreten bis zur letzten Seite des ersten vollständigen Abrufs: Die Hochzeitsdaten werden feldweise zusammengeführt (der ältere Stand füllt die Lücken des jüngeren, der Budgetrahmen kommt aus dem Raum); bei Posten des Budget-Starts verliert jede Löschmarke gegen den bestehenden Posten, und ein bloß ausprobierter eigener weicht dem aus dem Raum, auch wenn dieser erst später kommt (Zeitstempel 1). Folgt ein Gerät nur dem Umzug des anderen oder kehrt es in denselben Raum zurück, gilt überall die letzte Änderung.
 - **Bedrohungsmodell (ersetzt den Satz in 3.5):** Vertraulichkeit der Inhalte ist gedeckt. Sichtbar bleiben dem Server Größe, Änderungszeitpunkt, Zahl der Zeilen und Netzadressen. Nicht gedeckt sind Verfügbarkeit, das Zurückhalten von Zeilen und das Ausliefern eines alten Stands an ein neu gekoppeltes Gerät. Der Code liegt im Klartext auf dem Gerät (zum erneuten Anzeigen); wer das entsperrte Gerät hat, hat ohnehin die Daten. Der Abgleich ist keine Sicherung: Löschungen und Überschreibungen wandern in Sekunden auf beide Geräte, D1 hält je Datensatz eine Fassung – die JSON-Sicherung bleibt der Weg zurück, das Datum der letzten Sicherung bleibt sichtbar.
 - **Missbrauch (V10 präzisiert):** Jemand Fremdes kann die Tageskontingente verbrauchen (verzögert den Abgleich) oder den Speicher dauerhaft füllen, bis fremde Räume gelöscht sind; das geschieht dann in einer Entwicklersitzung mit dem Cloudflare-Werkzeug.
 
@@ -682,12 +682,15 @@ Vier unabhängige Prüfer (Vollständigkeit, Sync und Krypto, iOS und Tests, Umf
 
 **Funktionsumfang (neu)**
 
-- **Mondkalender** (Verfahren von Hồ Ngọc Đức, UTC+7) mit Can Chi, Tagesstern, guten Stunden, Tam nương/Nguyệt kỵ und Tierkreis der Brautleute; gute Tage finden; alle Termine als `.ics`.
-- **Festprogramm** über mehrere Tage mit Vorlage (Ăn hỏi, Rước dâu, Teezeremonie, Empfang) und Live-Ansicht am Festtag.
+- **Mondkalender** (Verfahren von Hồ Ngọc Đức, UTC+7) mit Can Chi, Tagesstern, guten Stunden, Tam nương/Nguyệt kỵ, Tierkreis der Brautleute, Tết und 7. Mondmonat, Kim Lâu der Braut für das Hochzeitsjahr; gute Tage finden; alle Termine als `.ics`.
+- **Festprogramm** über mehrere Tage mit Vorlage (Ăn hỏi, Rước dâu, Teezeremonie, Empfang) und Live-Ansicht am Festtag; günstige Stunden am Feld „Beginn“, Anrufen und Karte zum Ort. **Termine** mit Dienstleistern aus Kalender und Dienstleister-Seite.
 - **Listen** (Koffer, Brautgaben, Notfallset …) mit Vorlagen, **Bräuche** beider Länder und **Sätze** mit Vorlesen.
 - **Einladungskarten** als Bild, zweisprachig, je Gast mit Namen, über das Teilen-Blatt.
 - **Anreise und Essen:** Festwoche, Unterkünfte, Ernährung für den Caterer.
-- **Sitzvorschlag**, **Mehrere Gäste einfügen**, **Suche** über alles, **Budget je Person/je Tisch** und Fälligkeiten.
+- **Sitzvorschlag**, **Mehrere Gäste einfügen**, **Suche** über alles, **Budget je Person/je Tisch** und Fälligkeiten. Von jeder Vorlagen-Aufgabe führt ein Weg in den passenden Bereich.
+- **Budget-Start**: Ohne Posten fragt das Budget nach der Gesamtsumme und schlägt eine Aufteilung auf die Bereiche vor; ein Tippen legt die Posten an.
+- **Anfrage an Dienstleister**: fertige Nachricht auf Vietnamesisch oder Deutsch mit Datum, Mondtag, Ort, Gäste- und Tischzahl und wählbaren Fragen je Bereich; Teilen, Kopieren, Zalo, E-Mail.
+- **Leere Bereiche** zeigen ein eigenes Bild und den nächsten Schritt, das Festprogramm eine Vorschau der Vorlage, die Dienstleister die Bereiche mit der jeweils nächsten Aufgabe.
 
 Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungskarten als Bild gehören jetzt dazu. Weiterhin nicht: Rückmeldungen durch Gäste, Zugang für Dritte, Fotos und Dateianhänge, Push.
 
@@ -698,8 +701,8 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 - [x] **7.3 Schema 3 und Logik** – neue Typen `event`, `list`, `listItem`, neue Felder; Mondkalender, Programm, Anreise, Suche, Sitzvorschlag, `.ics`. Check: `tests/unit`.
 - [x] **7.4 Module** – Aufgaben, Budget, Dienstleister, Gäste, Tischplan, Geschenke, Einstellungen neu. Check: Komponententests, Playwright je Modul.
 - [x] **7.5 Neue Bereiche** – Kalender, Festprogramm, Listen, Bräuche und Sätze, Einladungskarten, Anreise, Suche. Check: Komponententests, Playwright je Bereich.
-- [ ] **7.6 Prüfung** – voller Lauf, Leistung, Barrierefreiheit, Kritikerrunden an Bildschirmfotos in beiden Sprachen. Check: alle Befehle aus CLAUDE.md grün.
-- [ ] **7.7 Auslieferung** – Doku, Push auf `main`, Live-Prüfung.
+- [x] **7.6 Prüfung** – voller Lauf, Leistung, Barrierefreiheit, Kritikerrunden an Bildschirmfotos in beiden Sprachen. Check: alle Befehle aus CLAUDE.md grün.
+- [x] **7.7 Auslieferung** – Doku, Push auf `main`, Live-Prüfung.
 
 **Akzeptanzkriterien**
 
@@ -716,6 +719,8 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 - P7-A11: Ein Stand aus Schema 2 wird ohne Verlust übernommen; ein Gerät mit altem Stand meldet „Update nötig“, statt Daten zu verlieren.
 - P7-A12: Alle neuen Bildschirme und Sheets bestehen `expectScreenOk` in beiden Sprachen; reduzierte Bewegung wird geachtet.
 - P7-A13: App startet und bedient sich offline vollständig, auch mit Bildern und Schmuckschrift.
+- P7-A14: Aus einer Gesamtsumme entsteht ein Budgetplan, dessen Posten genau die Summe ergeben; „Rückgängig“ nimmt ihn zurück.
+- P7-A15: Die Anfrage an einen Dienstleister entsteht in der gewählten Sprache ohne Netz, nennt nur bekannte Angaben und ändert den Status erst auf Antippen.
 
 ---
 
@@ -764,3 +769,17 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 | 2026-12-21 | Gold als Schriftfarbe ist auf Lack erlaubt, als eigenes Token `--c-gilt` (Kontrast über 4,5:1, Test in `tests/unit/contrast.test.ts`); auf hellem Grund bleibt Gold Flächen und Linien vorbehalten | Der Lackkopf trägt die Hauptzahl jedes Bildschirms; helles Gold auf Zinnoberrot ist gut lesbar |
 | 2026-12-21 | Löschen fragt nicht mehr nach, sondern bietet sieben Sekunden „Rückgängig“ an; das Zurückholen schreibt einen neuen Zeitstempel | Die Rückfrage unterbrach jede Löschung; ein Vertipper lässt sich jetzt auch danach noch beheben |
 | 2026-12-21 | Schmuckschrift Viaoda Libre als WOFF2 nur für die Oberfläche; das PDF nutzt weiter die TTF-Schriften | WOFF2 im PDF ergibt leere Seiten (3.7), auf dem Bildschirm spart es 70 % |
+| 2026-12-22 | Neues optionales Feld `appointment` an `event`: Termine mit Dienstleistern (Besichtigung, Anprobe) stehen in Kalender und „Als Nächstes“, aber nicht im Festprogramm; kein Schema-Sprung (Regel für optionale Felder) | Kritikerrunde: Ein Besichtigungstermin erschien sonst als Festtag |
+| 2026-12-22 | Die Vorlage umfasst 33 Aufgaben: „Termin für die rechtliche Eheschließung festlegen“ (120 Tage vorher) kommt dazu; die Unterlagen-Liste bekommt zwei Einträge. Schon geladene Vorlagen ändern sich nicht von selbst; „Vorlage laden“ in den Einstellungen ergänzt die Aufgabe | Kritikerrunde: Die Familienzeremonien schließen keine rechtsgültige Ehe, das stand nirgends |
+| 2026-12-22 | Die Tage um Tết und der 7. Mondmonat zählen als Vorbehalt; Kim Lâu der Braut steht beim Hochzeitstag und beim Übernehmen eines Datums, ändert die Einordnung des Tages aber nicht (es gilt für das ganze Jahr) | Kritikerrunde: „kein traditioneller Vorbehalt“ war sonst eine falsche Zusage |
+| 2026-12-22 | Der Status „Angebot“ ergibt sich aus den vorliegenden Angeboten, gespeichert wird er dafür nicht: „Idee“ und „Angefragt“ zählen als „Angebot“, sobald eines da ist | Kritikerrunde: Kopf, Filter und Liste widersprachen sich. Angriffsrunde: Ein mitgespeicherter Status überschrieb beim Abgleich, was das andere iPhone gerade eingetragen hatte |
+| 2026-12-22 | **Koppeln mit vorhandenen Daten (E16, eine Ausnahme):** Beim ersten Abgleich nach dem Beitreten füllen sich die Lücken der jüngeren Hochzeitsdaten aus den älteren; danach gewinnt wieder die letzte Änderung | Angriffsrunde: Wer auf dem zweiten iPhone erst das Datum eintrug und dann koppelte, löschte Namen, Ort und Geburtstage auf beiden Geräten |
+| 2026-12-22 | Neues optionales Feld `vendorId` an `event`: Ein Termin, der beim Dienstleister angelegt ist, bleibt dort auch mit anderem Treffpunkt; wird ein Dienstleister umbenannt, ziehen die Orte seiner Termine nach | Angriffsrunde |
+| 2026-12-22 | **Offen oder bezahlt entscheidet die Währung des Postens:** Ein Posten in VND gilt als bezahlt, wenn sein Đồng-Betrag gedeckt ist (Zahlungen in EUR zählen mit dem fixierten Kurs), einer in EUR entsprechend in Euro. Nur wo beide Währungen im Plan stehen, zählt weiter der Euro-Wert | Nachprüfung: Nach der bisherigen Euro-Regel konnte ein in Đồng voll bezahlter Posten wegen des Kurses als offen gelten |
+| 2026-12-22 | Umfang ergänzt: Budget-Start, Anfrage an Dienstleister, Bilder in leeren Bereichen. Posten ohne Titel tragen den Namen ihrer Kategorie | Auftrag „Feature-Set und Qualität“; am ersten Tag ist die App leer, und genau dann war sie am schwächsten |
+| 2026-12-22 | `SCHEMA_VERSION` 4: Ein leerer Titel am Budgetposten hat jetzt eine Bedeutung (er heißt wie seine Kategorie). Keine Umwandlung alter Datensätze, Fixture Schema 3; bis beide iPhones aktualisiert sind, meldet das ältere „Update nötig“ | Regel „geänderte Bedeutung“; eine ältere App zeigte solche Posten ohne Namen |
+| 2026-12-22 | Letzte Kritikerrunde: Der Budget-Start legt Anteile je Kategorie an. Jeder eigene oder gebuchte Posten steckt darin, der noch nicht verplante Rest wird immer ausgerechnet und nie gespeichert. Auf den Anteil Gezahltes zieht beim Buchen auf Nachfrage zum Dienstleister um; ist der Rest ganz bezahlt, steht der Anteil mit diesem Betrag fest (neues optionales Feld `settles` an der Zahlung, die ihn abschließt). Ohne eigene Frist gilt für einen Posten die seines Anteils. Der Rahmen bleibt als Zeile im Budget stehen (neues optionales Feld `budget` an `wedding`) | Der Plan wuchs oder schrumpfte sonst mit jedem Posten, und „liegen wir im Budget?“ blieb ohne Antwort. Ein fortgeschriebener Rest lief nach Preisänderungen, neuen Gästen, Umsortieren und beim Koppeln auseinander |
+| 2026-12-22 | **Koppeln mit vorhandenen Daten (E16, zweite Ausnahme):** Ein nur ausprobierter Budget-Start (übernommen oder zurückgenommen) verliert beim Beitreten gegen den Plan des anderen iPhones, auch wenn dieser erst später ankommt. Beide Ausnahmen gelten auch, wenn ein iPhone noch mit der vorigen App-Version beigetreten ist | Gegenprüfung: Das „Rückgängig“ des einen löschte sonst den ausgearbeiteten Plan des anderen, und ein nicht aktualisiertes iPhone überschrieb die Hochzeitsdaten |
+| 2026-12-22 | Versionsnummer 1.0.0 (bisher 0.1.0) | In den Einstellungen beider iPhones ist so zu sehen, ob die neue Fassung läuft |
+| 2026-12-22 | „Nach Updates suchen“ gibt nach zehn Sekunden ohne Antwort des Browsers auf | WebKit beendet `registration.update()` ohne Netz gelegentlich nie |
+| 2026-12-22 | Zwischenauslieferung in der Nacht (Stand vor der Kritikerrunde), danach die Endfassung | Freigabe für Phase 7; so liegt auch bei einem Abbruch ein geprüfter Stand bereit |
