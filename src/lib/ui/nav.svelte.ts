@@ -109,6 +109,14 @@ export function selectTab(tab: TabId): void {
   nav.stacks[tab] = [];
 }
 
+/** Öffnet die Startseite eines Tabs, auch wenn dort noch eine Unterseite offen ist. */
+export function openTab(tab: TabId): void {
+  change(() => {
+    nav.tab = tab;
+    nav.stacks[tab] = [];
+  });
+}
+
 export function resetNav(): void {
   nav.tab = 'overview';
   nav.stacks = emptyStacks();

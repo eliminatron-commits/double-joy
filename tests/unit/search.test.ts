@@ -349,6 +349,15 @@ describe('Suche: Gruppen', () => {
     expect(hitsOf(parts, 'gast eins', 'gift')).toEqual([]);
   });
 
+  it('stellt ein Geschenk mit genau diesen Tonzeichen vor eines, das nur ohne sie passt', () => {
+    const parts = {
+      guests: [guest('g', 'Gast Eins')],
+      gifts: [gift('ohne', 'g', 'Vang do'), gift('mit', 'g', 'Vàng đỏ')],
+    };
+    expect(hitsOf(parts, 'vàng', 'gift').map((hit) => hit.id)).toEqual(['mit', 'ohne']);
+    expect(hitsOf(parts, 'vang', 'gift')).toHaveLength(2);
+  });
+
   it('zählt Angebote und Listeneinträge nur mit Elterndatensatz und nennt ihn', () => {
     const parts = {
       vendors: [vendor('v', 'Firma Eins')],

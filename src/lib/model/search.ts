@@ -159,17 +159,21 @@ function findNumber(text: string, query: string): [from: number, to: number] | u
   return [from, from + core.length];
 }
 
+/** Hat die Eingabe Tonzeichen, und stehen sie genau so im Text? Am Wortanfang statt als ganzes Wort: Sonst
+ *  spränge die Reihenfolge, während man „nguyễ“ zu Ende tippt. */
+function hasTones(text: string, query: string): boolean {
+  const wanted = tonedWords(query);
+  return wanted.length > 0 && wanted.every((word) => wordStartIndex(lowered(text), word) >= 0);
+}
+
 function match(candidate: Candidate, query: string, needle: string, phones: string[]): SearchHit | undefined {
   const { extra, ...plain } = candidate;
   const fields = extra.filter((field): field is string => !!field?.trim());
   const number = phones.find((phone) => findNumber(phone, query));
   if (number === undefined && !matchesSearch([plain.title, ...fields, ...phones.map(digits)], query)) return undefined;
 
-  // Am Wortanfang statt als ganzes Wort: Sonst spränge die Reihenfolge, während man „nguyễ“ zu Ende tippt.
-  const wanted = tonedWords(query);
-  const hasTones = (text: string): boolean => wanted.every((word) => wordStartIndex(lowered(text), word) >= 0);
-  const inTitle = wanted.length > 0 && hasTones(plain.title);
-  const inField = wanted.length > 0 && !inTitle ? fields.find(hasTones) : undefined;
+  const inTitle = hasTones(plain.title, query);
+  const inField = inTitle ? undefined : fields.find((field) => hasTones(field, query));
   // Steht das Wort nur im Nebenfeld, zeigt die Zeile dieses Feld – sonst bliebe unklar, warum sie oben steht.
   if (inField !== undefined) return { ...plain, rank: 3, toned: true, detail: inField };
   const rest = inTitle ? { ...plain, toned: true as const } : plain;
@@ -234,7 +238,7 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
   for (const gift of data.gifts) {
     const guest = data.guests.find((entry) => entry.id === gift.guestId);
     if (!guest || !matchesSearch([gift.note], query)) continue;
-    found.gift.push({ kind: 'gift', id: gift.id, title: guest.name, parentId: guest.id, rank: 3, detail: gift.note });
+    found.gift.push({ kind: 'gift', id: gift.id, title: guest.name, parentId: guest.id, rank: 3, ...(hasTones(gift.note, query) && { toned: true }), detail: gift.note });
   }
   for (const vendor of data.vendors) {
     add(

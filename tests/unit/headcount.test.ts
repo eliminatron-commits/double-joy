@@ -128,6 +128,14 @@ describe('Offene Zahlungen', () => {
     expect(rest(31_000, 90_000)).toEqual([2_700_000]);
   });
 
+  // Mit fixiertem Kurs ist der Rest in der anderen Währung nicht der umgerechnete Rest.
+  it('nennt den Rest in der anderen Währung aus derselben Rechnung wie das Budget', () => {
+    const items = [item('a', 95_000_000, { currency: 'VND' })];
+    const payments = [payment('z1', 'a', 150_000, { fixedRate: 27_000 })];
+    // 95.000.000 ₫ sind bei 30.500 3.114,75 €; bezahlt sind 1.500 €, in Đồng zum fixierten Kurs 40.500.000 ₫.
+    expect(openPayments(items, payments, head, 30_500)).toMatchObject([{ rest: 54_500_000, counter: 161_475 }]);
+  });
+
   it('rechnet ohne geltenden Kurs eigene Zahlungen und fixierte Fremdwährung zusammen', () => {
     const paid = (vnd: number) => [
       payment('z1', 'a', 5000),

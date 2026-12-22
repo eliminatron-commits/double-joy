@@ -6,6 +6,7 @@ import { formatDay, formatDue, formatMoney, formatNumber, formatOffset } from '.
 import { i18n, t, tn } from '../../lib/i18n/index.svelte';
 import { effectiveDay } from '../../lib/model/dates';
 import { listProgress } from '../../lib/model/lists';
+import { statusOf } from '../../lib/model/selectors';
 import { statusLabel } from '../guests/labels';
 import { meaningOf } from './guide';
 import type { SearchTarget } from './view';
@@ -31,7 +32,7 @@ function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] 
     }
     case 'vendor': {
       const vendor = store.get('vendor', id);
-      return [vendor && t(`vendors.status.${vendor.status}`), category(vendor?.categoryId)];
+      return [vendor && t(`vendors.status.${statusOf(vendor, store.list('offer'))}`), category(vendor?.categoryId)];
     }
     case 'offer': {
       const offer = store.get('offer', id);

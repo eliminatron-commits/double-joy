@@ -35,9 +35,11 @@
   // Geschenke ohne bestehenden Gast zählen nirgends (auch nicht in der Liste).
   const rows = $derived(sortGuests(guests, locale).flatMap((guest) => giftsOf(guest.id, gifts).map((gift) => ({ gift, guest }))));
   const without = $derived(guestsWithoutGift(guests, gifts, locale));
+  // Sind nur Đồng gezählt, ist der Euro-Betrag die Umrechnung: Groß und ohne „≈“ steht, was gezählt wurde.
+  const order = $derived(totals.native.EUR === 0 && totals.native.VND > 0 ? [...CURRENCIES].reverse() : CURRENCIES);
   /** Mit Kurs die Gesamtsumme in beiden Währungen, sonst die Summen, wie sie eingegeben sind. */
   const figures = $derived(
-    CURRENCIES.filter((currency) => totals.total || totals.native[currency] > 0).map((currency) => ({
+    order.filter((currency) => totals.total || totals.native[currency] > 0).map((currency) => ({
       currency,
       text: formatMoney((totals.total ?? totals.native)[currency], currency),
     })),
@@ -73,17 +75,13 @@
 
 <Screen title={t('gifts.title')} onback={pop} hero={rows.length > 0 ? sum : undefined}>
   {#snippet actions()}
-    <!-- Ein Geschenk braucht einen Gast: Ohne Gäste gibt es nichts zu ergänzen. -->
-    {#if guests.length > 0}
-      <button class="icon-button" type="button" aria-label={t('gifts.add')} onclick={() => (sheet = {})}>
-        <Icon name="plus" />
-      </button>
-    {/if}
+    <button class="icon-button" type="button" aria-label={t('gifts.add')} onclick={() => (sheet = {})}>
+      <Icon name="plus" />
+    </button>
   {/snippet}
 
-  {#if guests.length === 0}
-    <EmptyState icon="envelope" title={t('gifts.needGuestsTitle')} text={t('gifts.needGuestsText')} />
-  {:else if rows.length === 0}
+  <!-- Auch ohne Gästeliste: Das Formular legt den Gast beim Zählen an. -->
+  {#if rows.length === 0}
     <EmptyState icon="envelope" title={t('gifts.emptyTitle')} text={t('gifts.emptyText')}>
       <Button variant="primary" onclick={() => (sheet = {})}>{t('common.add')}</Button>
     </EmptyState>

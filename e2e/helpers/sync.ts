@@ -11,6 +11,16 @@ export interface Phone {
   requests: string[];
 }
 
+const phones: BrowserContext[] = [];
+
+/**
+ * Schließt die Geräte eines Tests. Playwright räumt nur seinen eigenen Kontext weg: Ohne das liefen die
+ * Geräte aller früheren Tests samt Abgleich weiter und bremsten die späteren bis zur Zeitüberschreitung.
+ */
+export async function closePhones(): Promise<void> {
+  await Promise.all(phones.splice(0).map((context) => context.close()));
+}
+
 /** Ein weiteres „iPhone“ mit eigenem Speicher – mit denselben Maßen wie das Projekt. */
 export async function newPhone(browser: Browser): Promise<Phone> {
   const use = test.info().project.use;
@@ -28,6 +38,7 @@ export async function newPhone(browser: Browser): Promise<Phone> {
     // bremst damit den Abgleich, um den es hier geht.
     reducedMotion: 'reduce',
   });
+  phones.push(context);
   const page = await context.newPage();
   const requests: string[] = [];
   context.on('request', (request) => {

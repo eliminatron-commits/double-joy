@@ -13,7 +13,7 @@
   import Icon, { type IconName } from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
-  import { currentPage, pop, selectTab } from '../../lib/ui/nav.svelte';
+  import { openTab, pop } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import { showToast } from '../../lib/ui/toast.svelte';
   import GuestSheet from './GuestSheet.svelte';
@@ -64,12 +64,6 @@
     if (from && to) return t('travel.range', { from: formatDay(from), to: formatDay(to) });
     if (from) return t('travel.from', { day: formatDay(from) });
     return to ? t('travel.until', { day: formatDay(to) }) : '';
-  }
-
-  function toGuests(): void {
-    selectTab('guests');
-    // Von einem anderen Tab aus kann im Gäste-Tab noch eine Unterseite offen sein.
-    if (currentPage()) selectTab('guests');
   }
 
   async function copyDiets(): Promise<void> {
@@ -150,7 +144,7 @@
 <Screen title={t('travel.title')} onback={pop} hero={travellers > 0 ? timelineHero : undefined}>
   {#if travellers === 0}
     <EmptyState icon="arrival" title={t('travel.emptyTitle')} text={t('travel.emptyText')}>
-      <Button variant="primary" onclick={toGuests}>{t('travel.toGuests')}</Button>
+      <Button variant="primary" onclick={() => openTab('guests')}>{t('travel.toGuests')}</Button>
     </EmptyState>
   {:else}
     <!-- Nur dieser Abschnitt verlangt etwas, deshalb steht er vorn; viele Lücken bleiben eingeklappt. -->

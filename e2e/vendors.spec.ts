@@ -166,9 +166,12 @@ test('Angebote mit Vergleichswerten anlegen und auf der Vergleichsseite nebenein
     { label: 'Parkplätze', value: '40' },
   ]);
 
-  // Mit dem ersten Angebot rückt der Status von selbst auf „Angebot“.
-  await expectRecord(page, 'v1', { status: 'offer' });
-  await expectRecord(page, 'v2', { status: 'offer' });
+  // Mit dem ersten Angebot zeigt die Liste „Angebot“; der Dienstleister selbst wird dafür nicht geschrieben.
+  for (const name of ['Anbieter Eins', 'Anbieter Zwei']) {
+    await expect(rowOf(page, name)).toContainText(x.t('vendors.status.offer'));
+  }
+  await expectRecord(page, 'v1', { status: 'requested' });
+  await expectRecord(page, 'v2', { status: 'requested' });
 
   const offers = await liveRecords(page, 'offer');
   expect(offers.filter((record) => record.vendorId !== 'v4')).toHaveLength(2);
@@ -351,17 +354,25 @@ test('Status antippen, im Vergleich buchen und den Budgetposten über den Hinwei
       CAT_ONE,
       vendor('v1', 'Anbieter Eins', { categoryId: 'c1' }),
       vendor('v2', 'Anbieter Zwei', { categoryId: 'c1', status: 'offer' }),
+      vendor('v3', 'Anbieter Drei', { categoryId: 'c1' }),
       offer('o1', 'v1', 'Paket Eins', 200_000, 'EUR'),
       offer('o2', 'v2', 'Paket Zwei', 250_000, 'EUR'),
     ],
     cachedRate(RATE, TODAY),
   );
   await tab(page, 'vendors');
-  await rowOf(page, 'Anbieter Eins').getByRole('button').tap();
+  await rowOf(page, 'Anbieter Drei').getByRole('button').tap();
   const steps = page.getByRole('radiogroup', { name: x.t('vendors.statusLabel'), exact: true });
   await steps.getByRole('radio', { name: x.t('vendors.status.requested'), exact: true }).tap();
   await expect(steps.getByRole('radio', { name: x.t('vendors.status.requested'), exact: true })).toBeChecked();
-  await expectRecord(page, 'v1', { status: 'requested' });
+  await expectRecord(page, 'v3', { status: 'requested' });
+  await backButton(page, x).tap();
+
+  // Mit Angebot führt kein Weg hinter „Angebot“ zurück; das steht auch da.
+  await rowOf(page, 'Anbieter Eins').getByRole('button').tap();
+  await expect(steps.getByRole('radio', { name: x.t('vendors.status.offer'), exact: true })).toBeChecked();
+  await expect(steps.getByRole('radio', { name: x.t('vendors.status.requested'), exact: true })).toBeDisabled();
+  await expect(page.getByText(x.t('vendors.path.offered'), { exact: true })).toBeVisible();
   await backButton(page, x).tap();
 
   await groupOf(page, 'Kategorie Eins').getByRole('button', { name: x.t('vendors.compare'), exact: true }).tap();

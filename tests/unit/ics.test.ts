@@ -177,6 +177,31 @@ describe('Kalenderdatei: Programmpunkte', () => {
     expect(all.indexOf('END:VTIMEZONE')).toBeLessThan(all.indexOf('BEGIN:VEVENT'));
   });
 
+  it('gibt Terminen keine Zeitzone, damit 15 Uhr in Deutschland 15 Uhr bleibt', () => {
+    const fitting = event('a', { on: { date: '2027-01-12' }, start: '15:00', end: '16:00', appointment: true });
+    const ics = createIcs(input({ events: [fitting] }));
+    const lines = vevents(ics)[0]!;
+    expect(lines).toContain('DTSTART:20270112T150000');
+    expect(lines).toContain('DTEND:20270112T160000');
+    expect(lines).toContain('TRIGGER:-PT1H');
+    // Ohne Punkt des Festprogramms mit Uhrzeit braucht die Datei keine Zeitzone.
+    expect(ics).not.toContain('TZID');
+    expect(ics).not.toContain('VTIMEZONE');
+  });
+
+  it('führt Festprogramm und Termine nebeneinander, auch über Mitternacht', () => {
+    const events = [
+      event('fest', { start: '09:00' }),
+      event('termin', { on: { date: '2027-12-31' }, start: '23:00', end: '00:30', appointment: true }),
+    ];
+    const ics = createIcs(input({ events }));
+    const [fest, appointment] = vevents(ics);
+    expect(fest).toContain('DTSTART;TZID=Asia/Ho_Chi_Minh:20270314T090000');
+    expect(appointment).toContain('DTSTART:20271231T230000');
+    expect(appointment).toContain('DTEND:20280101T003000');
+    expect(unfold(ics)).toContain('BEGIN:VTIMEZONE');
+  });
+
   it('legt ein Ende vor dem Beginn auf den Folgetag', () => {
     const lines = only({ events: [event('a', { on: { date: '2027-12-31' }, start: '22:00', end: '01:00' })] });
     expect(lines).toContain('DTSTART;TZID=Asia/Ho_Chi_Minh:20271231T220000');

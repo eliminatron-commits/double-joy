@@ -551,6 +551,14 @@ describe('Gäste', () => {
     expect(found('000 000')).toEqual([second!.id]);
   });
 
+  it('sucht die Ernährung auch im Wortlaut der Anzeige', () => {
+    const list = [{ ...guests[0]!, diet: 'vegetarisch' }, guests[1]!];
+    const translate = (diet: string) => (diet === 'vegetarisch' ? 'ăn chay' : diet);
+    const found = (query: string) => filterGuests(list, { ...NO_GUEST_FILTER, query }, translate).map((g) => g.id);
+    expect(found('ăn chay')).toEqual([list[0]!.id]);
+    expect(found('vegetarisch')).toEqual([list[0]!.id]);
+  });
+
   it('sortiert nach Namen in der Sortierung der Sprache', () => {
     expect(sortGuests(guests, 'de-DE').map((g) => g.id)).toEqual(['Äbc', 'Ánh', 'Bernd', 'Chi', 'Dieter']);
   });

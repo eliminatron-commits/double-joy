@@ -162,6 +162,8 @@ describe('Kalender: Monatsblatt', () => {
   });
 
   it('nennt an Neujahr Tết statt 1/1', async () => {
+    // Mit gesetztem Datum gibt es die Übernahme nur an günstigen Tagen.
+    await setWeddingDate(WEDDING);
     render(CalendarPage, { params: { day: '2028-01-26' } });
     expect(cell('2028-01-26').querySelector('.lunar')!.textContent!.trim()).toBe(t('lunar.label.tet'));
     expect(panel().getByText(t('lunar.explain.tet'))).toBeTruthy();
@@ -312,7 +314,21 @@ describe('Kalender: gute Tage finden', () => {
     expect(toast.current).toBeUndefined();
   });
 
-  it('bietet nur günstige künftige Tage zur Übernahme an', async () => {
+  it('übernimmt ohne Hochzeitsdatum auch einen Tag mit Vorbehalt, aber keinen vergangenen', async () => {
+    const first = render(CalendarPage, { params: { day: addDays(TODAY, -1) } });
+    expect(screen.queryByRole('button', { name: t('calendar.adopt.action') })).toBeNull();
+    first.unmount();
+
+    // 5. März 2028: künftig, aber hắc đạo.
+    render(CalendarPage, { params: { day: '2028-03-05' } });
+    expect(panel().getByText(t('lunar.rating.mixed'))).toBeTruthy();
+    await fireEvent.click(button(t('calendar.adopt.action')));
+    const dialog = within(screen.getByRole('dialog', { name: t('calendar.adopt.title') }));
+    await fireEvent.click(dialog.getByRole('button', { name: t('calendar.adopt.primary') }));
+    await waitFor(() => expect(weddingDate()).toBe('2028-03-05'));
+  });
+
+  it('bietet mit Hochzeitsdatum nur günstige künftige Tage zur Übernahme an', async () => {
     const past = nextGoodDays('2027-05-01', 1)[0]!.day;
     render(CalendarPage, { params: { day: past } });
     expect(panel().getByText(t('lunar.rating.good'))).toBeTruthy();

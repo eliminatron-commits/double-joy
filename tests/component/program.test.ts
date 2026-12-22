@@ -420,6 +420,48 @@ describe('Termine', () => {
     expect(store.get('event', entry.id)).toMatchObject({ place: 'Saal Eins', appointment: true });
   });
 
+  it('behalten bei „Speichern und weitere“ den vorgegebenen Ort und Dienstleister', async () => {
+    render(EventSheet, { on: { date: '2027-01-05' }, appointment: true, place: 'Saal Süd', vendorId: 'v1', onclose: () => {} });
+    await type('Titel', 'Besichtigung');
+    await type('Ort', 'Café Eins');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern und weitere' }));
+    await screen.findByText('Gespeichert: Besichtigung');
+    expect(input('Ort').value).toBe('Saal Süd');
+    await type('Titel', 'Probeessen');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.list('event')).toHaveLength(2));
+    expect(store.list('event').map(({ title, place, vendorId }) => [title, place, vendorId])).toEqual([
+      ['Besichtigung', 'Café Eins', 'v1'],
+      ['Probeessen', 'Saal Süd', 'v1'],
+    ]);
+  });
+
+  it('bekommen den Dienstleister nur beim Anlegen, nicht beim Ändern', async () => {
+    const own = await store.create('event', event({ title: 'Anprobe', on: { date: '2027-01-05' }, appointment: true, vendorId: 'v1' }));
+    const loose = await store.create('event', event({ title: 'Probeessen', on: { date: '2027-01-06' }, appointment: true }));
+    for (const { id } of [own, loose]) {
+      const onclose = vi.fn();
+      const view = render(EventSheet, { eventId: id, vendorId: 'v2', onclose });
+      await type('Ort', 'Café Eins');
+      await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(onclose).toHaveBeenCalled());
+      view.unmount();
+    }
+    expect(store.get('event', own.id)).toMatchObject({ place: 'Café Eins', vendorId: 'v1' });
+    expect(store.get('event', loose.id)!.vendorId).toBeUndefined();
+  });
+
+  it('mit Abstand aus einem älteren Stand zeigen ihren Tag und speichern ihn wieder fest', async () => {
+    const entry = await store.create('event', event({ title: 'Anprobe', on: { offsetDays: -60 }, appointment: true }));
+    const onclose = vi.fn();
+    render(EventSheet, { eventId: entry.id, onclose });
+    expect(input('Datum').value).toBe(addDays(WEDDING, -60));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' }).disabled).toBe(false);
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(store.get('event', entry.id)!.on).toEqual({ date: addDays(WEDDING, -60) });
+  });
+
   it('heißen auf Vietnamesisch Lịch hẹn', () => {
     applyLocale('vi');
     render(EventSheet, { appointment: true, onclose: () => {} });
@@ -457,7 +499,7 @@ describe('Festprogramm: Monat in der Tagesleiste', () => {
 });
 
 describe('Programmpunkt: günstige Stunden', () => {
-  const list = 'Günstige Stunden an diesem Tag: 05–07, 11–13, 15–17, 17–19 Uhr.';
+  const list = 'Günstige Stunden zwischen 5 und 19 Uhr: 05–07, 11–13, 15–17, 17–19 Uhr.';
 
   beforeEach(async () => {
     await applyProgramTemplate();
@@ -473,6 +515,19 @@ describe('Programmpunkt: günstige Stunden', () => {
     // Das Ende der Stunde gehört schon zur nächsten.
     await type('Beginn', '13:00');
     expect(screen.getByText(list)).toBeTruthy();
+  });
+
+  it('ordnet auch eine frühe oder späte Zeit richtig ein, schlägt aber nur Stunden am Tag vor', async () => {
+    // Tag Sửu: günstig sind auch 03–05 und 19–21 Uhr.
+    await setWeddingDate('2028-03-05');
+    render(EventSheet, { eventId: templateEventId('bridalJourney'), onclose: () => {} });
+    const suggestion = 'Günstige Stunden zwischen 5 und 19 Uhr: 05–07, 09–11, 15–17 Uhr.';
+    await type('Beginn', '04:00');
+    expect(screen.getByText('Liegt in einer günstigen Stunde (03–05 Uhr).')).toBeTruthy();
+    await type('Beginn', '19:30');
+    expect(screen.getByText('Liegt in einer günstigen Stunde (19–21 Uhr).')).toBeTruthy();
+    await type('Beginn', '02:00');
+    expect(screen.getByText(suggestion)).toBeTruthy();
   });
 
   it.each(['ancestors', 'bridalJourney', 'thanhHon'])('nennt sie auch bei %s', async (key) => {

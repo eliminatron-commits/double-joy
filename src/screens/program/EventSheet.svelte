@@ -29,6 +29,8 @@
     appointment?: boolean;
     /** Vorbelegter Ort eines neuen Punkts. */
     place?: string;
+    /** Dienstleister, von dessen Seite aus neue Termine entstehen. */
+    vendorId?: string;
     /** Meldet den Tag, an dem der gespeicherte Punkt liegt. */
     onsaved?: (on: Due) => void;
     onclose: () => void;
@@ -39,6 +41,7 @@
     on: presetOn = { offsetDays: 0 },
     appointment: presetAppointment = false,
     place: presetPlace = '',
+    vendorId,
     onsaved,
     onclose,
   }: Props = $props();
@@ -56,7 +59,10 @@
   // Ein Termin hängt nicht am Hochzeitstag: Er hat immer ein festes Datum.
   let mode = $state<'relative' | 'fixed'>(appointment || 'date' in initialOn ? 'fixed' : 'relative');
   let offset = $state('date' in initialOn ? 0 : initialOn.offsetDays);
-  let date = $state<Day | undefined>('date' in initialOn ? initialOn.date : undefined);
+  // Ein iPhone mit älterem Stand kann einem Termin einen Abstand geben; dann zählt der Tag, auf den er fällt.
+  let date = $state<Day | undefined>(
+    'date' in initialOn ? initialOn.date : event && appointment ? untrack(() => effectiveDay(initialOn, weddingDate())) : undefined,
+  );
   let start = $state<Time | undefined>(event?.start);
   let end = $state<Time | undefined>(event?.end);
   let place = $state(untrack(() => event?.place ?? presetPlace));
@@ -77,13 +83,14 @@
   const hoursHint = $derived.by(() => {
     const day = on && effectiveDay(on, weddingDate());
     if (!day || !template || !CEREMONIES.includes(template.key)) return undefined;
-    // Nur Stunden am Tag; die Stunde Tý beginnt schon um 23 Uhr und fällt so mit heraus.
-    const good = checkDay(day).hours.filter((hour) => hour.good && hour.start >= '05:00' && hour.start < '19:00');
+    // Die Stunde Tý beginnt schon um 23 Uhr und gehört zum Folgetag.
+    const good = checkDay(day).hours.filter((hour) => hour.good && hour.chi !== 0);
     const span = (hour: (typeof good)[number]) => `${hour.start.slice(0, 2)}–${hour.end.slice(0, 2)}`;
     const current = good.find((hour) => start !== undefined && hour.start <= start && start < hour.end);
-    return current
-      ? t('program.form.inGoodHour', { hours: span(current) })
-      : t('program.form.goodHours', { hours: good.map(span).join(', ') });
+    if (current) return t('program.form.inGoodHour', { hours: span(current) });
+    // Eingeordnet wird jede Zeit, vorgeschlagen werden nur Stunden am Tag.
+    const daytime = good.filter((hour) => hour.start >= '05:00' && hour.start < '19:00');
+    return t('program.form.goodHours', { hours: daytime.map(span).join(', ') });
   });
 
   /** Vorschläge fürs Ortsfeld: Dienstleister und alles, was schon einmal eingetragen wurde. */
@@ -130,10 +137,15 @@
     };
   }
 
+  /** Die Zuordnung zum Dienstleister entsteht nur beim Anlegen; Ändern lässt sie, wie sie ist. */
+  function create(day: Due) {
+    return store.create('event', { ...data(day), ...(vendorId && { vendorId }) });
+  }
+
   async function save(): Promise<void> {
     if (!canSave || !on) return;
     if (event) await store.update('event', event.id, changedFields(event, data(on)));
-    else await store.create('event', data(on));
+    else await create(on);
     onsaved?.(on);
     onclose();
   }
@@ -145,7 +157,7 @@
     titleBox?.querySelector('input')?.focus();
     savedTitle = '';
     try {
-      const entry = await store.create('event', data(on));
+      const entry = await create(on);
       savedTitle = entry.title;
       onsaved?.(on);
       // Der nächste Punkt beginnt, wo dieser endet – nach Mitternacht also am Tag danach.
@@ -156,7 +168,7 @@
       title = '';
       start = entry.end;
       end = undefined;
-      place = '';
+      place = presetPlace;
       dress = '';
       note = '';
     } finally {

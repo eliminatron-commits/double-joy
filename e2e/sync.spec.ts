@@ -5,6 +5,7 @@ import { readRecords, seed, setLanguage, type SeedRecord } from './helpers/app';
 import { expectScreenOk, shoot, simulateSafeArea } from './helpers/layout';
 import {
   addGuest,
+  closePhones,
   createCode,
   goOffline,
   goOnline,
@@ -18,6 +19,7 @@ import {
 } from './helpers/sync';
 
 test.setTimeout(90_000);
+test.afterEach(closePhones);
 
 async function pair(browser: Parameters<typeof newPhone>[0]): Promise<{ a: Phone; b: Phone; code: string }> {
   const a = await newPhone(browser);

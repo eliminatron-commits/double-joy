@@ -17,7 +17,7 @@ export const search: typeof de = {
     vendor: 'Nhà cung cấp',
     offer: 'Báo giá',
     budgetItem: 'Khoản ngân sách',
-    event: 'Chương trình',
+    event: 'Chương trình và lịch hẹn',
     list: 'Danh sách',
     listItem: 'Mục trong danh sách',
     table: 'Bàn tiệc',

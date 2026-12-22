@@ -109,7 +109,7 @@
     {check}
     {births}
     isWedding={day === date}
-    adoptable={check.rating === 'good' && day >= clock.today && day !== date}
+    adoptable={day >= clock.today && day !== date && (check.rating === 'good' || !date)}
   />
 
   <section class="section">

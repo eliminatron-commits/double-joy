@@ -98,11 +98,18 @@ function localDietPart(part: string): string {
   return part;
 }
 
-/** Ein Ernährungstext für die Anzeige; ohne Vorschlag aus einer anderen Sprache bleibt er, wie er ist. */
+/**
+ * Ein Ernährungstext für die Anzeige; ohne Vorschlag aus einer anderen Sprache und ohne Doppelte bleibt
+ * er, wie er ist. Dieselbe Angabe in beiden Sprachen („ăn chay, vegetarisch“) wird zu einer, sonst
+ * bildete sie in der Übersicht fürs Restaurant eine eigene Gruppe.
+ */
 export function dietText(text: string): string {
   const parts = dietParts(text);
-  const local = parts.map(localDietPart);
-  return local.every((part, index) => part === parts[index]) ? text : local.join(', ');
+  const local = parts
+    .map(localDietPart)
+    .filter((part, index, all) => all.findIndex((other) => spellingKey(other) === spellingKey(part)) === index);
+  const same = local.length === parts.length && local.every((part, index) => part === parts[index]);
+  return same ? text : local.join(', ');
 }
 
 export function hasDiet(text: string, choice: string): boolean {

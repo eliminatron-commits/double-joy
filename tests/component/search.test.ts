@@ -90,7 +90,7 @@ describe('Suche: Ergebnisse', () => {
       'Dienstleister',
       'Angebote',
       'Budgetposten',
-      'Programm',
+      'Programm und Termine',
       'Listen',
       'Listeneinträge',
       'Tische',

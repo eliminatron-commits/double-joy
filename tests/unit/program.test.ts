@@ -109,4 +109,10 @@ describe('Termine', () => {
     expect(isValidRecord(event('a', { appointment: true }))).toBe(true);
     expect(isValidRecord({ ...event('a'), appointment: 'ja' })).toBe(false);
   });
+
+  it('dürfen den Dienstleister nennen, aber nur als Kennung', () => {
+    expect(isValidRecord(event('a', { appointment: true, vendorId: 'v1' }))).toBe(true);
+    expect(isValidRecord({ ...event('a'), vendorId: 1 })).toBe(false);
+    expect(isValidRecord({ ...event('a'), vendorId: null })).toBe(false);
+  });
 });

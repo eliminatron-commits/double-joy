@@ -13,6 +13,7 @@ import {
   partySize,
   sortGuests,
   sortVendors,
+  statusOf,
   summarizeBudget,
   seatedTable,
 } from '../model/selectors';
@@ -226,7 +227,7 @@ export function vendorsCsv(data: VendorsCsvData, env: CsvEnv): Row[] {
     rows.push([
       env.categoryName(categoryOf(vendor.categoryId, categories)),
       vendor.name,
-      env.t(`vendors.status.${vendor.status}` as const),
+      env.t(`vendors.status.${statusOf(vendor, offers)}` as const),
       vendor.rating === undefined ? '' : { number: vendor.rating },
       keepAsText(vendor.phone),
       keepAsText(vendor.zalo),

@@ -329,6 +329,21 @@ describe('Aufgaben: Bearbeiten', () => {
     expect(store.get('task', created.id)).toMatchObject({ due: { offsetDays: -90 }, note: 'Mẫu Ắng fragen' });
   });
 
+  it('entfernt eine berechnete Frist, wenn sie im Datumsfeld geleert wird', async () => {
+    await setWeddingDate('2028-03-04');
+    const created = await store.create('task', task({ title: 'Relativ', due: { offsetDays: -90 } }));
+    render(TasksScreen);
+    await fireEvent.click(screen.getByText('Relativ'));
+    const input = sheet().querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(input.value).toBe('2027-12-05');
+    // „Zurücksetzen“ in der Datumsauswahl des iPhones meldet ein leeres Feld.
+    await fireEvent.input(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    expect(within(sheet()).getByText('Kein Datum')).toBeTruthy();
+    await save();
+    expect(store.get('task', created.id)?.due).toBeUndefined();
+  });
+
   it('zeigt mit Hochzeitsdatum den berechneten Tag im Feld und speichert weiter den Abstand', async () => {
     await setWeddingDate('2027-06-15');
     const created = await store.create('task', task({ title: 'Relativ', due: { offsetDays: -90 } }));
@@ -493,6 +508,17 @@ describe('Aufgaben: Weg in den Bereich', () => {
     await fireEvent.click(link()!);
     await waitFor(() => expect(nav.tab).toBe('vendors'));
     expect(store.get('task', created.id)?.categoryId).toBe(category.id);
+  });
+
+  it('führt zur Startseite des Bereichs, auch wenn dort noch eine Unterseite offen ist', async () => {
+    const category = await store.create('category', { name: '', tpl: 'photoVideo', order: 1 });
+    await store.create('task', task({ title: 'Studio anfragen', categoryId: category.id }));
+    nav.stacks.vendors = [{ name: 'vendor', params: { id: 'x' } }];
+    render(TasksScreen);
+    await fireEvent.click(screen.getByText('Studio anfragen'));
+    await fireEvent.click(link()!);
+    await waitFor(() => expect(nav.tab).toBe('vendors'));
+    expect(nav.stacks.vendors).toEqual([]);
   });
 
   it('sperrt den Weg, solange der Titel leer ist', async () => {

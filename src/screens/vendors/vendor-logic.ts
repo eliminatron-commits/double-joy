@@ -1,16 +1,22 @@
 // Auswertungen der Dienstleister, die nur dieses Modul braucht: der Weg zur Buchung, die Bereiche,
 // das günstigste Angebot und Vorschläge für Vergleichswerte. Reine Funktionen.
 
-import { categoryOf, foldText, inBoth, sortCategories } from '../../lib/model/selectors';
+import { categoryOf, foldText, inBoth, sortCategories, statusOf } from '../../lib/model/selectors';
 import type { CategoryRecord, OfferRecord, VendorRecord, VendorStatus } from '../../lib/model/types';
 
 /** Die Stationen auf dem Weg zur Buchung; „abgesagt“ liegt daneben. */
 export const PATH = ['idea', 'requested', 'offer', 'booked'] as const satisfies readonly VendorStatus[];
 export type Station = (typeof PATH)[number];
 
-export function pathCounts(vendors: readonly VendorRecord[]): Record<Station, number> {
+export function pathCounts(
+  vendors: readonly VendorRecord[],
+  offers: readonly OfferRecord[],
+): Record<Station, number> {
   const counts: Record<Station, number> = { idea: 0, requested: 0, offer: 0, booked: 0 };
-  for (const vendor of vendors) if (vendor.status !== 'cancelled') counts[vendor.status] += 1;
+  for (const vendor of vendors) {
+    const status = statusOf(vendor, offers);
+    if (status !== 'cancelled') counts[status] += 1;
+  }
   return counts;
 }
 

@@ -7,7 +7,7 @@
   import { i18n, INTL_LOCALE, t } from '../../lib/i18n/index.svelte';
   import { samePlace } from '../../lib/model/places';
   import { eventDay, sortEvents } from '../../lib/model/program';
-  import { categoryOf, mailLink, mapLink, offersOf, phoneLink, zaloLink } from '../../lib/model/selectors';
+  import { categoryOf, mailLink, mapLink, offersOf, phoneLink, statusOf, zaloLink } from '../../lib/model/selectors';
   import type { VendorStatus } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
@@ -40,13 +40,9 @@
   const offers = $derived(offersOf(params.id, store.list('offer'), INTL_LOCALE[i18n.locale]));
   const best = $derived(offers.length > 1 ? cheapest(offers, currentRate()) : []);
 
+  const station = $derived(vendor && statusOf(vendor, offers));
   /** Eingetragen wird erst, wo es etwas zu buchen gibt – bei „Idee“ ohne Angebot käme der Knopf zu früh. */
-  const bookable = $derived(
-    vendor !== undefined &&
-      vendor.status !== 'booked' &&
-      vendor.status !== 'cancelled' &&
-      (vendor.status === 'offer' || offers.length > 0),
-  );
+  const bookable = $derived(station === 'offer');
   /** Schon Gebuchte im selben Bereich. Nur ein Hinweis: Mehrere Buchungen je Kategorie sind erlaubt. */
   const rivals = $derived(
     category && vendor?.status !== 'booked'
@@ -57,9 +53,18 @@
       : [],
   );
 
-  /** Kommende Termine an diesem Ort; Programmpunkte des Fests gehören nicht dazu. */
+  /**
+   * Kommende Termine dieses Dienstleisters; Programmpunkte des Fests gehören nicht dazu. Wer hier
+   * angelegt wurde, bleibt hier, auch mit anderem Treffpunkt; alle übrigen zählen über den Ort.
+   */
   const appointments = $derived.by(() => {
-    const here = store.list('event').filter((event) => event.appointment && samePlace(event.place, vendor?.name ?? ''));
+    const here = store
+      .list('event')
+      .filter(
+        (event) =>
+          event.appointment &&
+          (event.vendorId ? event.vendorId === params.id : samePlace(event.place, vendor?.name ?? '')),
+      );
     return sortEvents(here, wedding()).flatMap((event) => {
       const day = eventDay(event, wedding());
       return day && day >= clock.today ? [{ event, day }] : [];
@@ -95,7 +100,8 @@
   );
 
   async function setStatus(status: VendorStatus): Promise<void> {
-    if (!vendor || vendor.status === status) return;
+    // Gegen den angezeigten Stand: Ein Tipp auf die markierte Station schreibt nichts.
+    if (!vendor || station === status) return;
     const { id } = vendor;
     await store.update('vendor', id, { status });
     if (status === 'booked') announceBooked(id);
@@ -121,7 +127,12 @@
         </span>
         {#if vendor.rating}<Stars rating={vendor.rating} size={18} />{/if}
       </div>
-      <BookingPath label={t('vendors.statusLabel')} value={vendor.status} onselect={(status) => void setStatus(status)} />
+      <BookingPath
+        label={t('vendors.statusLabel')}
+        value={station}
+        offered={offers.length > 0}
+        onselect={(status) => void setStatus(status)}
+      />
     {/snippet}
 
     {#if links.length > 0}
@@ -235,6 +246,7 @@
       eventId={appointmentSheet.id}
       appointment
       place={vendor.name}
+      vendorId={vendor.id}
       onclose={() => (appointmentSheet = undefined)}
     />
   {/if}

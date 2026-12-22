@@ -15,7 +15,7 @@
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
-  import { push, selectTab } from '../../lib/ui/nav.svelte';
+  import { openTab, push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import { perPersonText, planAndPaid } from '../budget/amounts';
   import { traySlices } from '../budget/slices';
@@ -139,7 +139,7 @@
       <p class="muted">{t('overview.nextNone')}</p>
     {/if}
     <div class="links">
-      <Button variant="plain" small onclick={() => selectTab('tasks')}>{t('overview.allTasks')}</Button>
+      <Button variant="plain" small onclick={() => openTab('tasks')}>{t('overview.allTasks')}</Button>
       <Button variant="plain" small onclick={() => push('calendar')}>{t('overview.toCalendar')}</Button>
     </div>
   </div>
@@ -147,7 +147,7 @@
   <div class="section">
     <h2 class="type-display">{t('overview.standing')}</h2>
     <div class="band">
-      <button type="button" class="glance" onclick={() => selectTab('budget')}>
+      <button type="button" class="glance" onclick={() => openTab('budget')}>
         <span class="picture"><Tray {slices} /></span>
         <span class="facts">
           <span class="label">{t('common.tabs.budget')}</span>
@@ -163,7 +163,7 @@
         </span>
         <span class="chevron"><Icon name="chevron" size={18} /></span>
       </button>
-      <button type="button" class="glance" onclick={() => selectTab('guests')}>
+      <button type="button" class="glance" onclick={() => openTab('guests')}>
         <span class="facts">
           <span class="label">{t('common.tabs.guests')}</span>
           {#if guests.guests > 0}

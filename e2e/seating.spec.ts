@@ -3,10 +3,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openApp, readRecords, seed, setLanguage, type SeedRecord } from './helpers/app';
 import { expectScreenOk, shoot, simulateSafeArea } from './helpers/layout';
 import { settled } from './helpers/settled';
-import { goOffline, goOnline, joinWithCode, createCode, newPhone, syncNow, type Phone } from './helpers/sync';
+import { closePhones, goOffline, goOnline, joinWithCode, createCode, newPhone, syncNow, type Phone } from './helpers/sync';
 import { center, realTouch, synthTouch } from './helpers/touch';
 
 const STAMP = Date.now();
+test.afterEach(closePhones);
 
 function guest(id: string, name: string, extra: Record<string, unknown> = {}): SeedRecord {
   return {

@@ -14,7 +14,11 @@
     check: DayCheck;
     births: BirthDays;
     isWedding: boolean;
-    /** Ein guter Tag in der Zukunft lässt sich als Hochzeitsdatum übernehmen. */
+    /**
+     * Ein guter Tag in der Zukunft lässt sich als Hochzeitsdatum übernehmen. Solange noch keines gesetzt
+     * ist, jeder künftige Tag: Die Familien einigen sich auch auf Tage mit Vorbehalt, und das Urteil
+     * steht direkt über dem Knopf.
+     */
     adoptable: boolean;
   }
 

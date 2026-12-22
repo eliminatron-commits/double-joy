@@ -12,16 +12,19 @@
     value: Day | undefined;
     /** Gilt, solange nichts eingetragen ist (z. B. eine berechnete Frist): wird gezeigt, aber nicht zum Wert. */
     fallback?: Day;
+    /** Das Feld wurde geleert, während der Vorgabetag darin stand: Auch der soll dann nicht mehr gelten. */
+    oncleared?: () => void;
     hint?: string;
   }
 
-  let { label, value = $bindable(), fallback, hint }: Props = $props();
+  let { label, value = $bindable(), fallback, oncleared, hint }: Props = $props();
   const id = $props.id();
 
   const shown = $derived(value ?? fallback);
 
   function oninput(event: Event): void {
     const raw = (event.currentTarget as HTMLInputElement).value;
+    if (raw === '' && value === undefined) oncleared?.();
     value = isDay(raw) ? raw : undefined;
   }
 </script>

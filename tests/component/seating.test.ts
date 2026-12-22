@@ -303,13 +303,36 @@ describe('Tischplan: Belegung', () => {
     await seat(store.list('guest').find((entry) => entry.name === 'Gast Eins')!.id, 't1');
     await seat(store.list('guest').find((entry) => entry.name === 'Gast Zwei')!.id, 't2');
     await addGuest({ name: 'Gast Drei' });
-    await waitFor(() => expect(hero()).toContain('Alle Plätze sind belegt, für alle Gäste fehlt 1'));
+    // Fünf Personen am Vierertisch: Auch wer dort zu viel sitzt, braucht einen Stuhl.
+    await waitFor(() => expect(hero()).toContain('Alle Plätze sind belegt, für alle Gäste fehlen 2'));
 
     // Reichen die Stühle, bleibt es beim alten Satz.
     await addTable('t3', 'Tisch Drei', 4, 3);
     await waitFor(() => expect(hero()).toContain('Noch 4 Plätze frei'));
     expect(hero()).not.toContain('für alle Gäste');
     expect(document.querySelector('.hero .free')?.classList.contains('short')).toBe(false);
+  });
+
+  it('zählt Überbelegung als fehlende Stühle, auch wenn alle sitzen', async () => {
+    await addTable('t1', 'Tisch Eins', 4);
+    const a = await addGuest({ name: 'Gast Eins', companions: 4 });
+    await seat(a.id, 't1');
+    render(SeatingPage);
+    expect(hero()).toBe('5 von 5 Personen haben einen Platz Alle Plätze sind belegt, für alle Gäste fehlt 1');
+    expect(document.querySelector('.hero .free')?.classList.contains('short')).toBe(true);
+  });
+
+  it('rechnet Wartende, Überbelegung und freie Plätze zusammen', async () => {
+    await addTable('t1', 'Tisch Eins', 4);
+    await addTable('t2', 'Tisch Zwei', 4, 2);
+    const a = await addGuest({ name: 'Gast Eins', companions: 5 });
+    const b = await addGuest({ name: 'Gast Zwei', companions: 1 });
+    await addGuest({ name: 'Gast Drei', companions: 2 });
+    await seat(a.id, 't1');
+    await seat(b.id, 't2');
+    render(SeatingPage);
+    // Elf Personen auf acht Stühlen.
+    expect(hero()).toBe('8 von 11 Personen haben einen Platz Noch 2 Plätze frei, für alle Gäste fehlen 3');
   });
 
   it('dreht die Quadrate nicht mit dem Stuhl – gekippt wären sie das Zeichen für „Gemeinsam“', async () => {
@@ -339,7 +362,7 @@ describe('Tischplan: Belegung', () => {
     await seat(a.id, 't1');
     applyLocale('vi');
     render(SeatingPage);
-    expect(hero()).toBe('3 trong số 4 người đã có chỗ Các bàn đã kín chỗ, còn thiếu 1 chỗ cho đủ khách');
+    expect(hero()).toBe('3 trong số 4 người đã có chỗ Các bàn đã kín chỗ, còn thiếu 2 chỗ cho đủ khách');
     expect(within(dropArea('none')).getByRole('heading', { name: 'Chưa có chỗ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Bàn Một: Đã xếp 3/2 chỗ · Quá 1 chỗ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thêm bàn' })).toBeTruthy();

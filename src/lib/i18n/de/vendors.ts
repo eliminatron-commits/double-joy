@@ -15,6 +15,7 @@ export const vendors = {
     areas: { one: 'von {n} Bereich gebucht', other: 'von {n} Bereichen gebucht' },
     filter: 'Weg zur Buchung, filtert die Liste',
     station: '{status}: {n}',
+    offered: 'Mit einem Angebot geht es nicht zurück auf „Idee“ oder „Angefragt“.',
   },
   standing: {
     booked: 'gebucht',

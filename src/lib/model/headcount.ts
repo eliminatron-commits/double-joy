@@ -54,6 +54,11 @@ export interface OpenPayment {
    */
   rest: number | undefined;
   currency: Currency;
+  /**
+   * Derselbe Rest in der anderen Währung, wie ihn die Budget-Ansicht nennt. Mit fixierten Kursen
+   * ist das nicht `rest` zum geltenden Kurs; fehlt er, darf zum geltenden umgerechnet werden.
+   */
+  counter?: number;
 }
 
 /** Posten mit Fälligkeit, bei denen noch etwas offen ist; früheste zuerst. */
@@ -74,6 +79,7 @@ export function openPayments(
     // gemischten Währungen zählt EUR, ein VND-Rest aus Rundung oder fixiertem Kurs also nicht.
     const progress = budgetProgress(totalsFromNative({ EUR: 0, VND: 0, [currency]: plan }, rate), actual);
     let rest: number | undefined;
+    let counter: number | undefined;
     if (progress) {
       const lead = progress.rest[0]!;
       if (progress.over || lead.amount === 0) continue;
@@ -82,6 +88,7 @@ export function openPayments(
       rest =
         progress.rest.find((part) => part.currency === currency)?.amount ??
         inBoth(lead.amount, lead.currency, rate)![currency];
+      counter = progress.rest.find((part) => part.currency !== currency)?.amount;
     } else {
       // Gemischt und ohne Kurs: Die Postenwährung zählt direkt, die andere nur mit fixiertem Kurs.
       const foreign = sumPayments(own.filter((payment) => payment.currency !== currency), rate).total?.[currency];
@@ -89,7 +96,7 @@ export function openPayments(
       else if (actual.native[currency] >= plan) rest = 0;
       if (rest === 0) continue;
     }
-    open.push({ item, dueDate: item.dueDate, rest, currency });
+    open.push({ item, dueDate: item.dueDate, rest, currency, ...(counter !== undefined && { counter }) });
   }
   return open.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.item.id.localeCompare(b.item.id));
 }

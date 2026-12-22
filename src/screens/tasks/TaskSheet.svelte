@@ -14,7 +14,7 @@
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
-  import { push, selectTab } from '../../lib/ui/nav.svelte';
+  import { openTab, push } from '../../lib/ui/nav.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
@@ -104,7 +104,7 @@
     sheet?.commit();
     await save();
     if ('page' in target) push(target.page);
-    else selectTab(target.tab);
+    else openTab(target.tab);
   }
 
   async function saveAndNext(): Promise<void> {
@@ -168,6 +168,7 @@
       label={t('tasks.due')}
       bind:value={date}
       fallback={effectiveDay(relativeHint, weddingDate())}
+      oncleared={removeDue}
       hint={relativeHint ? t('tasks.fromTemplate', { offset: formatOffset(relativeHint.offsetDays) }) : undefined}
     />
     <div class="quick" role="group" aria-label={t('tasks.dueQuick')}>

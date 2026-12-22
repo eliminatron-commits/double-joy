@@ -34,7 +34,7 @@ export const program = {
     start: 'Beginn',
     end: 'Ende',
     endsNextDay: 'Das Ende liegt vor dem Beginn. Der Programmpunkt läuft also über Mitternacht und endet am nächsten Tag um {time}.',
-    goodHours: 'Günstige Stunden an diesem Tag: {hours} Uhr.',
+    goodHours: 'Günstige Stunden zwischen 5 und 19 Uhr: {hours} Uhr.',
     inGoodHour: 'Liegt in einer günstigen Stunde ({hours} Uhr).',
     place: 'Ort',
     dress: 'Kleidung',

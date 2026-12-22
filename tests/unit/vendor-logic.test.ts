@@ -10,6 +10,7 @@ import {
   standing,
   type SuggestionKey,
 } from '../../src/screens/vendors/vendor-logic';
+import { statusOf } from '../../src/lib/model/selectors';
 
 const base = { updatedAt: 1, deleted: false };
 
@@ -28,7 +29,17 @@ function offer(id: string, vendorId: string, price = 1000, currency: Currency = 
 describe('Weg zur Buchung', () => {
   it('zählt je Station und lässt Abgesagte weg', () => {
     const vendors = [vendor('a', 'idea'), vendor('b', 'idea'), vendor('c', 'booked'), vendor('d', 'cancelled')];
-    expect(pathCounts(vendors)).toEqual({ idea: 2, requested: 0, offer: 0, booked: 1 });
+    expect(pathCounts(vendors, [])).toEqual({ idea: 2, requested: 0, offer: 0, booked: 1 });
+  });
+
+  it('leitet „Angebot“ aus einem eingetragenen Angebot ab: nur „Idee“ und „Angefragt“ rücken vor', () => {
+    const statuses = ['idea', 'requested', 'offer', 'booked', 'cancelled'] as const;
+    const vendors = statuses.map((status) => vendor(status, status));
+    const offers = statuses.map((status) => offer(`o-${status}`, status));
+    expect(vendors.map((entry) => statusOf(entry, offers))).toEqual(['offer', 'offer', 'offer', 'booked', 'cancelled']);
+    // Ein fremdes Angebot zählt nicht; ohne Angebot gilt, was gespeichert ist.
+    expect(vendors.map((entry) => statusOf(entry, [offer('fremd', 'x')]))).toEqual([...statuses]);
+    expect(pathCounts(vendors, offers)).toEqual({ idea: 0, requested: 0, offer: 3, booked: 1 });
   });
 });
 

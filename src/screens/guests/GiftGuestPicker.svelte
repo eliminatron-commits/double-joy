@@ -1,6 +1,7 @@
 <script lang="ts">
   import { store } from '../../lib/db/store.svelte';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
+  import { spellingKey } from '../../lib/model/paste-names';
   import { giftsOf } from '../../lib/model/selectors';
   import { MAX_LENGTH, type Side } from '../../lib/model/types';
   import Avatar from '../../lib/ui/Avatar.svelte';
@@ -29,6 +30,11 @@
   const guest = $derived(store.get('guest', guestId || undefined));
   const gifts = $derived(store.list('gift'));
   const candidates = $derived(giftCandidates(store.list('guest'), gifts, query, INTL_LOCALE[i18n.locale], LIMIT));
+  // Die Suche trifft ohne Tonzeichen und in Wortteilen („Cô Hà“ findet auch „Cô Hằng“). Ob es den
+  // Menschen schon gibt, entscheidet deshalb erst der ganze Name samt Tonzeichen.
+  const unknown = $derived(
+    query.trim() !== '' && !store.list('guest').some((entry) => spellingKey(entry.name) === spellingKey(query)),
+  );
 
   function choose(id: string): void {
     guestId = id;
@@ -70,7 +76,7 @@
       <Button variant="plain" small onclick={() => (guestId = '')}>{t('gifts.changeGuest')}</Button>
     </div>
   {:else}
-    <SearchField label={t('gifts.searchGuest')} bind:value={query} />
+    <SearchField label={t('gifts.searchGuest')} names bind:value={query} />
     {#if candidates.shown.length > 0}
       <List>
         {#each candidates.shown as entry (entry.id)}
@@ -85,12 +91,12 @@
         {/each}
       </List>
       {#if candidates.more > 0}<p class="note">{tn('gifts.moreGuests', candidates.more)}</p>{/if}
-    {:else}
+    {:else if query.trim() !== ''}
       <p class="note">{t('gifts.noMatches')}</p>
-      {#if query.trim() !== ''}
-        <Segmented label={t('guests.side')} showLabel options={sideOptions()} bind:value={side} />
-        <Button block onclick={() => void createGuest()}>{t('gifts.createGuest', { name: query.trim() })}</Button>
-      {/if}
+    {/if}
+    {#if unknown}
+      <Segmented label={t('guests.side')} showLabel options={sideOptions()} bind:value={side} />
+      <Button block onclick={() => void createGuest()}>{t('gifts.createGuest', { name: query.trim() })}</Button>
     {/if}
   {/if}
 </div>

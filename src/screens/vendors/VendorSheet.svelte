@@ -2,7 +2,8 @@
   import { untrack } from 'svelte';
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import { mapUrlFromInput } from '../../lib/model/selectors';
+  import { samePlace } from '../../lib/model/places';
+  import { mapUrlFromInput, statusOf } from '../../lib/model/selectors';
   import { t } from '../../lib/i18n/index.svelte';
   import { MAX_LENGTH, type VendorRecord, type VendorStatus } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
@@ -30,7 +31,10 @@
 
   let name = $state(vendor?.name ?? '');
   let categoryId = $state<string | undefined>(vendor ? vendor.categoryId : untrack(() => preset));
-  let status = $state<VendorStatus>(vendor?.status ?? 'idea');
+  // Das Feld zeigt denselben Stand wie die Seite.
+  const offered = untrack(() => store.list('offer').some((offer) => offer.vendorId === vendorId));
+  const shownStatus: VendorStatus = untrack(() => (vendor ? statusOf(vendor, store.list('offer')) : 'idea'));
+  let status = $state<VendorStatus>(shownStatus);
   let rating = $state<number | undefined>(vendor?.rating);
   let phone = $state(vendor?.phone ?? '');
   let zalo = $state(vendor?.zalo ?? '');
@@ -43,10 +47,10 @@
   const map = $derived(mapUrlFromInput(mapUrl));
   const canSave = $derived(name.trim() !== '' && map !== null);
   const statusOptions = $derived(
-    (['idea', 'requested', 'offer', 'booked', 'cancelled'] as const).map((value) => ({
-      value,
-      label: t(`vendors.status.${value}`),
-    })),
+    (['idea', 'requested', 'offer', 'booked', 'cancelled'] as const)
+      // Mit Angeboten sprängen „Idee“ und „Angefragt“ sofort zurück auf „Angebot“.
+      .filter((value) => !offered || (value !== 'idea' && value !== 'requested'))
+      .map((value) => ({ value, label: t(`vendors.status.${value}`) })),
   );
 
   async function save(): Promise<void> {
@@ -63,11 +67,30 @@
       mapUrl: map,
       notes,
     };
+    // Verglichen mit dem angezeigten Stand: Die bloß abgeleitete Stufe wird nicht gespeichert.
+    const changes = vendor && changedFields({ ...vendor, status: shownStatus }, data);
+    const previousName = store.get('vendor', vendorId)?.name;
     const saved = vendor
-      ? await store.update('vendor', vendor.id, changedFields(vendor, data))
+      ? await store.update('vendor', vendor.id, changes!)
       : await store.create('vendor', data);
+    if (saved && changes?.name !== undefined && previousName !== undefined) {
+      await movePlaces(saved.id, previousName, changes.name);
+    }
     onclose();
     if (saved && status === 'booked' && vendor?.status !== 'booked') announceBooked(saved.id);
+  }
+
+  /**
+   * Der Ort an Terminen und Programmpunkten ist freier Text; beim Umbenennen zieht er mit, sonst fehlen dort
+   * Anruf und Karte. Nicht bei anderer Schreibweise desselben Namens (unnötige Schreibvorgänge verdrängen beim
+   * Abgleich Änderungen des anderen Telefons) und nicht, wenn ein anderer Dienstleister weiter so heißt.
+   */
+  async function movePlaces(id: string, from: string, to: string): Promise<void> {
+    if (samePlace(from, to)) return;
+    if (store.list('vendor').some((other) => other.id !== id && samePlace(other.name, from))) return;
+    for (const event of store.list('event').filter((entry) => samePlace(entry.place, from))) {
+      await store.update('event', event.id, { place: to });
+    }
   }
 
   async function remove(): Promise<void> {
@@ -89,7 +112,12 @@
 >
   <TextField label={t('common.name')} bind:value={name} maxlength={MAX_LENGTH.name} enterkeyhint="next" />
   <CategoryField bind:value={categoryId} />
-  <SelectField label={t('vendors.statusLabel')} options={statusOptions} bind:value={status} />
+  <SelectField
+    label={t('vendors.statusLabel')}
+    options={statusOptions}
+    hint={offered ? t('vendors.path.offered') : undefined}
+    bind:value={status}
+  />
 
   <div class="rating" role="radiogroup" aria-label={t('vendors.rating.label')}>
     <span class="caption">{t('vendors.rating.label')}</span>

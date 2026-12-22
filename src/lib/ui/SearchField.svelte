@@ -5,9 +5,11 @@
     /** Beschriftung für Hilfstechnik und Platzhalter. */
     label: string;
     value: string;
+    /** Gesucht wird nach Namen, aus der Eingabe kann ein neuer Eintrag werden: Wortanfänge groß. */
+    names?: boolean;
   }
 
-  let { label, value = $bindable() }: Props = $props();
+  let { label, value = $bindable(), names = false }: Props = $props();
 </script>
 
 <label class="search">
@@ -18,7 +20,7 @@
     placeholder={label}
     bind:value
     autocomplete="off"
-    autocapitalize="off"
+    autocapitalize={names ? 'words' : 'off'}
     spellcheck="false"
     enterkeyhint="search"
   />

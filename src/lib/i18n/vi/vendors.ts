@@ -17,6 +17,7 @@ export const vendors: typeof de = {
     areas: { one: 'trong số {n} hạng mục đã đặt', other: 'trong số {n} hạng mục đã đặt' },
     filter: 'Các bước đến khi đặt, dùng để lọc danh sách',
     station: '{status}: {n}',
+    offered: 'Đã có báo giá nên không quay lại bước „Ý tưởng“ hay „Đã hỏi giá“ được.',
   },
   standing: {
     booked: 'đã đặt',

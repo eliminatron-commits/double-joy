@@ -141,9 +141,9 @@
   {:else}
     {#if due.length > 0}
       <List heading={t('budget.due.heading')} large>
-        {#each due as { item, dueDate, rest, currency } (item.id)}
+        {#each due as { item, dueDate, rest, currency, counter } (item.id)}
           {@const late = dueDate < clock.today}
-          {@const approx = rest === undefined || currency === lead ? undefined : inBoth(rest, currency, currentRate())?.[lead]}
+          {@const approx = rest === undefined || currency === lead ? undefined : (counter ?? inBoth(rest, currency, currentRate())?.[lead])}
           <ListRow
             title={item.title}
             flag={late ? t('budget.due.overdue') : undefined}

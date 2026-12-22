@@ -35,7 +35,7 @@ export const program: typeof de = {
     start: 'Bắt đầu',
     end: 'Kết thúc',
     endsNextDay: 'Giờ kết thúc sớm hơn giờ bắt đầu, nên mục này kéo dài qua nửa đêm và kết thúc lúc {time} ngày hôm sau.',
-    goodHours: 'Giờ hoàng đạo trong ngày: {hours} giờ.',
+    goodHours: 'Giờ hoàng đạo từ 5 đến 19 giờ: {hours} giờ.',
     inGoodHour: 'Đúng giờ hoàng đạo ({hours} giờ).',
     place: 'Địa điểm',
     dress: 'Trang phục',

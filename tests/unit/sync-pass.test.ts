@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../../src/lib/db/store.svelte';
-import { templateTaskId } from '../../src/lib/model/ids';
+import { templateTaskId, WEDDING_ID } from '../../src/lib/model/ids';
 import { MAX_LENGTH, type AnyRecord, type GuestRecord } from '../../src/lib/model/types';
 import { MAX_RECORD_CHARS } from '../../src/lib/sync/client';
 import { generateCode } from '../../src/lib/sync/code';
@@ -685,6 +685,61 @@ describe('Vorlage und Kopplung mit vorhandenen Daten', () => {
     await settle([a, b]);
     expect(a.store.list('guest').map((entry) => entry.name).sort()).toEqual(['Gast von A', 'Gast von B']);
     expect(snapshot(a)).toEqual(snapshot(b));
+  });
+});
+
+describe('Hochzeitsdaten beim Beitreten', () => {
+  const FULL = { date: '2028-03-04', nameA: 'Mẫu Ắng', nameB: 'Gast Eins', place: 'Hội An', birthA: '1998-05-06', birthB: '1995-07-08' };
+
+  /** Gerät B tritt dem Raum von A bei, wie es `join` in der Engine tut. */
+  async function join(dev: Device): Promise<void> {
+    at(dev);
+    await dev.store.enqueueAll({ pullFirst: true });
+    await runPass(dev.ctx, { pullFirst: true });
+    await dev.store.setMeta('pullFirst', undefined);
+  }
+
+  it('ein vorher eingetragenes Datum löscht dem anderen Gerät weder Namen noch Ort noch Geburtstage', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('wedding', FULL, WEDDING_ID);
+    await pass(a);
+    tick();
+    at(b);
+    await b.store.create('wedding', { date: '2028-03-05', place: '' }, WEDDING_ID);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('wedding', WEDDING_ID)).toMatchObject({ ...FULL, date: '2028-03-05' });
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+
+  it('auch ein beitretendes Gerät mit den vollständigeren, aber älteren Angaben verliert sie nicht', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(b);
+    await b.store.create('wedding', FULL, WEDDING_ID);
+    tick();
+    at(a);
+    await a.store.create('wedding', { date: '2028-03-05' }, WEDDING_ID);
+    await pass(a);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('wedding', WEDDING_ID)).toMatchObject({ ...FULL, date: '2028-03-05' });
+  });
+
+  it('danach gilt wieder die letzte Änderung: Ein geleertes Feld bleibt leer', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('wedding', FULL, WEDDING_ID);
+    await pass(a);
+    await join(b);
+    tick();
+    at(b);
+    await b.store.update('wedding', WEDDING_ID, { place: undefined });
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('wedding', WEDDING_ID)?.place).toBeUndefined();
   });
 });
 

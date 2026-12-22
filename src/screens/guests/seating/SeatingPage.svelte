@@ -39,8 +39,8 @@
   const seatedGroups = $derived(plan.tables.filter((entry) => entry.guests.length > 0));
   const persons = $derived(plan.occupied + plan.unassignedPersons);
   const free = $derived(freeSeats(plan));
-  /** So vielen Personen fehlt ein Stuhl, wenn alle freien Plätze vergeben wären. */
-  const short = $derived(plan.unassignedPersons - free);
+  /** So viele Stühle fehlen für alle Gäste – auch für die, die an einem überbelegten Tisch sitzen. */
+  const short = $derived(persons - plan.seats);
 
   let selectedId = $state<string | null>(null);
   // Gewählt bleibt nur, wer im Plan steht: Sagt der Gast auf dem anderen Gerät ab oder wird er

@@ -325,6 +325,15 @@ describe('CSV: Dienstleister', () => {
     ]);
   });
 
+  it('nennt den angezeigten Status: Mit einem Angebot steht bei „Idee“ und „Angefragt“ „Angebot“', () => {
+    // Gespeichert bleibt die frühere Stufe; die Datei soll trotzdem sagen, was die App zeigt.
+    const vendors = [vendor('a', { status: 'idea' }), vendor('b', { status: 'requested' }), vendor('c', { status: 'requested' })];
+    const offers = [offer('o1', 'a', 100, 'EUR'), offer('o2', 'b', 100, 'EUR'), { ...offer('o3', 'c', 100, 'EUR'), deleted: true }];
+    const rows = vendorsCsv({ vendors, offers, items: [], categories: [] }, env);
+    const status = (key: 'offer' | 'requested') => t(`vendors.status.${key}`);
+    expect(rows.slice(1, 4).map((row) => row[2])).toEqual([status('offer'), status('offer'), status('requested')]);
+  });
+
   it('hält Telefon und Zalo aus reinen Ziffern als Text, damit Excel die führende Null behält', () => {
     const rows = vendorsCsv(
       {

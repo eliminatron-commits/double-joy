@@ -16,7 +16,7 @@ export const search = {
     vendor: 'Dienstleister',
     offer: 'Angebote',
     budgetItem: 'Budgetposten',
-    event: 'Programm',
+    event: 'Programm und Termine',
     list: 'Listen',
     listItem: 'Listeneinträge',
     table: 'Tische',

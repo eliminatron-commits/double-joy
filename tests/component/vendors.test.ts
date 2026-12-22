@@ -8,6 +8,7 @@ import { addDays } from '../../src/lib/model/dates';
 import { headcount, openPayments } from '../../src/lib/model/headcount';
 import { budgetIdForVendor } from '../../src/lib/model/ids';
 import { mailLink, mapLink, phoneLink, zaloLink } from '../../src/lib/model/selectors';
+import { contextOf } from '../../src/screens/search/context';
 import type { DataOf } from '../../src/lib/model/types';
 import { nav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
@@ -252,14 +253,16 @@ describe('Dienstleister: Liste und Formular', () => {
   it('stellt nach oben, wer am weitesten ist, und nimmt neben dem Gebuchten die übrigen Preise zurück', async () => {
     const category = await store.create('category', { name: 'Location', order: 1 });
     const other = await store.create('category', { name: 'Foto', order: 2 });
-    for (const [name, status] of [
-      ['Saal A', 'idea'],
-      ['Saal B', 'offer'],
-      ['Saal C', 'booked'],
-      ['Saal D', 'requested'],
+    for (const [name, status, priced] of [
+      ['Saal A', 'idea', false],
+      ['Saal B', 'offer', true],
+      ['Saal C', 'booked', true],
+      ['Saal D', 'requested', false],
+      // Gespeichert „Idee“, mit Angebot: steht wie jemand mit „Angebot“.
+      ['Saal E', 'idea', true],
     ] as const) {
       const entry = await store.create('vendor', vendor({ name, status, categoryId: category.id }));
-      await store.create('offer', offer(entry.id));
+      if (priced) await store.create('offer', offer(entry.id));
     }
     const photo = await store.create('vendor', vendor({ name: 'Foto Eins', status: 'offer', categoryId: other.id }));
     await store.create('offer', offer(photo.id));
@@ -268,12 +271,30 @@ describe('Dienstleister: Liste und Formular', () => {
     expect([...document.querySelectorAll('li .name')].map((element) => element.textContent)).toEqual([
       'Saal C',
       'Saal B',
+      'Saal E',
       'Saal D',
       'Saal A',
       'Foto Eins',
     ]);
     const quiet = (name: string) => row(name).querySelector('.price')!.classList.contains('quiet');
-    expect(['Saal A', 'Saal B', 'Saal C', 'Saal D', 'Foto Eins'].map(quiet)).toEqual([true, true, false, true, false]);
+    expect(['Saal B', 'Saal C', 'Saal E', 'Foto Eins'].map(quiet)).toEqual([true, false, true, false]);
+  });
+
+  it('zeigt mit einem Angebot in Zeile, Stationen, Filter, Bereich und Suche „Angebot“', async () => {
+    const category = await store.create('category', { name: 'Location', order: 1 });
+    const priced = await store.create('vendor', vendor({ name: 'Saal Eins', status: 'requested', categoryId: category.id }));
+    await store.create('vendor', vendor({ name: 'Saal Zwei', status: 'requested', categoryId: category.id }));
+    await store.create('offer', offer(priced.id));
+    render(VendorsScreen);
+    const row = screen.getByText('Saal Eins').closest('li')!;
+    expect(within(row).getByText('Angebot')).toBeTruthy();
+    expect(norm(screen.getByRole('heading', { name: 'Location' }).nextElementSibling!.textContent)).toBe('1 Angebot');
+    expect(station('Angefragt: 1')).toBeTruthy();
+    await fireEvent.click(station('Angebot: 1'));
+    expect(screen.getByText('Saal Eins')).toBeTruthy();
+    expect(screen.queryByText('Saal Zwei')).toBeNull();
+    expect(contextOf({ kind: 'vendor', id: priced.id } as Parameters<typeof contextOf>[0])).toContain('Angebot');
+    expect(store.get('vendor', priced.id)?.status).toBe('requested');
   });
 
   it('bietet den Vergleich ab zwei Dienstleistern mit Angebot an, auch „ohne Kategorie“', async () => {
@@ -396,18 +417,95 @@ describe('Dienstleister: Seite', () => {
     expect(screen.getByText('Schon gebucht: Saal Süd')).toBeTruthy();
   });
 
-  it('rückt mit dem ersten Angebot von „Idee“ und „Angefragt“ auf „Angebot“, sonst bleibt der Status', async () => {
-    const expected = { idea: 'offer', requested: 'offer', offer: 'offer', booked: 'booked', cancelled: 'cancelled' } as const;
-    for (const [status, after] of Object.entries(expected) as [keyof typeof expected, string][]) {
+  const addOffer = async (): Promise<void> => {
+    await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: 'Paket Eins' } });
+    await fireEvent.input(within(sheet()).getByLabelText('Preis'), { target: { value: '100' } });
+    await save();
+  };
+  const steps = () => within(screen.getByRole('radiogroup', { name: 'Status' }));
+  const checkedStep = () =>
+    steps()
+      .getAllByRole('radio')
+      .filter((step) => step.getAttribute('aria-checked') === 'true')
+      .map((step) => norm(step.textContent));
+
+  it('zeigt mit dem ersten Angebot statt „Idee“ und „Angefragt“ „Angebot“, ohne den Dienstleister zu schreiben', async () => {
+    const shown = {
+      idea: 'Angebot',
+      requested: 'Angebot',
+      offer: 'Angebot',
+      booked: 'Gebucht',
+      cancelled: undefined,
+    } as const;
+    for (const [status, after] of Object.entries(shown) as [keyof typeof shown, string | undefined][]) {
       const created = await store.create('vendor', vendor({ status }));
       const page = render(VendorPage, { params: { id: created.id } });
-      await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
-      await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: 'Paket Eins' } });
-      await fireEvent.input(within(sheet()).getByLabelText('Preis'), { target: { value: '100' } });
-      await save();
-      expect(store.get('vendor', created.id)?.status, status).toBe(after);
+      await addOffer();
+      expect(checkedStep(), status).toEqual(after ? [after] : []);
+      // Unverändert samt Zeitstempel: Ein Schreiben ersetzte beim Abgleich den ganzen Datensatz.
+      expect(store.get('vendor', created.id), status).toEqual(created);
       page.unmount();
     }
+  });
+
+  it('lässt nach einem neuen Angebot „Gebucht“ und die Nummer vom anderen Telefon gelten', async () => {
+    const created = await store.create('vendor', vendor({ status: 'requested' }));
+    render(VendorPage, { params: { id: created.id } });
+    await addOffer();
+    // Die Änderung des anderen Telefons ist älter als das Angebot, kommt aber erst jetzt an.
+    await store.applyRemote([{ ...created, status: 'booked', phone: '+84 000 0000009', updatedAt: created.updatedAt + 1 }]);
+    expect(store.get('vendor', created.id)).toMatchObject({ status: 'booked', phone: '+84 000 0000009' });
+    await waitFor(() => expect(checkedStep()).toEqual(['Gebucht']));
+  });
+
+  it('gilt nach dem Löschen des Angebots wieder als „Idee“', async () => {
+    const category = await store.create('category', { name: 'Location', order: 1 });
+    const created = await store.create('vendor', vendor({ categoryId: category.id }));
+    const page = render(VendorPage, { params: { id: created.id } });
+    await addOffer();
+    await fireEvent.click(screen.getByText('Paket Eins'));
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Löschen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(checkedStep()).toEqual(['Idee']));
+    expect(screen.queryByRole('button', { name: 'Als gebucht eintragen' })).toBeNull();
+    page.unmount();
+    render(VendorsScreen);
+    expect(norm(screen.getByRole('heading', { name: 'Location' }).nextElementSibling!.textContent)).toBe(
+      'noch niemand angefragt',
+    );
+  });
+
+  it('sperrt mit einem Angebot die früheren Stationen, sagt warum und schreibt beim Tipp auf „Angebot“ nichts', async () => {
+    const hint = () => screen.queryByText(t('vendors.path.offered'));
+    const created = await store.create('vendor', vendor({ status: 'requested' }));
+    render(VendorPage, { params: { id: created.id } });
+    const step = (name: string) => steps().getByRole('radio', { name }) as HTMLButtonElement;
+    expect([step('Idee').disabled, step('Angefragt').disabled, hint()]).toEqual([false, false, null]);
+    await store.create('offer', offer(created.id));
+    await waitFor(() => expect(hint()).toBeTruthy());
+    expect([step('Idee').disabled, step('Angefragt').disabled]).toEqual([true, true]);
+    expect([step('Angebot').disabled, step('Gebucht').disabled]).toEqual([false, false]);
+    await fireEvent.click(step('Angebot'));
+    expect(store.get('vendor', created.id)).toEqual(created);
+    // Von „Abgesagt“ führt „Angebot“ zurück.
+    await fireEvent.click(screen.getByRole('button', { name: 'Als abgesagt markieren' }));
+    await waitFor(() => expect(checkedStep()).toEqual([]));
+    await fireEvent.click(step('Angebot'));
+    await waitFor(() => expect(checkedStep()).toEqual(['Angebot']));
+  });
+
+  it('nennt auch im Formular „Angebot“ und speichert die bloß abgeleitete Stufe nicht mit', async () => {
+    const created = await store.create('vendor', vendor({ status: 'requested' }));
+    await store.create('offer', offer(created.id));
+    render(VendorSheet, { vendorId: created.id, onclose: () => undefined });
+    const select = within(sheet()).getByLabelText('Status') as HTMLSelectElement;
+    expect(select.value).toBe('offer');
+    expect([...select.options].map((option) => option.value)).toEqual(['offer', 'booked', 'cancelled']);
+    await fireEvent.input(within(sheet()).getByLabelText('Telefon'), { target: { value: '+84 000 0000009' } });
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.get('vendor', created.id)?.phone).toBe('+84 000 0000009'));
+    expect(store.get('vendor', created.id)?.status).toBe('requested');
   });
 
   it('ändert den Status nicht, wenn ein bestehendes Angebot bearbeitet wird', async () => {
@@ -452,6 +550,88 @@ describe('Dienstleister: Seite', () => {
 
     await fireEvent.click(section().getByText('Probeessen'));
     expect(within(sheet()).getByRole('heading', { name: 'Termin bearbeiten' })).toBeTruthy();
+  });
+
+  const appointmentRows = () =>
+    within(screen.getByRole('heading', { name: 'Termine' }).closest('section')!)
+      .queryAllByRole('listitem')
+      .map((row) => norm(row.textContent));
+  const fillAppointment = async (title: string, inDays: number): Promise<void> => {
+    await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: title } });
+    await fireEvent.input(within(sheet()).getByLabelText('Datum'), { target: { value: addDays(clock.today, inDays) } });
+  };
+
+  it('behält Termine, die hier angelegt wurden, auch mit anderem Treffpunkt und über „Speichern und weitere“', async () => {
+    const created = await store.create('vendor', vendor({ name: 'Studio Eins' }));
+    const namesake = await store.create('vendor', vendor({ name: 'Studio Eins' }));
+    const page = render(VendorPage, { params: { id: created.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Termin eintragen' }));
+    await fillAppointment('Vorgespräch', 3);
+    await fireEvent.input(within(sheet()).getByLabelText('Ort'), { target: { value: 'Café Zwei' } });
+    await fireEvent.click(within(sheet()).getByRole('button', { name: /Speichern und/ }));
+    await waitFor(() => expect((within(sheet()).getByLabelText('Titel') as HTMLInputElement).value).toBe(''));
+    // Das Blatt bleibt für diesen Dienstleister offen, also steht sein Name wieder als Ort da.
+    expect((within(sheet()).getByLabelText('Ort') as HTMLInputElement).value).toBe('Studio Eins');
+    await fillAppointment('Anprobe', 5);
+    await save();
+    expect(appointmentRows()).toHaveLength(2);
+    expect(appointmentRows()[0]).toContain('Vorgespräch');
+    expect(appointmentRows()[1]).toContain('Anprobe');
+    expect(store.list('event').map((entry) => [entry.vendorId, entry.place]).sort()).toEqual(
+      [
+        [created.id, 'Café Zwei'],
+        [created.id, 'Studio Eins'],
+      ].sort(),
+    );
+    page.unmount();
+    // Der gleichnamige Eintrag bekommt sie trotz gleichem Ort nicht.
+    render(VendorPage, { params: { id: namesake.id } });
+    expect(appointmentRows()).toEqual([]);
+  });
+
+  const event = (title: string, place: string) => ({
+    title,
+    place,
+    on: { date: addDays(clock.today, 10) },
+    dress: '',
+    note: '',
+  });
+  const rename = async (name: string): Promise<void> => {
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Name'), { target: { value: name } });
+    await save();
+  };
+
+  it('zieht beim Umbenennen den Ort an Terminen und Programmpunkten nach', async () => {
+    const created = await store.create('vendor', vendor({ name: 'Saal Süd' }));
+    const meeting = await store.create('event', { ...event('Probeessen', ' saal sud '), appointment: true });
+    const feast = await store.create('event', event('Feier', 'Saal Süd'));
+    const elsewhere = await store.create('event', event('Trauung', 'Saal Nord'));
+    render(VendorPage, { params: { id: created.id } });
+    await rename('Saal Süd Hội An');
+    await waitFor(() => expect(store.get('event', feast.id)?.place).toBe('Saal Süd Hội An'));
+    expect(store.get('event', meeting.id)?.place).toBe('Saal Süd Hội An');
+    expect(store.get('event', elsewhere.id)).toEqual(elsewhere);
+    expect(appointmentRows()).toHaveLength(1);
+  });
+
+  it('schreibt beim bloß anders geschriebenen Namen keine Orte', async () => {
+    const created = await store.create('vendor', vendor({ name: 'Saal Sud' }));
+    const feast = await store.create('event', event('Feier', 'Saal Sud'));
+    render(VendorPage, { params: { id: created.id } });
+    await rename('SAAL Süd');
+    expect(store.get('vendor', created.id)?.name).toBe('SAAL Süd');
+    expect(store.get('event', feast.id)).toEqual(feast);
+  });
+
+  it('lässt die Orte, wenn ein anderer Dienstleister den alten Namen weiter trägt', async () => {
+    const created = await store.create('vendor', vendor({ name: 'Hotel Muster' }));
+    await store.create('vendor', vendor({ name: 'Hotel Muster' }));
+    const feast = await store.create('event', event('Feier', 'Hotel Muster'));
+    render(VendorPage, { params: { id: created.id } });
+    await rename('Hotel Beispiel');
+    expect(store.get('vendor', created.id)?.name).toBe('Hotel Beispiel');
+    expect(store.get('event', feast.id)).toEqual(feast);
   });
 
   it('benennt das günstigste von mehreren Angeboten', async () => {

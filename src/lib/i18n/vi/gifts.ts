@@ -10,8 +10,6 @@ export const gifts: typeof de = {
   editTitle: 'Sửa quà mừng',
   emptyTitle: 'Chưa có quà mừng nào',
   emptyText: 'Quà mừng bằng tiền của khách sẽ hiện ở đây.',
-  needGuestsTitle: 'Hãy thêm khách mời trước',
-  needGuestsText: 'Mỗi món quà thuộc về một khách mời. Hãy thêm khách mời trước.',
   bySide: 'Theo từng bên',
   summary: 'Tổng theo từng loại tiền, không quy đổi',
   sideColumn: 'Bên',

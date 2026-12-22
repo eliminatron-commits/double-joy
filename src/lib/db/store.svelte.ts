@@ -122,6 +122,20 @@ interface Batch {
   meta?: MetaPatch;
 }
 
+/**
+ * Wer die App auf dem zweiten iPhone öffnet, trägt oft zuerst das Datum ein und koppelt dann. Nach der
+ * Regel „die letzte Änderung gewinnt“ nähme dieser fast leere Datensatz dem anderen Gerät Namen, Ort und
+ * Geburtstage. Beim Beitreten füllt deshalb der ältere Stand die Lücken des jüngeren. Ohne Lücke: undefined.
+ */
+function joinWedding(local: AnyRecord, incoming: AnyRecord): AnyRecord | undefined {
+  if (local.type !== 'wedding' || incoming.type !== 'wedding' || local.deleted || incoming.deleted) return undefined;
+  const [older, newer] = incoming.updatedAt > local.updatedAt ? [local, incoming] : [incoming, local];
+  const known = Object.entries(newer).filter(([, value]) => value !== undefined && value !== '');
+  const merged = { ...older, ...Object.fromEntries(known) };
+  if (Object.keys(merged).length === known.length) return undefined;
+  return { ...merged, updatedAt: newer.updatedAt + 1 };
+}
+
 export class Store {
   /** Daten sind geladen. */
   ready = $state(false);
@@ -435,6 +449,7 @@ export class Store {
    * – gleich alt: übernehmen, außer der lokale Stand wartet auf den Versand – dann wird er
    *   um eins höher gestempelt und gewinnt beim nächsten Senden;
    * – lokal neuer: behalten; wartet er nicht auf den Versand, wird er erneut eingereiht.
+   * Einzige Ausnahme: die Hochzeitsdaten beim ersten Abgleich nach dem Beitreten, siehe `joinWedding`.
    */
   async applyRemote(remote: readonly AnyRecord[], cursor?: number, meta?: MetaPatch): Promise<ApplyResult> {
     const result: ApplyResult = { applied: 0, restamped: 0, requeued: 0, kept: 0 };
@@ -442,7 +457,12 @@ export class Store {
     for (const incoming of remote) {
       const local = this.peek(incoming.id);
       const pending = this.#outbox.has(incoming.id);
-      if (!local || incoming.updatedAt > local.updatedAt) {
+      const joined = this.meta.pullFirst && pending && local ? joinWedding(local, incoming) : undefined;
+      if (joined) {
+        batch.puts.push(joined);
+        batch.enqueue.push(joined.id);
+        result.applied += 1;
+      } else if (!local || incoming.updatedAt > local.updatedAt) {
         batch.puts.push(incoming);
         if (pending) batch.dequeue.push(incoming.id);
         result.applied += 1;

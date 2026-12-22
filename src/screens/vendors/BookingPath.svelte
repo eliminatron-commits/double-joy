@@ -12,10 +12,12 @@
      */
     counts?: Record<Station, number>;
     value: VendorStatus | undefined;
+    /** Angebote sind eingetragen: Die Stationen davor sind kein erreichbarer Stand mehr. */
+    offered?: boolean;
     onselect: (status: VendorStatus) => void;
   }
 
-  let { label, counts, value, onselect }: Props = $props();
+  let { label, counts, value, offered = false, onselect }: Props = $props();
 
   /** Bis hierhin ist der Weg gegangen; eine Übersicht zeigt ihn immer ganz. */
   const reached = $derived(counts ? PATH.length - 1 : PATH.findIndex((station) => station === value));
@@ -52,6 +54,7 @@
           class="station"
           role="radio"
           aria-checked={value === station}
+          disabled={offered && index < PATH.indexOf('offer')}
           onclick={() => onselect(station)}
         >
           {@render face(station, index)}
@@ -59,6 +62,8 @@
       {/if}
     {/each}
   </div>
+  <!-- Sonst wirkte der Tipp auf eine frühere Station wie ein Fehler. -->
+  {#if offered}<p class="floor">{t('vendors.path.offered')}</p>{/if}
   <!-- Außerhalb der Auswahlgruppe: Eine gefüllte Kapsel „Abgesagt“ läse sich als Stand. Zurück geht
        es über ein Siegel. -->
   {#if !counts}
@@ -161,6 +166,13 @@
   .station[aria-pressed='true'] .mark,
   .station[aria-checked='true'] .mark {
     transform: scale(1.1);
+  }
+
+  .floor {
+    margin: 0;
+    color: var(--c-on-lack-muted);
+    font-size: var(--fs-small);
+    text-align: center;
   }
 
   .cancel {

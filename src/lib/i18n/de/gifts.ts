@@ -8,8 +8,6 @@ export const gifts = {
   editTitle: 'Geschenk bearbeiten',
   emptyTitle: 'Noch keine Geldgeschenke',
   emptyText: 'Hier erscheinen die Geldgeschenke eurer Gäste.',
-  needGuestsTitle: 'Zuerst Gäste anlegen',
-  needGuestsText: 'Ein Geschenk gehört zu einem Gast. Legt zuerst Gäste an.',
   bySide: 'Nach Seite',
   summary: 'Summen je Währung, nicht umgerechnet',
   sideColumn: 'Seite',

@@ -10,7 +10,7 @@ export const CURRENCIES: readonly Currency[] = ['EUR', 'VND'];
 /** Kalendertag ohne Uhrzeit und Zeitzone: JJJJ-MM-TT. */
 export type Day = string;
 
-/** Uhrzeit am Ort des Fests: HH:MM, ohne Zeitzone. */
+/** HH:MM ohne Zeitzone: beim Festprogramm die Ortszeit des Fests, bei Terminen dort, wo man dann ist. */
 export type Time = string;
 
 /** Frist: fester Tag oder Abstand in Tagen zum Hochzeitsdatum (negativ = davor). */
@@ -183,6 +183,8 @@ export interface EventRecord extends Base<'event'> {
   note: string;
   /** Ein Termin, etwa mit einem Dienstleister: Er steht im Kalender, gehört aber nicht zum Festprogramm. */
   appointment?: boolean;
+  /** Dienstleister, auf dessen Seite der Termin angelegt wurde; der Treffpunkt kann ein anderer Ort sein. */
+  vendorId?: string;
 }
 
 /** Eine Liste zum Abhaken (Koffer, Brautgaben, Fotos …). */

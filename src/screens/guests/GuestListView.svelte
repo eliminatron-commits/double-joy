@@ -27,7 +27,7 @@
 
   const all = $derived(store.list('guest'));
   const counts = $derived(countGuests(all));
-  const shown = $derived(filterGuests(all, filter));
+  const shown = $derived(filterGuests(all, filter, dietText));
   const hasHouseholds = $derived(all.some((guest) => guest.household.trim() !== ''));
   const grouping = $derived(hasHouseholds ? (listView.grouping ?? 'household') : 'alphabet');
   // Einmal ableiten: Gruppiert und sortiert wird nur bei Änderung von Daten, Filter oder Sprache.

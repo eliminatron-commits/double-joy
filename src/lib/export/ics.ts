@@ -22,7 +22,10 @@ export interface IcsInput {
   now: Date;
 }
 
-/** Uhrzeiten gelten am Ort des Fests, nicht dort, wo das iPhone gerade ist. */
+/**
+ * Uhrzeiten des Festprogramms gelten am Ort des Fests, nicht dort, wo das iPhone gerade ist. Termine
+ * liegen Monate davor, oft in Deutschland: Sie bekommen keine Zone und gelten dort, wo man dann ist.
+ */
 const ZONE = 'Asia/Ho_Chi_Minh';
 
 // Vietnam kennt keine Sommerzeit: ein einziger, gleichbleibender Abschnitt genügt.
@@ -89,11 +92,12 @@ function allDay(day: Day): string[] {
   return [`DTSTART;VALUE=DATE:${dateValue(day)}`, `DTEND;VALUE=DATE:${dateValue(addDays(day, 1))}`];
 }
 
-function timed(day: Day, start: Time, end: Time | undefined): string[] {
-  const lines = [`DTSTART;TZID=${ZONE}:${localValue(day, start)}`];
+function timed(day: Day, start: Time, end: Time | undefined, zone: string | undefined): string[] {
+  const param = zone ? `;TZID=${zone}` : '';
+  const lines = [`DTSTART${param}:${localValue(day, start)}`];
   // Ein Ende gleich dem Beginn ist nach RFC 5545 unzulässig; ein früheres liegt nach Mitternacht.
   if (end !== undefined && end !== start) {
-    lines.push(`DTEND;TZID=${ZONE}:${localValue(end < start ? addDays(day, 1) : day, end)}`);
+    lines.push(`DTEND${param}:${localValue(end < start ? addDays(day, 1) : day, end)}`);
   }
   return lines;
 }
@@ -131,11 +135,12 @@ export function createIcs({ events, tasks, items, wedding, texts, now }: IcsInpu
     const day = effectiveDay(event.on, wedding?.date);
     if (!day) continue;
     const { start } = event;
-    if (start) needsZone = true;
+    const zone = event.appointment ? undefined : ZONE;
+    if (start && zone) needsZone = true;
     entries.push({
       id: event.id,
       title: texts.eventTitle(event),
-      when: start ? timed(day, start, event.end) : allDay(day),
+      when: start ? timed(day, start, event.end, zone) : allDay(day),
       place: event.place.trim(),
       description: [event.dress.trim(), event.note.trim()].filter(Boolean).join('\n'),
       // „Eine Stunde vorher“ hieße bei ganzen Tagen 23 Uhr am Vorabend.

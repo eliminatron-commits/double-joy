@@ -72,11 +72,42 @@ function giftRows(): { title: string | null | undefined; subtitle: string | null
 }
 
 describe('Geschenke', () => {
-  it('verlangt zuerst Gäste und bietet dann kein Hinzufügen an', async () => {
+  // „Umschläge zählen“ führt auch ohne Gästeliste hierher; eine Sperre wäre dort eine Sackgasse.
+  it('lässt auch ohne Gästeliste den ersten Umschlag eintragen und legt den Gast dabei an', async () => {
     openGifts();
-    expect(screen.getByText('Zuerst Gäste anlegen')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Geschenk hinzufügen' })).toBeNull();
+    expect(screen.getByText('Noch keine Geldgeschenke')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Geschenk hinzufügen' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '50' } });
+    // Noch hat niemand gesucht: „Keine Treffer“ wäre eine Antwort auf keine Frage.
+    expect(within(sheet()).queryByText('Keine Treffer')).toBeNull();
+    // Aus der Eingabe wird ein Name, also Wortanfänge groß.
+    expect(within(sheet()).getByRole('searchbox').getAttribute('autocapitalize')).toBe('words');
+    await fireEvent.input(within(sheet()).getByRole('searchbox'), { target: { value: 'Mẫu Ắng' } });
+    await fireEvent.click(within(sheet()).getByRole('button', { name: '„Mẫu Ắng“ als Gast anlegen' }));
+    await waitFor(() => expect(within(sheet()).queryByRole('searchbox')).toBeNull());
+    await fireEvent.click(within(sheet()).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.list('gift')).toMatchObject([{ guestId: store.list('guest')[0]!.id, amount: 5_000 }]);
+    expect(giftRows().map((row) => row.title)).toEqual(['Mẫu Ắng']);
+  });
+
+  // Vietnamesische Namen sind kurz: Ohne Tonzeichen trifft die Suche fast immer jemand anderen.
+  it('bietet das Anlegen auch an, wenn nur ähnliche Namen gefunden werden', async () => {
+    await store.create('guest', guest({ name: 'Cô Hằng' }));
+    openGifts();
+    await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '50' } });
+    const search = within(sheet()).getByRole('searchbox');
+    await fireEvent.input(search, { target: { value: 'Cô Hà' } });
+    expect(pickerNames()).toEqual(['Cô Hằng']);
+    expect(within(sheet()).queryByText('Keine Treffer')).toBeNull();
+
+    await fireEvent.click(within(sheet()).getByRole('button', { name: '„Cô Hà“ als Gast anlegen' }));
+    await waitFor(() => expect(within(sheet()).queryByRole('searchbox')).toBeNull());
+    expect(store.list('guest').map((entry) => entry.name).sort()).toEqual(['Cô Hà', 'Cô Hằng']);
+    expect(within(within(sheet()).getByRole('group', { name: 'Gast' })).getByText('Cô Hà')).toBeTruthy();
+    expect((within(sheet()).getByLabelText('Betrag') as HTMLInputElement).value).toBe('50');
   });
 
   it('zeigt ohne Geschenke einen Leerzustand mit Hinzufügen', async () => {
@@ -272,6 +303,16 @@ describe('Geschenke', () => {
     expect(document.querySelectorAll('.hero .figure')).toHaveLength(1);
   });
 
+  // Gezählt wurden Đồng; „≈“ gehört vor die Umrechnung, nicht vor die gezählte Summe.
+  it('stellt bei Geschenken nur in Đồng die gezählte Summe groß und den Euro-Betrag mit „≈“ darunter', async () => {
+    const first = await store.create('guest', guest({ name: 'Gast Eins' }));
+    await store.create('gift', { guestId: first.id, amount: 5_000_000, currency: 'VND', note: '' });
+    await store.create('rate', { manual: 25_000 }, RATE_ID);
+    openGifts();
+    expect(hero()).toEqual(['5.000.000 ₫', '≈ 200,00 €', 'Umgerechnet zum aktuellen Kurs', '1 Umschlag']);
+    expect(plain(document.querySelector('.hero .figure')!.textContent ?? '')).toBe('5.000.000 ₫');
+  });
+
   it('legt bei einer Suche ohne Treffer den Gast an, ohne Betrag zu verlieren oder die Personenzahl zu ändern', async () => {
     await store.create('guest', guest({ name: 'Gast Eins', status: 'yes' }));
     await store.create('budgetItem', { title: 'Essen', categoryId: 'c1', plan: 5_000, currency: 'EUR', per: 'person', dueDate: '2028-03-01', note: '' });
@@ -282,10 +323,12 @@ describe('Geschenke', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Geschenk hinzufügen' }));
     await fireEvent.input(within(sheet()).getByLabelText('Betrag'), { target: { value: '50' } });
     const search = within(sheet()).getByRole('searchbox');
-    // Solange jemand passt oder nichts gesucht wird, gibt es nichts anzulegen.
+    // Ohne Eingabe oder beim vollen Namen eines Gasts gibt es nichts anzulegen; ein Teil davon kann jemand anderes sein.
+    expect(within(sheet()).queryByRole('button', { name: /als Gast anlegen/ })).toBeNull();
+    await fireEvent.input(search, { target: { value: ' gast  eins ' } });
     expect(within(sheet()).queryByRole('button', { name: /als Gast anlegen/ })).toBeNull();
     await fireEvent.input(search, { target: { value: 'Gast' } });
-    expect(within(sheet()).queryByRole('button', { name: /als Gast anlegen/ })).toBeNull();
+    expect(within(sheet()).getByRole('button', { name: '„Gast“ als Gast anlegen' })).toBeTruthy();
 
     await fireEvent.input(search, { target: { value: '  Mẫu Nachbar ' } });
     await fireEvent.click(within(sheet()).getByRole('radio', { name: 'Braut' }));
@@ -389,7 +432,7 @@ describe('Geschenke', () => {
 
     // Ohne sichtbare Geschenke fällt die Ansicht auf den Leerzustand zurück.
     await store.remove(stays.id);
-    await waitFor(() => expect(screen.getByText('Zuerst Gäste anlegen')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Noch keine Geldgeschenke')).toBeTruthy());
   });
 
   it('bearbeitet ein Geschenk', async () => {

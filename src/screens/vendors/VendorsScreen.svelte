@@ -3,7 +3,7 @@
   import { store } from '../../lib/db/store.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
-  import { categoryOf, groupVendors, sortVendors } from '../../lib/model/selectors';
+  import { categoryOf, groupVendors, sortVendors, statusOf } from '../../lib/model/selectors';
   import type { VendorRecord } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryMark from '../../lib/ui/CategoryMark.svelte';
@@ -26,8 +26,12 @@
   let showCancelled = $state(false);
 
   const all = $derived(store.list('vendor'));
+  const offers = $derived(store.list('offer'));
+  /** Kopien mit dem angezeigten Stand für Filter, Reihenfolge und Zeile; sie werden nie gespeichert. */
   const active = $derived(
-    all.filter((vendor): vendor is VendorRecord & { status: Station } => vendor.status !== 'cancelled'),
+    all
+      .filter((vendor) => vendor.status !== 'cancelled')
+      .map((vendor): VendorRecord & { status: Station } => ({ ...vendor, status: statusOf(vendor, offers) as Station })),
   );
   const cancelled = $derived(
     sortVendors(
@@ -35,7 +39,7 @@
       INTL_LOCALE[i18n.locale],
     ),
   );
-  const counts = $derived(pathCounts(all));
+  const counts = $derived(pathCounts(all, offers));
   /** Leert sich die gewählte Station (auch vom anderen Telefon aus), gilt wieder die ganze Liste. */
   const chosen = $derived(filter && counts[filter] > 0 ? filter : undefined);
   const groups = $derived(
@@ -102,7 +106,7 @@
     </EmptyState>
   {:else}
     {#each groups as group (group.category?.id ?? '')}
-      {@const state = standing(group.vendors, store.list('offer'))}
+      {@const state = standing(group.vendors, offers)}
       <section class="area">
         <header>
           <CategoryMark category={group.category} size={44} />
@@ -118,7 +122,7 @@
           {#each group.shown as vendor (vendor.id)}
             <VendorRow {vendor} quiet={state.kind === 'booked' && vendor.status !== 'booked'} />
           {/each}
-          {#if comparable(group.vendors, store.list('offer'))}
+          {#if comparable(group.vendors, offers)}
             <li class="compare">
               <Button
                 variant="plain"

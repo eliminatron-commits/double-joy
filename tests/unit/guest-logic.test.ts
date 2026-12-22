@@ -152,4 +152,21 @@ describe('Vorschläge in der jeweils anderen Sprache', () => {
     const groups = dietSummary(guests.map((entry) => ({ ...entry, diet: dietText(entry.diet ?? '') })), 'de');
     expect(groups.map((group) => [group.label, group.persons])).toEqual([['vegetarisch', 2]]);
   });
+
+  // Solche Angaben entstanden, wenn zwei Geräte denselben Vorschlag je in ihrer Sprache eintrugen.
+  it('stehen nur einmal da, wenn eine Angabe dasselbe in beiden Sprachen nennt', () => {
+    expect(dietText('ăn chay, vegetarisch')).toBe('vegetarisch');
+    expect(dietText('vegetarisch, ăn chay, kein Koriander')).toBe('vegetarisch, kein Koriander');
+    applyLocale('vi');
+    expect(dietText('ăn chay, vegetarisch')).toBe('ăn chay');
+    applyLocale('de');
+
+    const guests = ['ăn chay, vegetarisch', 'vegetarisch', 'vegetarisch'].map((diet, index) => guest(`Gast ${index}`, { diet }));
+    const groups = dietSummary(guests.map((entry) => ({ ...entry, diet: dietText(entry.diet ?? '') })), 'de');
+    expect(groups.map((group) => [group.label, group.persons])).toEqual([['vegetarisch', 3]]);
+  });
+
+  it('behalten Angaben, die sich nur in den Tonzeichen unterscheiden', () => {
+    expect(dietText('dị ứng với bơ, dị ứng với bò')).toBe('Allergie gegen bơ, Allergie gegen bò');
+  });
 });

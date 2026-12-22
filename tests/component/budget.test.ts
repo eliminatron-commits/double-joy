@@ -5,7 +5,7 @@ import { setManualRate } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
 import { headcount, openPayments } from '../../src/lib/model/headcount';
-import { inBoth, summarizeBudget } from '../../src/lib/model/selectors';
+import { summarizeBudget } from '../../src/lib/model/selectors';
 import { addDays } from '../../src/lib/model/dates';
 import { MAX_LENGTH } from '../../src/lib/model/types';
 import { nav, push } from '../../src/lib/ui/nav.svelte';
@@ -930,17 +930,43 @@ describe('Lacktablett und Kategorien', () => {
     expect(screen.queryByText(/^≈/)).toBeNull();
 
     await seedRate();
-    const about = (minor: number, from: 'EUR' | 'VND', to: 'EUR' | 'VND') =>
-      `≈ ${formatMoney(inBoth(minor, from, RATE)![to], to)}`;
+    // Der Gegenwert ist der Rest, den auch die Seite des Postens nennt: Plan minus Bezahltes je Währung.
+    const about = (id: string, to: 'EUR' | 'VND') => {
+      const line = expected().groups.flatMap((group) => group.lines).find((entry) => entry.item.id === id)!;
+      return `≈ ${formatMoney(line.plan.total![to] - line.actual.total![to], to)}`;
+    };
     // Blumen ist in VND zu zahlen, groß steht EUR; der Saal ist schon in EUR und braucht keine zweite Zeile.
-    await waitFor(() => expect(within(rows()[0]!).getByText(about(12_000_000, 'VND', 'EUR'))).toBeTruthy());
+    await waitFor(() => expect(within(rows()[0]!).getByText(about(flowers.id, 'EUR'))).toBeTruthy());
     expect(within(rows()[0]!).getByText(formatMoney(12_000_000, 'VND'))).toBeTruthy();
     expect(within(rows()[1]!).queryByText(/^≈/)).toBeNull();
 
     await fireEvent.click(screen.getByRole('button', { name: 'Beträge groß in EUR, wechseln zu VND' }));
     expect(within(rows()[0]!).queryByText(/^≈/)).toBeNull();
-    expect(within(rows()[1]!).getByText(about(150_000, 'EUR', 'VND'))).toBeTruthy();
+    expect(within(rows()[1]!).getByText(about(rooms.id, 'VND'))).toBeTruthy();
   });
+
+  it.each([
+    { plan: 95_000_000, currency: 'VND', paid: 150_000, paidIn: 'EUR', lead: 'EUR' },
+    { plan: 400_000, currency: 'EUR', paid: 36_000_000, paidIn: 'VND', lead: 'VND' },
+  ] as const)(
+    'nennt für den fälligen Rest ($currency) bei fixiertem Kurs denselben Gegenwert wie die Seite des Postens',
+    async ({ plan, currency, paid, paidIn, lead }) => {
+      await seedRate();
+      const item = await store.create('budgetItem', { title: 'Saal', plan, currency, note: '', dueDate: addDays(clock.today, 5) });
+      await store.create('payment', {
+        budgetItemId: item.id, amount: paid, currency: paidIn, date: '2026-03-01', kind: 'deposit', fixedRate: 24_000,
+      });
+      budgetView.currency = lead;
+      const overview = render(BudgetScreen);
+      const approx = within(screen.getByRole('heading', { name: 'Fällige Zahlungen' }).closest('section')!).getByText(/^≈/);
+      const shown = flat(approx.textContent!.trim()).replace('≈ ', '');
+      expect(within(within(summaryOf()).getByTestId('budget-standing')).getByText(shown)).toBeTruthy();
+      overview.unmount();
+
+      render(BudgetItemPage, { params: { id: item.id } });
+      expect(within(screen.getByTestId('budget-standing')).getByText(shown)).toBeTruthy();
+    },
+  );
 
   it('setzt die Zeichen der Kategorien in die Fächer und erklärt darunter das Bild', async () => {
     await seedRate();

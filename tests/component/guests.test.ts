@@ -570,6 +570,16 @@ describe('Gäste: Angaben im Formular', () => {
     expect(field.value).toBe('Allergie gegen');
   });
 
+  it('findet über das Suchfeld die Ernährung, wie sie in der Zeile steht', async () => {
+    await store.create('guest', guest({ name: 'Gast Eins', diet: 'vegetarisch' }));
+    await store.create('guest', guest({ name: 'Gast Zwei' }));
+    applyLocale('vi');
+    render(GuestsScreen);
+    expect(subtitleOf('Gast Eins')).toBe('ăn chay');
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'ăn chay' } });
+    await waitFor(() => expect(names()).toEqual(['Gast Eins']));
+  });
+
   it('zeigt einen Vorschlag aus der anderen Sprache in der eigenen und schreibt ihn nur bei Änderung um', async () => {
     const created = await store.create('guest', guest({ name: 'Gast Eins', diet: 'ăn chay' }));
     render(GuestsScreen);

@@ -24,6 +24,7 @@ import type {
   TableRecord,
   TaskRecord,
   VendorRecord,
+  VendorStatus,
 } from './types';
 
 // ───────────────────────────── Allgemein ─────────────────────────────
@@ -389,6 +390,16 @@ export function offersOf(vendorId: string, offers: readonly OfferRecord[], local
     .sort((a, b) => byTitle.compare(a.title, b.title) || a.id.localeCompare(b.id));
 }
 
+/**
+ * Der angezeigte Stand: Mit einem Angebot ist aus „Idee“ und „Angefragt“ „Angebot“ geworden. Abgeleitet
+ * statt gespeichert: Ein Schreiben am Dienstleister ersetzte beim Abgleich den ganzen Datensatz und damit,
+ * was das andere Telefon inzwischen eingetragen hat; außerdem gilt nach dem Löschen wieder der alte Stand.
+ */
+export function statusOf(vendor: VendorRecord, offers: readonly OfferRecord[]): VendorStatus {
+  const early = vendor.status === 'idea' || vendor.status === 'requested';
+  return early && offers.some((offer) => offer.vendorId === vendor.id) ? 'offer' : vendor.status;
+}
+
 /** Der mit einem Dienstleister verknüpfte Budgetposten (es gibt höchstens einen). */
 export function linkedBudgetItem(
   vendorId: string,
@@ -573,7 +584,12 @@ export interface GuestFilter {
 
 export const NO_GUEST_FILTER: GuestFilter = { query: '', side: 'all', status: 'all', travel: 'all' };
 
-export function filterGuests(guests: readonly GuestRecord[], filter: GuestFilter): GuestRecord[] {
+/** `dietText` übersetzt die Ernährung wie in der Zeile: Was dort steht, findet die Suche darüber auch. */
+export function filterGuests(
+  guests: readonly GuestRecord[],
+  filter: GuestFilter,
+  dietText?: (diet: string) => string,
+): GuestRecord[] {
   return guests.filter(
     (guest) =>
       (filter.side === 'all' || guest.side === filter.side) &&
@@ -581,7 +597,16 @@ export function filterGuests(guests: readonly GuestRecord[], filter: GuestFilter
       (filter.travel === 'all' || guest.fromGermany === (filter.travel === 'yes')) &&
       matchesSearch(
         // Die Nummer auch ohne Trennzeichen, wie man sie eintippt.
-        [guest.name, guest.household, guest.note, guest.lodging, guest.diet, guest.phone, guest.phone?.replace(/\D/g, '')],
+        [
+          guest.name,
+          guest.household,
+          guest.note,
+          guest.lodging,
+          guest.diet,
+          guest.diet && dietText?.(guest.diet),
+          guest.phone,
+          guest.phone?.replace(/\D/g, ''),
+        ],
         filter.query,
       ),
   );
