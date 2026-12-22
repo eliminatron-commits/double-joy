@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { headcount } from '../../src/lib/model/headcount';
+import { headcount, openPayments } from '../../src/lib/model/headcount';
 import { budgetIdForStart, templateCategoryId } from '../../src/lib/model/ids';
-import { isShare, plannedBudget, shareOf } from '../../src/lib/model/shares';
+import { closesShare, isShare, plannedBudget, shareOf } from '../../src/lib/model/shares';
 import type { BudgetItemRecord, PaymentRecord } from '../../src/lib/model/types';
 
 const CATERING = templateCategoryId('catering');
@@ -64,20 +64,61 @@ describe('Ganz bezahlter Anteil', () => {
     plannedBudget(items, payments, headcount([]), rate).map((entry) => entry.plan);
 
   it('steht mit seinem Rest fest: Weitere Posten kommen obendrauf', () => {
-    expect(plan([own, cake, flowers], [pay(1000), pay(3000, { settles: 4000 })])).toEqual([4000, 3000, 1000]);
+    expect(plan([own, cake, flowers], [pay(1000), pay(3000, { settles: { plan: 4000 } })])).toEqual([4000, 3000, 1000]);
   });
 
   it('ist wieder offen, sobald die Zahlungen ihn nicht mehr decken', () => {
-    expect(plan([own, cake, flowers], [pay(3000, { settles: 4000 })])).toEqual([3000, 3000, 1000]);
+    expect(plan([own, cake, flowers], [pay(3000, { settles: { plan: 4000 } })])).toEqual([3000, 3000, 1000]);
   });
 
-  it('steht auch bei einem anderen Tageskurs fest, solange die Zahlung einen fixierten Kurs hat', () => {
-    const paid = [pay(100_000_000, { currency: 'VND', fixedRate: 25_000, settles: 4000_00 })];
+  it.each([{ fixedRate: 25_000 }, {}])('steht bei jedem Tageskurs fest, mit und ohne fixierten Kurs (%o)', (fixed) => {
+    const paid = [pay(100_000_000, { currency: 'VND', ...fixed, settles: { plan: 4000_00, rate: 25_000 } })];
     const items = [{ ...own, plan: 7000_00 }, { ...cake, plan: 75_000_000, currency: 'VND' as const }];
-    for (const rate of [25_000, 30_000, undefined]) expect(plan(items, paid, rate)[0]).toBe(4000_00);
+    for (const rate of [24_900, 25_000, 30_000, undefined]) expect(plan(items, paid, rate)[0]).toBe(4000_00);
   });
 
   it('gilt nur am Anteil: An einem Posten mit Titel bestimmt sein eigener Planbetrag', () => {
-    expect(plan([cake], [pay(2000, { budgetItemId: cake.id, settles: 2000 })])).toEqual([3000]);
+    expect(plan([cake], [pay(2000, { budgetItemId: cake.id, settles: { plan: 2000 } })])).toEqual([3000]);
+  });
+
+  it('schließt mit der Zahlung ab, die den Rest deckt oder übersteigt, nicht mit einer weiteren danach', () => {
+    const open = { ...own, plan: 4000 };
+    expect(closesShare(open, pay(3999), [], undefined)).toBe(false);
+    expect(closesShare(open, pay(4000), [], undefined)).toBe(true);
+    expect(closesShare(open, pay(3500), [pay(1000)], undefined)).toBe(true);
+    expect(closesShare(open, pay(500), [pay(4000)], undefined)).toBe(false);
+    expect(closesShare({ ...open, title: 'Bankett' }, pay(4000), [], undefined)).toBe(false);
+  });
+});
+
+describe('Frist des Anteils', () => {
+  const own = { ...share(CATERING, 7000), dueDate: '2027-06-01' };
+  const due = (items: readonly BudgetItemRecord[], payments: readonly PaymentRecord[] = []) =>
+    openPayments(plannedBudget(items, payments, headcount([]), undefined), payments, headcount([]), undefined);
+  const sum = (items: readonly BudgetItemRecord[], payments: readonly PaymentRecord[] = []) =>
+    due(items, payments).reduce((all, { rest }) => all + rest!, 0);
+  const deposit = (budgetItemId: string, amount: number): PaymentRecord => ({
+    id: `d${amount}`, type: 'payment', updatedAt: 1, deleted: false, budgetItemId, amount, currency: 'EUR', date: '2027-01-01', kind: 'deposit',
+  });
+
+  it('gilt für jeden Posten darin: Fällig bleibt dasselbe, wie auch immer das Paar ihn aufteilt', () => {
+    for (const split of [[], [1000], [1000, 2000], [7000], [3000, 4000]]) {
+      expect(sum([own, ...split.map((plan, index) => item(`Posten ${index}`, plan))])).toBe(7000);
+    }
+  });
+
+  it('bleibt bestehen, wenn die Anzahlung am Anteil hängt oder zum neuen Posten umzieht', () => {
+    const band = item('Band', 6500);
+    expect(due([own, band], [deposit(own.id, 1000)])).toMatchObject([{ item: { id: 'Band' }, rest: 6500 }]);
+    expect(due([own, band], [deposit('Band', 6500)])).toMatchObject([{ item: { id: own.id }, rest: 500 }]);
+  });
+
+  it('überstimmt keine eigene Frist', () => {
+    expect(due([own, item('Band', 7000, { dueDate: '2027-02-01' })])).toMatchObject([{ dueDate: '2027-02-01' }]);
+  });
+
+  it('wird an einem ganz bezahlten Anteil nicht wieder fällig, gilt für die übrigen Posten aber weiter', () => {
+    const paid = { ...deposit(own.id, 4000), settles: { plan: 4000 } };
+    expect(due([own, item('Band', 3000)], [paid])).toMatchObject([{ item: { id: 'Band' }, dueDate: '2027-06-01' }]);
   });
 });

@@ -82,6 +82,7 @@ export const budget: typeof de = {
     noGuests: 'Danh sách khách còn trống. Khi có khách, số tiền sẽ được tính.',
     dueDate: 'Hạn trả (không bắt buộc)',
     dueHint: 'Số còn lại sẽ hiện trong mục Khoản đến hạn.',
+    dueShared: 'Theo hạn của “{title}”. Nếu khoản này có hạn khác, hãy chọn ngày.',
     vendor: 'Nhà cung cấp',
   },
   payments: 'Các lần thanh toán',

@@ -79,10 +79,10 @@
   const rateInvalid = $derived(rateText.trim() !== '' && fixedRate === undefined);
   const valid = $derived(amount !== null && amount > 0 && date !== undefined && !rateInvalid);
 
-  /** Alle Zahlungen, diese wie eingetippt. */
-  function withThis(entered: number): PaymentRecord[] {
+  /** Diese Zahlung, wie eingetippt. */
+  function entered(amount: number): PaymentRecord {
     const record = { id: '', type: 'payment', updatedAt: 0, deleted: false } as const;
-    return [...others, { ...record, budgetItemId: item.id, amount: entered, currency, date: clock.today, kind, fixedRate }];
+    return { ...record, budgetItemId: item.id, amount, currency, date: clock.today, kind, fixedRate };
   }
 
   // Ohne Fälligkeit stünde der Rest nach einer Anzahlung in keiner Terminansicht: Deshalb fragt das
@@ -90,7 +90,7 @@
   let restDue = $state<Day>();
   const askDue = $derived.by(() => {
     if (payment || item.dueDate || amount === null || amount <= 0) return false;
-    return openRest(item, withThis(amount), head(), currentRate(), clock.today) !== 0;
+    return openRest(item, [...others, entered(amount)], head(), currentRate(), clock.today) !== 0;
   });
 
   const kindOptions = $derived(
@@ -101,7 +101,11 @@
     if (saving || !valid || amount === null || date === undefined) return;
     saving = true;
     try {
-      const settles = closesShare(item, withThis(amount), currentRate()) ? item.plan : payment?.settles;
+      // Nur ein neu eingetippter Betrag schließt einen Anteil ab, nicht das bloße Speichern einer alten Zahlung.
+      const typed = payment?.amount !== amount || payment.currency !== currency || payment.fixedRate !== fixedRate;
+      const today = currentRate();
+      const closes = typed && closesShare(item, entered(amount), others, today);
+      const settles = closes ? { plan: item.plan, ...(today && { rate: today }) } : payment?.settles;
       const data = { budgetItemId: item.id, amount, currency, date, kind, fixedRate, settles };
       if (payment) await store.update('payment', payment.id, changedFields(payment, data));
       else {

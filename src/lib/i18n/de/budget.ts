@@ -80,6 +80,7 @@ export const budget = {
     noGuests: 'Die Gästeliste ist noch leer. Sobald dort Gäste stehen, wird der Betrag gerechnet.',
     dueDate: 'Fällig am (optional)',
     dueHint: 'Der offene Rest steht dann unter den fälligen Zahlungen.',
+    dueShared: 'Frist von „{title}“. Wählt ein Datum, wenn für diesen Posten ein anderes gilt.',
     vendor: 'Dienstleister',
   },
   payments: 'Zahlungen',

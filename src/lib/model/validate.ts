@@ -44,6 +44,12 @@ const money: Check = (value) => {
   return amount(candidate.amount) && currency(candidate.currency);
 };
 
+const settlement: Check = (value) => {
+  if (value === null || typeof value !== 'object') return false;
+  const candidate = value as { plan?: unknown; rate?: unknown };
+  return amount(candidate.plan) && optional(positive)(candidate.rate);
+};
+
 const offerValues: Check = (value) =>
   Array.isArray(value) &&
   value.every(
@@ -95,7 +101,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     date: isDay,
     kind: oneOf('deposit', 'rest'),
     fixedRate: optional(positive),
-    settles: optional(amount),
+    settles: optional(settlement),
   },
   vendor: {
     name: text,

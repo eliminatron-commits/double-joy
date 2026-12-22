@@ -112,8 +112,11 @@ export interface PaymentRecord extends Base<'payment'> {
   kind: PaymentKind;
   /** Tatsächlich gezahlter Kurs, VND je 1 EUR. */
   fixedRate?: number;
-  /** Hat diese Zahlung einen Anteil ganz bezahlt: sein Planbetrag in dem Moment, in der Währung des Anteils (shares.ts). */
-  settles?: number;
+  /**
+   * Hat diese Zahlung einen Anteil ganz bezahlt (shares.ts): sein Planbetrag in der Währung des Anteils und der Kurs
+   * in dem Moment. Sonst stünde der Anteil mit jedem neuen Tageskurs wieder offen.
+   */
+  settles?: { plan: number; rate?: number };
 }
 
 export interface VendorRecord extends Base<'vendor'> {

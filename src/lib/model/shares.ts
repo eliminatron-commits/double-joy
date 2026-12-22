@@ -26,14 +26,21 @@ function standing(
   return progress.rest[0]!.amount === 0 ? 'paid' : 'open';
 }
 
-/** Ob die Zahlungen den Anteil genau abschließen. `share` mit ausgerechnetem Planbetrag. */
+/**
+ * Ob eine Zahlung den Anteil abschließt: Vorher war noch etwas offen, mit ihr nicht mehr. `share` mit ausgerechnetem
+ * Planbetrag, `others` die übrigen Zahlungen.
+ */
 export function closesShare(
   share: BudgetItemRecord,
-  payments: readonly PaymentRecord[],
+  payment: PaymentRecord,
+  others: readonly PaymentRecord[],
   rate: number | undefined,
 ): boolean {
-  const own = paymentsOf(share.id, payments);
-  return isShare(share) && share.plan > 0 && standing(share.plan, share.currency, own, rate) === 'paid';
+  if (!isShare(share) || share.plan === 0) return false;
+  const own = paymentsOf(share.id, others);
+  if (standing(share.plan, share.currency, own, rate) !== 'open') return false;
+  const after = standing(share.plan, share.currency, [...own, payment], rate);
+  return after === 'paid' || after === 'over';
 }
 
 /**
@@ -41,17 +48,13 @@ export function closesShare(
  * mehr davon ab, und weder Tageskurs noch Absagen machen wieder einen kleinen fälligen Betrag daraus. Er hängt an
  * der Zahlung und gilt, solange die Zahlungen ihn decken: Fällt eine weg, ist der Anteil von selbst wieder offen.
  */
-export function settledPlan(
-  item: BudgetItemRecord,
-  payments: readonly PaymentRecord[],
-  rate: number | undefined,
-): number | undefined {
+export function settledPlan(item: BudgetItemRecord, payments: readonly PaymentRecord[]): number | undefined {
   if (!isShare(item)) return undefined;
   const own = paymentsOf(item.id, payments);
   return own
     .flatMap((payment) => payment.settles ?? [])
-    .sort((a, b) => b - a)
-    .find((amount) => standing(amount, item.currency, own, rate) !== 'open');
+    .sort((a, b) => b.plan - a.plan)
+    .find(({ plan, rate }) => standing(plan, item.currency, own, rate) !== 'open')?.plan;
 }
 
 /** Der Anteil, in dem ein Posten schon enthalten ist; undefined, wenn er obendrauf kommt. */
@@ -113,7 +116,8 @@ export function plannedFrom(
 
 /**
  * Die Posten mit ausgerechnetem Planbetrag (`per` aufgelöst), jeder Anteil ohne das schon Verplante. Ein ganz
- * verplanter Anteil fehlt, solange keine Zahlung an ihm hängt.
+ * verplanter Anteil fehlt, solange keine Zahlung an ihm hängt. Ohne eigene Frist gilt für einen Posten die seines
+ * Anteils: So bleibt fällig, was fällig war, gleich wie das Paar den Anteil aufteilt.
  */
 export function plannedBudget(
   items: readonly BudgetItemRecord[],
@@ -121,7 +125,7 @@ export function plannedBudget(
   head: Headcount,
   rate: number | undefined,
 ): BudgetItemRecord[] {
-  const settled = new Map(items.map((item) => [item.id, settledPlan(item, payments, rate)]));
+  const settled = new Map(items.map((item) => [item.id, settledPlan(item, payments)]));
   const open = items.filter(({ id }) => settled.get(id) === undefined);
   const byShare = plannedByShare(items, open, head);
   return items.flatMap((item) => {
@@ -132,7 +136,8 @@ export function plannedBudget(
     // „Je Person“ ohne Gäste ergibt 0, ist aber nicht verbraucht: Die Zeile bleibt, damit sich das ändern lässt.
     const waiting = full === 0 && item.plan > 0;
     if (planned > 0 && plan === 0 && !waiting && !payments.some((payment) => payment.budgetItemId === item.id)) return [];
-    const copy: BudgetItemRecord = { ...item, plan };
+    const copy: BudgetItemRecord = { ...item, plan, dueDate: item.dueDate ?? shareOf(item, items)?.dueDate };
+    if (settled.get(item.id) !== undefined) delete copy.dueDate;
     // Fällige Zahlungen rechnen `per` selbst aus und vervielfachten sonst ein zweites Mal.
     delete copy.per;
     return [copy];

@@ -5,7 +5,7 @@
   import { formatMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import { isShare, plannedFrom } from '../../lib/model/shares';
+  import { isShare, plannedFrom, shareFor, shareOf } from '../../lib/model/shares';
   import {
     DEFAULT_TABLE_SEATS,
     MAX_LENGTH,
@@ -25,7 +25,7 @@
   import TextField from '../../lib/ui/TextField.svelte';
   import { showToast } from '../../lib/ui/toast.svelte';
   import { basisCount } from './amounts';
-  import { keepingDue, reducedCategory, removeBudgetItem, reopenShare } from './open-part';
+  import { reducedCategory, removeBudgetItem, reopenShare } from './open-part';
   import { leadCurrency } from './view.svelte';
 
   interface Props {
@@ -58,6 +58,13 @@
   let categoryId = $state<string | undefined>(item ? item.categoryId : untrack(() => category));
   let note = $state(item?.note ?? '');
   let saving = false;
+
+  /** Ohne eigenes Datum gilt die Frist des Anteils, in dem der Posten steckt. */
+  const dueFrom = $derived.by(() => {
+    const items = store.list('budgetItem');
+    const from = item ? shareOf({ ...item, categoryId }, items) : shareFor(categoryId, items);
+    return from?.dueDate ? from : undefined;
+  });
 
   const valid = $derived(title.trim() !== '' && plan !== null);
 
@@ -109,11 +116,13 @@
         note,
       };
       const before = liveItem && reducedCategory(liveItem);
-      const changes = item && changedFields(item, data);
-      const saved = await keepingDue(() =>
-        item ? store.update('budgetItem', item.id, changes!) : store.create('budgetItem', data),
-      );
-      if (share && changes && ('plan' in changes || 'per' in changes || 'currency' in changes)) await reopenShare(item.id);
+      const saved = item
+        ? await store.update('budgetItem', item.id, changedFields(item, data))
+        : await store.create('budgetItem', data);
+      // Verglichen mit dem Feld, nicht mit dem Datensatz: Der neue ganze Anteil kann zufällig der alte sein.
+      if (share && (plan !== shown || currency !== item.currency || basis !== (item.per ?? 'total'))) {
+        await reopenShare(item.id);
+      }
       if (saved && !item) oncreated?.(saved);
       onclose();
       // Der Rest der Kategorie wird kleiner: Das steht an einer anderen Stelle der Liste.
@@ -154,7 +163,12 @@
     </div>
   {/if}
   <CategoryField bind:value={categoryId} />
-  <DateField label={t('budget.item.dueDate')} bind:value={dueDate} hint={t('budget.item.dueHint')} />
+  <DateField
+    label={t('budget.item.dueDate')}
+    bind:value={dueDate}
+    fallback={dueFrom?.dueDate}
+    hint={dueFrom && !dueDate ? t('budget.item.dueShared', { title: itemTitle(dueFrom) }) : t('budget.item.dueHint')}
+  />
   <TextArea label={t('common.note')} bind:value={note} />
   {#if item}
     <Button variant="danger" block onclick={() => void remove()}>{t('common.delete')}</Button>

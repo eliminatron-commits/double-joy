@@ -192,7 +192,7 @@ test('Eine Anzahlung auf den Anteil zieht beim Buchen auf Wunsch zum Dienstleist
     page,
     [
       rec('category', VENUE, { name: '', tpl: 'venue', order: 1 }),
-      budgetItem('i1', '', 1_200_00, 'EUR', { categoryId: VENUE }),
+      budgetItem('i1', '', 1_200_00, 'EUR', { categoryId: VENUE, dueDate: '2027-06-01' }),
       payment('p1', 'i1', 300_00, 'EUR'),
       vendor('v1', 'Saal Eins', { status: 'booked', categoryId: VENUE }),
       offer('o1', 'v1', 'Paket Eins', 27_000_000, 'VND'),
@@ -222,8 +222,25 @@ test('Eine Anzahlung auf den Anteil zieht beim Buchen auf Wunsch zum Dienstleist
   await expectRecord(page, 'p1', { budgetItemId: 'budget:v1' });
   await tab(page, 'budget');
   await page.getByRole('button', { name: de.t('template.categories.venue'), exact: true }).tap();
-  await expect(rowOf(page, 'Saal Eins')).toContainText(norm(de.money(300_00, 'EUR')));
+  // Oben unter den fälligen Zahlungen, unten in der Kategorie.
+  await expect(rowOf(page, 'Saal Eins')).toHaveCount(2);
+  await expect(rowOf(page, 'Saal Eins').last()).toContainText(norm(de.money(300_00, 'EUR')));
   await expect(page.getByRole('listitem').filter({ hasText: de.t('budget.unallocated') })).toContainText(
     norm(de.money(200_00, 'EUR')),
   );
+
+  // Der gebuchte Posten steht mit der Frist seines Anteils da; das Formular sagt, woher sie kommt.
+  for (const locale of ['de', 'vi'] as const) {
+    const x = texts(locale);
+    await setLanguage(page, locale);
+    await tab(page, 'budget');
+    await page.getByRole('button', { name: x.t('template.categories.venue'), exact: true }).tap();
+    await rowOf(page, 'Saal Eins').last().getByRole('button').first().tap();
+    await page.getByRole('button', { name: x.t('common.edit'), exact: true }).tap();
+    const form = sheet(page, x.t('budget.item.editTitle'));
+    await expect(form.getByText(x.t('budget.item.dueShared', { title: x.t('template.categories.venue') }))).toBeVisible();
+    await expect(form.getByLabel(x.t('budget.item.dueDate'))).toHaveValue('2027-06-01');
+    await checkScreen(page, locale, 'posten-mit-frist-des-anteils');
+    await form.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
+  }
 });

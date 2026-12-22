@@ -560,17 +560,17 @@ describe('Buchen nach dem Budget-Start', () => {
     expect(items()).toHaveLength(1);
   });
 
-  it('übernimmt die Frist des Anteils, wenn der Posten ihn ganz aufbraucht', async () => {
+  it('steht mit der Frist des Anteils da, ob er ihn ganz aufbraucht oder nicht', async () => {
     await store.update('budgetItem', share.id, { dueDate: '2027-03-01' });
     await book(1200_00);
     expect(items()).toMatchObject([{ vendorId, dueDate: '2027-03-01' }]);
-  });
-
-  it('lässt die Frist beim Anteil, solange davon etwas übrig ist', async () => {
-    await store.update('budgetItem', share.id, { dueDate: '2027-03-01' });
-    await book(700_00);
-    expect(booked().dueDate).toBeUndefined();
-    expect(items()).toContainEqual(expect.objectContaining({ id: share.id, dueDate: '2027-03-01' }));
+    await store.update('budgetItem', booked().id, { plan: 700_00 });
+    expect(items()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ vendorId, plan: 700_00, dueDate: '2027-03-01' }),
+        expect.objectContaining({ id: share.id, plan: 500_00, dueDate: '2027-03-01' }),
+      ]),
+    );
   });
 
   it('zieht den Budgetposten mit, wenn der Dienstleister erst danach seine Kategorie bekommt', async () => {
@@ -601,7 +601,7 @@ describe('Buchen nach dem Budget-Start', () => {
     await store.remove(share.id);
     const meal = await startItem(food.id, 7000_00);
     await store.update('budgetItem', meal.id, { includes: VENUE });
-    await store.create('payment', { budgetItemId: meal.id, amount: 7000_00, currency: 'EUR', date: '2027-01-01', kind: 'rest', settles: 7000_00 });
+    await store.create('payment', { budgetItemId: meal.id, amount: 7000_00, currency: 'EUR', date: '2027-01-01', kind: 'rest', settles: { plan: 7000_00 } });
     await offer(3000_00);
     render(VendorPage, { params: { id: vendorId } });
     await fireEvent.click(screen.getByRole('button', { name: 'Budgetposten anlegen' }));
@@ -779,7 +779,9 @@ describe('Eigene Posten nach dem Budget-Start', () => {
       unmount();
     };
     const veil = () => store.create('budgetItem', { title: 'Schleier', plan: 100_00, currency: 'EUR', note: '', categoryId: ATTIRE });
-    const due = () => openPayments(items(), store.list('payment'), headcount(store.list('guest')), undefined);
+    /** Was am Anteil selbst noch fällig ist; die übrigen Posten erben seine Frist. */
+    const due = () =>
+      openPayments(items(), store.list('payment'), headcount(store.list('guest')), undefined).filter(({ item }) => item.id === start.id);
 
     it('macht eine Absage daraus keinen neuen fälligen Betrag', async () => {
       expect([rest(start), total(), due()]).toEqual([1400_00, 2400_00, []]);
@@ -815,6 +817,13 @@ describe('Eigene Posten nach dem Budget-Start', () => {
       expect(due()).toMatchObject([{ rest: 500_00 }]);
     });
 
+    it('gilt der eingetippte Betrag auch dann, wenn der ganze Anteil dadurch wieder der alte ist', async () => {
+      await store.update('budgetItem', scarves.id, { plan: 16_00 });
+      expect([rest(start), total()]).toEqual([1400_00, 2200_00]);
+      await edit(start.id, () => fireEvent.input(planField(), { target: { value: '1.600' } }));
+      expect([rest(start), total()]).toEqual([1600_00, 2400_00]);
+    });
+
     it('bleibt er „je Person“ gespeichert und zählt nach dem Löschen der Zahlung wieder je Person', async () => {
       await store.removeMany([scarves.id, ...store.list('payment').map(({ id }) => id)]);
       await store.update('budgetItem', start.id, { plan: 50_00, per: 'person' });
@@ -848,12 +857,20 @@ describe('Eigene Posten nach dem Budget-Start', () => {
     expect([rest(start), total()]).toEqual([500_00, 2400_00]);
   });
 
-  it('übernehmen die Frist des angezahlten Anteils, den sie ganz aufbrauchen, auch beim Umordnen', async () => {
+  it('zeigen im Formular die Frist ihres Anteils, gespeichert wird nur eine eigene', async () => {
     await store.update('budgetItem', start.id, { dueDate: '2027-06-01' });
-    await store.create('payment', { budgetItemId: start.id, amount: 500_00, currency: 'EUR', date: '2027-01-01', kind: 'deposit' });
     const rings = await store.create('budgetItem', { title: 'Eheringe', plan: 2400_00, currency: 'EUR', note: '' });
-    await edit(rings.id, () => fireEvent.change(screen.getByLabelText('Kategorie'), { target: { value: ATTIRE } }));
-    expect(items()).toContainEqual(expect.objectContaining({ id: rings.id, dueDate: '2027-06-01' }));
+    const dueField = () => screen.getByLabelText('Fällig am (optional)') as HTMLInputElement;
+    await edit(rings.id, async () => {
+      expect(dueField().value).toBe('');
+      await fireEvent.change(screen.getByLabelText('Kategorie'), { target: { value: ATTIRE } });
+      expect(dueField().value).toBe('2027-06-01');
+      expect(document.body.textContent).toContain('Frist von „Kleidung und Ringe“');
+    });
+    expect(store.get('budgetItem', rings.id)?.dueDate).toBeUndefined();
+    expect(items()).toMatchObject([{ id: rings.id, dueDate: '2027-06-01' }]);
+    await edit(rings.id, () => fireEvent.input(dueField(), { target: { value: '2027-02-01' } }));
+    expect(items()).toMatchObject([{ id: rings.id, dueDate: '2027-02-01' }]);
   });
 
   describe('Im Formular des Anteils', () => {

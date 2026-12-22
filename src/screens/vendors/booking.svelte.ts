@@ -8,7 +8,7 @@ import { categoryOf, linkedBudgetItem, offersOf } from '../../lib/model/selector
 import type { Currency, OfferRecord } from '../../lib/model/types';
 import { currentPage, push } from '../../lib/ui/nav.svelte';
 import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
-import { keepingDue, movePayments, paidShare, reducedCategory } from '../budget/open-part';
+import { movePayments, paidShare, reducedCategory } from '../budget/open-part';
 
 /** Dienstleister, für den gerade der Preis des Budgetpostens gewählt wird (Auswahl auf seiner Seite). */
 export const booking = $state<{ picking: string | undefined }>({ picking: undefined });
@@ -41,7 +41,7 @@ export async function createBudgetItem(
     vendorId: vendor.id,
   };
   const paid = takeover ? paidShare(category?.id) : undefined;
-  const item = await keepingDue(() => store.create('budgetItem', data, budgetIdForVendor(vendor.id)));
+  const item = await store.create('budgetItem', data, budgetIdForVendor(vendor.id));
   if (paid) await movePayments(paid, item);
   const reduced = reducedCategory(item);
   let text = t('vendors.budget.created');

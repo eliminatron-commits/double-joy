@@ -50,7 +50,7 @@
   });
   const rest = $derived(line && openRest(line.item, store.list('payment'), head(), currentRate(), clock.today));
   /** Ein offener Rest mit Fälligkeit steht als nächster Schritt am Ende der Zeitleiste. */
-  const dueDate = $derived(rest === 0 ? undefined : item?.dueDate);
+  const dueDate = $derived(rest === 0 ? undefined : line?.item.dueDate);
   const late = $derived(dueDate !== undefined && dueDate < clock.today);
   /** „52 × 18,00 €“, oder wie viel eines Anteils schon in anderen Posten steckt. */
   const how = $derived.by(() => {
