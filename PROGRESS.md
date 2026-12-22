@@ -41,16 +41,17 @@ Lokal auf dem ausgelieferten Stand (22.12.2026):
 
 | Check | Ergebnis |
 |---|---|
-| `npm run check` | @@CHECK@@ |
-| `npm test` | @@TEST@@ |
-| `npm run build` und `scripts/check-build.mjs` | @@BUILD@@ |
-| `npm run e2e` | @@E2E@@ |
-| `scripts/check-secrets.mjs` | @@SECRETS@@ |
+| `npm run check` | 0 Fehler, 0 Warnungen |
+| `npm test` | 2.103 bestanden (Modell, Oberfläche, Worker) |
+| `npm run build` und `scripts/check-build.mjs` | in Ordnung, 29 Dateien im Precache, 2.195 KiB |
+| `npm run e2e` | 221 bestanden (WebKit im iPhone-Maß, Chromium mit echter Touch-Eingabe), keiner übersprungen |
+| `scripts/check-secrets.mjs` | keine Zugangsdaten oder personenbezogenen Angaben, auch nicht in der Historie |
 | `scripts/check-tests-json.mjs` | jede Kennung aus `PLAN.md` steht mit Status in `tests.json` |
 
 ### Was geprüft wurde und wie
 
-- **Drei Prüfrunden** mit unabhängigen Prüfern nach dem Bau (Geld, Abgleich, Führung): @@ROUNDS@@
+- **Drei Prüfrunden** mit unabhängigen Prüfern nach dem Bau (Geld, Abgleich, Führung); die zweite brachte 18 Funde, die
+  dritte 7. Alle sind behoben und haben einen eigenen Test, bis auf den ersten der offenen Punkte unten.
   Die wichtigsten Funde: Beantworteten beide iPhones gleichzeitig verschiedene Fragen, ging eine Antwort verloren
   (Schätzung und Rücklage sind jetzt eigene Datensätze); eine bezahlte Rate stand nach einer neuen Gästezahl wieder als
   überfällig da (Zahlungen merken sich, welche Raten sie tragen); zweimal „Bezahlt“ auf zwei Geräten zahlte doppelt;

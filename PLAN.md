@@ -759,7 +759,7 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 - [x] **8.4 Dienstleister** – Preisform im Angebot, Endpreis in Liste, Seite und Vergleich, Buchen. Check: `tests/component/vendors.test.ts`, `e2e/vendors.spec.ts`.
 - [x] **8.5 Gäste** – Schätzung, Einfügen, Essen je Person, PDF. Check: `tests/component/guests.test.ts`, `e2e/guests.spec.ts`, `e2e/pdf.spec.ts`.
 - [x] **8.6 Prüfung** – voller Lauf, Layout-Prüfung in beiden Sprachen, Kritikerrunde, Review. Check: alle Befehle aus CLAUDE.md grün.
-- [ ] **8.7 Auslieferung** – Doku, Push auf `main`, Live-Prüfung.
+- [x] **8.7 Auslieferung** – Doku, Push auf `main`, Live-Prüfung.
 
 **Akzeptanzkriterien**
 

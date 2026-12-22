@@ -647,7 +647,7 @@
       "phase": 8,
       "text": "Eine geschätzte Gästezahl wirkt ohne Gästeliste auf Budget, Tischzahl und Anfragen; mit Liste gilt sie nur für die fehlenden Personen und endet mit „Liste vollständig“. Die Gästeseite nennt beide Zahlen („64 von etwa 150 eingetragen“).",
       "check": "tests/unit/headcount.test.ts, tests/component/guidance.test.ts, e2e/guidance.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/unit/headcount.test.ts: Schätzung, fehlende Personen, „Liste vollständig“; e2e/guidance.spec.ts „Gästezahl schätzen“ in beiden Sprachen: von der Frage bis zu Budget-Start, Tischen und „70 von etwa 185“; tests/unit/inquiry.test.ts: Anfrage nennt die Zahl"
     },
     {
@@ -655,7 +655,7 @@
       "phase": 8,
       "text": "Die Startseite nennt in einem Satz den Stand und höchstens drei Dinge dieser Woche, jedes führt mit einem Tippen dorthin, wo es erledigt wird. Ohne Hochzeitsdatum behauptet sie nie, dass nichts drängt.",
       "check": "tests/unit/focus.test.ts, tests/component/guidance.test.ts, e2e/guidance.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/unit/focus.test.ts: Stimmung, höchstens drei Dinge, ohne Datum nie „im Plan“; tests/component/guidance.test.ts: jede Zeile führt an ihr Ziel; e2e/guidance.spec.ts „Lagebild“ in beiden Sprachen"
     },
     {
@@ -663,7 +663,7 @@
       "phase": 8,
       "text": "Aufgaben der Vorlage sind erledigt, sobald die Daten es zeigen, mit sichtbarem Grund; fällt der Grund weg, sind sie wieder offen; von Hand Geöffnetes bleibt offen.",
       "check": "tests/unit/task-standing.test.ts, tests/component/tasks.test.ts, e2e/guidance.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/unit/task-standing.test.ts: jede Regel erledigt, wieder offen und von Hand geöffnet; e2e/guidance.spec.ts „Aufgaben haken sich ab“ in beiden Sprachen"
     },
     {
@@ -671,7 +671,7 @@
       "phase": 8,
       "text": "Für jedes künftige Hochzeitsdatum liegt beim Laden der Vorlage keine Aufgabe in der Vergangenheit, und ihre Reihenfolge bleibt; „überfällig“ heißen nur Zahlungen, Termine und selbst gesetzte Tage; „Plan auffrischen“ verteilt Liegengebliebenes neu und lässt sich zurücknehmen.",
       "check": "tests/unit/plan-days.test.ts, tests/unit/template.test.ts, tests/component/guidance.test.ts, e2e/guidance.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/unit/plan-days.test.ts: Tage ab heute und Reihenfolge für jeden Vorlauf bis 800 Tage; tests/unit/agenda.test.ts: Vorschläge heißen nie überfällig; e2e/guidance.spec.ts „Plan auffrischen“ mit Rückgängig"
     },
     {
@@ -679,7 +679,7 @@
       "phase": 8,
       "text": "Ein Angebot mit Tischpreis, Service und Steuer zeigt den Endpreis für die eigene Gästezahl; Vergleich und „günstigster“ richten sich danach.",
       "check": "tests/unit/pricing.test.ts, tests/component/vendors.test.ts, e2e/money.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/unit/pricing.test.ts: Mindestzahl, Zuschlag, Service, Steuer; e2e/money.spec.ts „Angebot je Tisch“ in beiden Sprachen: Endpreis 141.750.000 ₫ von Hand nachgerechnet, Vergleich nimmt ihn"
     },
     {
@@ -687,7 +687,7 @@
       "phase": 8,
       "text": "Beim Buchen entsteht ein Budgetposten mit derselben Preisform; ändert sich die Gästezahl, ändert sich sein Betrag.",
       "check": "tests/component/vendors.test.ts, tests/unit/budget-amounts.test.ts, e2e/money.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "e2e/money.spec.ts: Buchen übernimmt die Preisform, mit 220 statt 183 Gästen wächst der Posten; tests/component/vendors.test.ts: gebucht mit derselben Preisform"
     },
     {
@@ -695,7 +695,7 @@
       "phase": 8,
       "text": "Raten ergeben zusammen immer den Planbetrag, wandern mit dem Hochzeitsdatum, erscheinen einzeln in Budget, Startseite, Kalender und Kalenderdatei und lassen sich mit einem Tippen als bezahlt eintragen und zurücknehmen.",
       "check": "tests/unit/instalments.test.ts, tests/unit/agenda.test.ts, tests/unit/ics.test.ts, tests/component/budget-plan.test.ts, e2e/money.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/unit/instalments.test.ts: Summe über viele erzeugte Pläne, wandert mit dem Datum, Beglichenes bleibt zu; tests/unit/sync-pass.test.ts: zweimal „Bezahlt“ auf zwei Geräten ist eine Zahlung; e2e/money.spec.ts „Raten vereinbaren“ in beiden Sprachen"
     },
     {
@@ -703,7 +703,7 @@
       "phase": 8,
       "text": "Aus Rücklage und Monatsbetrag sagt die App, ob das Geld reicht, in welchem Monat es knapp wird und wie viel im Monat fehlt; Beträge ohne Frist sind darin enthalten und genannt.",
       "check": "tests/unit/forecast.test.ts, tests/component/budget-plan.test.ts, e2e/money.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/unit/forecast.test.ts: Monat, Betrag, nötige Mehrrate, Beträge ohne Frist; e2e/money.spec.ts „Reicht das Geld?“ in beiden Sprachen mit Rechnung im Test"
     },
     {
@@ -711,7 +711,7 @@
       "phase": 8,
       "text": "Der Gästeregler zeigt Kosten und Tische für jede Gästezahl, ohne etwas zu speichern; „Übernehmen“ ändert nur die Schätzung.",
       "check": "tests/component/budget-plan.test.ts, e2e/money.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/component/budget-plan.test.ts „Was wäre, wenn: Gästeregler“: gespeichert wird erst mit „Übernehmen“, nur die Schätzung ändert sich, „Rückgängig“ stellt alles her"
     },
     {
@@ -719,7 +719,7 @@
       "phase": 8,
       "text": "PDF aus dem Tischplan ohne Budget; künftige Zahlungen zählen nicht als bezahlt; Essensangaben zählen je Person; Telefonnummern und Kinder werden beim Einfügen erkannt.",
       "check": "tests/unit/pdf.test.ts, tests/component/seating.test.ts, tests/component/budget-plan.test.ts, tests/unit/travel.test.ts, tests/unit/paste-names.test.ts, e2e/pdf.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/unit/pdf.test.ts: PDF aus dem Tischplan ohne Budget; tests/component/budget-plan.test.ts: geplante Zahlung zählt erst ab ihrem Tag; tests/unit/travel.test.ts: Essen je Person; tests/unit/paste-names.test.ts: Telefonnummern und Kinder"
     },
     {
@@ -727,7 +727,7 @@
       "phase": 8,
       "text": "Ein Stand aus Schema 4 wird ohne Verlust übernommen; ein Gerät mit altem Stand meldet „Update nötig“.",
       "check": "tests/unit/ids-migrations.test.ts, tests/unit/sync-pass.test.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "tests/unit/ids-migrations.test.ts „Stand aus Schema 4“: jeder Datensatz und jede Auswertung wie zuvor; tests/unit/sync-pass.test.ts: älteres Gerät wendet nichts Neueres an und meldet es"
     },
     {
@@ -735,7 +735,7 @@
       "phase": 8,
       "text": "Alle neuen und geänderten Bildschirme und Sheets bestehen `expectScreenOk` in beiden Sprachen.",
       "check": "e2e/screens.spec.ts, e2e/guidance.spec.ts, e2e/money.spec.ts",
-      "status": "offen",
+      "status": "erfuellt",
       "evidence": "`checkScreen` ruft `expectScreenOk` an jeder Station von e2e/guidance.spec.ts und e2e/money.spec.ts in beiden Sprachen; e2e/screens.spec.ts prüft das Bildschirm-Register"
     }
   ]
