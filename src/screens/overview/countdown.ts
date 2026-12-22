@@ -1,6 +1,6 @@
 // Der Countdown in drei Zählweisen. Monate sind Kalendermonate, nicht Pakete von 30 Tagen.
 
-import { addDays, diffDays } from '../../lib/model/dates';
+import { addDays, addMonths, diffDays } from '../../lib/model/dates';
 import type { Day } from '../../lib/model/types';
 
 export type CountUnit = 'unitDays' | 'unitWeeks' | 'unitMonths';
@@ -8,15 +8,6 @@ export type CountUnit = 'unitDays' | 'unitWeeks' | 'unitMonths';
 export interface CountPart {
   unit: CountUnit;
   value: number;
-}
-
-/** Derselbe Tag im Monat, `count` Monate später; fehlt er dort, der letzte des Monats. */
-function addMonths(day: Day, count: number): Day {
-  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
-  const index = year * 12 + (month - 1) + count;
-  const first = `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}-01`;
-  const last = diffDays(first, `${addDays(first, 31).slice(0, 7)}-01`);
-  return addDays(first, Math.min(date, last) - 1);
 }
 
 /** Abstand von `days` Tagen zum Tag `target`; negative Abstände zählen ab dem Tag vorwärts. */

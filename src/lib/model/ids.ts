@@ -75,3 +75,16 @@ export function templateListId(key: string): string {
 export function templateListItemId(list: string, key: string): string {
   return `tpl:item:${list}:${key}`;
 }
+
+/** Jede mitgelieferte Unterlage genau einmal, auch wenn beide Geräte sie gleichzeitig zum ersten Mal ändern. */
+export function paperId(key: string): string {
+  return `paper:${key}`;
+}
+
+/** Name und Anschrift des Standesamts, bei dem das Paar anmeldet. */
+export const OFFICE_ID = 'paper:registryOffice';
+
+/** Höchstens ein Termin je Schritt beim Standesamt. */
+export function paperEventId(key: string): string {
+  return `paper:event:${key}`;
+}

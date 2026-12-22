@@ -56,7 +56,7 @@ const offer = (id: string, vendorId: string): OfferRecord => ({
 const input = (extra: Partial<FocusInput> = {}): FocusInput => ({
   today: TODAY, wedding: wedding(), estimate: { total: 100 }, tasks: [soft('später', day(200))], events: [], items: [], payments: [],
   guests: [], rate: undefined, head: headcount([], { total: 100 }), locale: 'de', vendors: [], offers: [],
-  categories: [], plan: totalsFromNative({ EUR: 0, VND: 0 }, undefined), forecast: undefined, ...extra,
+  categories: [], plan: totalsFromNative({ EUR: 0, VND: 0 }, undefined), forecast: undefined, deadline: undefined, ...extra,
 });
 
 /** Kurzform eines Eintrags: die Kennung oder die Art der Grundfrage. */
@@ -387,5 +387,27 @@ describe('Zahlungen vor Terminen', () => {
     expect(week({ items, events: [appointment('anprobe', TODAY)] })).toEqual(['anzahlung', 'anprobe']);
     const tasks = [own('a', day(-30)), own('b', day(-20)), own('c', day(-10))];
     expect(week({ items, tasks })).toEqual(['anzahlung', 'a', 'b']);
+  });
+});
+
+describe('Frist fürs Standesamt (P9-A4)', () => {
+  it('klemmt zuerst, wenn der Trautermin nicht passt, die Frist vorbei ist oder bald abläuft', () => {
+    for (const problem of ['late', 'past', 'pressing'] as const) {
+      const { stuck, mood } = focus(input({ deadline: { until: day(30), problem }, vendors: [vendor('Saal Mẫu')] }));
+      expect(stuck[0]).toEqual({ kind: 'deadline', problem, until: day(30) });
+      expect(stuck.map(({ kind }) => kind)).toEqual(['deadline', 'noAmount']);
+      // „Ihr liegt gut im Plan“ stünde sonst direkt darüber.
+      expect(mood).toBe('office');
+    }
+  });
+
+  it('geht überfälligen Aufgaben vor, nach dem Fest nicht mehr dem Dank', () => {
+    const deadline = { until: day(-3), problem: 'past' } as const;
+    expect(focus(input({ deadline, tasks: [own('frist', day(-5))] })).mood).toBe('office');
+    expect(focus(input({ deadline, wedding: wedding({ date: day(-8) }) })).mood).toBe('after');
+  });
+
+  it('schweigt, solange alles passt', () => {
+    expect(focus(input({ deadline: { until: day(150), ceremony: day(100) } })).stuck).toEqual([]);
   });
 });

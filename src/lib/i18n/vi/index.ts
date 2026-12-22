@@ -21,6 +21,7 @@ import { calendar } from './calendar';
 import { cards } from './cards';
 import { search } from './search';
 import { travel } from './travel';
+import { papers } from './papers';
 
 export const vi: Dict = {
   common,
@@ -45,4 +46,5 @@ export const vi: Dict = {
   cards,
   search,
   travel,
+  papers,
 };

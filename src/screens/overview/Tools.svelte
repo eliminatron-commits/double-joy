@@ -10,6 +10,7 @@
   import { CUSTOMS, PHRASES } from '../../lib/template/culture';
   import Icon, { type IconName } from '../../lib/ui/Icon.svelte';
   import { push } from '../../lib/ui/nav.svelte';
+  import PapersCard from '../papers/PapersCard.svelte';
 
   const guests = $derived(store.list('guest'));
   const lists = $derived(store.list('list'));
@@ -105,6 +106,7 @@
 
 <section class="tools">
   <h2 class="type-display">{t('overview.tools')}</h2>
+  <PapersCard />
   <div class="grid">
     {#each tools as tool (tool.page)}
       <button type="button" class="tool" style:--k="var(--k-{tool.tone})" onclick={() => push(tool.page)}>

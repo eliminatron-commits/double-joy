@@ -9,6 +9,7 @@ import { cultureModule } from './culture';
 import { guestsModule } from './guests';
 import { listsModule } from './lists';
 import { overviewModule } from './overview';
+import { papersModule } from './papers';
 import { programModule } from './program';
 import { searchModule } from './search';
 import { settingsModule } from './settings';
@@ -44,7 +45,7 @@ export function rootOf(tab: TabId): Component {
 const pages: Record<string, PageComponent> = Object.assign(
   {},
   ...Object.values(tabModules).map((module) => module.pages),
-  ...[settingsModule, programModule, calendarModule, listsModule, cultureModule, cardsModule, searchModule].map(
+  ...[settingsModule, programModule, calendarModule, listsModule, papersModule, cultureModule, cardsModule, searchModule].map(
     (module) => module.pages,
   ),
 );

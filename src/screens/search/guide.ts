@@ -1,9 +1,30 @@
-// Bräuche und Sätze als durchsuchbare Einträge.
+// Unterlagen, Bräuche und Sätze als durchsuchbare Einträge.
 
-import { t } from '../../lib/i18n/index.svelte';
+import { papers, paperTitle } from '../../lib/data.svelte';
+import { store } from '../../lib/db/store.svelte';
+import { t, type TextKey } from '../../lib/i18n/index.svelte';
+import { OFFICE_ID } from '../../lib/model/ids';
 import type { GuideEntry } from '../../lib/model/search';
 import { CUSTOMS, PHRASES } from '../../lib/template/culture';
 import { phraseView } from '../culture/view';
+
+/** Mitgelieferte und eigene Unterlagen samt Notiz, dazu das Standesamt des Paars. */
+export function paperEntries(): GuideEntry[] {
+  const office = store.get('paper', OFFICE_ID);
+  return [
+    ...papers().map((paper) => ({
+      id: paper.id,
+      title: paperTitle(paper),
+      texts: [
+        paper.key && t(`papers.items.${paper.key}.about` as TextKey),
+        paper.key && t(`papers.items.${paper.key}.tip` as TextKey),
+        paper.note,
+      ],
+      updatedAt: store.get('paper', paper.id)?.updatedAt,
+    })),
+    ...(office ? [{ id: office.id, title: office.title, texts: [office.note], updatedAt: office.updatedAt }] : []),
+  ];
+}
 
 export function customEntries(): GuideEntry[] {
   return CUSTOMS.map(({ key }) => ({

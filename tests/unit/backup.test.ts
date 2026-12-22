@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { Store } from '../../src/lib/db/store.svelte';
 import { BackupError, backupFile, createBackup, parseBackup } from '../../src/lib/export/json';
-import { ESTIMATE_ID, SAVINGS_ID, seatId } from '../../src/lib/model/ids';
+import { ESTIMATE_ID, paperId, SAVINGS_ID, seatId } from '../../src/lib/model/ids';
 import type { MigrationSteps, StoredRecord } from '../../src/lib/model/migrations';
 import { RECORD_TYPES, SCHEMA_VERSION, type AnyRecord } from '../../src/lib/model/types';
 import { isValidRecord } from '../../src/lib/model/validate';
@@ -37,6 +37,7 @@ async function fill(store: Store): Promise<void> {
   await store.create('listItem', { listId: list.id, title: 'Reisepass', done: false, order: 1 });
   await store.create('estimate', { total: 150, split: { bride: 90, groom: 50, both: 10 } }, ESTIMATE_ID);
   await store.create('savings', { saved: 500_000, monthly: 50_000, currency: 'EUR', asOf: '2027-01-01', counted: ['zahlung-1'] }, SAVINGS_ID);
+  await store.create('paper', { tpl: 'single', title: '', steps: ['obtained'], note: 'Bestellt', day: '2027-01-02' }, paperId('single'));
   const gone = await store.create('guest', { name: 'Gast Weg', side: 'both', household: '', status: 'open', companions: 0, note: '', fromGermany: false });
   await store.remove(gone.id);
 }

@@ -36,6 +36,13 @@ export function addDays(day: Day, days: number): Day {
   return dayFromUtc(utcFromDay(day) + days * MS_PER_DAY);
 }
 
+/** Derselbe Tag `months` Monate später; fehlt er dort (31.), der letzte des Monats, wie bei einer Frist (§ 188 BGB). */
+export function addMonths(day: Day, months: number): Day {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return dayFromUtc(Date.UTC(y, m - 1 + months, Math.min(d, last)));
+}
+
 /** Ganze Tage von `from` bis `to` (positiv, wenn `to` später liegt). */
 export function diffDays(from: Day, to: Day): number {
   return Math.round((utcFromDay(to) - utcFromDay(from)) / MS_PER_DAY);

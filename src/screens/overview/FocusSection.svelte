@@ -3,7 +3,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { budgetSummary, categoryName, eventTitle, focusInput, itemTitle, taskTitle } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDistance, formatMoney, formatMonth, formatNumber, formatRoughMoney } from '../../lib/i18n/format';
+  import { formatDay, formatDistance, formatMoney, formatMonth, formatNumber, formatRoughMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { focus, type Focus, type FocusEntry, type Stuck } from '../../lib/model/focus';
   import { categoryOf } from '../../lib/model/selectors';
@@ -96,6 +96,12 @@
 
   function stuckText(stuck: Stuck): { title: string; hint: string; onclick: () => void } {
     switch (stuck.kind) {
+      case 'deadline':
+        return {
+          title: t(`overview.focus.deadline.${stuck.problem}`, { date: formatDay(stuck.until) }),
+          hint: t('overview.focus.deadlineHint'),
+          onclick: () => push('papers'),
+        };
       case 'overFrame':
         return {
           title: t('overview.focus.overFrame', { amount: formatRoughMoney(stuck.amount, stuck.currency) }),

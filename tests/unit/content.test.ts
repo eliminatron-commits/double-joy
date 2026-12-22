@@ -9,6 +9,7 @@ import { MAX_LENGTH } from '../../src/lib/model/types';
 import { CUSTOMS, PHRASE_GROUPS, PHRASES } from '../../src/lib/template/culture';
 import { LIST_TEMPLATES } from '../../src/lib/template/list-templates';
 import { applyListTemplate } from '../../src/lib/template/lists';
+import { PAPERS } from '../../src/lib/template/papers';
 import { applyProgramTemplate, PROGRAM_TEMPLATE } from '../../src/lib/template/program';
 import { phraseView } from '../../src/screens/culture/view';
 
@@ -30,8 +31,8 @@ function texts(node: unknown): string[] {
 describe('Inhalte: Texte', () => {
   it('sind in beiden Sprachen gefüllt, NFC-normalisiert und frei von Pfeilen und Emojis', () => {
     for (const locale of LOCALES) {
-      const { program, lists, culture } = dictionaries[locale];
-      for (const text of texts([program, lists, culture])) {
+      const { program, lists, culture, papers } = dictionaries[locale];
+      for (const text of texts([program, lists, culture, papers])) {
         expect(text.trim(), locale).not.toBe('');
         expect(text).toBe(text.normalize('NFC'));
         expect(text).not.toMatch(/[\u2190-\u21ff]|\p{Extended_Pictographic}/u);
@@ -41,7 +42,11 @@ describe('Inhalte: Texte', () => {
 
   it('gibt es zu jedem Schlüssel der Vorlagen in beiden Sprachen – und umgekehrt', () => {
     for (const locale of LOCALES) {
-      const { program, lists, culture } = dictionaries[locale];
+      const { program, lists, culture, papers } = dictionaries[locale];
+      expect(sorted(Object.keys(papers.items))).toEqual(sorted(keysOf(PAPERS)));
+      expect(sorted(Object.keys(papers.steps))).toEqual(sorted(new Set(PAPERS.flatMap(({ steps }) => steps))));
+      expect(sorted(Object.keys(papers.events))).toEqual(sorted(PAPERS.flatMap(({ event }) => event ?? [])));
+      expect(sorted(Object.keys(papers.issued))).toEqual(sorted(keysOf(PAPERS.filter(({ expires }) => expires))));
       expect(sorted(Object.keys(program.events))).toEqual(sorted(keysOf(PROGRAM_TEMPLATE)));
       expect(sorted(Object.keys(program.dress))).toEqual(sorted(keysOf(PROGRAM_TEMPLATE)));
       expect(sorted(Object.keys(lists.templates))).toEqual(sorted(keysOf(LIST_TEMPLATES)));

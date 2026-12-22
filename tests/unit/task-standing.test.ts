@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../src/lib/model/dates';
 import { headcount } from '../../src/lib/model/headcount';
-import { templateCategoryId, templateListId, templateTaskId } from '../../src/lib/model/ids';
+import { paperEventId, paperId, templateCategoryId, templateListId, templateTaskId } from '../../src/lib/model/ids';
 import { obligations } from '../../src/lib/model/instalments';
+import { papersOf } from '../../src/lib/model/papers';
 import {
   DERIVED_TASKS,
   plannedTasks,
@@ -13,10 +14,12 @@ import {
 import type {
   BudgetItemRecord,
   CategoryRecord,
+  EventRecord,
   GuestRecord,
   ListItemRecord,
   ListRecord,
   OfferRecord,
+  PaperRecord,
   PaymentRecord,
   SeatRecord,
   TableRecord,
@@ -24,6 +27,7 @@ import type {
   VendorRecord,
   WeddingRecord,
 } from '../../src/lib/model/types';
+import { PAPERS } from '../../src/lib/template/papers';
 import { TEMPLATE_TASKS } from '../../src/lib/template/template';
 
 const base = { updatedAt: 1, deleted: false } as const;
@@ -65,11 +69,20 @@ const seat = (guestId: string): SeatRecord => ({
   ...base, id: `seat:${guestId}`, type: 'seat', guestId, tableId: table.id,
 });
 
+const DOCUMENTS = PAPERS.filter(({ group }) => group !== 'office');
+const paper = (key: string, steps: readonly string[]): PaperRecord => ({
+  ...base, id: paperId(key), type: 'paper', tpl: key, title: '', steps: [...steps], note: '',
+});
+const ceremony = (date: string): EventRecord => ({
+  ...base, id: paperEventId('ceremony'), type: 'event', title: '', tpl: 'ceremony', on: { date }, place: '', dress: '',
+  note: '', appointment: true,
+});
+
 const CATEGORIES = ['venue', 'catering', 'photoVideo', 'music', 'decoration'].map(category);
 
 const input = (extra: Partial<StandingInput> = {}): StandingInput => ({
   wedding: undefined, estimate: undefined, guests: [], vendors: [], offers: [], categories: CATEGORIES, items: [], payments: [],
-  obligations: [], lists: [], listItems: [], seats: [], tables: [], ...extra,
+  obligations: [], lists: [], listItems: [], seats: [], tables: [], papers: papersOf(PAPERS, []), events: [], ...extra,
 });
 
 /** Die Liste gilt als vollständig. */
@@ -166,6 +179,17 @@ const CASES: Record<string, Case> = {
     reason: { kind: 'ticked', done: true, n: 1, of: 1 },
     // Ohne die Liste zählen ihre Einträge nicht.
     gone: { lists: [], listItems: [entry('nadel', 'emergencyBag', true)] },
+  },
+  marriagePaperwork: {
+    done: { papers: papersOf(PAPERS, DOCUMENTS.map(({ key, steps }) => paper(key, steps))) },
+    reason: { kind: 'papers', done: true, n: DOCUMENTS.length, of: DOCUMENTS.length },
+    gone: { papers: papersOf(PAPERS, DOCUMENTS.slice(1).map(({ key, steps }) => paper(key, steps))) },
+    left: { kind: 'papers', done: false, n: DOCUMENTS.length - 1, of: DOCUMENTS.length },
+  },
+  marriageRegistration: {
+    done: { events: [ceremony('2027-11-05')] },
+    reason: { kind: 'ceremony', done: true, day: '2027-11-05' },
+    gone: { events: [] },
   },
   seatingPlan: {
     done: { estimate: closed, guests: [guest('Gast Eins')], tables: [table], seats: [seat('Gast Eins')] },
@@ -452,5 +476,19 @@ describe('Letzte Zahlungen ohne vollständiges Bild', () => {
     expect(result({ ...paid, items: alone, obligations: owing(alone, payments) }).standing).toEqual({
       kind: 'unpaid', done: false, n: 1,
     });
+  });
+});
+
+describe('Papierkram fürs Standesamt (P9-A7)', () => {
+  it('gilt als beisammen, sobald abgegeben ist, auch wenn einzelne Haken fehlen', () => {
+    const papers = papersOf(PAPERS, [paper('handIn', ['handedIn'])]);
+    const total = DOCUMENTS.length;
+    expect(shown('marriagePaperwork', { papers })).toMatchObject({ done: true, standing: { kind: 'papers', n: total, of: total } });
+  });
+
+  it('nach der Trauung ist auch ihr Termin erledigt, mit und ohne Eintrag im Kalender', () => {
+    const papers = papersOf(PAPERS, [paper('ceremony', ['married'])]);
+    expect(shown('marriageRegistration', { papers })).toMatchObject({ done: true, standing: { kind: 'married' } });
+    expect(shown('marriageRegistration', { papers, events: [ceremony('2027-11-05')] })).toMatchObject({ standing: { kind: 'married' } });
   });
 });

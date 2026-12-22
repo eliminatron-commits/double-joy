@@ -6,8 +6,10 @@
   import { checkDay } from '../../lib/lunar/day-check';
   import { changedFields } from '../../lib/model/changes';
   import { addDays, diffDays, effectiveDay } from '../../lib/model/dates';
+  import { paperEventId } from '../../lib/model/ids';
   import { samePlace } from '../../lib/model/places';
   import { MAX_LENGTH, type Day, type Due, type Time } from '../../lib/model/types';
+  import type { PaperEventKey } from '../../lib/template/papers';
   import Button from '../../lib/ui/Button.svelte';
   import DateField from '../../lib/ui/DateField.svelte';
   import Segmented from '../../lib/ui/Segmented.svelte';
@@ -27,6 +29,8 @@
     on?: Due;
     /** Legt einen Termin an; bei einem bestehenden Punkt zählt, was gespeichert ist. */
     appointment?: boolean;
+    /** Termin beim Standesamt: Er bekommt dessen Kennung und Titel und entsteht nur einmal. */
+    tpl?: PaperEventKey;
     /** Vorbelegter Ort eines neuen Punkts. */
     place?: string;
     /** Dienstleister, von dessen Seite aus neue Termine entstehen. */
@@ -40,6 +44,7 @@
     eventId,
     on: presetOn = { offsetDays: 0 },
     appointment: presetAppointment = false,
+    tpl: presetTpl,
     place: presetPlace = '',
     vendorId,
     onsaved,
@@ -55,7 +60,11 @@
   // Die Erklärung gehört zum Vorlagen-Titel; mit eigenem Titel meint der Punkt vielleicht etwas anderes.
   const explained = event?.title.trim() === '' ? template : undefined;
 
-  let title = $state(event ? eventTitle(event) : '');
+  const tpl = untrack(() => event?.tpl ?? presetTpl);
+  /** Der Titel aus der Sprachdatei, solange niemand einen eigenen eingibt. */
+  const named = untrack(() => eventTitle({ title: '', tpl, appointment }));
+
+  let title = $state(untrack(() => (event ? eventTitle(event) : named)));
   // Ein Termin hängt nicht am Hochzeitstag: Er hat immer ein festes Datum.
   let mode = $state<'relative' | 'fixed'>(appointment || 'date' in initialOn ? 'fixed' : 'relative');
   let offset = $state('date' in initialOn ? 0 : initialOn.offsetDays);
@@ -119,7 +128,7 @@
   function titleToSave(): string {
     const entered = title.trim();
     // Vorlagen-Titel bleiben leer, damit jedes Gerät sie in seiner Sprache zeigt.
-    if (event?.tpl && entered === eventTitle({ ...event, title: '' }).trim()) return '';
+    if (tpl && entered === named.trim()) return '';
     return entered;
   }
 
@@ -139,7 +148,7 @@
 
   /** Die Zuordnung zum Dienstleister entsteht nur beim Anlegen; Ändern lässt sie, wie sie ist. */
   function create(day: Due) {
-    return store.create('event', { ...data(day), ...(vendorId && { vendorId }) });
+    return store.create('event', { ...data(day), ...(tpl && { tpl }), ...(vendorId && { vendorId }) }, presetTpl && paperEventId(presetTpl));
   }
 
   async function save(): Promise<void> {
@@ -251,7 +260,7 @@
 
   {#if event}
     <Button variant="danger" block onclick={() => void remove()}>{t('common.delete')}</Button>
-  {:else}
+  {:else if !presetTpl}
     <Button block disabled={!canSave || busy} onclick={() => void saveAndNext()}>{t('program.form.saveAndNext')}</Button>
   {/if}
 </Sheet>

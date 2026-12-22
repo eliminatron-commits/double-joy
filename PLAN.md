@@ -12,7 +12,7 @@ Status: **In Arbeit.** Alle Richtungsentscheidungen sind beantwortet („entsche
 
 **Definition of Done:** Die App ist auf beiden iPhones installiert und gekoppelt, eine Änderung auf einem Gerät erscheint auf dem anderen, alle Anforderungen funktionieren, und die Abnahmeliste in Phase 6 ist Punkt für Punkt erfüllt oder als „vom Auftraggeber zu prüfen“ ausgewiesen.
 
-**Nicht-Ziele** (aus dem Prompt; mit Phase 7 gehören Sammeleingabe von Gästen, Reiseübersicht und Einladungskarten als Bild zum Umfang): Push-Erinnerungen · Papiere als eigenes Modul · Fotos und Dateianhänge · Rückmeldungen durch Gäste · Zugang für weitere Personen, mehr als ein Paar oder eine Hochzeit · Android-Optimierung und Desktop-Ansicht · Raumplan mit frei verschiebbaren Tischen, feste Sitzplätze je Stuhl · Ton.
+**Nicht-Ziele** (aus dem Prompt; mit Phase 7 gehören Sammeleingabe von Gästen, Reiseübersicht und Einladungskarten als Bild zum Umfang, mit Phase 9 die Papiere fürs Standesamt): Push-Erinnerungen, auch nicht für fällige Zahlungen · Fotos und Dateianhänge · Rückmeldungen durch Gäste · Zugang für weitere Personen, mehr als ein Paar oder eine Hochzeit · Android-Optimierung und Desktop-Ansicht · Raumplan mit frei verschiebbaren Tischen, feste Sitzplätze je Stuhl · Ton.
 
 ## 2. Rahmenbedingungen der Bauumgebung
 
@@ -730,7 +730,7 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 
 - **Ziel:** Aus dem Planungsbuch wird ein Planer, der führt: Die Startseite sagt, ob das Paar im Plan liegt und was diese Woche dran ist, Aufgaben kennen den Stand der App, und die Geldfragen „Was kostet der Saal wirklich?“, „Was wird wann fällig?“ und „Reicht das Geld?“ haben eine Antwort.
 - **Anlass:** Fünf unabhängige Kritiker haben den Nutzen der App bewertet (22.12.2026). Der Auftraggeber hat Paket 1 und 2 des Vorschlags samt Gästeschätzung freigegeben, einschließlich Auslieferung auf `main` nach grüner Prüfung.
-- **Nicht in dieser Phase:** Reisen des Paars, mehrere Feiern, Gästerunde, Endspurt (Paket 3 und 4). Papiere für die Trauung und Erinnerungen aufs iPhone bleiben Nicht-Ziele, bis der Auftraggeber dazu entscheidet. Einladungskarten bleiben, wie sie sind.
+- **Nicht in dieser Phase:** Reisen des Paars, mehrere Feiern, Gästerunde, Endspurt (Paket 3 und 4). Papiere für die Trauung und Erinnerungen aufs iPhone waren hier noch Nicht-Ziele (die Papiere sind seit Phase 9 Umfang). Einladungskarten bleiben, wie sie sind.
 
 **Paket 1: Die App führt euch**
 
@@ -775,6 +775,42 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 - P8-A10: PDF aus dem Tischplan ohne Budget; künftige Zahlungen zählen nicht als bezahlt; Essensangaben zählen je Person; Telefonnummern und Kinder werden beim Einfügen erkannt.
 - P8-A11: Ein Stand aus Schema 4 wird ohne Verlust übernommen; ein Gerät mit altem Stand meldet „Update nötig“.
 - P8-A12: Alle neuen und geänderten Bildschirme und Sheets bestehen `expectScreenOk` in beiden Sprachen.
+
+---
+
+## Phase 9 – Papierkram fürs Standesamt
+
+- **Ziel:** Ein eigener Block führt das Paar durch die Eheschließung in Deutschland (eine Person mit deutschem, eine mit vietnamesischem Pass): welche Unterlage, in welcher Form, was als Nächstes, was danach beim Standesamt geschieht und bis wann geheiratet werden muss.
+- **Anlass:** Wunsch des Auftraggebers mit dem Merkblatt eines Standesamts (22.12.2026). Die Liste folgt diesem Merkblatt. Namen, Ort und Behörde stehen nicht im Repo; das Paar trägt sein Standesamt selbst ein.
+- **Nicht in dieser Phase:** Erinnerungen aufs iPhone (Entscheidung des Auftraggebers), Fotos oder Scans der Urkunden, Eheschließung in Vietnam, Vordrucke der Ämter.
+
+**Umfang**
+
+- **Seite „Papierkram“** (`src/screens/papers/`): neun Unterlagen in drei Gruppen (Vordrucke, deutscher Pass, vietnamesischer Pass), eigene weitere Unterlagen, danach fünf Schritte beim Standesamt (abgeben, anmelden, Befreiung, Mitteilung, Trauung). Der Kopf sagt in einem Satz, wo das Paar steht und was kommt.
+- **Schritte je Unterlage** (`template/papers.ts`): Urkunden aus Vietnam brauchen Original, Vorbeglaubigung, Legalisation und Übersetzung; ein Tipp hakt den nächsten Schritt ab, „Rückgängig“ nimmt ihn zurück. Das Formular erklärt, wer die Unterlage ausstellt, in welcher Form und woran es oft hängt.
+- **Datensatz `paper`:** einer je Unterlage mit fester Kennung; er entsteht mit der ersten Änderung. Bis dahin gilt „nichts erledigt“, eine Vorlage muss niemand laden. „Brauchen wir nicht“ nimmt eine Unterlage aus der Zählung.
+- **Frist** (`model/papers.ts`): Befreiung (§ 1309 BGB) und Mitteilung des Standesamts (§ 13 PStG) gelten je sechs Monate. Aus ihren Daten rechnet die App den letzten Tag für die Trauung; liegt der Trautermin danach oder fehlt er kurz vor Ablauf, steht das auch auf der Startseite unter „Klemmt gerade“.
+- **Termine** beim Standesamt und die Trauung sind gewöhnliche Termine mit fester Kennung: Sie stehen im Kalender, auf der Startseite und in der Kalenderdatei.
+- **Wege dorthin:** Karte auf „Aufgaben“, Zugang auf der Übersicht, Suche; die Vorlagen-Aufgaben zu Unterlagen und Eheschließung führen dorthin und kennen ihren Stand.
+- **Für die Familie in Vietnam:** Was vor Ort zu besorgen ist, lässt sich auf Vietnamesisch teilen.
+
+**Teilschritte**
+
+- [ ] **9.1 Modell** – Schema 6 mit Typ `paper`, `template/papers.ts`, `model/papers.ts`, Stand der Aufgaben, Startseite, Suche. Check: `tests/unit`.
+- [ ] **9.2 Oberfläche** – Seite, Formular je Unterlage, Karte, Texte in beiden Sprachen. Check: `tests/component/papers.test.ts`, `e2e/papers.spec.ts`.
+- [ ] **9.3 Prüfung** – voller Lauf, Layout-Prüfung in beiden Sprachen, unabhängige Prüfung von Verhalten und Texten. Check: alle Befehle aus CLAUDE.md grün.
+- [ ] **9.4 Auslieferung** – Doku, nach Freigabe Push auf `main`, Live-Prüfung.
+
+**Akzeptanzkriterien**
+
+- P9-A1: Die Seite nennt alle Unterlagen und Schritte des Merkblatts mit Form (Original oder Kopie), Aussteller und nächstem Schritt, in beiden Sprachen und ohne dass vorher etwas angelegt wird.
+- P9-A2: Ein Tipp hakt den nächsten Schritt ab, „Rückgängig“ und erneutes Tippen nehmen ihn zurück; nicht benötigte Unterlagen zählen nicht mit und lassen sich zurückholen; eigene Unterlagen lassen sich ergänzen, ändern und löschen.
+- P9-A3: Der Satz im Kopf folgt dem Stand vom ersten Tag bis nach der Trauung, auch wenn Schritte in anderer Reihenfolge abgehakt werden.
+- P9-A4: Aus Befreiung und Mitteilung entsteht der letzte Tag für die Trauung (die frühere Frist zählt, Monatsenden stimmen); ein Trautermin danach steht auf der Seite und der Startseite als Problem.
+- P9-A5: Termine beim Standesamt erscheinen im Kalender und auf der Startseite in der Sprache des jeweiligen Geräts; legen beide iPhones denselben an, gibt es ihn einmal.
+- P9-A6: Haken beide iPhones verschiedene Unterlagen ab, stehen nach dem Abgleich beide Haken auf beiden Geräten; ein Stand aus Schema 5 wird ohne Verlust übernommen.
+- P9-A7: Die Vorlagen-Aufgaben zu Unterlagen und Eheschließung führen zur Seite und zeigen ihren Stand; die Suche findet jede Unterlage in der Sprache der App.
+- P9-A8: Seite, Karte und Formulare bestehen `expectScreenOk` in beiden Sprachen.
 
 ---
 
@@ -845,3 +881,5 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 | 2026-12-22 | Beim Koppeln verliert auch bei Rücklage und „Bezahlt“ jede Löschmarke gegen Bestehendes; haben beide gezahlt, gehört die Zahlung zu dem Posten, der gilt; Zahlungen an einem gelöschten Posten leben am anderen nicht auf | Nachprüfung: Eine nur ausprobierte und gelöschte Rücklage löschte die echte auf beiden iPhones |
 | 2026-12-22 | Ab dem Festtag drängt nichts mehr, was vor dem Fest zu tun war; eigene Fristen, Zahlungen und der Dank bleiben | Nachprüfung: „Saal besichtigen und buchen“ stand eine Woche nach der Hochzeit unter „Diese Woche“ |
 | 2026-12-22 | Versionsnummer 1.1.0 | In den Einstellungen beider iPhones ist so zu sehen, ob Phase 8 läuft |
+| 2026-12-22 | Phase 9 „Papierkram fürs Standesamt“: Papiere werden vom Nicht-Ziel zum Umfang; Erinnerungen aufs iPhone bleiben draußen, auch für Zahlungen | Entscheidung des Auftraggebers mit dem Merkblatt eines Standesamts; „keine Erinnerungen für fällige Zahlungen“ |
+| 2026-12-22 | Neuer Typ `paper` und Schema 6 statt einer weiteren Vorlage unter „Listen“ | Eine Unterlage hat mehrere Schritte, eine Notiz und ein Datum mit Frist; eine Liste kennt nur einen Haken je Zeile |

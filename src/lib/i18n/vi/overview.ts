@@ -30,6 +30,7 @@ export const overview: typeof de = {
     mood: {
       noDate: 'Trước tiên hãy chọn ngày, mọi việc còn lại sẽ có thứ tự.',
       start: 'Bắt đầu từ đây nhé.',
+      office: 'Hãy xem việc ở phòng hộ tịch trước.',
       late: { one: '{n} mục đã quá hạn.', other: '{n} mục đã quá hạn.' },
       catchUp: 'Có vài việc bị trễ.',
       money: 'Thời gian thì ổn, nhưng tiền đang vướng.',
@@ -45,6 +46,12 @@ export const overview: typeof de = {
     askBudget: 'Hai bạn dự định chi bao nhiêu cho đám cưới?',
     askBudgetHint: 'Chỉ cần một con số, ứng dụng sẽ gợi ý cách chia.',
     askFrameHint: 'Chỉ cần một con số. Hai bạn sẽ thấy ngay kế hoạch có nằm trong khung ngân sách không.',
+    deadline: {
+      late: 'Lịch hẹn ở phòng hộ tịch đã quá hạn chót ({date})',
+      past: 'Hạn ở phòng hộ tịch đã hết từ ngày {date}',
+      pressing: 'Chỉ có thể làm lễ ở phòng hộ tịch đến ngày {date}',
+    },
+    deadlineHint: 'Xem ở mục Giấy tờ kết hôn',
     stuck: 'Đang vướng',
     overFrame: 'Dự kiến đang vượt khung {amount}',
     overFrameHint: 'Xem có thể tiết kiệm ở đâu',

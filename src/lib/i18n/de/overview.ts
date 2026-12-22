@@ -28,6 +28,7 @@ export const overview = {
     mood: {
       noDate: 'Zuerst das Datum, dann ordnet sich der Rest.',
       start: 'So fangt ihr an.',
+      office: 'Seht zuerst nach dem Standesamt.',
       late: { one: '{n} Sache ist überfällig.', other: '{n} Sachen sind überfällig.' },
       catchUp: 'Einiges ist liegen geblieben.',
       money: 'Bei der Zeit seid ihr gut dabei, beim Geld klemmt es.',
@@ -44,6 +45,12 @@ export const overview = {
     askBudgetHint: 'Eine Summe genügt, die App schlägt eine Aufteilung vor.',
     askFrameHint: 'Eine Summe genügt. Dann seht ihr, ob euer Plan im Rahmen bleibt.',
     stuck: 'Klemmt gerade',
+    deadline: {
+      late: 'Euer Termin im Standesamt liegt nach der Frist ({date})',
+      past: 'Die Frist fürs Standesamt ist seit dem {date} vorbei',
+      pressing: 'Im Standesamt heiraten könnt ihr nur bis zum {date}',
+    },
+    deadlineHint: 'Seht beim Papierkram nach',
     overFrame: 'Euer Plan liegt {amount} über dem Rahmen',
     overFrameHint: 'Seht nach, wo ihr sparen könnt',
     short: 'Im {month} fehlen {amount}',

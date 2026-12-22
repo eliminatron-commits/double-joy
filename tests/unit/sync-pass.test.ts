@@ -3,11 +3,14 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../../src/lib/db/store.svelte';
 import { clock } from '../../src/lib/clock.svelte';
-import { obligations as openObligations, plannedItems, planFor, setEstimate } from '../../src/lib/data.svelte';
+import { obligations as openObligations, papers, plannedItems, planFor, setEstimate } from '../../src/lib/data.svelte';
 import { store as appStore } from '../../src/lib/db/store.svelte';
 import {
   budgetIdForStart,
   ESTIMATE_ID,
+  OFFICE_ID,
+  paperEventId,
+  paperId,
   SAVINGS_ID,
   settledPaymentId,
   templateCategoryId,
@@ -17,6 +20,7 @@ import {
 import { MAX_LENGTH, SCHEMA_VERSION, type AnyRecord, type GuestRecord } from '../../src/lib/model/types';
 import { dismissToast } from '../../src/lib/ui/toast.svelte';
 import { settle as markPaid } from '../../src/screens/budget/settle';
+import { tapPaper } from '../../src/screens/papers/edit';
 import { MAX_RECORD_CHARS } from '../../src/lib/sync/client';
 import { generateCode } from '../../src/lib/sync/code';
 import { blindId, derivePairing, open, seal, type Pairing } from '../../src/lib/sync/crypto';
@@ -1119,6 +1123,54 @@ describe('Schätzung, Rücklage und „Bezahlt“ auf zwei iPhones', () => {
       }
     } finally {
       clock.today = today;
+    }
+  });
+
+  /** Tippt auf der Seite „Papierkram“ den Haken dieser Unterlagen. */
+  const tapPapers = (dev: Device, ...keys: string[]) =>
+    onApp(dev, async () => {
+      for (const key of keys) {
+        const paper = papers().find((entry) => entry.key === key)!;
+        tapPaper(paper);
+        await vi.waitFor(() => expect(appStore.get('paper', paperId(key))?.steps).toHaveLength(paper.done.length + 1));
+      }
+    });
+  const stepsOf = (dev: Device) =>
+    Object.fromEntries(dev.store.list('paper').map(({ tpl, title, steps }) => [tpl ?? title, steps]));
+
+  it('haken beide verschiedene Unterlagen ab, stehen am Ende beide Haken und die eigene Unterlage (P9-A6)', async () => {
+    const [a, b] = await couple();
+    await tapPapers(a, 'passport', 'single', 'single');
+    tick();
+    await tapPapers(b, 'idCard', 'courtCosts');
+    at(b);
+    await b.store.create('paper', { title: 'Meldebescheinigung', steps: [], note: '' });
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(stepsOf(dev)).toEqual({
+        passport: ['copied'],
+        single: ['obtained', 'precertified'],
+        idCard: ['copied'],
+        courtCosts: ['signed'],
+        Meldebescheinigung: [],
+      });
+    }
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+
+  it('tragen beide Trautermin und Standesamt ein, gibt es beides einmal: das zuletzt Eingetragene (P9-A5)', async () => {
+    const [a, b] = await couple();
+    for (const [dev, day] of [[a, '2027-11-05'], [b, '2027-11-12']] as const) {
+      tick();
+      at(dev);
+      const event = { title: '', tpl: 'ceremony', on: { date: day }, place: '', dress: '', note: '', appointment: true };
+      await dev.store.create('event', event, paperEventId('ceremony'));
+      await dev.store.create('paper', { title: `Standesamt ${day}`, steps: [], note: '' }, OFFICE_ID);
+    }
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(dev.store.list('event').map(({ on }) => on)).toEqual([{ date: '2027-11-12' }]);
+      expect(dev.store.list('paper').map(({ title }) => title)).toEqual(['Standesamt 2027-11-12']);
     }
   });
 

@@ -16,6 +16,7 @@ import {
   type OpenPayment,
   type When,
 } from './model/instalments';
+import { deadlineOf, papersOf, papersStanding, type Deadline, type Paper, type PapersStanding } from './model/papers';
 import { needsHeadcount } from './model/pricing';
 import { sortCategories, summarizeBudget, titleCategory, type BudgetSummary, type Totals } from './model/selectors';
 import { growsWithGuests, isShare, plannedBudget } from './model/shares';
@@ -35,6 +36,7 @@ import type {
   WeddingRecord,
 } from './model/types';
 import { currentRate } from './rates/rates.svelte';
+import { PAPERS } from './template/papers';
 
 /** Alle Angaben zur Hochzeit (Datum, Namen, Ort) oder undefined, solange nichts eingetragen ist. */
 export function wedding(): WeddingRecord | undefined {
@@ -210,7 +212,23 @@ export function plannedTasks(): PlannedTask[] {
     listItems: store.list('listItem'),
     seats: store.list('seat'),
     tables: store.list('table'),
+    papers: papers(),
+    events: store.list('event'),
   });
+}
+
+/** Alle Unterlagen fürs Standesamt mit ihrem Stand, auch die noch unberührten. */
+export function papers(): Paper[] {
+  return papersOf(PAPERS, store.list('paper'));
+}
+
+export function papersStand(): PapersStanding {
+  return papersStanding(papers());
+}
+
+/** Bis wann das Paar standesamtlich heiraten muss; undefined, solange keine Frist läuft. */
+export function weddingDeadline(): Deadline | undefined {
+  return deadlineOf(papers(), store.list('event'), clock.today);
 }
 
 /** Alles mit Datum, für Startseite und Kalender. */
@@ -241,6 +259,7 @@ export function focusInput(): FocusInput {
     categories: store.list('category'),
     plan: budgetSummary().plan,
     forecast: forecast(),
+    deadline: weddingDeadline(),
   };
 }
 
@@ -307,9 +326,15 @@ export function itemTitle(item: BudgetItemRecord): string {
 }
 
 /** Titel eines Programmpunkts; Vorlagen-Einträge ohne eigenen Titel zeigen den Text der Sprachdatei. */
-export function eventTitle(event: EventRecord): string {
-  if (event.title.trim() !== '') return event.title;
-  return event.tpl ? t(`program.events.${event.tpl}.title` as TextKey) : '';
+export function eventTitle(event: Pick<EventRecord, 'title' | 'tpl' | 'appointment'>): string {
+  if (event.title.trim() !== '' || !event.tpl) return event.title;
+  // Vorlagen mit Termin gibt es nur beim Standesamt.
+  return t((event.appointment ? `papers.events.${event.tpl}` : `program.events.${event.tpl}.title`) as TextKey);
+}
+
+/** Titel einer Unterlage fürs Standesamt; mitgelieferte zeigen den Text der Sprachdatei. */
+export function paperTitle(paper: Pick<Paper, 'key' | 'title'>): string {
+  return paper.key ? t(`papers.items.${paper.key}.title` as TextKey) : paper.title;
 }
 
 export function listName(list: ListRecord): string {

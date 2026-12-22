@@ -25,6 +25,7 @@ export const tasks: typeof de = {
     lodged: '{n}/{of} khách đã có chỗ ở',
     invited: 'Đã mời {n}/{of}',
     ticked: 'Đã xong {n}/{of} mục',
+    papers: 'Đã có {n}/{of} giấy tờ',
     unseated: { one: 'Còn {n} người chưa có bàn', other: 'Còn {n} người chưa có bàn' },
     seated: 'Ai cũng đã có bàn',
     unpaid: { one: 'Còn {n} khoản chưa trả', other: 'Còn {n} khoản chưa trả' },

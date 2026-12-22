@@ -28,6 +28,7 @@ export const SEARCH_KINDS = [
   'list',
   'listItem',
   'table',
+  'paper',
   'custom',
   'phrase',
 ] as const;
@@ -36,11 +37,13 @@ export type SearchKind = (typeof SEARCH_KINDS)[number];
 
 export const SEARCH_LIMIT = 8;
 
-/** Ein mitgelieferter Text (Brauch oder Satz) in der Sprache der App. */
+/** Ein mitgelieferter Text (Unterlage, Brauch oder Satz) in der Sprache der App. */
 export interface GuideEntry {
   id: string;
   title: string;
   texts: readonly (string | undefined)[];
+  /** Nur bei Unterlagen: wann das Paar sie zuletzt geändert hat. */
+  updatedAt?: number;
 }
 
 /** Nur nicht gelöschte Datensätze, wie `store.list` sie liefert. */
@@ -56,6 +59,7 @@ export interface SearchData {
   listItems: readonly ListItemRecord[];
   tables: readonly TableRecord[];
   categories: readonly CategoryRecord[];
+  papers: readonly GuideEntry[];
   customs: readonly GuideEntry[];
   phrases: readonly GuideEntry[];
 }
@@ -221,6 +225,7 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
     list: [],
     listItem: [],
     table: [],
+    paper: [],
     custom: [],
     phrase: [],
   };
@@ -293,6 +298,7 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
   for (const table of data.tables) {
     add({ kind: 'table', id: table.id, title: table.name, extra: [] });
   }
+  for (const { id, title, texts } of data.papers) add({ kind: 'paper', id, title, extra: [...texts] });
   for (const { id, title, texts } of data.customs) add({ kind: 'custom', id, title, extra: [...texts] });
   for (const { id, title, texts } of data.phrases) add({ kind: 'phrase', id, title, extra: [...texts] });
 

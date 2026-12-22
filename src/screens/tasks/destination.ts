@@ -16,6 +16,7 @@ const TRAVEL: Destination = { page: 'travel', icon: 'arrival', label: 'travel.ti
 const PROGRAM: Destination = { page: 'program', icon: 'program', label: 'program.title' };
 const LISTS: Destination = { page: 'lists', icon: 'lists', label: 'lists.title' };
 const GIFTS: Destination = { page: 'gifts', icon: 'envelope', label: 'guests.views.gifts' };
+const PAPERS: Destination = { page: 'papers', icon: 'papers', label: 'papers.title' };
 const CALENDAR: Destination = { page: 'calendar', icon: 'calendar', label: 'calendar.title' };
 
 /** Je Schlüssel der Vorlagen-Aufgabe; was hier fehlt, richtet sich nach der Kategorie. */
@@ -38,6 +39,8 @@ export const TASK_DESTINATIONS: Readonly<Record<string, Destination>> = {
   giftBox: GIFTS,
   thankYou: GIFTS,
   weddingDate: CALENDAR,
+  marriagePaperwork: PAPERS,
+  marriageRegistration: PAPERS,
 };
 
 /** Vorlagen-Kategorien, in denen man bei jemandem bucht oder kauft. */

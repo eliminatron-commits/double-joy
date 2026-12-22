@@ -25,5 +25,6 @@ export function durationText(minutes: number): string {
 
 /** Der Vorlagen-Eintrag hinter einem Programmpunkt: Symbol, Brauch, Vorschlag zur Kleidung. */
 export function templateOf(event: EventRecord | undefined): ProgramTemplateEntry | undefined {
-  return event?.tpl ? PROGRAM_TEMPLATE.find((entry) => entry.key === event.tpl) : undefined;
+  // Auch Termine beim Standesamt tragen einen Schlüssel; zum Festprogramm gehören sie nicht.
+  return event?.tpl && !event.appointment ? PROGRAM_TEMPLATE.find((entry) => entry.key === event.tpl) : undefined;
 }

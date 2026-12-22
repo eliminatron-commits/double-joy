@@ -1,0 +1,389 @@
+{
+  "schemaVersion": 5,
+  "records": [
+    {
+      "id": "setting:wedding",
+      "type": "wedding",
+      "updatedAt": 1790000001000,
+      "deleted": false,
+      "date": "2028-02-05",
+      "nameA": "Mẫu Ắng",
+      "nameB": "Gast Eins",
+      "place": "Musterstadt",
+      "birthA": "1995-03-01",
+      "birthB": "1996-08-15",
+      "replyBy": "2027-12-01",
+      "budget": {
+        "amount": 3000000,
+        "currency": "EUR"
+      },
+      "planFrom": "2026-12-22"
+    },
+    {
+      "id": "setting:rate",
+      "type": "rate",
+      "updatedAt": 1790000002000,
+      "deleted": false,
+      "manual": 27000
+    },
+    {
+      "id": "profile:a",
+      "type": "profile",
+      "updatedAt": 1790000003000,
+      "deleted": true
+    },
+    {
+      "id": "tpl:cat:venue",
+      "type": "category",
+      "updatedAt": 1790000004000,
+      "deleted": false,
+      "name": "",
+      "tpl": "venue",
+      "order": 1
+    },
+    {
+      "id": "tpl:cat:catering",
+      "type": "category",
+      "updatedAt": 1790000004001,
+      "deleted": false,
+      "name": "",
+      "tpl": "catering",
+      "order": 2
+    },
+    {
+      "id": "cat-1",
+      "type": "category",
+      "updatedAt": 1790000004002,
+      "deleted": false,
+      "name": "Kategorie Eins",
+      "order": 3
+    },
+    {
+      "id": "tpl:task:venue",
+      "type": "task",
+      "updatedAt": 1790000005000,
+      "deleted": false,
+      "title": "",
+      "tpl": "venue",
+      "due": {
+        "offsetDays": -540
+      },
+      "categoryId": "tpl:cat:venue",
+      "done": false,
+      "note": ""
+    },
+    {
+      "id": "task-1",
+      "type": "task",
+      "updatedAt": 1790000005001,
+      "deleted": false,
+      "title": "Aufgabe Eins",
+      "due": {
+        "date": "2027-07-01"
+      },
+      "categoryId": "cat-1",
+      "done": false,
+      "note": "Notiz",
+      "own": true
+    },
+    {
+      "id": "budget:vendor-1",
+      "type": "budgetItem",
+      "updatedAt": 1790000006000,
+      "deleted": false,
+      "categoryId": "tpl:cat:venue",
+      "title": "Posten Saal",
+      "plan": 5000000,
+      "per": "table",
+      "currency": "VND",
+      "dueDate": "2028-01-20",
+      "note": "Notiz",
+      "vendorId": "vendor-1",
+      "min": 20,
+      "extra": 5000000,
+      "service": 5,
+      "tax": 8
+    },
+    {
+      "id": "budget:start:tpl:cat:catering",
+      "type": "budgetItem",
+      "updatedAt": 1790000006001,
+      "deleted": false,
+      "categoryId": "tpl:cat:catering",
+      "title": "",
+      "plan": 1000000,
+      "currency": "EUR",
+      "dueDate": "2028-01-31",
+      "note": "",
+      "includes": "tpl:cat:decoration",
+      "forGuests": 150
+    },
+    {
+      "id": "budget-2",
+      "type": "budgetItem",
+      "updatedAt": 1790000006002,
+      "deleted": false,
+      "categoryId": "tpl:cat:catering",
+      "title": "Posten Torte",
+      "plan": 500,
+      "per": "person",
+      "currency": "EUR",
+      "note": "",
+      "instalments": [
+        {
+          "id": "rate-1",
+          "percent": 30,
+          "due": {
+            "date": "2027-08-01"
+          }
+        },
+        {
+          "id": "rate-2",
+          "amount": 100000,
+          "due": {
+            "offsetDays": -60
+          }
+        },
+        {
+          "id": "rate-3",
+          "due": {
+            "offsetDays": -7
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget:start:cat-1",
+      "type": "budgetItem",
+      "updatedAt": 1790000006003,
+      "deleted": false,
+      "categoryId": "cat-1",
+      "title": "",
+      "plan": 25000,
+      "currency": "EUR",
+      "note": ""
+    },
+    {
+      "id": "payment-1",
+      "type": "payment",
+      "updatedAt": 1790000007000,
+      "deleted": false,
+      "budgetItemId": "budget:vendor-1",
+      "amount": 2600000,
+      "currency": "VND",
+      "date": "2027-06-01",
+      "kind": "deposit",
+      "fixedRate": 26000
+    },
+    {
+      "id": "payment-2",
+      "type": "payment",
+      "updatedAt": 1790000007001,
+      "deleted": false,
+      "budgetItemId": "budget:start:cat-1",
+      "amount": 20000,
+      "currency": "EUR",
+      "date": "2027-07-01",
+      "kind": "rest",
+      "settles": {
+        "plan": 20000,
+        "rate": 27000
+      },
+      "parts": [
+        {
+          "id": "rate-1",
+          "amount": 20000,
+          "of": 20000
+        }
+      ]
+    },
+    {
+      "id": "vendor-1",
+      "type": "vendor",
+      "updatedAt": 1790000008000,
+      "deleted": false,
+      "name": "Anbieter Eins",
+      "categoryId": "tpl:cat:venue",
+      "phone": "+84 000 0000002",
+      "zalo": "+84 000 0000002",
+      "email": "anbieter@example.org",
+      "address": "Musterweg 1",
+      "mapUrl": "https://maps.example.org/muster",
+      "status": "booked",
+      "notes": "Notiz",
+      "rating": 4
+    },
+    {
+      "id": "offer-1",
+      "type": "offer",
+      "updatedAt": 1790000009000,
+      "deleted": false,
+      "vendorId": "vendor-1",
+      "title": "Angebot Eins",
+      "price": 81000000,
+      "currency": "VND",
+      "values": [
+        {
+          "label": "Kapazität",
+          "value": "30 Tische"
+        }
+      ],
+      "note": "Notiz",
+      "per": "table",
+      "min": 20,
+      "extra": 5000000,
+      "service": 5,
+      "tax": 8
+    },
+    {
+      "id": "guest-1",
+      "type": "guest",
+      "updatedAt": 1790000010000,
+      "deleted": false,
+      "name": "Gast Eins",
+      "side": "bride",
+      "household": "Haushalt Eins",
+      "status": "yes",
+      "companions": 2,
+      "note": "Notiz",
+      "fromGermany": true,
+      "arrival": "2028-01-30",
+      "departure": "2028-02-12",
+      "lodging": "Hotel Eins",
+      "phone": "+84 000 0000001",
+      "diet": "vegetarisch",
+      "invited": "2027-10-01",
+      "dietCount": 1
+    },
+    {
+      "id": "guest-2",
+      "type": "guest",
+      "updatedAt": 1790000010001,
+      "deleted": false,
+      "name": "Gast Zwei",
+      "side": "groom",
+      "household": "",
+      "status": "open",
+      "companions": 11,
+      "note": "",
+      "fromGermany": false
+    },
+    {
+      "id": "guest-3",
+      "type": "guest",
+      "updatedAt": 1790000010002,
+      "deleted": false,
+      "name": "Mẫu Ắng Hai",
+      "side": "both",
+      "household": "",
+      "status": "no",
+      "companions": 1,
+      "note": "",
+      "fromGermany": false
+    },
+    {
+      "id": "gift-1",
+      "type": "gift",
+      "updatedAt": 1790000011000,
+      "deleted": false,
+      "guestId": "guest-1",
+      "amount": 2000000,
+      "currency": "VND",
+      "note": "Notiz"
+    },
+    {
+      "id": "table-1",
+      "type": "table",
+      "updatedAt": 1790000012000,
+      "deleted": false,
+      "name": "Tisch Eins",
+      "seats": 10,
+      "order": 1
+    },
+    {
+      "id": "seat:guest-1",
+      "type": "seat",
+      "updatedAt": 1790000013000,
+      "deleted": false,
+      "guestId": "guest-1",
+      "tableId": "table-1"
+    },
+    {
+      "id": "tpl:event:tea",
+      "type": "event",
+      "updatedAt": 1790000014000,
+      "deleted": false,
+      "title": "",
+      "tpl": "tea",
+      "on": {
+        "offsetDays": 0
+      },
+      "start": "09:05",
+      "end": "10:00",
+      "place": "Haus Eins",
+      "dress": "Áo dài",
+      "note": "Notiz"
+    },
+    {
+      "id": "event-1",
+      "type": "event",
+      "updatedAt": 1790000014001,
+      "deleted": false,
+      "title": "Besichtigung Eins",
+      "on": {
+        "date": "2027-05-05"
+      },
+      "place": "Musterweg 1",
+      "dress": "",
+      "note": "",
+      "appointment": true,
+      "vendorId": "vendor-1"
+    },
+    {
+      "id": "tpl:list:suitcase",
+      "type": "list",
+      "updatedAt": 1790000015000,
+      "deleted": false,
+      "name": "",
+      "tpl": "suitcase",
+      "order": 2
+    },
+    {
+      "id": "tpl:item:suitcase:adapter",
+      "type": "listItem",
+      "updatedAt": 1790000016000,
+      "deleted": false,
+      "listId": "tpl:list:suitcase",
+      "title": "",
+      "tpl": "adapter",
+      "done": true,
+      "order": 1
+    },
+    {
+      "id": "setting:estimate",
+      "type": "estimate",
+      "updatedAt": 1790000090000,
+      "deleted": false,
+      "total": 150,
+      "split": {
+        "bride": 90,
+        "groom": 50,
+        "both": 10
+      },
+      "closed": false
+    },
+    {
+      "id": "setting:savings",
+      "type": "savings",
+      "updatedAt": 1790000090001,
+      "deleted": false,
+      "saved": 500000,
+      "monthly": 50000,
+      "currency": "EUR",
+      "asOf": "2027-01-01",
+      "counted": [
+        "payment-1"
+      ]
+    }
+  ]
+}

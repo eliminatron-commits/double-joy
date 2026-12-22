@@ -1,6 +1,6 @@
 // Die Detailzeile eines Treffers: höchstens zwei Angaben, an denen man ihn erkennt.
 
-import { categoryName, head, plannedItems, plannedTasks, weddingDate } from '../../lib/data.svelte';
+import { categoryName, head, papers, plannedItems, plannedTasks, weddingDate } from '../../lib/data.svelte';
 import { store } from '../../lib/db/store.svelte';
 import { formatDay, formatDue, formatMoney, formatNumber, formatOffset } from '../../lib/i18n/format';
 import { i18n, t, tn } from '../../lib/i18n/index.svelte';
@@ -9,6 +9,7 @@ import { listProgress } from '../../lib/model/lists';
 import { offerTotal, statusOf } from '../../lib/model/selectors';
 import { statusLabel } from '../guests/labels';
 import { listPrice } from '../vendors/vendor-logic';
+import { paperState } from '../papers/labels';
 import { meaningOf } from './guide';
 import type { SearchTarget } from './view';
 
@@ -61,6 +62,10 @@ function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] 
     case 'table': {
       const table = store.get('table', id);
       return [table && tn('search.seats', table.seats)];
+    }
+    case 'paper': {
+      const paper = papers().find((entry) => entry.id === id);
+      return [paper && paperState(paper)];
     }
     case 'custom':
       return [];

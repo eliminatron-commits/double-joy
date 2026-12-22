@@ -7,6 +7,7 @@ import { headcount } from './headcount';
 import { templateListId } from './ids';
 import type { Obligation } from './instalments';
 import { listProgress } from './lists';
+import { ceremonyDay, papersStanding, type Paper } from './papers';
 import { suggestedDay } from './plan-days';
 import { needsHeadcount } from './pricing';
 import { areaStanding, countGuests, linkedBudgetItem, seatingPlan } from './selectors';
@@ -15,6 +16,8 @@ import type {
   BudgetItemRecord,
   CategoryRecord,
   DataOf,
+  Day,
+  EventRecord,
   GuestRecord,
   ListItemRecord,
   ListRecord,
@@ -42,7 +45,10 @@ export type StandingKind =
   | 'unseated'
   | 'seated'
   | 'unpaid'
-  | 'paid';
+  | 'paid'
+  | 'papers'
+  | 'ceremony'
+  | 'married';
 
 export interface TaskStanding {
   kind: StandingKind;
@@ -52,6 +58,8 @@ export interface TaskStanding {
   of?: number;
   /** Name des gebuchten Dienstleisters. */
   name?: string;
+  /** Der vereinbarte Tag. */
+  day?: Day;
   /** Alles getan für die, die schon dastehen: Es fehlt nur, dass die Gästeliste vollständig ist. */
   waits?: true;
 }
@@ -78,6 +86,8 @@ export interface StandingInput {
   listItems: readonly ListItemRecord[];
   seats: readonly SeatRecord[];
   tables: readonly TableRecord[];
+  papers: readonly Paper[];
+  events: readonly EventRecord[];
 }
 
 interface RuleInput extends StandingInput {
@@ -176,6 +186,17 @@ const RULES: Readonly<Record<string, (input: RuleInput) => TaskStanding | undefi
     ),
   betrothalGifts: (input) => ticked(input, 'betrothalGifts'),
   emergencyKit: (input) => ticked(input, 'emergencyBag'),
+  marriagePaperwork: ({ papers }) => {
+    const { stage, stepsDone, ready, total } = papersStanding(papers);
+    // Wer abgegeben hat, hat alles beisammen, auch wenn einzelne Haken fehlen.
+    const collecting = stage === 'start' || stage === 'collect';
+    return stepsDone === 0 && collecting ? undefined : { kind: 'papers', done: !collecting, n: collecting ? ready : total, of: total };
+  },
+  marriageRegistration: ({ papers, events }) => {
+    if (papersStanding(papers).stage === 'married') return { kind: 'married', done: true };
+    const day = ceremonyDay(events);
+    return day ? { kind: 'ceremony', done: true, day } : undefined;
+  },
   seatingPlan: (input) => {
     if (input.tables.length === 0) return undefined;
     const { unassignedPersons } = seatingPlan(input.guests, input.seats, input.tables);

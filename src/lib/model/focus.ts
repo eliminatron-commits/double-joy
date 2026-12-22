@@ -5,6 +5,7 @@ import { agenda, type AgendaEntry, type AgendaInput } from './agenda';
 import { addDays } from './dates';
 import type { Forecast } from './forecast';
 import { obligations } from './instalments';
+import type { Deadline } from './papers';
 import {
   areaStanding,
   frameStanding,
@@ -40,6 +41,8 @@ export type FocusEntry =
   | { kind: 'askBudget' };
 
 export type Stuck =
+  /** Die Trauung im Standesamt passt nicht zu ihrer Frist. */
+  | { kind: 'deadline'; problem: NonNullable<Deadline['problem']>; until: Day }
   | { kind: 'overFrame'; amount: number; currency: Currency }
   | { kind: 'short'; month: string; amount: number; currency: Currency }
   /** Gebucht, aber ohne Betrag im Budget. */
@@ -55,7 +58,7 @@ export interface Focus {
    * oder eigene Fristen sind vorbei. catchUp: Es ist viel liegen geblieben. money: Die Zeit stimmt, das Geld nicht.
    * today, after: Es ist der Tag des Fests, oder es ist vorbei.
    */
-  mood: 'noDate' | 'start' | 'late' | 'catchUp' | 'money' | 'onTrack' | 'today' | 'after';
+  mood: 'noDate' | 'start' | 'office' | 'late' | 'catchUp' | 'money' | 'onTrack' | 'today' | 'after';
   /** Zahl der überfälligen Zahlungen und eigenen Fristen. */
   late: number;
   /** Zahl der Vorschläge, deren Tag vorbei ist. */
@@ -77,6 +80,8 @@ export interface FocusInput extends AgendaInput {
   /** Summe des Plans, wie sie das Budget zeigt. */
   plan: Totals;
   forecast: Forecast | undefined;
+  /** Die Frist für die standesamtliche Trauung. */
+  deadline: Deadline | undefined;
 }
 
 /** Vorschläge, deren Tag vorbei ist. */
@@ -98,8 +103,10 @@ function isDone(tasks: readonly PlannedTask[], tpl: string): boolean {
 
 /** Was klemmt, unabhängig vom Tag. `shown`: Aufgaben, die schon in der Woche stehen. */
 function stuckOf(input: FocusInput, shown: readonly FocusEntry[]): Stuck[] {
-  const { wedding, today, head, items, plan, forecast: money } = input;
+  const { wedding, today, head, items, plan, forecast: money, deadline } = input;
   const stuck: Stuck[] = [];
+
+  if (deadline?.problem) stuck.push({ kind: 'deadline', problem: deadline.problem, until: deadline.until });
 
   if (wedding?.budget) {
     const standing = frameStanding(plan, wedding.budget);
@@ -186,6 +193,8 @@ export function focus(input: FocusInput): Focus {
   if (!wedding?.date) mood = 'noDate';
   else if (after) mood = 'after';
   else if (!planning) mood = 'today';
+  // Vor allem anderen: Diese Frist holt niemand mehr auf, und „gut im Plan“ wäre falsch.
+  else if (stuck.some(({ kind }) => kind === 'deadline')) mood = 'office';
   else if (tasks.length === 0 && input.items.length === 0) mood = 'start';
   else if (late > 0) mood = 'late';
   else if (needsRefresh(behind, wedding.planFrom)) mood = 'catchUp';

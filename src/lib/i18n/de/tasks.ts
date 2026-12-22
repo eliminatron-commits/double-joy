@@ -23,6 +23,7 @@ export const tasks = {
     lodged: '{n} von {of} haben eine Unterkunft',
     invited: '{n} von {of} eingeladen',
     ticked: '{n} von {of} abgehakt',
+    papers: '{n} von {of} Unterlagen bereit',
     unseated: { one: 'Noch {n} Person ohne Tisch', other: 'Noch {n} Personen ohne Tisch' },
     seated: 'Alle haben einen Tisch',
     unpaid: { one: 'Noch {n} Betrag offen', other: 'Noch {n} Beträge offen' },

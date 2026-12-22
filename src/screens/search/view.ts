@@ -39,6 +39,7 @@ export function recentEntries(data: SearchData, labels: SearchLabels, count: num
     }
   }
   for (const table of data.tables) add(table, { kind: 'table', title: table.name });
+  for (const { id, title, updatedAt = 0 } of data.papers) add({ id, updatedAt }, { kind: 'paper', title });
 
   const rank = (target: SearchTarget): number => SEARCH_KINDS.indexOf(target.kind);
   return found

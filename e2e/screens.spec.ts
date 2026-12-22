@@ -65,6 +65,18 @@ for (const locale of ['de', 'vi'] as const) {
       await station(page, locale, 'task-edit');
     });
 
+    test('Papierkram', async ({ page }) => {
+      await tab(page, 'tasks');
+      await page.locator('main button:has(.stage)').tap();
+      await expect(heading(page)).toHaveText(t('papers.title'));
+      await station(page, locale, 'papers');
+      await row(page, t('papers.items.birthVietnam.title')).getByRole('button').first().tap();
+      await station(page, locale, 'paper');
+      await button(page, t('common.done')).tap();
+      await page.getByRole('main').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await station(page, locale, 'papers-end');
+    });
+
     test('Kalender, Festprogramm und Listen', async ({ page }) => {
       await tool(page, t('calendar.title'));
       await expect(heading(page)).toHaveText(t('calendar.title'));

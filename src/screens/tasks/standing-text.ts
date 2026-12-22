@@ -1,11 +1,15 @@
 // Was die App über den Stand einer Aufgabe weiß, in Worten: „Gebucht: …“, „3 Angebote, noch nicht gebucht“.
 
-import { formatNumber } from '../../lib/i18n/format';
+import { formatDay, formatNumber } from '../../lib/i18n/format';
 import { t, tn } from '../../lib/i18n/index.svelte';
 import type { TaskStanding } from '../../lib/model/task-standing';
 
-export function standingText({ kind, n = 0, of = 0, name = '' }: TaskStanding): string {
+export function standingText({ kind, n = 0, of = 0, name = '', day }: TaskStanding): string {
   switch (kind) {
+    case 'ceremony':
+      return t('papers.deadline.ceremony', { date: day ? formatDay(day) : '' });
+    case 'married':
+      return t('papers.stage.married.title');
     case 'offers':
     case 'unseated':
     case 'unpaid':

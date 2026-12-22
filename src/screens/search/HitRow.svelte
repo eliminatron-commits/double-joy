@@ -26,6 +26,7 @@
     list: { icon: 'lists', tone: 'decoration' },
     listItem: { icon: 'lists', tone: 'decoration' },
     table: { icon: 'seating', tone: 'catering' },
+    paper: { icon: 'papers', tone: 'other' },
     custom: { icon: 'culture', tone: 'music' },
     phrase: { icon: 'culture', tone: 'music' },
   };

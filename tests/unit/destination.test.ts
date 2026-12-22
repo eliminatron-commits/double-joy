@@ -39,12 +39,14 @@ describe('Weg von der Aufgabe in ihren Bereich', () => {
   it('geht zuerst nach der Aufgabe und sonst nach der Kategorie, in der man bucht', () => {
     expect(where('seatingPlan', 'other')).toBe('page seating');
     expect(where('finalHeadcount', 'catering')).toBe('tab guests');
+    expect(where('marriagePaperwork', 'other')).toBe('page papers');
+    expect(where('marriageRegistration', 'other')).toBe('page papers');
     expect(where('venue', 'venue')).toBe('tab vendors');
     expect(where(undefined, 'photoVideo')).toBe('tab vendors');
   });
 
   it('bietet ohne passenden Bereich keinen Weg an', () => {
-    expect(where('marriagePaperwork', 'other')).toBeUndefined();
+    expect(where('marriageRecognition', 'other')).toBeUndefined();
     expect(where(undefined, undefined)).toBeUndefined();
     const bookable = ['venue', 'catering', 'photoVideo', 'music', 'decoration', 'attire'];
     for (const { key } of TEMPLATE_CATEGORIES.filter((category) => !bookable.includes(category.key))) {

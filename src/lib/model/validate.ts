@@ -194,6 +194,14 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
   },
   list: { name: text, tpl: optional(text), order },
   listItem: { listId: text, title: text, tpl: optional(text), done: flag, order },
+  paper: {
+    tpl: optional(text),
+    title: text,
+    steps: (value) => Array.isArray(value) && value.every(text),
+    note: text,
+    day: optional(isDay),
+    skipped: optional(flag),
+  },
 };
 
 /** Wahr, wenn `value` ein vollständiger Datensatz eines bekannten Typs ist. */

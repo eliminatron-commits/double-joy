@@ -2,7 +2,7 @@
 // Beträge sind ganze Zahlen in der kleinsten Einheit der eingegebenen Währung (Cent bzw. Đồng).
 
 /** Version des Datensatz-Schemas. Bei jeder Änderung erhöhen und in migrations.ts einen Schritt ergänzen. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export type Currency = 'EUR' | 'VND';
 export const CURRENCIES: readonly Currency[] = ['EUR', 'VND'];
@@ -291,6 +291,24 @@ export interface ListItemRecord extends Base<'listItem'> {
   order: number;
 }
 
+/**
+ * Eine Unterlage fürs Standesamt oder ein Schritt dort (papers.ts). Mitgelieferte haben eine feste Kennung und
+ * entstehen mit der ersten Änderung; bis dahin ist nichts erledigt.
+ */
+export interface PaperRecord extends Base<'paper'> {
+  /** Schlüssel der mitgelieferten Unterlage; eigene haben keinen. */
+  tpl?: string;
+  /** Titel einer eigenen Unterlage. */
+  title: string;
+  /** Erledigte Schritte. */
+  steps: string[];
+  note: string;
+  /** Ausstellungstag, ab dem eine Frist läuft. */
+  day?: Day;
+  /** Das Paar braucht sie nicht. */
+  skipped?: boolean;
+}
+
 export type AnyRecord =
   | WeddingRecord
   | RateRecord
@@ -309,7 +327,8 @@ export type AnyRecord =
   | SeatRecord
   | EventRecord
   | ListRecord
-  | ListItemRecord;
+  | ListItemRecord
+  | PaperRecord;
 
 export type RecordType = AnyRecord['type'];
 
@@ -332,6 +351,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   'event',
   'list',
   'listItem',
+  'paper',
 ];
 
 export type RecordOf<T extends RecordType> = Extract<AnyRecord, { type: T }>;

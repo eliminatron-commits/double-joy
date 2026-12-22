@@ -38,6 +38,8 @@ export const MIGRATIONS: MigrationSteps = {
   // Version 5: Der Preis eines Angebots und eines Postens kann je Person oder Tisch mit Zuschlägen gelten, ein Posten
   // mehrere Raten haben, eine Aufgabe sich aus den Daten abhaken; Gästeschätzung und Rücklage sind neue Einzelstücke.
   // Vorhandenes bleibt, wie es ist; eine ältere App rechnete mit falschen Summen.
+  // Version 6: Unterlagen fürs Standesamt sind ein neuer Typ, ihre Termine tragen Vorlagen-Schlüssel, die eine ältere
+  // App nicht benennen kann. Vorhandenes bleibt, wie es ist.
 };
 
 export class NewerSchemaError extends Error {

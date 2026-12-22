@@ -17,6 +17,7 @@
   import Screen from '../../lib/ui/Screen.svelte';
   import { showToast } from '../../lib/ui/toast.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
+  import PapersCard from '../papers/PapersCard.svelte';
   import LanternChain from './LanternChain.svelte';
   import PlanRefresh from './PlanRefresh.svelte';
   import TaskRow from './TaskRow.svelte';
@@ -37,8 +38,6 @@
   const held = new SvelteSet<string>();
 
   const all = $derived(plannedTasks());
-  /** Leer, und auch die Vorlage steht nicht mehr zur Wahl: Das Bild füllt die Seite. */
-  const bare = $derived(all.length === 0 && Boolean(store.meta.onboarded));
   const counts = $derived(countTasks(all, weddingDate(), clock.today));
 
   // Die gewählte Kategorie bleibt stehen, auch wenn ihre letzte offene Aufgabe gerade abgehakt wurde.
@@ -140,13 +139,13 @@
 
 {#snippet emptyHero()}
   <LanternChain done={0} total={0} />
-  <EmptyStage title={t('tasks.emptyTitle')} text={t('tasks.emptyText')} hills={bare}>
+  <EmptyStage title={t('tasks.emptyTitle')} text={t('tasks.emptyText')}>
     {#snippet art()}<img class="lantern" src={lantern} alt="" width="120" height="150" />{/snippet}
     <Button variant="primary" onclick={() => (sheet = { id: undefined })}>{t('common.add')}</Button>
   </EmptyStage>
 {/snippet}
 
-<Screen title={t('common.tabs.tasks')} hero={all.length > 0 ? hero : emptyHero} full={bare}>
+<Screen title={t('common.tabs.tasks')} hero={all.length > 0 ? hero : emptyHero}>
   {#snippet actions()}
     <button class="icon-button" type="button" aria-label={t('tasks.add')} onclick={() => (sheet = { id: undefined })}>
       <Icon name="plus" />
@@ -155,6 +154,7 @@
 
   {#if all.length === 0}
     <TemplateOffer />
+    <PapersCard />
   {:else}
     {#if chips.length > 0}
       <div class="filter" role="group" aria-label={t('tasks.filter')}>
@@ -170,6 +170,7 @@
     {/if}
 
     <PlanRefresh />
+    <PapersCard />
     {#if nothingOpen}<p>{t('tasks.allDone')}</p>{/if}
 
     <div class="timeline">

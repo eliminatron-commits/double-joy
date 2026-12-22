@@ -3,6 +3,7 @@ import schemaV1 from './fixtures/schema-v1.json';
 import schemaV2 from './fixtures/schema-v2.json';
 import schemaV3 from './fixtures/schema-v3.json';
 import schemaV4 from './fixtures/schema-v4.json';
+import schemaV5 from './fixtures/schema-v5.json';
 import { addDays } from '../../src/lib/model/dates';
 import { headcount } from '../../src/lib/model/headcount';
 import {
@@ -29,9 +30,11 @@ import {
   summarizeBudget,
 } from '../../src/lib/model/selectors';
 import { plannedBudget } from '../../src/lib/model/shares';
+import { papersOf } from '../../src/lib/model/papers';
 import { plannedTasks } from '../../src/lib/model/task-standing';
 import { RECORD_TYPES, SCHEMA_VERSION, type RecordOf, type RecordType } from '../../src/lib/model/types';
 import { isValidRecord } from '../../src/lib/model/validate';
+import { PAPERS } from '../../src/lib/template/papers';
 
 describe('Kennungen', () => {
   it('erzeugt eindeutige Zufallskennungen', () => {
@@ -94,7 +97,9 @@ describe('Fixture je veröffentlichter Schema-Version', () => {
   // Diese Typen kamen erst später dazu.
   const NEW_IN_V3 = ['event', 'list', 'listItem'];
   const NEW_IN_V5 = ['estimate', 'savings'];
-  const BEFORE_V5 = RECORD_TYPES.filter((type) => !NEW_IN_V5.includes(type)).sort();
+  const NEW_IN_V6 = ['paper'];
+  const BEFORE_V6 = RECORD_TYPES.filter((type) => !NEW_IN_V6.includes(type)).sort();
+  const BEFORE_V5 = BEFORE_V6.filter((type) => !NEW_IN_V5.includes(type));
 
   it('enthält je Version einen Datensatz je damaligem Typ', () => {
     const known = BEFORE_V5.filter((type) => !NEW_IN_V3.includes(type));
@@ -107,9 +112,11 @@ describe('Fixture je veröffentlichter Schema-Version', () => {
     // Version 4 hat dieselben Typen; ihr Stand enthält mehrere Datensätze je Typ für die Auswertungen.
     expect(schemaV4.schemaVersion).toBe(4);
     expect([...new Set(schemaV4.records.map((record) => record.type))].sort()).toEqual(BEFORE_V5);
+    expect(schemaV5.schemaVersion).toBe(5);
+    expect([...new Set(schemaV5.records.map((record) => record.type))].sort()).toEqual(BEFORE_V6);
   });
 
-  it.each([schemaV2, schemaV3, schemaV4])('lässt jeden Datensatz ab Version 2 unverändert: Seitdem kommt nur Neues dazu', (fixture) => {
+  it.each([schemaV2, schemaV3, schemaV4, schemaV5])('lässt jeden Datensatz ab Version 2 unverändert: Seitdem kommt nur Neues dazu', (fixture) => {
     for (const record of fixture.records as StoredRecord[]) {
       const after = migrateRecord(record, fixture.schemaVersion, SCHEMA_VERSION, MIGRATIONS);
       expect(isValidRecord(after), record.id).toBe(true);
@@ -156,6 +163,8 @@ describe('Stand aus Schema 4 (P8-A11)', () => {
       // Gibt es erst seit Schema 5.
       estimate: '',
       savings: '',
+      // Gibt es erst seit Schema 6.
+      paper: '',
       profile: '',
       category: 'name tpl order',
       task: 'title tpl due categoryId done note',
@@ -245,6 +254,8 @@ describe('Stand aus Schema 4 (P8-A11)', () => {
       listItems: of('listItem'),
       seats: of('seat'),
       tables: of('table'),
+      papers: papersOf(PAPERS, of('paper')),
+      events: of('event'),
     });
     expect(tasks.find(({ id }) => id === 'tpl:task:venue')!.due).toEqual({ date: addDays('2028-02-05', -540) });
     expect(tasks.find(({ id }) => id === 'task-1')).toMatchObject({ due: { date: '2027-07-01' }, done: true });

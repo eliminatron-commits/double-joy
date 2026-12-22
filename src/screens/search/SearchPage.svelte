@@ -15,7 +15,7 @@
   import GuestSheet from '../guests/GuestSheet.svelte';
   import EventSheet from '../program/EventSheet.svelte';
   import TaskSheet from '../tasks/TaskSheet.svelte';
-  import { customEntries, phraseEntries } from './guide';
+  import { customEntries, paperEntries, phraseEntries } from './guide';
   import HitRow from './HitRow.svelte';
   import { recentEntries, type SearchTarget } from './view';
 
@@ -51,6 +51,7 @@
     listItems: store.list('listItem'),
     tables: store.list('table'),
     categories: store.list('category'),
+    papers: paperEntries(),
     customs: customEntries(),
     phrases: phraseEntries(i18n.locale),
   });
@@ -93,6 +94,9 @@
         break;
       case 'table':
         open('guests', 'seating', { table: id });
+        break;
+      case 'paper':
+        push('papers', { paper: id });
         break;
       case 'custom':
         push('culture', { view: 'customs', custom: id });
