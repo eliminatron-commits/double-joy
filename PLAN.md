@@ -799,7 +799,7 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 - [x] **9.1 Modell** – Schema 6 mit Typ `paper`, `template/papers.ts`, `model/papers.ts`, Stand der Aufgaben, Startseite, Suche. Check: `tests/unit`.
 - [x] **9.2 Oberfläche** – Seite, Formular je Unterlage, Karte, Texte in beiden Sprachen. Check: `tests/component/papers.test.ts`, `e2e/papers.spec.ts`.
 - [x] **9.3 Prüfung** – voller Lauf, Layout-Prüfung in beiden Sprachen, unabhängige Prüfung von Verhalten und Texten. Check: alle Befehle aus CLAUDE.md grün.
-- [ ] **9.4 Auslieferung** – Doku, nach Freigabe Push auf `main`, Live-Prüfung.
+- [x] **9.4 Auslieferung** – Doku, nach Freigabe Push auf `main`, Live-Prüfung.
 
 **Akzeptanzkriterien**
 

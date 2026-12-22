@@ -1,16 +1,14 @@
 # Handoff — Double Joy — 22.12.2026
 
 ## Stand
-Phase 8 (Version 1.1.0) ist ausgeliefert. Phase 9 „Papierkram fürs Standesamt“ (Version 1.2.0) ist gebaut und geprüft und liegt auf dem
-Sitzungs-Branch; für `main` fehlt die Freigabe des Auftraggebers. Jeder Push auf `main` liefert nach grüner Prüfung automatisch aus (App und Sync-Server). Umfang, Prüfergebnisse und offene Punkte stehen in `PROGRESS.md`, Entscheidungen im
+Phase 9 „Papierkram fürs Standesamt“ (Version 1.2.0) ist gebaut, geprüft und ausgeliefert. Jeder Push auf `main` liefert nach grüner Prüfung automatisch aus (App und Sync-Server). Umfang, Prüfergebnisse und offene Punkte stehen in `PROGRESS.md`, Entscheidungen im
 Änderungslog am Ende von `PLAN.md`, Kriterien mit Beleg in `tests.json`.
 
 ## Offene Punkte (priorisiert)
-1. Freigabe für `main` holen, falls noch nicht geschehen; danach Push, Workflow abwarten, Live-Prüfung, Teilschritt 9.4 abhaken.
-2. Rückmeldung von beiden iPhones: aktualisieren (Datenformat 6, bis dahin „Update nötig“), koppeln, Gerätelisten
+1. Rückmeldung von beiden iPhones: aktualisieren (Datenformat 6, bis dahin „Update nötig“), koppeln, Gerätelisten
    Phase 7 bis 9 in `GERAETELISTE.md`.
-3. Vietnamesische Texte gegenlesen lassen, drei Tage mit einem gedruckten Kalender vergleichen.
-4. Übrige Punkte der Liste „Wartet auf den Auftraggeber“ in `PROGRESS.md`.
+2. Vietnamesische Texte gegenlesen lassen, drei Tage mit einem gedruckten Kalender vergleichen.
+3. Übrige Punkte der Liste „Wartet auf den Auftraggeber“ in `PROGRESS.md`.
 
 ## Wichtige Entscheidungen + Begründung
 Nur, was sonst neu diskutiert würde:

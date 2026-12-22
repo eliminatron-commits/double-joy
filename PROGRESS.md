@@ -1,7 +1,6 @@
 # PROGRESS
 
-Stand: 22.12.2026 · Phase 8 „Die App führt“ ist ausgeliefert (Version 1.1.0). Phase 9 „Papierkram fürs Standesamt“ (Version 1.2.0)
-ist gebaut und geprüft und wartet auf die Freigabe für `main`. Gearbeitet wird auf dem Sitzungs-Branch
+Stand: 22.12.2026 · Phase 9 „Papierkram fürs Standesamt“ ist gebaut, geprüft und ausgeliefert (Version 1.2.0). Gearbeitet wird auf dem Sitzungs-Branch
 `claude/pensive-tesla-o5685p`, von dort geht jeder geprüfte Stand auf `main`; jeder Push auf `main` liefert aus.
 
 ## Kurzfassung
@@ -21,7 +20,7 @@ Was nur ein iPhone oder ein Mensch prüfen kann, steht im nächsten Abschnitt.
 ## Wartet auf den Auftraggeber (in dieser Reihenfolge)
 
 1. **Beide iPhones aktualisieren** (Hinweis „Neue Version“ antippen; danach steht in den
-   Einstellungen „Version 1.2.0“, bis zur Freigabe von Phase 9 „1.1.0“), erst dann koppeln. Das Datenformat hat mit Phase 9 Version 6: Solange nur
+   Einstellungen „Version 1.2.0“), erst dann koppeln. Das Datenformat hat mit Phase 9 Version 6: Solange nur
    ein Gerät aktualisiert ist, zeigt das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
 2. **Gerätelisten Phase 7, 8 und 9** in `GERAETELISTE.md` durchgehen, dazu die Listen der Phasen 2 bis 5, soweit noch offen
    (Koppeln der beiden iPhones: Phase 3).
@@ -39,7 +38,8 @@ bleiben Nicht-Ziel.
 
 ### Checks des letzten Laufs
 
-Lokal auf dem Stand zur Freigabe (22.12.2026):
+Lokal auf dem ausgelieferten Stand (22.12.2026); der Workflow auf `main` war ebenfalls grün, und die Live-App lief in WebKit ohne Fehler
+bis ins Formular einer Unterlage:
 
 | Check | Ergebnis |
 |---|---|
