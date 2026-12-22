@@ -1,14 +1,14 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { head, itemTitle, plannedItems } from '../../lib/data.svelte';
+  import { head, itemTitle, plannedItems, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
   import { effectivePlan } from '../../lib/model/headcount';
   import { inPercent } from '../../lib/model/instalments';
-  import { isPlainPrice, pricingOf } from '../../lib/model/pricing';
-  import { isShare, plannedFrom, shareFor, shareOf } from '../../lib/model/shares';
+  import { endPrice, isPlainPrice, pricingOf } from '../../lib/model/pricing';
+  import { finalDay, isShare, plannedFrom, shareFor, shareOf } from '../../lib/model/shares';
   import { MAX_LENGTH, type BudgetItemRecord, type Currency, type Day, type Pricing } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import AmountField from '../../lib/ui/AmountField.svelte';
@@ -68,14 +68,19 @@
   const dueFrom = $derived.by(() => {
     const items = store.list('budgetItem');
     const from = item ? shareOf({ ...item, categoryId }, items) : shareFor(categoryId, items);
-    return from?.dueDate ? from : undefined;
+    return finalDay(from, weddingDate()) ? from : undefined;
   });
 
   const valid = $derived(title.trim() !== '' && plan !== null && pricingValid);
 
   /** In Raten vereinbart: Dann trägt jede Rate ihren eigenen Termin. */
   const parted = $derived(Boolean(liveItem?.instalments?.length));
-  const grows = $derived(Boolean(item?.forGuests) && isPlainPrice(pricing) && head().expected > 0);
+  /**
+   * Zuschläge an einem Anteil gelten für den offenen Teil im Feld und gehen beim Speichern im Betrag auf: Am ganzen
+   * Anteil vermerkt, kämen sie auch auf das schon Verplante.
+   */
+  const merges = $derived(Boolean(share) && !pricing.per);
+  const grows = $derived(Boolean(item?.forGuests) && (merges || isPlainPrice(pricing)) && head().expected > 0);
   const repriced = $derived(JSON.stringify(pricingOf(pricing)) !== JSON.stringify(before));
 
   function titleToSave(): string {
@@ -86,14 +91,18 @@
     return entered;
   }
 
-  function planToSave(entered: number, untitled: boolean): Pick<BudgetItemRecord, 'plan' | 'forGuests'> {
+  function priceToSave(entered: number, untitled: boolean): Pick<BudgetItemRecord, 'plan' | 'forGuests' | keyof Pricing> {
+    const { per, min, extra, service, tax } = pricing;
+    const price = { per, min, extra, service, tax };
     // Unverändert bleibt der gespeicherte Betrag samt der Gästezahl, für die er galt: So rundet kein Speichern nach.
     const kept = item && entered === shown && currency === item.currency && !repriced && (untitled || !share);
-    if (kept) return { plan: item.plan, forGuests: item.forGuests };
-    const forGuests = grows ? head().expected : undefined;
+    if (kept) return { ...price, plan: item.plan, forGuests: item.forGuests };
+    const forGuests = grows && (untitled || isPlainPrice(pricing)) ? head().expected : undefined;
     // Kein Rest mehr heißt: kein Anteil. Mitgespeichertes käme mit dem nächsten Tageskurs als Kleinbetrag zurück.
-    if (!item || !share || !untitled || !isPlainPrice(pricing) || entered === 0) return { plan: entered, forGuests };
-    return { plan: entered + plannedFrom(item, store.list('budgetItem'), head(), currentRate(), currency), forGuests };
+    if (!item || !merges || !untitled || entered === 0) return { ...price, plan: entered, forGuests };
+    const none = { per: undefined, min: undefined, extra: undefined, service: undefined, tax: undefined };
+    const planned = plannedFrom(item, store.list('budgetItem'), head(), currentRate(), currency);
+    return { ...none, plan: endPrice(entered, pricing, head()) + planned, forGuests };
   }
 
   async function save(): Promise<void> {
@@ -103,12 +112,7 @@
       const name = titleToSave();
       const data = {
         title: name,
-        ...planToSave(plan, name === ''),
-        per: pricing.per,
-        min: pricing.min,
-        extra: pricing.extra,
-        service: pricing.service,
-        tax: pricing.tax,
+        ...priceToSave(plan, name === ''),
         currency,
         categoryId,
         dueDate,
@@ -167,7 +171,7 @@
     <DateField
       label={t('budget.item.dueDate')}
       bind:value={dueDate}
-      fallback={dueFrom?.dueDate}
+      fallback={finalDay(dueFrom, weddingDate())}
       hint={dueFrom && !dueDate ? t('budget.item.dueShared', { title: itemTitle(dueFrom) }) : t('budget.item.dueHint')}
     />
   {/if}

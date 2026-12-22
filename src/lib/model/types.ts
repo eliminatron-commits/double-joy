@@ -84,18 +84,30 @@ export interface WeddingRecord extends Base<'wedding'> {
   replyBy?: Day;
   /** Der Rahmen des Paars: was die Hochzeit insgesamt kosten darf. */
   budget?: Money;
-  /**
-   * Mit wie vielen Personen das Paar rechnet, solange die Gästeliste noch wächst (headcount.ts). `closed`: Die
-   * Liste ist vollständig, ab dann zählt nur noch sie.
-   */
-  estimate?: { total: number; split?: Record<Side, number>; closed?: boolean };
   /** Seit diesem Tag gilt der Plan: Auf die Zeit von hier bis zum Fest verteilen sich die Vorschläge der Vorlage. */
   planFrom?: Day;
-  /**
-   * Der gemeinsame Topf: am Tag `asOf` zurückgelegt und was seitdem jeden Monat dazukommt. `at` ist der Zeitpunkt
-   * (Millisekunden): Er sagt, welche Zahlungen desselben Tages in `saved` schon fehlen.
-   */
-  savings?: { saved: number; monthly: number; currency: Currency; asOf: Day; at: number };
+}
+
+/**
+ * Einzelstück `setting:estimate`: mit wie vielen Personen das Paar rechnet, solange die Gästeliste noch wächst
+ * (headcount.ts). Getrennt von der Hochzeit, weil beide iPhones die Fragen der Startseite gleichzeitig beantworten.
+ */
+export interface EstimateRecord extends Base<'estimate'> {
+  total: number;
+  split?: Record<Side, number>;
+  /** Die Liste ist vollständig, ab dann zählt nur noch sie. */
+  closed?: boolean;
+}
+
+/** Einzelstück `setting:savings`: der gemeinsame Topf und was jeden Monat dazukommt (forecast.ts). */
+export interface SavingsRecord extends Base<'savings'> {
+  /** Zurückgelegt am Tag `asOf`. */
+  saved: number;
+  monthly: number;
+  currency: Currency;
+  asOf: Day;
+  /** Zahlungen dieses Tages, die beim Eintragen schon dastanden: Sie fehlen in `saved` bereits. */
+  counted: string[];
 }
 
 /** Einzelstück `setting:rate`: der manuelle Kurs (VND je 1 EUR) als Rückfall. */
@@ -162,6 +174,18 @@ export interface PaymentRecord extends Base<'payment'> {
    * in dem Moment. Sonst stünde der Anteil mit jedem neuen Tageskurs wieder offen.
    */
   settles?: { plan: number; rate?: number };
+  /**
+   * Raten, die mit dieser Zahlung beglichen sind (instalments.ts), mit ihrer Höhe in dem Moment. Verändern Gästezahl
+   * oder Kurs danach den Planbetrag, gehen sie nicht wieder auf: Den Unterschied trägt die letzte Rate.
+   */
+  parts?: PaidPart[];
+}
+
+export interface PaidPart {
+  /** Kennung der Rate. */
+  id: string;
+  /** In der Währung des Postens. */
+  amount: number;
 }
 
 export interface VendorRecord extends Base<'vendor'> {
@@ -268,6 +292,8 @@ export interface ListItemRecord extends Base<'listItem'> {
 export type AnyRecord =
   | WeddingRecord
   | RateRecord
+  | EstimateRecord
+  | SavingsRecord
   | ProfileRecord
   | CategoryRecord
   | TaskRecord
@@ -288,6 +314,8 @@ export type RecordType = AnyRecord['type'];
 export const RECORD_TYPES: readonly RecordType[] = [
   'wedding',
   'rate',
+  'estimate',
+  'savings',
   'profile',
   'category',
   'task',

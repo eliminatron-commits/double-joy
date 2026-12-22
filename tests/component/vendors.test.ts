@@ -8,7 +8,7 @@ import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
 import { addDays } from '../../src/lib/model/dates';
 import { headcount } from '../../src/lib/model/headcount';
 import { openPayments } from '../../src/lib/model/instalments';
-import { budgetIdForVendor, WEDDING_ID } from '../../src/lib/model/ids';
+import { budgetIdForVendor, ESTIMATE_ID, WEDDING_ID } from '../../src/lib/model/ids';
 import { mailLink, mapLink, phoneLink, zaloLink } from '../../src/lib/model/selectors';
 import { contextOf } from '../../src/screens/search/context';
 import type { DataOf } from '../../src/lib/model/types';
@@ -1151,7 +1151,7 @@ describe('Dienstleister: Vergleich', () => {
     const pricing = { per: 'table', service: 5, tax: 10 } as const;
     await store.create('offer', offer(one.id, { title: 'Paket A', price: 4_500_000, currency: 'VND', ...pricing }));
     await store.create('offer', offer(two.id, { title: 'Paket B', price: 40_000_000, currency: 'VND' }));
-    await store.create('wedding', { estimate: { total: 80 } }, WEDDING_ID);
+    await store.create('estimate', { total: 80 }, ESTIMATE_ID);
     render(VendorComparePage, { params: { categoryId: '' } });
     const priceRow = () =>
       within(within(screen.getByRole('table')).getByRole('rowheader', { name: 'Endpreis' }).closest('tr')!)
@@ -1162,10 +1162,10 @@ describe('Dienstleister: Vergleich', () => {
     expect(priceRow()[1]).toContain(money(41_580_000, 'VND'));
     expect(priceRow()[1]).toContain(`${money(4_500_000, 'VND')} je Tisch + 5 % Service + 10 % Steuer`);
     expect(priceRow()[1]).not.toContain('Günstigster Preis');
-    expect(screen.getByText('Gerechnet mit 80 Gästen, 8 Tische.')).toBeTruthy();
+    expect(screen.getByText('Gerechnet mit 80 Gästen (8 Tische).')).toBeTruthy();
 
     // Mit 70 Gästen sind es 7 Tische: 36.382.500, nun das günstigste.
-    await store.update('wedding', WEDDING_ID, { estimate: { total: 70 } });
+    await store.update('estimate', ESTIMATE_ID, { total: 70 });
     await waitFor(() => expect(priceRow()[1]).toContain(`${money(36_382_500, 'VND')}`));
     expect(priceRow()[1]).toContain('Günstigster Preis');
     expect(priceRow()[0]).not.toContain('Günstigster Preis');

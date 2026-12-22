@@ -2,15 +2,16 @@
 // Gerechnet wird in selectors.ts und headcount.ts.
 
 import { formatMoney, formatNumber } from '../../lib/i18n/format';
-import { t } from '../../lib/i18n/index.svelte';
+import { t, tn } from '../../lib/i18n/index.svelte';
 import { costPerPerson, type Headcount } from '../../lib/model/headcount';
 import type { Obligation } from '../../lib/model/instalments';
-import { priceCount } from '../../lib/model/pricing';
+import { isPlainPrice, priceCount } from '../../lib/model/pricing';
 import type { BudgetProgress, Totals } from '../../lib/model/selectors';
 import {
   CURRENCIES,
   type BudgetItemRecord,
   type Currency,
+  type Pricing,
 } from '../../lib/model/types';
 
 export interface AmountText {
@@ -71,10 +72,25 @@ export function perPersonText(plan: Totals, persons: number, lead: Currency): st
   return each === undefined ? undefined : formatMoney(each, currency);
 }
 
-/** „52 × 18,00 €“ für einen gespeicherten Posten je Person oder Tisch. */
+/** Der genannte Preis mit allem, was dazukommt: „4.500.000 ₫ je Tisch + 5 % Service, mindestens 30 Tische“. */
+export function priceText(price: string, { per, min, extra, service, tax }: Pricing, currency: Currency): string {
+  const sum = [
+    price,
+    extra && formatMoney(extra, currency),
+    service && t('budget.pricing.lineService', { percent: formatNumber(service, 2) }),
+    tax && t('budget.pricing.lineTax', { percent: formatNumber(tax, 2) }),
+  ];
+  const count = per && min && tn(per === 'person' ? 'budget.persons' : 'budget.tables', min, { n: formatNumber(min) });
+  return sum.filter(Boolean).join(' + ') + (count ? `, ${t('budget.pricing.minimum', { count })}` : '');
+}
+
+/** „52 × 18,00 € + 10 % Steuer“ für einen gespeicherten Posten, dessen Preis erst ausgerechnet werden muss. */
 export function derivation(item: BudgetItemRecord, head: Headcount): string | undefined {
-  if (!item.per) return undefined;
-  return `${formatNumber(priceCount(item, head))} × ${formatMoney(item.plan, item.currency)}`;
+  if (isPlainPrice(item)) return undefined;
+  const price = formatMoney(item.plan, item.currency);
+  // Die Mindestzahl steckt schon in der Zahl davor.
+  const { min: _min, ...pricing } = item;
+  return priceText(item.per ? `${formatNumber(priceCount(item, head))} × ${price}` : price, pricing, item.currency);
 }
 
 /** „2. Rate von 3“ oder „geplante Zahlung“; undefined beim einfachen Rest. */

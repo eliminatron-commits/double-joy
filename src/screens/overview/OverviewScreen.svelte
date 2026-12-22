@@ -1,6 +1,14 @@
 <script lang="ts">
   import { clock } from '../../lib/clock.svelte';
-  import { budgetSummary, categories, coupleNames, head, plannedTasks, wedding } from '../../lib/data.svelte';
+  import {
+    budgetSummary,
+    categories,
+    coupleNames,
+    estimate as currentEstimate,
+    head,
+    plannedTasks,
+    wedding,
+  } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatNumber, formatRoughMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -71,7 +79,7 @@
     if (standing.kind === 'within') return t('overview.frameWithin');
     return t(standing.kind === 'over' ? 'overview.frameOver' : 'overview.frameUnder', { amount });
   });
-  const estimate = $derived(wedding()?.estimate);
+  const estimate = $derived(currentEstimate());
   /** „64 von etwa 150 eingetragen“, solange die Liste noch wächst. */
   const listed = $derived(
     estimate && !estimate.closed && guests.persons < estimate.total

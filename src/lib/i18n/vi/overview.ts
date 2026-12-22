@@ -48,7 +48,7 @@ export const overview: typeof de = {
     overFrame: 'Dự kiến đang vượt khung {amount}',
     overFrameHint: 'Xem có thể tiết kiệm ở đâu',
     short: 'Thiếu {amount} vào {month}',
-    shortHint: 'Xem cách để đủ tiền',
+    shortHint: 'Xem lúc này nên làm gì',
     decide: '{category}: chưa quyết định',
     noAmount: 'Đã đặt {name} nhưng chưa ghi số tiền',
     noAmountHint: 'Vì vậy ngân sách còn thiếu khoản này',

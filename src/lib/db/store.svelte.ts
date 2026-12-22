@@ -6,7 +6,7 @@
 // derselben Reihenfolge. Schlägt ein Schreiben fehl, zeigt die App „Neu laden“.
 
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { newId, startCategoryId } from '../model/ids';
+import { ESTIMATE_ID, newId, startCategoryId } from '../model/ids';
 import { isPlainPrice } from '../model/pricing';
 import {
   MIGRATIONS,
@@ -64,8 +64,8 @@ export interface MetaValues {
   pullFirst: boolean;
   /**
    * Gesetzt beim Beitreten in einen fremden Raum, bis er einmal ganz geholt ist: Dann treffen zwei getrennt
-   * begonnene Bestände aufeinander. Die Liste nennt die Posten des Budget-Starts, die schon aus einem Raum kamen;
-   * für sie gilt wieder die letzte Änderung. Nicht gesetzt, wenn das Gerät nur dem Umzug des anderen folgt.
+   * begonnene Bestände aufeinander. Die Liste nennt, was vom Budget-Start schon aus einem Raum kam; dafür gilt
+   * wieder die letzte Änderung. Nicht gesetzt, wenn das Gerät nur dem Umzug des anderen folgt.
    */
   merging: string[];
   /** Der Raum, dessen Bestand denselben Ursprung hat wie der eigene, auch nach dem Lösen der Kopplung. */
@@ -101,7 +101,7 @@ export interface ApplyResult {
 }
 
 /** Datensatzarten, die eine Wiederherstellung nicht löscht, wenn die Sicherung sie nicht enthält. */
-const KEPT_ON_RESTORE: ReadonlySet<RecordType> = new Set(['wedding', 'rate']);
+const KEPT_ON_RESTORE: ReadonlySet<RecordType> = new Set(['wedding', 'rate', 'estimate', 'savings']);
 
 function normalizeStrings<T>(value: T): T {
   if (typeof value === 'string') return value.normalize('NFC') as T;
@@ -129,6 +129,11 @@ interface Batch {
   cursor?: number;
   /** In derselben Transaktion: Was zusammengehört, übersteht einen Abbruch nur gemeinsam. */
   meta?: MetaPatch;
+}
+
+/** Die Posten des Budget-Starts und die Schätzung, mit der sie wachsen. */
+function isBudgetStart(id: string): boolean {
+  return startCategoryId(id) !== undefined || id === ESTIMATE_ID;
 }
 
 /**
@@ -453,8 +458,9 @@ export class Store {
     await this.#local(records);
   }
 
-  /** Ein Posten des Budget-Starts, an dem außer dem Betrag nichts geändert ist, oder seine Löschmarke. */
+  /** Ein Posten des Budget-Starts, an dem außer dem Betrag nichts geändert ist, seine Löschmarke oder eine Schätzung. */
   #isTrial(item: AnyRecord): boolean {
+    if (item.type === 'estimate') return true;
     if (item.type !== 'budgetItem' || item.deleted) return item.type === 'budgetItem';
     if (item.title || item.note || item.dueDate || item.instalments || !isPlainPrice(item) || item.vendorId) return false;
     // Nur eigene Zahlungen: Die des anderen Geräts können mit einer früheren Seite schon da sein, warten aber nicht.
@@ -465,10 +471,11 @@ export class Store {
    * Haben beide iPhones vor dem Koppeln den Budget-Start ausprobiert, tragen ihre Posten dieselben Kennungen. Nach
    * der Regel „die letzte Änderung gewinnt“ löschte das „Rückgängig“ des einen den ausgearbeiteten Plan des anderen.
    * Treffen zwei fremde Bestände aufeinander, verliert deshalb jede Löschmarke gegen den bestehenden Posten, und
-   * ein bloß ausprobierter eigener weicht dem aus dem Raum. Sonst undefined: Es gilt die letzte Änderung.
+   * ein bloß ausprobierter eigener weicht dem aus dem Raum. Ebenso die Gästeschätzung: An ihr hängen die Beträge
+   * des Plans. Sonst undefined: Es gilt die letzte Änderung.
    */
   #startWinner(local: AnyRecord, incoming: AnyRecord): 'own' | 'room' | undefined {
-    if (startCategoryId(local.id) === undefined) return undefined;
+    if (!isBudgetStart(local.id)) return undefined;
     if (incoming.deleted) return local.deleted ? undefined : 'own';
     return this.#isTrial(local) ? 'room' : undefined;
   }
@@ -493,7 +500,7 @@ export class Store {
       const pending = this.#outbox.has(incoming.id);
       const joined = known && pending && local ? joinWedding(local, incoming) : undefined;
       const winner = local && known?.has(incoming.id) === false ? this.#startWinner(local, incoming) : undefined;
-      if (startCategoryId(incoming.id) !== undefined) known?.add(incoming.id);
+      if (isBudgetStart(incoming.id)) known?.add(incoming.id);
       if (joined) {
         batch.puts.push(joined);
         batch.enqueue.push(joined.id);
@@ -531,7 +538,7 @@ export class Store {
     }
     if (known && meta && 'merging' in meta) {
       const trials = this.everything().filter(
-        (record) => startCategoryId(record.id) !== undefined && !known.has(record.id) && this.#isTrial(record),
+        (record) => isBudgetStart(record.id) && !known.has(record.id) && this.#isTrial(record),
       );
       batch.puts.push(...trials.map((record) => ({ ...record, updatedAt: 1 })));
       batch.enqueue.push(...trials.map(({ id }) => id));
@@ -590,7 +597,7 @@ export class Store {
 
   /**
    * Stellt eine Sicherung wieder her: Danach gilt der Stand der Sicherung. Was lokal zusätzlich
-   * besteht, erhält die Löschmarke – ausgenommen die Einstellungen (Hochzeitsdatum, Kurs).
+   * besteht, erhält die Löschmarke – ausgenommen die Einzelstücke (Hochzeit, Kurs, Schätzung, Rücklage).
    *
    * `keepStamps` (nicht gekoppeltes Gerät): Die Datensätze behalten ihre Zeitstempel; nach einem
    * späteren Koppeln gewinnt je Datensatz weiterhin die letzte echte Änderung.

@@ -31,6 +31,7 @@ export const tasks: typeof de = {
     paid: 'Đã trả hết',
   },
   byItself: 'Việc này tự được đánh dấu khi đã xong.',
+  waitsForList: 'Việc này tự được đánh dấu khi danh sách khách mời đã đủ. Hai bạn xác nhận điều đó ở đầu trang Khách mời.',
   refresh: {
     title: { one: '{n} việc gợi ý bị trễ', other: '{n} việc gợi ý bị trễ' },
     text: 'Không sao cả. Ứng dụng sẽ chia lại mọi việc còn mở cho thời gian đến ngày cưới. Các hạn do hai bạn tự đặt vẫn giữ nguyên.',

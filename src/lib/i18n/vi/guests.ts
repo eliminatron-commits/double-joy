@@ -17,7 +17,6 @@ export const guests: typeof de = {
     title: 'Số khách dự kiến',
     ask: 'Hai bạn dự tính mời khoảng bao nhiêu khách?',
     set: 'Ước tính số khách',
-    edit: 'Sửa số khách dự kiến',
     listed: 'Đã ghi {n} trong khoảng {of} khách',
     closed: 'Danh sách đã đủ',
     number: 'Số khách ước tính',

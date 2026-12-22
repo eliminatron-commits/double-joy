@@ -49,7 +49,8 @@ const offer = (id: string, vendorId: string): OfferRecord => ({
   ...base, id, type: 'offer', vendorId, title: id, price: 100, currency: 'EUR', values: [], note: '',
 });
 const item: BudgetItemRecord = {
-  ...base, id: 'posten', type: 'budgetItem', title: 'Posten Eins', plan: 1000, currency: 'EUR', note: '',
+  ...base, id: 'budget:Saal Eins', type: 'budgetItem', title: 'Posten Eins', plan: 1000, currency: 'EUR', note: '',
+  vendorId: 'Saal Eins',
 };
 const payment = (amount: number): PaymentRecord => ({
   ...base, id: 'zahlung', type: 'payment', budgetItemId: item.id, amount, currency: 'EUR', date: '2027-01-02',
@@ -67,16 +68,17 @@ const seat = (guestId: string): SeatRecord => ({
 const CATEGORIES = ['venue', 'catering', 'photoVideo', 'music', 'decoration'].map(category);
 
 const input = (extra: Partial<StandingInput> = {}): StandingInput => ({
-  wedding: undefined, guests: [], vendors: [], offers: [], categories: CATEGORIES, items: [], payments: [],
+  wedding: undefined, estimate: undefined, guests: [], vendors: [], offers: [], categories: CATEGORIES, items: [], payments: [],
   obligations: [], lists: [], listItems: [], seats: [], tables: [], ...extra,
 });
 
 /** Die Liste gilt als vollständig. */
-const closed = wedding({ estimate: { total: 1, closed: true } });
+const closed = { total: 1, closed: true };
 
 const paying = (paid: number): Partial<StandingInput> => {
   const payments = [payment(paid)];
-  return { items: [item], payments, obligations: obligations([item], payments, headcount([]), undefined) };
+  const vendors = [vendor('Saal Eins', 'venue')];
+  return { items: [item], payments, vendors, obligations: obligations([item], payments, headcount([]), undefined) };
 };
 
 interface Case {
@@ -105,9 +107,9 @@ const CASES: Record<string, Case> = {
   },
   guestListDraft: {
     // Drei Personen von geschätzt drei.
-    done: { wedding: wedding({ estimate: { total: 3 } }), guests: [guest('Gast Eins', { companions: 2 })] },
+    done: { estimate: { total: 3 }, guests: [guest('Gast Eins', { companions: 2 })] },
     reason: { kind: 'listed', done: true, n: 3, of: 3 },
-    gone: { wedding: wedding({ estimate: { total: 3 } }), guests: [guest('Gast Eins', { companions: 1 })] },
+    gone: { estimate: { total: 3 }, guests: [guest('Gast Eins', { companions: 1 })] },
     left: { kind: 'listed', done: false, n: 2, of: 3 },
   },
   venue: {
@@ -139,15 +141,15 @@ const CASES: Record<string, Case> = {
     gone: { vendors: [] },
   },
   accommodation: {
-    done: { wedding: closed, guests: [lodged] },
+    done: { estimate: closed, guests: [lodged] },
     reason: { kind: 'lodged', done: true, n: 1, of: 1 },
-    gone: { wedding: closed, guests: [lodged, guest('Gast Zwei', { fromGermany: true, lodging: '  ' })] },
+    gone: { estimate: closed, guests: [lodged, guest('Gast Zwei', { fromGermany: true, lodging: '  ' })] },
     left: { kind: 'lodged', done: false, n: 1, of: 2 },
   },
   invitationsSend: {
-    done: { wedding: closed, guests: [invited] },
+    done: { estimate: closed, guests: [invited] },
     reason: { kind: 'invited', done: true, n: 1, of: 1 },
-    gone: { wedding: closed, guests: [invited, guest('Gast Zwei')] },
+    gone: { estimate: closed, guests: [invited, guest('Gast Zwei')] },
     left: { kind: 'invited', done: false, n: 1, of: 2 },
   },
   betrothalGifts: {
@@ -166,10 +168,10 @@ const CASES: Record<string, Case> = {
     gone: { lists: [], listItems: [entry('nadel', 'emergencyBag', true)] },
   },
   seatingPlan: {
-    done: { wedding: closed, guests: [guest('Gast Eins')], tables: [table], seats: [seat('Gast Eins')] },
+    done: { estimate: closed, guests: [guest('Gast Eins')], tables: [table], seats: [seat('Gast Eins')] },
     reason: { kind: 'seated', done: true },
     gone: {
-      wedding: closed,
+      estimate: closed,
       guests: [guest('Gast Eins'), guest('Gast Zwei', { companions: 1 })],
       tables: [table],
       seats: [seat('Gast Eins')],
@@ -293,7 +295,7 @@ describe('Regeln im Einzelnen', () => {
   });
 
   it('erklärt die Gästeliste mit „Liste vollständig“ für fertig, auch mit weniger als geschätzt', () => {
-    const data = { wedding: wedding({ estimate: { total: 100, closed: true } }), guests: [guest('Gast Eins')] };
+    const data = { estimate: { total: 100, closed: true }, guests: [guest('Gast Eins')] };
     expect(shown('guestListDraft', data).standing).toEqual({ kind: 'listClosed', done: true });
   });
 
@@ -303,21 +305,21 @@ describe('Regeln im Einzelnen', () => {
     ['seatingPlan', [guest('Gast Eins')]],
   ])('hält %s offen, solange noch Gäste in der Liste fehlen', (tpl, guests) => {
     const data: Partial<StandingInput> = {
-      wedding: wedding({ estimate: { total: 50 } }), guests, tables: [table], seats: [seat('Gast Eins')],
+      estimate: { total: 50 }, guests, tables: [table], seats: [seat('Gast Eins')],
     };
     expect(shown(tpl, data).done).toBe(false);
   });
 
   it('verlangt Unterkunft nur für Gäste aus Deutschland, die nicht abgesagt haben', () => {
     const guests = [lodged, guest('Gast Zwei'), guest('Gast Drei', { fromGermany: true, status: 'no' })];
-    expect(shown('accommodation', { wedding: closed, guests }).standing).toEqual({
+    expect(shown('accommodation', { estimate: closed, guests }).standing).toEqual({
       kind: 'lodged', done: true, n: 1, of: 1,
     });
   });
 
   it('braucht für Zugesagte keine Einladung mehr und für Abgesagte keine', () => {
     const guests = [invited, guest('Gast Zwei', { status: 'yes' }), guest('Gast Drei', { status: 'no' })];
-    expect(shown('invitationsSend', { wedding: closed, guests }).standing).toEqual({
+    expect(shown('invitationsSend', { estimate: closed, guests }).standing).toEqual({
       kind: 'invited', done: true, n: 2, of: 2,
     });
   });

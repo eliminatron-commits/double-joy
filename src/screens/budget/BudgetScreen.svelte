@@ -5,6 +5,7 @@
     budgetSummary,
     categories,
     categoryName,
+    estimate,
     forecast,
     head,
     itemTitle,
@@ -27,6 +28,7 @@
   import Screen from '../../lib/ui/Screen.svelte';
   import EstimateSheet from '../guests/EstimateSheet.svelte';
   import Medal from '../settings/Medal.svelte';
+  import WeddingSheet from '../settings/WeddingSheet.svelte';
   import { obligationNote, perPersonText, planAndPaid } from './amounts';
   import CategorySection from './CategorySection.svelte';
   import DayLeaf from './DayLeaf.svelte';
@@ -36,7 +38,7 @@
   import ItemSheet from './ItemSheet.svelte';
   import PaymentSheet from './PaymentSheet.svelte';
   import SavingsSheet from './SavingsSheet.svelte';
-  import { canSettle, settle } from './settle';
+  import { canSettle, dueName, settle } from './settle';
   import { starterSlices, traySlices } from './slices';
   import { starterCategories } from './starter';
   import Starter from './Starter.svelte';
@@ -60,6 +62,7 @@
   const dueShown = $derived(allDue || due.length <= DUE_SHOWN + 1 ? due : due.slice(0, DUE_SHOWN));
   const pot = $derived(forecast());
   const verdict = $derived(pot && verdictOf(pot));
+  const gap = $derived(forecastGap());
   const unused = $derived(
     categories().filter((category) => !summary.groups.some((group) => group.category?.id === category.id)),
   );
@@ -95,8 +98,18 @@
   let settling = $state<Obligation>();
   let framing = $state(false);
   let saving = $state(false);
+  let dating = $state(false);
   let guessing = $state<'estimate' | 'whatIf'>();
   let showUnused = $state(false);
+
+  /** „Reicht das Geld?“: zur Antwort oder dorthin, wo sich eintragen lässt, was dafür noch fehlt. */
+  function answer(): void {
+    if (!gap) push('forecast');
+    else if (gap.kind === 'savings') saving = true;
+    else if (gap.kind === 'date') dating = true;
+    else if (gap.kind === 'guests') guessing = 'estimate';
+    else push('settings');
+  }
 
   /** Im Tablett gewählte Kategorie; '' steht für „ohne Kategorie“. */
   let selected = $state<string>();
@@ -222,7 +235,7 @@
                       variant="plain"
                       small
                       onclick={() => void settle(entry)}
-                      aria-label={t('budget.due.payItem', { title: itemTitle(item) })}
+                      aria-label={t('budget.due.payItem', { title: dueName(entry) })}
                     >
                       {t('budget.due.pay')}
                     </Button>
@@ -231,7 +244,7 @@
                       variant="plain"
                       small
                       onclick={() => (settling = entry)}
-                      aria-label={t('budget.due.settleItem', { title: itemTitle(item) })}
+                      aria-label={t('budget.due.settleItem', { title: dueName(entry) })}
                     >
                       {t('budget.due.settle')}
                     </Button>
@@ -249,9 +262,9 @@
 
     <List heading={t('budget.forecast.title')} large>
       <ListRow
-        title={verdict?.title ?? t(wedding()?.savings ? 'budget.forecast.edit' : 'budget.forecast.setUp')}
-        subtitle={verdict?.text ?? forecastGap()}
-        onclick={() => (pot ? push('forecast') : (saving = true))}
+        title={verdict?.title ?? gap?.title ?? ''}
+        subtitle={verdict?.text ?? gap?.text}
+        onclick={answer}
       >
         {#snippet leading()}
           <Medal icon={verdict?.short ? 'warn' : pot ? 'check' : 'budget'} />
@@ -259,8 +272,8 @@
       </ListRow>
       <ListRow
         title={t('budget.whatIf.open')}
-        subtitle={t(wedding()?.estimate ? 'budget.whatIf.openHint' : 'budget.whatIf.none')}
-        onclick={() => (guessing = wedding()?.estimate ? 'whatIf' : 'estimate')}
+        subtitle={t(estimate() ? 'budget.whatIf.openHint' : 'budget.whatIf.none')}
+        onclick={() => (guessing = estimate() ? 'whatIf' : 'estimate')}
       >
         {#snippet leading()}<Medal icon="guests" />{/snippet}
       </ListRow>
@@ -331,6 +344,7 @@
   <PaymentSheet item={settling.item} due={settling} onclose={() => (settling = undefined)} />
 {/if}
 {#if saving}<SavingsSheet onclose={() => (saving = false)} />{/if}
+{#if dating}<WeddingSheet onclose={() => (dating = false)} />{/if}
 {#if guessing === 'estimate'}
   <EstimateSheet onclose={() => (guessing = undefined)} />
 {:else if guessing === 'whatIf'}

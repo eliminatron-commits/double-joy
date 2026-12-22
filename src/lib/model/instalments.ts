@@ -5,7 +5,8 @@
 import { effectiveDay } from './dates';
 import { effectivePlan, type Headcount } from './headcount';
 import { budgetProgress, inBoth, paymentsOf, sumPayments, totalsFromNative } from './selectors';
-import type { BudgetItemRecord, Currency, Day, Instalment, PaymentRecord } from './types';
+import { standing } from './shares';
+import type { BudgetItemRecord, Currency, Day, Instalment, PaidPart, PaymentRecord } from './types';
 
 export interface ItemRest {
   /**
@@ -21,7 +22,7 @@ export interface ItemRest {
   counter?: number;
 }
 
-/** Der offene Rest eines Postens; `payments` ohne künftige Zahlungen. */
+/** Was nach `payments` an einem Posten offen bleibt. */
 export function itemRest(
   item: BudgetItemRecord,
   payments: readonly PaymentRecord[],
@@ -105,45 +106,119 @@ function obligationsOf(
 ): Obligation[] {
   const { currency } = item;
   const own = paymentsOf(item.id, payments);
-  const paid = own.filter((payment) => today === undefined || payment.date <= today);
-  const { rest, counter } = itemRest(item, paid, head, rate);
-  if (rest === 0) return [];
-
   const planned = own
-    .filter((payment) => !paid.includes(payment))
+    .filter((payment) => today !== undefined && payment.date > today)
     .map((payment): Obligation => {
-      const { amount, date } = payment;
+      const { amount, date, fixedRate } = payment;
       const foreign = payment.currency !== currency;
-      const value = foreign ? inBoth(amount, payment.currency, payment.fixedRate ?? rate)?.[currency] : amount;
-      return { key: payment.id, item, dueDate: date, rest: value, currency, payment, ...(foreign && { counter: amount }) };
+      const value = foreign ? inBoth(amount, payment.currency, fixedRate ?? rate)?.[currency] : amount;
+      const other = currency === 'EUR' ? 'VND' : 'EUR';
+      const counter = foreign ? amount : inBoth(amount, currency, fixedRate)?.[other];
+      return { key: payment.id, item, dueDate: date, rest: value, currency, payment, ...(counter !== undefined && { counter }) };
     });
-  const spoken = planned.reduce((sum, entry) => sum + (entry.rest ?? 0), 0);
-  let open = rest === undefined ? undefined : Math.max(0, rest - spoken);
-  if (open === 0) return planned;
+  // Was für später eingetragen ist, steht schon für sich da und gehört nicht noch einmal in den Rest.
+  const { rest, counter } = itemRest(item, own, head, rate);
+  if (rest === 0) return planned;
 
   const instalments = item.instalments ?? [];
   if (instalments.length === 0) {
-    const plain = { key: item.id, item, dueDate: item.dueDate, rest: open, currency };
-    return [...planned, { ...plain, ...(counter !== undefined && spoken === 0 && { counter }) }];
+    const plain = { key: item.id, item, dueDate: item.dueDate, rest, currency };
+    return [...planned, { ...plain, ...(counter !== undefined && { counter }) }];
   }
-
-  // Gezahltes deckt die Raten der Reihe nach: Offen sind also immer die letzten.
-  const amounts = instalmentAmounts(effectivePlan(item, head), instalments);
-  const parts: Obligation[] = [];
-  for (const [index, { id, due }] of [...instalments.entries()].reverse()) {
-    const own = open === undefined ? undefined : Math.min(amounts[index]!, open);
-    if (own === 0) continue;
-    if (open !== undefined) open -= own!;
-    parts.unshift({
-      key: `${item.id}:${id}`,
-      item,
-      dueDate: effectiveDay(due, weddingDate),
-      rest: own,
-      currency,
-      ...(instalments.length > 1 && { part: { id, index, count: instalments.length } }),
-    });
-  }
+  const amounts = openAmounts(item, own, head, rest);
+  const parts = [...instalments.entries()].flatMap(([index, { id, due }]): Obligation[] =>
+    amounts[index] === 0
+      ? []
+      : [
+          {
+            key: `${item.id}:${id}`,
+            item,
+            dueDate: effectiveDay(due, weddingDate),
+            rest: amounts[index],
+            currency,
+            ...(instalments.length > 1 && { part: { id, index, count: instalments.length } }),
+          },
+        ],
+  );
   return [...planned, ...parts];
+}
+
+/**
+ * Was von jeder Rate noch offen ist, zusammen genau `rest`. Gezahltes deckt die Raten der Reihe nach. Eine
+ * beglichene bleibt es auch dann, wenn Gästezahl oder Kurs den Planbetrag danach verändern: Den Unterschied trägt
+ * die letzte Rate, sonst stünde eine längst bezahlte Anzahlung wieder als überfällig da.
+ */
+function openAmounts(
+  item: BudgetItemRecord,
+  payments: readonly PaymentRecord[],
+  head: Headcount,
+  rest: number | undefined,
+): (number | undefined)[] {
+  const instalments = item.instalments ?? [];
+  const paid = paidParts(instalments, payments);
+  if (rest === undefined) return instalments.map(({ id }) => (paid.has(id) ? 0 : undefined));
+  const plan = effectivePlan(item, head);
+  let free = Math.max(0, plan - rest - [...paid.values()].reduce((sum, amount) => sum + amount, 0));
+  const open = instalmentAmounts(plan, instalments)
+    .slice(0, -1)
+    .map((amount, index) => {
+      if (paid.has(instalments[index]!.id)) return 0;
+      const covered = Math.min(free, amount);
+      free -= covered;
+      return amount - covered;
+    });
+  open.push(rest - open.reduce((sum, amount) => sum + amount, 0));
+  // Ist der Planbetrag stark gesunken, reicht der Rest nicht für alle Raten: Dann entfallen die letzten.
+  for (let index = open.length - 1; open[index]! < 0; index -= 1) {
+    open[index - 1]! += open[index]!;
+    open[index] = 0;
+  }
+  return open;
+}
+
+/** Die beglichenen Raten mit ihrer Höhe. Was sich auf eine entfernte Rate bezieht, zählt nicht mehr. */
+function paidParts(instalments: readonly Instalment[], payments: readonly PaymentRecord[]): Map<string, number> {
+  const known = new Set(instalments.map(({ id }) => id));
+  return new Map(
+    payments.flatMap(({ parts = [] }) => parts.filter(({ id }) => known.has(id)).map(({ id, amount }) => [id, amount])),
+  );
+}
+
+/** Raten, die gedeckt, aber an keiner Zahlung vermerkt sind. Ohne die letzte: Sie trägt immer, was übrig ist. */
+export function coveredParts(
+  item: BudgetItemRecord,
+  payments: readonly PaymentRecord[],
+  head: Headcount,
+  rate: number | undefined,
+): PaidPart[] {
+  const instalments = item.instalments ?? [];
+  const own = paymentsOf(item.id, payments);
+  const known = paidParts(instalments, own);
+  const amounts = instalmentAmounts(effectivePlan(item, head), instalments);
+  const open = openAmounts(item, own, head, itemRest(item, own, head, rate).rest);
+  return instalments
+    .slice(0, -1)
+    .map(({ id }, index) => ({ id, amount: amounts[index]! }))
+    .filter(({ id, amount }, index) => amount > 0 && open[index] === 0 && !known.has(id));
+}
+
+/**
+ * Welche Raten `payment` begleicht: die, für die sie eingetragen wird (`due`), sonst alle, die mit ihr gedeckt sind.
+ * `others`: die übrigen Zahlungen.
+ */
+export function partsPaidBy(
+  item: BudgetItemRecord,
+  payment: PaymentRecord,
+  others: readonly PaymentRecord[],
+  head: Headcount,
+  rate: number | undefined,
+  due?: Obligation,
+): PaidPart[] {
+  if (due?.part && due.rest && standing(due.rest, due.currency, [payment], rate) !== 'open') {
+    const { id, index } = due.part;
+    return [{ id, amount: instalmentAmounts(effectivePlan(item, head), item.instalments ?? [])[index]! }];
+  }
+  return coveredParts(item, [...others, payment], head, rate);
 }
 
 /** Alles, was noch zu zahlen ist, auch ohne Frist. */

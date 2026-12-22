@@ -7,10 +7,12 @@ import { templateListId } from './ids';
 import type { Obligation } from './instalments';
 import { listProgress } from './lists';
 import { suggestedDay } from './plan-days';
-import { areaStanding, countGuests, seatingPlan } from './selectors';
+import { areaStanding, countGuests, linkedBudgetItem, seatingPlan } from './selectors';
+import { isShare, shareOf } from './shares';
 import type {
   BudgetItemRecord,
   CategoryRecord,
+  DataOf,
   GuestRecord,
   ListItemRecord,
   ListRecord,
@@ -48,6 +50,8 @@ export interface TaskStanding {
   of?: number;
   /** Name des gebuchten Dienstleisters. */
   name?: string;
+  /** Alles getan für die, die schon dastehen: Es fehlt nur, dass die Gästeliste vollständig ist. */
+  waits?: true;
 }
 
 /** Eine Aufgabe zum Anzeigen: mit ausgerechnetem Tag und abgeleitetem Stand. Formulare brauchen die gespeicherte. */
@@ -59,6 +63,7 @@ export interface PlannedTask extends TaskRecord {
 
 export interface StandingInput {
   wedding: WeddingRecord | undefined;
+  estimate: DataOf<'estimate'> | undefined;
   guests: readonly GuestRecord[];
   vendors: readonly VendorRecord[];
   offers: readonly OfferRecord[];
@@ -73,10 +78,24 @@ export interface StandingInput {
   tables: readonly TableRecord[];
 }
 
-/** Erst wenn alle Gäste in der Liste stehen, heißt „alle eingeladen“ auch wirklich alle. */
-function isListComplete({ wedding, guests }: StandingInput): boolean {
-  const estimate = wedding?.estimate;
-  return estimate !== undefined && (estimate.closed === true || countGuests(guests).persons >= estimate.total);
+interface RuleInput extends StandingInput {
+  /** Das Paar hat die Aufgabe „Gästeliste“ selbst abgehakt. */
+  listDone: boolean;
+}
+
+/**
+ * Erst wenn alle Gäste in der Liste stehen, heißt „alle eingeladen“ auch wirklich alle. Ohne Schätzung gilt das Wort
+ * des Paars.
+ */
+function isListComplete({ estimate, guests, listDone }: RuleInput): boolean {
+  if (!estimate) return listDone;
+  return estimate.closed === true || countGuests(guests).persons >= estimate.total;
+}
+
+/** Fertig, sobald auch die Gästeliste vollständig ist. */
+function onceComplete(input: RuleInput, all: boolean): Pick<TaskStanding, 'done' | 'waits'> {
+  if (!all) return { done: false };
+  return isListComplete(input) ? { done: true } : { done: false, waits: true };
 }
 
 /** Der Stand einer Vorlagen-Kategorie; `needed` Buchungen machen sie fertig. */
@@ -103,29 +122,29 @@ function ticked(input: StandingInput, list: string): TaskStanding | undefined {
 
 /** Wie viele von `guests` etwas schon haben. Fertig ist das erst mit vollständiger Liste. */
 function share(
-  input: StandingInput,
+  input: RuleInput,
   kind: StandingKind,
   guests: readonly GuestRecord[],
   has: (guest: GuestRecord) => boolean,
 ): TaskStanding | undefined {
   if (guests.length === 0) return undefined;
   const n = guests.filter(has).length;
-  return { kind, done: n === guests.length && isListComplete(input), n, of: guests.length };
+  return { kind, ...onceComplete(input, n === guests.length), n, of: guests.length };
 }
 
-const RULES: Readonly<Record<string, (input: StandingInput) => TaskStanding | undefined>> = {
+/** Beträge, die jemand fordert. Was von einem Anteil neben seinen Posten übrig ist, ist keine Rechnung. */
+function isOwed({ item, dueDate, part }: Obligation, items: readonly BudgetItemRecord[]): boolean {
+  return Boolean(dueDate || part) || !isShare(item) || !items.some((other) => shareOf(other, items)?.id === item.id);
+}
+
+const RULES: Readonly<Record<string, (input: RuleInput) => TaskStanding | undefined>> = {
   weddingDate: ({ wedding }) => (wedding?.date ? { kind: 'date', done: true } : undefined),
   budgetFrame: ({ wedding }) => (wedding?.budget ? { kind: 'frame', done: true } : undefined),
-  guestListDraft: (input) => {
-    const { estimate } = input.wedding ?? {};
+  guestListDraft: ({ estimate, guests }) => {
     if (!estimate) return undefined;
     if (estimate.closed) return { kind: 'listClosed', done: true };
-    return {
-      kind: 'listed',
-      done: isListComplete(input),
-      n: countGuests(input.guests).persons,
-      of: estimate.total,
-    };
+    const { persons } = countGuests(guests);
+    return { kind: 'listed', done: persons >= estimate.total, n: persons, of: estimate.total };
   },
   venue: (input) => {
     // Steckt der Saal im Tischpreis des Essens, ist er mit dem Essen gebucht.
@@ -160,14 +179,17 @@ const RULES: Readonly<Record<string, (input: StandingInput) => TaskStanding | un
     const { unassignedPersons } = seatingPlan(input.guests, input.seats, input.tables);
     if (unassignedPersons > 0) return { kind: 'unseated', done: false, n: unassignedPersons };
     return input.guests.some(({ status }) => status !== 'no')
-      ? { kind: 'seated', done: isListComplete(input) }
+      ? { kind: 'seated', ...onceComplete(input, true) }
       : undefined;
   },
-  finalPayments: ({ payments, obligations }) => {
+  finalPayments: ({ payments, obligations, items, vendors }) => {
     if (payments.length === 0) return undefined;
-    return obligations.length === 0
-      ? { kind: 'paid', done: true }
-      : { kind: 'unpaid', done: false, n: obligations.length };
+    const owed = obligations.filter((entry) => isOwed(entry, items)).length;
+    if (owed > 0) return { kind: 'unpaid', done: false, n: owed };
+    // Solange niemand gebucht ist oder von einem Gebuchten der Betrag fehlt, kommen die Rechnungen erst noch.
+    const booked = vendors.filter(({ status }) => status === 'booked');
+    const known = booked.length > 0 && booked.every(({ id }) => (linkedBudgetItem(id, items)?.plan ?? 0) > 0);
+    return known ? { kind: 'paid', done: true } : undefined;
   },
 };
 
@@ -176,9 +198,10 @@ export const DERIVED_TASKS: readonly string[] = Object.keys(RULES);
 
 export function plannedTasks(tasks: readonly TaskRecord[], input: StandingInput): PlannedTask[] {
   const { date, planFrom } = input.wedding ?? {};
+  const facts = { ...input, listDone: tasks.some(({ tpl, done }) => tpl === 'guestListDraft' && done) };
   return tasks.map((task) => {
     const { tpl, due } = task;
-    const standing = tpl && Object.hasOwn(RULES, tpl) ? RULES[tpl]!(input) : undefined;
+    const standing = tpl && Object.hasOwn(RULES, tpl) ? RULES[tpl]!(facts) : undefined;
     const soft = isRelativeDue(due);
     return {
       ...task,

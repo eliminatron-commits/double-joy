@@ -167,7 +167,7 @@ describe('Genannter Preis als Text', () => {
       service: 5,
       tax: 8.5,
     };
-    expect(listPrice(full)).toBe(`${vnd(4_500_000)} je Tisch + ${vnd(2_000_000)} + 5\u00a0% Service + 8,5\u00a0% Steuer`);
+    expect(listPrice(full)).toBe(`${vnd(4_500_000)} je Tisch + ${vnd(2_000_000)} + 5\u00a0% Service + 8,5\u00a0% Steuer, mindestens 8 Tische`);
     expect(listPrice({ ...offer('b', 'x', 1_850, 'EUR'), per: 'person' })).toBe(`${formatMoney(1_850, 'EUR')} je Person`);
   });
 });

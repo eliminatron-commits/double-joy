@@ -85,7 +85,7 @@ describe('Ganz bezahlter Anteil', () => {
   it('steht erst ab dem Tag der Zahlung fest, nicht schon, wenn sie für später eingetragen ist', () => {
     const payments = [pay(4000, { settles: { plan: 4000 } })];
     const on = (today: string) =>
-      plannedBudget([own, cake, flowers], payments, headcount([]), undefined, today).map((entry) => entry.plan);
+      plannedBudget([own, cake, flowers], payments, headcount([]), undefined, { today }).map((entry) => entry.plan);
     expect(on('2026-12-31')).toEqual([3000, 3000, 1000]);
     expect(on('2027-01-01')).toEqual([4000, 3000, 1000]);
   });

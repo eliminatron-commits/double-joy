@@ -4,17 +4,13 @@
   import { plannedTasks, refreshPlan, updateWedding, wedding, weddingDate } from '../../lib/data.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
-  import { CATCH_UP } from '../../lib/model/focus';
-  import { isTaskNow } from '../../lib/model/selectors';
+  import { leftBehind, needsRefresh } from '../../lib/model/focus';
   import Button from '../../lib/ui/Button.svelte';
   import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
 
   const date = $derived(weddingDate());
-  const behind = $derived(plannedTasks().filter((task) => isTaskNow(task, date, clock.today)).length);
-  // Wer seinen Plan vor diesen Fristen begonnen hat, bekommt das Angebot beim ersten liegengebliebenen Vorschlag.
-  const offered = $derived(
-    date !== undefined && date > clock.today && behind >= (wedding()?.planFrom === undefined ? 1 : CATCH_UP),
-  );
+  const behind = $derived(leftBehind(plannedTasks(), date, clock.today));
+  const offered = $derived(date !== undefined && date > clock.today && needsRefresh(behind, wedding()?.planFrom));
 
   async function refresh(): Promise<void> {
     const planFrom = wedding()?.planFrom;

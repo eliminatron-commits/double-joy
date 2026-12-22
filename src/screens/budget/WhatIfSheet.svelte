@@ -46,6 +46,9 @@
     currency && Math.round((valueOf(planFor(expected + 100), currency) - valueOf(plan, currency)) / STEP),
   );
 
+  /** Hängt überhaupt ein Betrag an der Gästezahl? Unter einer Mindestzahl bleibt er trotzdem stehen. */
+  const tied = $derived(store.list('budgetItem').some(({ per, forGuests }) => per || forGuests));
+
   async function adopt(): Promise<void> {
     // Absagen stehen noch in der Liste und zählen in der Schätzung mit.
     const { persons: listed } = countGuests(store.list('guest'));
@@ -107,7 +110,7 @@
     {/if}
   </div>
 
-  {#if perTen === 0}
+  {#if !tied}
     <p class="hint">{t('budget.whatIf.nothing')}</p>
   {:else}
     <p class="hint">

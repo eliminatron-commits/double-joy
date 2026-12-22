@@ -94,6 +94,13 @@
     return part ? amount : t('budget.quick.rest', { amount });
   }
 
+  /** Dasselbe für den Knopf „Bezahlt“: Zwei gleich hohe Raten müssen auch vorgelesen verschieden heißen. */
+  function payName(entry: Obligation): string {
+    const { rest, currency, payment } = entry;
+    const amount = payment ? formatMoney(payment.amount, payment.currency) : formatMoney(rest ?? 0, currency);
+    return [amount, obligationNote(entry)].filter(Boolean).join(', ');
+  }
+
   /** Die Zahlung in der anderen Währung, zu ihrem fixierten Kurs, sonst zum geltenden. */
   function converted(payment: PaymentRecord): string | undefined {
     const both = inBoth(payment.amount, payment.currency, payment.fixedRate ?? currentRate());
@@ -197,7 +204,7 @@
               </button>
               {#if canSettle(entry)}
                 <span class="settle">
-                  <Button small onclick={() => void settle(entry)} aria-label={t('budget.due.payItem', { title: amountText(entry) })}>
+                  <Button small onclick={() => void settle(entry)} aria-label={t('budget.due.payItem', { title: payName(entry) })}>
                     {t('budget.due.pay')}
                   </Button>
                 </span>

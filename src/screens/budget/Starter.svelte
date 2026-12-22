@@ -1,6 +1,6 @@
 <script lang="ts">
   // Der Einstieg ins Budget: eine Summe, ein Vorschlag zur Aufteilung, ein Tippen macht daraus den Plan.
-  import { categoryName, head, updateWedding, wedding } from '../../lib/data.svelte';
+  import { categoryName, estimate, head, updateWedding, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatMoney, formatNumber, formatWholeMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -68,7 +68,7 @@
       const plan = parts;
       const before = wedding()?.budget;
       // Nur eine Schätzung ist ein Maßstab: Eine Liste, die noch wächst, machte die Anteile mit jedem Namen größer.
-      const guests = wedding()?.estimate && persons > 0 ? persons : undefined;
+      const guests = estimate() && persons > 0 ? persons : undefined;
       // Der Knopf steht unten, das fertige Budget beginnt oben.
       box.closest('[data-scroll]')!.scrollTop = 0;
       // Vorhandene Kategorien bleiben dabei, wie sie sind.

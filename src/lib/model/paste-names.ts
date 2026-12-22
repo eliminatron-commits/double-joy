@@ -36,11 +36,15 @@ const TOTAL = new RegExp(
   'i',
 );
 
+/** „Tel.“ oder „SĐT“ vor einer Nummer. */
+const PHONE_LABEL = `(?:${/(?:telefon|tel|handy|mobil|sđt|đt|điện thoại|zalo)\.?:?\s*/.source})?`;
 /** Eine Zelle, in der nur eine Telefonnummer steht. Ein Datum hat höchstens acht Ziffern. */
-const PHONE_CELL = /^\+?[\d\s./()-]+$/;
-/** Eine Nummer hinter dem Namen, gern mit „Tel.“ oder „SĐT“ davor. Sie beginnt mit 0 oder der Landesvorwahl. */
-const PHONE_AT_END =
-  /[\s,:;(–—-]*(?:(?:telefon|tel|handy|mobil|sđt|đt|điện thoại|zalo)\.?:?\s*)?((?:\+\d{2}|(?<!\d)0)[\d\s./()-]*\d)\)?$/i;
+const PHONE_CELL = new RegExp(`^${PHONE_LABEL}(\\+?[\\d\\s./()-]+)$`, 'i');
+/** Eine Nummer hinter dem Namen. Sie beginnt mit 0 oder der Landesvorwahl. */
+const PHONE_AT_END = new RegExp(
+  `[\\s,:;(–—-]*${PHONE_LABEL}((?:\\+\\d{2}|(?<!\\d)0)[\\d\\s./()-]*\\d)\\)?[.,;]?$`,
+  'i',
+);
 
 function isPhone(text: string): boolean {
   const digits = text.replace(/\D/g, '').length;
@@ -52,7 +56,10 @@ function splitPhone(part: string): { rest: string; phone?: string } {
   const text = part.trimEnd();
   const match = PHONE_AT_END.exec(text);
   if (!match || !isPhone(match[1]!)) return { rest: part };
-  return { rest: text.slice(0, match.index), phone: match[1]!.trim() };
+  const phone = match[1]!.trim();
+  // „(0900) 000 000“: Die erste Klammer gehört zur Nummer.
+  const opened = phone.includes(')') && !phone.includes('(');
+  return { rest: text.slice(0, match.index), phone: opened ? `(${phone}` : phone };
 }
 
 /**
@@ -115,14 +122,14 @@ export function parseGuestLines(text: string, knownNames: readonly string[] = []
     if (entryLine.trimEnd().endsWith(':')) continue;
     const cells = entryLine.split(/[\t;]/);
     // Eine Telefonspalte ist kein Haushalt, gleich an welcher Stelle sie steht.
-    const isPhoneCell = (cell: string): boolean => PHONE_CELL.test(cell.trim()) && isPhone(cell);
-    const [first = '', ...columns] = cells.filter((cell) => !isPhoneCell(cell));
+    const phoneIn = (cell: string): string | undefined => (isPhone(cell) ? PHONE_CELL.exec(cell.trim())?.[1] : undefined);
+    const [first = '', ...columns] = cells.filter((cell) => phoneIn(cell) === undefined);
     // Hinter der Nummer kann noch die Begleitung stehen: „Gast 0900 000 000 +2“.
     const counted = splitCount(first);
     const called = splitPhone(counted.rest);
     const inner = called.phone === undefined ? undefined : splitCount(called.rest);
     const person: Counted = inner ? { ...inner, companions: counted.companions ?? inner.companions } : counted;
-    const phone = clip(called.phone ?? cells.find(isPhoneCell) ?? '', MAX_LENGTH.short);
+    const phone = clip(called.phone ?? cells.map(phoneIn).find(Boolean) ?? '', MAX_LENGTH.short);
     const name = clip(person.rest, MAX_LENGTH.name);
     let count = person.companions;
     let household = '';

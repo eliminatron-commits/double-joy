@@ -1,7 +1,6 @@
 // Was beim Eintragen, Buchen, Bezahlen und Löschen mit dem Anteil der Kategorie geschieht. Gerechnet wird in shares.ts.
 
-import { clock } from '../../lib/clock.svelte';
-import { categoryName, head, paidPayments } from '../../lib/data.svelte';
+import { categoryName, head, paidPayments, payments, when } from '../../lib/data.svelte';
 import { store } from '../../lib/db/store.svelte';
 import { t } from '../../lib/i18n/index.svelte';
 import { paymentsOf, titleCategory } from '../../lib/model/selectors';
@@ -21,7 +20,7 @@ export function reducedCategory(item: BudgetItemRecord): string | undefined {
   const share = shareOf(item, items.filter(isOpenShare));
   if (!share) return undefined;
   const rest = (among: BudgetItemRecord[]): number =>
-    plannedBudget(among, store.list('payment'), head(), currentRate(), clock.today).find(({ id }) => id === share.id)?.plan ?? 0;
+    plannedBudget(among, payments(), head(), currentRate(), when()).find(({ id }) => id === share.id)?.plan ?? 0;
   if (rest(items) === rest(items.filter(({ id }) => id !== item.id))) return undefined;
   return categoryName(titleCategory(share, store.list('category')));
 }
@@ -42,7 +41,7 @@ export function paidShare(categoryId: string | undefined): BudgetItemRecord | un
 /** Die Zahlungen ziehen zum neuen Posten um; der Anteil ist danach wieder offen und enthält ihn. */
 export async function movePayments(from: BudgetItemRecord, to: BudgetItemRecord): Promise<void> {
   for (const payment of paymentsOf(from.id, store.list('payment'))) {
-    await store.update('payment', payment.id, { budgetItemId: to.id, settles: undefined });
+    await store.update('payment', payment.id, { budgetItemId: to.id, settles: undefined, parts: undefined });
   }
 }
 

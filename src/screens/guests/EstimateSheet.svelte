@@ -1,10 +1,10 @@
 <script lang="ts">
   // Mit wie vielen Gästen das Paar rechnet, solange die Liste noch wächst.
-  import { setEstimate, wedding } from '../../lib/data.svelte';
+  import { estimate as currentEstimate, setEstimate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
-  import { tablesFor } from '../../lib/model/headcount';
+  import { headcount } from '../../lib/model/headcount';
   import { countGuests } from '../../lib/model/selectors';
   import type { Side } from '../../lib/model/types';
   import Chip from '../../lib/ui/Chip.svelte';
@@ -23,7 +23,7 @@
   const SIDES = ['bride', 'groom', 'both'] as const satisfies readonly Side[];
   const MAX = 5000;
 
-  const before = wedding()?.estimate;
+  const before = currentEstimate();
   const shown = (value: number | undefined): string => (value ? formatNumber(value) : '');
   let total = $state(shown(before?.total));
   let splitting = $state(before?.split !== undefined);
@@ -107,7 +107,7 @@
   <Toggle label={t('guests.estimate.split')} bind:checked={splitting} onchange={onsplit} />
 
   {#if estimate !== undefined && !closed}
-    {@const tables = tablesFor(Math.max(estimate, counts.confirmed + counts.open))}
+    {@const { tables } = headcount(store.list('guest'), { total: estimate })}
     <div class="result">
       <p class="strong">{tn('guests.estimate.tables', tables, { n: formatNumber(tables) })}</p>
       {#if counts.persons > 0}

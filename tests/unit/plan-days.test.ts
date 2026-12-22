@@ -111,14 +111,19 @@ describe('gestauchter Plan (P8-A4)', () => {
     }
   });
 
-  // PLAN.md Phase 8: „die letzten 90 Tage bleiben, wie sie sind“. Ab 90 Tagen Vorlauf liegt keiner davon vor heute.
-  it('lässt die letzten 90 Tage auch bei drei bis sechs Monaten Vorlauf, wie sie sind', () => {
-    const last = OFFSETS.filter((offset) => offset >= -90);
-    for (const span of [104, 120, 150, 179]) {
+  // PLAN.md Phase 8: Unter einem halben Jahr Vorlauf bleibt die zweite Hälfte der Zeit, wie sie ist.
+  it('lässt mit weniger Vorlauf die zweite Hälfte der Zeit, wie sie ist, und verteilt den Rest auf die erste', () => {
+    for (let span = 2; span < 180; span += 1) {
       const wedding = addDays('2027-03-10', span);
+      const half = Math.floor(span / 2);
+      const last = OFFSETS.filter((offset) => -offset <= half);
       expect(last.map((offset) => suggestedDay(offset, wedding, '2027-03-10')), `${span} Tage`).toEqual(
         unchanged(wedding, last),
       );
+      for (const offset of OFFSETS.filter((entry) => -entry > half)) {
+        const day = suggestedDay(offset, wedding, '2027-03-10');
+        expect(day <= addDays(wedding, -half) && day >= '2027-03-10', `${span} Tage, ${offset}: ${day}`).toBe(true);
+      }
     }
   });
 });

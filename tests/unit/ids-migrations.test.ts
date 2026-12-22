@@ -91,20 +91,22 @@ describe('Fixture je veröffentlichter Schema-Version', () => {
   const records = schemaV1.records as StoredRecord[];
   const migrated = records.map((record) => migrateRecord(record, schemaV1.schemaVersion, SCHEMA_VERSION, MIGRATIONS));
 
-  // Diese Typen kamen erst mit Version 3 dazu.
+  // Diese Typen kamen erst später dazu.
   const NEW_IN_V3 = ['event', 'list', 'listItem'];
+  const NEW_IN_V5 = ['estimate', 'savings'];
+  const BEFORE_V5 = RECORD_TYPES.filter((type) => !NEW_IN_V5.includes(type)).sort();
 
   it('enthält je Version einen Datensatz je damaligem Typ', () => {
-    const known = RECORD_TYPES.filter((type) => !NEW_IN_V3.includes(type)).sort();
+    const known = BEFORE_V5.filter((type) => !NEW_IN_V3.includes(type));
     expect(schemaV1.schemaVersion).toBe(1);
     expect(records.map((record) => record.type).sort()).toEqual(known);
     expect(schemaV2.schemaVersion).toBe(2);
     expect(schemaV2.records.map((record) => record.type).sort()).toEqual(known);
     expect(schemaV3.schemaVersion).toBe(3);
-    expect(schemaV3.records.map((record) => record.type).sort()).toEqual([...RECORD_TYPES].sort());
+    expect(schemaV3.records.map((record) => record.type).sort()).toEqual(BEFORE_V5);
     // Version 4 hat dieselben Typen; ihr Stand enthält mehrere Datensätze je Typ für die Auswertungen.
     expect(schemaV4.schemaVersion).toBe(4);
-    expect([...new Set(schemaV4.records.map((record) => record.type))].sort()).toEqual([...RECORD_TYPES].sort());
+    expect([...new Set(schemaV4.records.map((record) => record.type))].sort()).toEqual(BEFORE_V5);
   });
 
   it.each([schemaV2, schemaV3, schemaV4])('lässt jeden Datensatz ab Version 2 unverändert: Seitdem kommt nur Neues dazu', (fixture) => {
@@ -151,6 +153,9 @@ describe('Stand aus Schema 4 (P8-A11)', () => {
     const FIELDS: Record<RecordType, string> = {
       wedding: 'date nameA nameB place birthA birthB replyBy budget',
       rate: 'manual',
+      // Gibt es erst seit Schema 5.
+      estimate: '',
+      savings: '',
       profile: '',
       category: 'name tpl order',
       task: 'title tpl due categoryId done note',
@@ -184,8 +189,8 @@ describe('Stand aus Schema 4 (P8-A11)', () => {
   const RATE = 27_000;
   const guests = of('guest');
   // Zusagen 3, offen 12, eine Absage mit 2 Personen: 15 erwartete Personen an 2 Tischen.
-  const head = headcount(guests, of('wedding')[0]!.estimate);
-  const items = plannedBudget(of('budgetItem'), of('payment'), head, RATE, TODAY);
+  const head = headcount(guests, of('estimate')[0]);
+  const items = plannedBudget(of('budgetItem'), of('payment'), head, RATE, { today: TODAY });
 
   it('zählt Gäste, Tische und Geschenke wie vorher', () => {
     expect(head).toMatchObject({ confirmed: 3, open: 12, expected: 15, tables: 2 });
@@ -228,6 +233,7 @@ describe('Stand aus Schema 4 (P8-A11)', () => {
   it('lässt ohne Planbeginn die Tage der Vorlage, wie sie waren', () => {
     const tasks = plannedTasks(of('task'), {
       wedding: of('wedding')[0],
+      estimate: of('estimate')[0],
       guests,
       vendors: of('vendor'),
       offers: of('offer'),

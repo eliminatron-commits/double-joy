@@ -29,6 +29,7 @@ export const tasks = {
     paid: 'Alles ist bezahlt',
   },
   byItself: 'Hakt sich selbst ab, sobald es so weit ist.',
+  waitsForList: 'Hakt sich selbst ab, sobald eure Gästeliste vollständig ist. Das könnt ihr oben auf der Gästeseite festlegen.',
   refresh: {
     title: { one: '{n} Vorschlag ist liegen geblieben', other: '{n} Vorschläge sind liegen geblieben' },
     text: 'Das ist nicht schlimm. Die App verteilt alles Offene neu auf die Zeit bis zum Fest. Eure eigenen Termine bleiben, wie sie sind.',

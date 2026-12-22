@@ -167,7 +167,7 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
       rows.push([
         itemTitle(env, line.item, categories),
         { day: payment.date },
-        env.t(`budget.kind.${payment.kind}` as const),
+        env.t(payment.date > data.today ? 'budget.payment.futureTag' : (`budget.kind.${payment.kind}` as const)),
         { amount: payment.amount, currency: payment.currency },
         payment.currency,
         payment.fixedRate === undefined ? '' : { number: payment.fixedRate },

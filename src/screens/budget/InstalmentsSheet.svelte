@@ -2,14 +2,15 @@
   // Die vereinbarten Raten eines Postens. Die letzte ist immer der Rest: So stimmt die Summe von selbst.
   import { untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
-  import { head, weddingDate } from '../../lib/data.svelte';
+  import { head, paidPayments, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatAmountInput, formatMoney, formatNumber, formatOffset } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { effectiveDay, isRelativeDue } from '../../lib/model/dates';
   import { newId } from '../../lib/model/ids';
-  import { instalmentAmounts } from '../../lib/model/instalments';
+  import { coveredParts, instalmentAmounts } from '../../lib/model/instalments';
   import { parseAmount } from '../../lib/model/money';
+  import { paymentsOf } from '../../lib/model/selectors';
   import { MAX_LENGTH, type BudgetItemRecord, type Due, type Instalment } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
@@ -18,6 +19,8 @@
   import Segmented from '../../lib/ui/Segmented.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
+  import { currentRate } from '../../lib/rates/rates.svelte';
   import { parsePercent } from './number-input';
 
   interface Props {
@@ -94,6 +97,10 @@
     })),
   );
   const amounts = $derived(instalmentAmounts(plan, instalments));
+  /** Zusammen höher als der Betrag; ergeben sie ihn genau, ist nur eine Zeile zu viel. */
+  const tooMuch = $derived(
+    instalments.reduce((sum, { amount = 0, percent = 0 }) => sum + amount + (plan * percent) / 100, 0) >= plan + 1,
+  );
 
   function add(): void {
     // Vor dem Rest: Er bleibt die letzte Rate.
@@ -103,15 +110,39 @@
   async function save(): Promise<void> {
     if (!valid) return;
     // Die Raten tragen ihre eigenen Tage; eine Frist für den ganzen Rest gäbe es daneben ein zweites Mal.
-    await store.update('budgetItem', item.id, { instalments: $state.snapshot(instalments), dueDate: undefined });
+    const agreed = $state.snapshot(instalments);
+    await store.update('budgetItem', item.id, { instalments: agreed, dueDate: undefined });
+    await markPaid(agreed);
     onclose();
+  }
+
+  /** Was schon gezahlt ist, begleicht die ersten Raten: Mit einer anderen Gästezahl gehen sie nicht wieder auf. */
+  async function markPaid(agreed: Instalment[]): Promise<void> {
+    const same = ({ id, amount, percent }: Instalment): boolean =>
+      stored?.instalments?.some((old) => old.id === id && old.amount === amount && old.percent === percent) ?? false;
+    const kept = new Set(agreed.filter(same).map(({ id }) => id));
+    const paid = paymentsOf(item.id, paidPayments()).map((payment) => ({
+      ...payment,
+      parts: payment.parts?.filter(({ id }) => kept.has(id)),
+    }));
+    const last = paid.sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+    if (last) last.parts = [...(last.parts ?? []), ...coveredParts({ ...item, instalments: agreed }, paid, head(), currentRate())];
+    for (const { id, parts } of paid) {
+      const before = store.get('payment', id)?.parts;
+      if (JSON.stringify(parts ?? []) !== JSON.stringify(before ?? [])) await store.update('payment', id, { parts });
+    }
   }
 
   async function remove(): Promise<void> {
     // Der Rest behält den Tag, an dem zuletzt alles bezahlt sein sollte.
     const due = effectiveDay(rows.at(-1)?.due, weddingDate());
+    const before = { instalments: stored?.instalments, dueDate: stored?.dueDate };
     await store.update('budgetItem', item.id, { instalments: undefined, dueDate: due });
     onclose();
+    showToast(t('budget.instalments.removed'), t('common.undo'), () => {
+      dismissToast();
+      void store.update('budgetItem', item.id, before);
+    });
   }
 
   const same = (a: Due | undefined, b: Due): boolean =>
@@ -200,7 +231,7 @@
   </ol>
 
   {#if valid && rows.length > 1 && plan > 0 && amounts.at(-1) === 0}
-    <p class="warning" role="status">{t('budget.instalments.tooMuch')}</p>
+    <p class="warning" role="status">{t(tooMuch ? 'budget.instalments.tooMuch' : 'budget.instalments.allSplit')}</p>
   {/if}
   <Button block disabled={rows.length >= MAX_LENGTH.instalments} onclick={add}>{t('budget.instalments.addPart')}</Button>
   {#if stored?.instalments?.length}

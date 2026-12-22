@@ -8,13 +8,15 @@ import type { AgendaInput } from './model/agenda';
 import type { FocusInput } from './model/focus';
 import { forecast as forecastOf, potToday, type Forecast } from './model/forecast';
 import { headcount, headFor, type Headcount } from './model/headcount';
-import { RATE_ID, WEDDING_ID } from './model/ids';
+import { ESTIMATE_ID, RATE_ID, SAVINGS_ID, WEDDING_ID } from './model/ids';
 import {
   obligations as obligationsOf,
   openPayments as openPaymentsOf,
   type Obligation,
   type OpenPayment,
+  type When,
 } from './model/instalments';
+import { needsHeadcount } from './model/pricing';
 import { sortCategories, summarizeBudget, titleCategory, type BudgetSummary, type Totals } from './model/selectors';
 import { growsWithGuests, isShare, plannedBudget } from './model/shares';
 import { plannedTasks as planTasks, type PlannedTask } from './model/task-standing';
@@ -23,10 +25,12 @@ import type {
   CategoryRecord,
   DataOf,
   Day,
+  EstimateRecord,
   EventRecord,
   ListItemRecord,
   ListRecord,
   PaymentRecord,
+  SavingsRecord,
   TaskRecord,
   WeddingRecord,
 } from './model/types';
@@ -42,7 +46,7 @@ export function wedding(): WeddingRecord | undefined {
  * Vorschläge der Vorlage verteilen sich auf die Zeit, die von jetzt an bleibt.
  */
 export async function updateWedding(data: Partial<DataOf<'wedding'>>): Promise<void> {
-  const moved = data.date !== undefined && data.date !== weddingDate();
+  const moved = data.date !== undefined && data.date !== weddingDate() && !('planFrom' in data);
   await put('wedding', WEDDING_ID, { ...data, ...(moved && { planFrom: clock.today }) } as DataOf<'wedding'>);
 }
 
@@ -51,14 +55,19 @@ export async function refreshPlan(): Promise<void> {
   await updateWedding({ planFrom: clock.today });
 }
 
+/** Mit wie vielen Gästen das Paar rechnet; undefined, solange es nichts geschätzt hat. */
+export function estimate(): EstimateRecord | undefined {
+  return store.get('estimate', ESTIMATE_ID);
+}
+
 /**
  * Merkt sich, mit wie vielen Gästen das Paar rechnet. Bei der ersten Zahl gelten die Anteile aus dem Budget-Start,
  * die an den Gästen hängen, für genau diese Zahl: Von da an verändern sie sich mit ihr. Das Ergebnis macht alles
  * rückgängig.
  */
-export async function setEstimate(estimate: NonNullable<WeddingRecord['estimate']>): Promise<() => Promise<void>> {
-  const before = wedding()?.estimate;
-  await updateWedding({ estimate });
+export async function setEstimate({ total, split, closed }: DataOf<'estimate'>): Promise<() => Promise<void>> {
+  const before = estimate();
+  await store.create('estimate', { total, split, closed }, ESTIMATE_ID);
   const { expected } = head();
   const bound = store
     .list('budgetItem')
@@ -66,7 +75,8 @@ export async function setEstimate(estimate: NonNullable<WeddingRecord['estimate'
     .filter((item) => growsWithGuests(item.categoryId, item.includes));
   for (const { id } of bound) await store.update('budgetItem', id, { forGuests: expected });
   return async () => {
-    await updateWedding({ estimate: before });
+    if (before) await store.create('estimate', { total: before.total, split: before.split, closed: before.closed }, ESTIMATE_ID);
+    else await store.remove(ESTIMATE_ID);
     for (const { id } of bound) await store.update('budgetItem', id, { forGuests: undefined });
   };
 }
@@ -79,12 +89,34 @@ export function coupleNames(): string | undefined {
 
 /** Personenzahlen aus Gästeliste und Schätzung, für Beträge „je Person“ und „je Tisch“. */
 export function head(): Headcount {
-  return headcount(store.list('guest'), wedding()?.estimate);
+  return headcount(store.list('guest'), estimate());
+}
+
+/** Der gemeinsame Topf; undefined, solange keiner eingetragen ist. */
+export function savings(): SavingsRecord | undefined {
+  return store.get('savings', SAVINGS_ID);
+}
+
+/** Merkt sich, was heute im Topf ist. Was heute schon als gezahlt dasteht, fehlt darin bereits. */
+export async function setSavings(data: Omit<DataOf<'savings'>, 'asOf' | 'counted'>): Promise<void> {
+  const asOf = clock.today;
+  const counted = store.list('payment').flatMap(({ id, date }) => (date === asOf ? [id] : []));
+  await store.create('savings', { ...data, asOf, counted }, SAVINGS_ID);
+}
+
+/** Zahlungen, deren Posten besteht: Ohne ihn zählen sie nirgends. */
+export function payments(): PaymentRecord[] {
+  return store.list('payment').filter(({ budgetItemId }) => store.get('budgetItem', budgetItemId));
 }
 
 /** Geleistete Zahlungen. Eine mit künftigem Datum zählt erst ab diesem Tag und steht bis dahin bei `obligations`. */
 export function paidPayments(): PaymentRecord[] {
-  return store.list('payment').filter(({ date }) => date <= clock.today);
+  return payments().filter(({ date }) => date <= clock.today);
+}
+
+/** Hochzeitstag und heute, für alles, was Fristen und künftige Zahlungen ausrechnet. */
+export function when(): When {
+  return { weddingDate: weddingDate(), today: clock.today };
 }
 
 /**
@@ -92,7 +124,7 @@ export function paidPayments(): PaymentRecord[] {
  * Rechnen und Anzeigen, nicht für Formulare.
  */
 export function plannedItems(): BudgetItemRecord[] {
-  return plannedBudget(store.list('budgetItem'), store.list('payment'), head(), currentRate(), clock.today);
+  return plannedBudget(store.list('budgetItem'), payments(), head(), currentRate(), when());
 }
 
 /** Soll und Ist, wie sie das Budget zeigt; dieselbe Rechnung für alle Bildschirme. */
@@ -102,42 +134,43 @@ export function budgetSummary(): BudgetSummary {
 
 /** Alles, was noch zu zahlen ist: offene Reste, Raten und geplante Zahlungen, auch ohne Frist. */
 export function obligations(): Obligation[] {
-  const when = { weddingDate: weddingDate(), today: clock.today };
-  return obligationsOf(plannedItems(), store.list('payment'), head(), currentRate(), when);
+  return obligationsOf(plannedItems(), payments(), head(), currentRate(), when());
 }
 
 /** Davon alles mit einem Tag; Früheres zuerst. */
 export function openPayments(): OpenPayment[] {
-  const when = { weddingDate: weddingDate(), today: clock.today };
-  return openPaymentsOf(plannedItems(), store.list('payment'), head(), currentRate(), when);
+  return openPaymentsOf(plannedItems(), payments(), head(), currentRate(), when());
 }
 
 /** Was die Hochzeit mit einer anderen Personenzahl kosten würde, sonst alles wie jetzt. */
 export function planFor(persons: number): Totals {
-  const items = plannedBudget(
-    store.list('budgetItem'),
-    store.list('payment'),
-    headFor(persons, head()),
-    currentRate(),
-    clock.today,
-  );
+  const items = plannedBudget(store.list('budgetItem'), payments(), headFor(persons, head()), currentRate(), when());
   return summarizeBudget(items, [], categories(), currentRate()).plan;
 }
 
 /** Was heute im gemeinsamen Topf ist; undefined ohne Rücklage oder wenn der Kurs zum Umrechnen fehlt. */
 export function pot(): number | undefined {
-  const savings = wedding()?.savings;
-  return savings && potToday(savings, store.list('payment'), currentRate(), clock.today);
+  const own = savings();
+  return own && potToday(own, payments(), currentRate(), clock.today);
 }
 
-/** Der Topf Monat für Monat; undefined ohne Rücklage, ohne Datum oder wenn der Kurs zum Umrechnen fehlt. */
+/** Ein Preis je Person oder Tisch wartet auf eine Gästezahl: Bis dahin ist unbekannt, was die Hochzeit kostet. */
+export function needsGuests(): boolean {
+  return store.list('budgetItem').some((item) => item.plan > 0 && needsHeadcount(item, head()));
+}
+
+/**
+ * Der Topf Monat für Monat; undefined ohne Rücklage, ohne Datum, ohne nötige Gästezahl oder wenn der Kurs zum
+ * Umrechnen fehlt.
+ */
 export function forecast(): Forecast | undefined {
-  const { savings, date } = wedding() ?? {};
-  if (!savings || !date) return undefined;
+  const own = savings();
+  const date = weddingDate();
+  if (!own || !date || needsGuests()) return undefined;
   return forecastOf({
-    savings,
+    savings: own,
     obligations: obligations(),
-    payments: store.list('payment'),
+    payments: payments(),
     weddingDate: date,
     rate: currentRate(),
     today: clock.today,
@@ -148,6 +181,7 @@ export function forecast(): Forecast | undefined {
 export function plannedTasks(): PlannedTask[] {
   return planTasks(store.list('task'), {
     wedding: wedding(),
+    estimate: estimate(),
     guests: store.list('guest'),
     vendors: store.list('vendor'),
     offers: store.list('offer'),
@@ -168,7 +202,7 @@ export function agendaInput(includeDone = false): AgendaInput {
     tasks: plannedTasks(),
     events: store.list('event'),
     items: plannedItems(),
-    payments: store.list('payment'),
+    payments: payments(),
     guests: store.list('guest'),
     wedding: wedding(),
     rate: currentRate(),
@@ -184,6 +218,7 @@ export function focusInput(): FocusInput {
   return {
     ...agendaInput(),
     today: clock.today,
+    estimate: estimate(),
     vendors: store.list('vendor'),
     offers: store.list('offer'),
     categories: store.list('category'),

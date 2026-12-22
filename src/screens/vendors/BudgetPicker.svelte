@@ -1,6 +1,6 @@
 <script lang="ts">
   // Der Preis, der als Plan gilt – und ob schon Gezahltes zu diesem Dienstleister gehört.
-  import { head, itemTitle, paidPayments, plannedItems } from '../../lib/data.svelte';
+  import { head, itemTitle, payments, plannedItems } from '../../lib/data.svelte';
   import { formatMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { isPlainPrice } from '../../lib/model/pricing';
@@ -28,9 +28,10 @@
     const paid = paidShare(vendor.categoryId);
     return paid && plannedItems().find(({ id }) => id === paid.id);
   });
+  // Auch erst geplante Zahlungen ziehen mit um.
   const paidText = $derived.by(() => {
     if (!share) return '';
-    const paid = sumPayments(paymentsOf(share.id, paidPayments()), currentRate());
+    const paid = sumPayments(paymentsOf(share.id, payments()), currentRate());
     return planAndPaid(paid, paid, share.currency).paid.main;
   });
   let takeover = $state(true);

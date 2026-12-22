@@ -1,11 +1,12 @@
 // Auswertungen der Dienstleister, die nur dieses Modul braucht: der Weg zur Buchung, die Bereiche,
 // das günstigste Angebot, der genannte Preis als Text und Vorschläge für Vergleichswerte.
 
-import { formatMoney, formatNumber } from '../../lib/i18n/format';
+import { formatMoney } from '../../lib/i18n/format';
 import { t } from '../../lib/i18n/index.svelte';
 import type { Headcount } from '../../lib/model/headcount';
 import { categoryOf, foldText, inBoth, offerTotal, sortCategories, statusOf } from '../../lib/model/selectors';
 import type { CategoryRecord, OfferRecord, VendorRecord, VendorStatus } from '../../lib/model/types';
+import { priceText } from '../budget/amounts';
 
 /** Die Stationen auf dem Weg zur Buchung; „abgesagt“ liegt daneben. */
 export const PATH = ['idea', 'requested', 'offer', 'booked'] as const satisfies readonly VendorStatus[];
@@ -64,17 +65,11 @@ export function comparable(vendors: readonly VendorRecord[], offers: readonly Of
   return vendors.filter((vendor) => offers.some((offer) => offer.vendorId === vendor.id)).length >= 2;
 }
 
-/** Der Preis, wie er auf dem Angebot steht: „4.500.000 ₫ je Tisch“, mit Service und Steuer, wenn sie dazukommen. */
-export function listPrice({ price, currency, per, extra, service, tax }: OfferRecord): string {
-  const parts = [
-    per
-      ? t('vendors.listPrice', { price: formatMoney(price, currency), basis: t(`budget.basis.${per}`) })
-      : formatMoney(price, currency),
-    extra && formatMoney(extra, currency),
-    service && t('budget.pricing.lineService', { percent: formatNumber(service, 2) }),
-    tax && t('budget.pricing.lineTax', { percent: formatNumber(tax, 2) }),
-  ];
-  return parts.filter(Boolean).join(' + ');
+/** Der Preis, wie er auf dem Angebot steht, mit Mindestzahl, Service und Steuer, wenn sie dazukommen. */
+export function listPrice(offer: OfferRecord): string {
+  const { price, currency, per } = offer;
+  const named = formatMoney(price, currency);
+  return priceText(per ? t('vendors.listPrice', { price: named, basis: t(`budget.basis.${per}`) }) : named, offer, currency);
 }
 
 /**

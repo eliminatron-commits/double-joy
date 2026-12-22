@@ -28,7 +28,7 @@ export const overview = {
     mood: {
       noDate: 'Zuerst das Datum, dann ordnet sich der Rest.',
       start: 'So fangt ihr an.',
-      late: { one: '{n} Termin ist überfällig.', other: '{n} Termine sind überfällig.' },
+      late: { one: '{n} Sache ist überfällig.', other: '{n} Sachen sind überfällig.' },
       catchUp: 'Einiges ist liegen geblieben.',
       money: 'Bei der Zeit seid ihr gut dabei, beim Geld klemmt es.',
       onTrack: 'Ihr liegt gut im Plan.',
@@ -46,7 +46,7 @@ export const overview = {
     overFrame: 'Euer Plan liegt {amount} über dem Rahmen',
     overFrameHint: 'Seht nach, wo ihr sparen könnt',
     short: 'Im {month} fehlen {amount}',
-    shortHint: 'So reicht das Geld wieder',
+    shortHint: 'Seht nach, was jetzt hilft',
     decide: '{category}: noch nicht entschieden',
     noAmount: '{name} ist gebucht, aber ohne Betrag',
     noAmountHint: 'So fehlt die Summe im Budget',

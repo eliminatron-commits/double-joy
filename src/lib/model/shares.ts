@@ -3,9 +3,11 @@
 // der offene Rest wird immer ausgerechnet: So stimmt er nach jeder Preisänderung, jeder Zusage und jedem Löschen,
 // und beim Abgleich gibt es keinen fortgeschriebenen Rest, der auseinanderlaufen könnte.
 
+import { effectiveDay } from './dates';
 import { effectivePlan, type Headcount } from './headcount';
 import { startCategoryId, templateCategoryKey } from './ids';
 import { budgetProgress, inBoth, paymentsOf, sumPayments, totalsFromNative } from './selectors';
+import type { When } from './instalments';
 import type { BudgetItemRecord, Currency, Day, PaymentRecord } from './types';
 
 export function isShare(item: BudgetItemRecord): boolean {
@@ -13,7 +15,7 @@ export function isShare(item: BudgetItemRecord): boolean {
 }
 
 /** Wie die Zahlungen zu einem Betrag stehen; undefined, wenn sich beide ohne Kurs nicht vergleichen lassen. */
-function standing(
+export function standing(
   amount: number,
   currency: Currency,
   payments: readonly PaymentRecord[],
@@ -85,6 +87,11 @@ export function shareFor(
   return shares.find((share) => share.categoryId === categoryId) ?? shares.find((share) => share.includes === categoryId);
 }
 
+/** Bis wann ein Posten bezahlt sein soll; mit Raten der Tag der letzten. */
+export function finalDay(item: BudgetItemRecord | undefined, weddingDate: Day | undefined): Day | undefined {
+  return item?.dueDate ?? effectiveDay(item?.instalments?.at(-1)?.due, weddingDate);
+}
+
 type Native = Record<Currency, number>;
 
 /** Was je Anteil schon in anderen Posten steckt, in den eingegebenen Währungen. `shares`: wovon noch etwas abgeht. */
@@ -133,7 +140,7 @@ export function plannedBudget(
   payments: readonly PaymentRecord[],
   head: Headcount,
   rate: number | undefined,
-  today?: Day,
+  { weddingDate, today }: When = {},
 ): BudgetItemRecord[] {
   // Erst eine geleistete Zahlung schließt einen Anteil ab, nicht schon eine für später eingetragene.
   const paid = payments.filter(({ date }) => today === undefined || date <= today);
@@ -150,7 +157,7 @@ export function plannedBudget(
     if (planned > 0 && plan === 0 && !waiting && !payments.some((payment) => payment.budgetItemId === item.id)) return [];
     // Die Preisform ist ausgerechnet: Fällige Zahlungen rechneten sie sonst ein zweites Mal hinein.
     const { per: _per, min: _min, extra: _extra, service: _service, tax: _tax, forGuests: _forGuests, ...rest } = item;
-    const copy: BudgetItemRecord = { ...rest, plan, dueDate: item.dueDate ?? shareOf(item, items)?.dueDate };
+    const copy: BudgetItemRecord = { ...rest, plan, dueDate: item.dueDate ?? finalDay(shareOf(item, items), weddingDate) };
     if (settled.get(item.id) !== undefined) {
       delete copy.dueDate;
       delete copy.instalments;

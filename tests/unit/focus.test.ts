@@ -23,7 +23,7 @@ const day = (offset: number): string => addDays(TODAY, offset);
 
 /** Ein Datum, eine Schätzung und ein Rahmen: keine offenen Grundfragen. */
 const wedding = (extra: Partial<WeddingRecord> = {}): WeddingRecord => ({
-  ...base, id: 'setting:wedding', type: 'wedding', date: WEDDING, estimate: { total: 100 },
+  ...base, id: 'setting:wedding', type: 'wedding', date: WEDDING, planFrom: '2026-12-01',
   budget: { amount: 10_000_00, currency: 'EUR' }, ...extra,
 });
 /** Selbst gesetzte Frist. */
@@ -54,7 +54,7 @@ const offer = (id: string, vendorId: string): OfferRecord => ({
 });
 
 const input = (extra: Partial<FocusInput> = {}): FocusInput => ({
-  today: TODAY, wedding: wedding(), tasks: [soft('später', day(200))], events: [], items: [], payments: [],
+  today: TODAY, wedding: wedding(), estimate: { total: 100 }, tasks: [soft('später', day(200))], events: [], items: [], payments: [],
   guests: [], rate: undefined, head: headcount([], { total: 100 }), locale: 'de', vendors: [], offers: [],
   categories: [], plan: totalsFromNative({ EUR: 0, VND: 0 }, undefined), forecast: undefined, ...extra,
 });
@@ -75,13 +75,13 @@ const names = (entries: Focus['week'] | Focus['next']): string[] =>
   });
 const week = (extra: Partial<FocusInput>): string[] => names(focus(input(extra)).week);
 const next = (extra: Partial<FocusInput>): string[] => names(focus(input(extra)).next);
-const unasked = wedding({ estimate: undefined, budget: undefined });
+const unasked = wedding({ budget: undefined });
 
 describe('Diese Woche', () => {
   it('nennt zuerst Zahlungen, Termine und selbst gesetzte Fristen, nach Tag', () => {
     const picture = focus(
       input({
-        wedding: unasked,
+        wedding: unasked, estimate: undefined,
         tasks: [soft('venue', day(-30), { tpl: 'venue' }), own('frist', day(2))],
         events: [appointment('anprobe', day(3))],
         items: [item('anzahlung', { dueDate: day(-1) })],
@@ -99,7 +99,7 @@ describe('Diese Woche', () => {
   });
 
   it('stellt danach die offenen Grundfragen vor alles, was die Vorlage vorschlägt', () => {
-    expect(week({ wedding: unasked, tasks: [soft('saal', day(-20), { tpl: 'venue' })] })).toEqual([
+    expect(week({ wedding: unasked, estimate: undefined, tasks: [soft('saal', day(-20), { tpl: 'venue' })] })).toEqual([
       'askGuests',
       'askBudget',
       'saal',
@@ -140,7 +140,7 @@ describe('Diese Woche', () => {
       soft('liste', day(-2), { tpl: 'guestListDraft' }),
       soft('rahmen', day(-1), { tpl: 'budgetFrame' }),
     ];
-    const picture = focus(input({ wedding: unasked, tasks }));
+    const picture = focus(input({ wedding: unasked, estimate: undefined, tasks }));
     expect(names(picture.week)).toEqual(['askGuests', 'askBudget']);
     expect(picture.weekTotal).toBe(2);
     expect(names(picture.next)).toEqual([]);
@@ -152,12 +152,12 @@ describe('Diese Woche', () => {
       soft('liste', day(-2), { tpl: 'guestListDraft', done: true }),
       soft('rahmen', day(-1), { tpl: 'budgetFrame', done: true }),
     ];
-    expect(week({ wedding: unasked, tasks })).toEqual([]);
+    expect(week({ wedding: unasked, estimate: undefined, tasks })).toEqual([]);
   });
 
   it('fragt am Hochzeitstag und danach nichts mehr', () => {
     for (const date of [TODAY, day(-1)]) {
-      expect(week({ wedding: wedding({ date, estimate: undefined, budget: undefined }) })).toEqual([]);
+      expect(week({ wedding: wedding({ date, budget: undefined }), estimate: undefined })).toEqual([]);
     }
   });
 });

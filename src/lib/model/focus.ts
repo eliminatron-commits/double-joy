@@ -5,9 +5,18 @@ import { agenda, type AgendaEntry, type AgendaInput } from './agenda';
 import { addDays } from './dates';
 import type { Forecast } from './forecast';
 import { obligations } from './instalments';
-import { areaStanding, frameStanding, linkedBudgetItem, sortCategories, sortVendors, taskDay, type Totals } from './selectors';
+import {
+  areaStanding,
+  frameStanding,
+  isTaskNow,
+  linkedBudgetItem,
+  sortCategories,
+  sortVendors,
+  taskDay,
+  type Totals,
+} from './selectors';
 import type { PlannedTask } from './task-standing';
-import type { BudgetItemRecord, CategoryRecord, Currency, Day, OfferRecord, VendorRecord } from './types';
+import type { BudgetItemRecord, CategoryRecord, Currency, DataOf, Day, OfferRecord, VendorRecord } from './types';
 
 /** So viele Dinge nennt die Startseite für diese Woche. */
 const WEEK_ITEMS = 3;
@@ -17,7 +26,7 @@ const WEEK_DAYS = 6;
 const AHEAD_DAYS = 120;
 const NEXT_ITEMS = 3;
 /** Ab so vielen liegengebliebenen Vorschlägen hilft kein „gut im Plan“ mehr, sondern ein neuer Zeitplan. */
-export const CATCH_UP = 5;
+const CATCH_UP = 5;
 /** So lange vor dem Tag der Aufgabe wird eine offene Entscheidung zum Thema. */
 const DECIDE_DAYS = 30;
 
@@ -61,12 +70,26 @@ export interface Focus {
 
 export interface FocusInput extends AgendaInput {
   today: Day;
+  estimate: DataOf<'estimate'> | undefined;
   vendors: readonly VendorRecord[];
   offers: readonly OfferRecord[];
   categories: readonly CategoryRecord[];
   /** Summe des Plans, wie sie das Budget zeigt. */
   plan: Totals;
   forecast: Forecast | undefined;
+}
+
+/** Vorschläge, deren Tag vorbei ist. */
+export function leftBehind(tasks: readonly PlannedTask[], weddingDate: Day | undefined, today: Day): number {
+  return tasks.filter((task) => isTaskNow(task, weddingDate, today)).length;
+}
+
+/**
+ * Ob der Plan aufgefrischt werden sollte. Wer ihn vor diesen Fristen begonnen hat (ohne `planFrom`), bekommt das
+ * Angebot beim ersten liegengebliebenen Vorschlag.
+ */
+export function needsRefresh(behind: number, planFrom: Day | undefined): boolean {
+  return behind >= (planFrom === undefined ? 1 : CATCH_UP);
 }
 
 function isDone(tasks: readonly PlannedTask[], tpl: string): boolean {
@@ -124,15 +147,18 @@ export function focus(input: FocusInput): Focus {
 
   const upToWeek = agenda({ ...input, includeDone: false }, '0000-01-01', weekEnd);
   // Programmpunkte der Festtage sind nichts, was noch zu erledigen wäre; sie stehen unter „Danach“.
-  const hard = upToWeek.filter(
-    (entry): entry is FocusEntry & AgendaEntry =>
-      entry.kind === 'payment' ||
-      (entry.kind === 'task' && !entry.task.soft) ||
-      (entry.kind === 'event' && entry.event.appointment === true && entry.day >= today),
-  );
+  // Geld zuerst: Eine fällige Zahlung verschwindet nicht hinter drei älteren eigenen Fristen.
+  const hard = [
+    ...upToWeek.filter((entry) => entry.kind === 'payment'),
+    ...upToWeek.filter(
+      (entry): entry is FocusEntry & AgendaEntry =>
+        (entry.kind === 'task' && !entry.task.soft) ||
+        (entry.kind === 'event' && entry.event.appointment === true && entry.day >= today),
+    ),
+  ];
 
   const asks: FocusEntry[] = [];
-  if (planning && !wedding?.estimate && !isDone(tasks, 'guestListDraft')) asks.push({ kind: 'askGuests' });
+  if (planning && !input.estimate && !isDone(tasks, 'guestListDraft')) asks.push({ kind: 'askGuests' });
   if (planning && !wedding?.budget && !isDone(tasks, 'budgetFrame')) asks.push({ kind: 'askBudget' });
 
   // Eine Grundfrage ist der Einstieg in ihre Aufgabe: Beides zugleich wäre dasselbe zweimal.
@@ -149,8 +175,8 @@ export function focus(input: FocusInput): Focus {
 
   const all = [...hard, ...asks, ...soft];
   const week = all.slice(0, WEEK_ITEMS);
-  const late = hard.filter((entry) => entry.kind !== 'event' && 'day' in entry && entry.day < today).length;
-  const behind = soft.filter(({ day }) => day < today).length;
+  const late = hard.filter(({ day }) => day < today).length;
+  const behind = leftBehind(tasks, wedding?.date, today);
   const stuck = stuckOf(input, week);
 
   let mood: Focus['mood'] = 'onTrack';
@@ -159,7 +185,7 @@ export function focus(input: FocusInput): Focus {
   else if (!planning) mood = 'today';
   else if (tasks.length === 0 && input.items.length === 0) mood = 'start';
   else if (late > 0) mood = 'late';
-  else if (behind >= CATCH_UP) mood = 'catchUp';
+  else if (needsRefresh(behind, wedding.planFrom)) mood = 'catchUp';
   else if (stuck.some(({ kind }) => kind === 'overFrame' || kind === 'short')) mood = 'money';
 
   // Eine offene Entscheidung steht schon unter „Klemmt gerade“, ihre Aufgabe muss nicht noch einmal folgen.

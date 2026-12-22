@@ -2,19 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { forecast, potToday, type Forecast, type ForecastInput } from '../../src/lib/model/forecast';
 import { headcount } from '../../src/lib/model/headcount';
 import { obligations, type Obligation } from '../../src/lib/model/instalments';
-import type { BudgetItemRecord, Currency, PaymentRecord, WeddingRecord } from '../../src/lib/model/types';
+import type { BudgetItemRecord, Currency, DataOf, PaymentRecord } from '../../src/lib/model/types';
 
 const base = { updatedAt: 1, deleted: false } as const;
 const TODAY = '2026-11-15';
 const WEDDING = '2027-03-20';
-/** Zeitpunkt, zu dem die Rücklage eingetragen wurde. */
-const AT = 1_000;
 const RATE = 27_000;
 
-type Savings = NonNullable<WeddingRecord['savings']>;
+type Savings = DataOf<'savings'>;
 
 const savings = (saved: number, monthly: number, extra: Partial<Savings> = {}): Savings => ({
-  saved, monthly, currency: 'EUR', asOf: TODAY, at: AT, ...extra,
+  saved, monthly, currency: 'EUR', asOf: TODAY, counted: [], ...extra,
 });
 const item = (id: string, plan: number, extra: Partial<BudgetItemRecord> = {}): BudgetItemRecord => ({
   ...base, id, type: 'budgetItem', title: id, plan, currency: 'EUR', note: '', ...extra,
@@ -24,7 +22,7 @@ const owe = (key: string, rest: number | undefined, dueDate?: string, extra: Par
 });
 const pay = (amount: number, date: string, extra: Partial<PaymentRecord> = {}): PaymentRecord => ({
   ...base, id: `z-${date}-${amount}`, type: 'payment', budgetItemId: 'p', amount, currency: 'EUR', date, kind: 'deposit',
-  updatedAt: AT + 1, ...extra,
+  ...extra,
 });
 
 const input = (extra: Partial<ForecastInput> = {}): ForecastInput => ({
@@ -224,13 +222,13 @@ describe('Was heute im Topf ist', () => {
     expect(potToday(stored, payments, undefined, TODAY)).toBe(2_000_00 - 320_00);
   });
 
-  it('zählt Zahlungen vom Tag des Eintragens nur, wenn sie danach entstanden sind', () => {
-    const payments = [
-      pay(10_00, '2026-09-10', { updatedAt: AT - 1 }),
-      pay(20_00, '2026-09-10', { updatedAt: AT }),
-      pay(40_00, '2026-09-10', { updatedAt: AT + 1 }),
-    ];
-    expect(potToday(stored, payments, undefined, '2026-09-10')).toBe(960_00);
+  it('zählt Zahlungen vom Tag des Eintragens nur, wenn sie da noch nicht eingetragen waren', () => {
+    const before = pay(10_00, '2026-09-10');
+    const after = pay(40_00, '2026-09-10');
+    const own = { ...stored, counted: [before.id] };
+    expect(potToday(own, [before, after], undefined, '2026-09-10')).toBe(960_00);
+    // Eine spätere Korrektur oder ein Umzug beim Buchen stempelt die Zahlung neu: Das Geld fließt nicht noch einmal.
+    expect(potToday(own, [{ ...before, updatedAt: 9_999, budgetItemId: 'neu' }, after], undefined, '2026-09-10')).toBe(960_00);
   });
 
   it('rechnet Zahlungen in der anderen Währung mit ihrem fixierten Kurs, sonst mit dem geltenden', () => {

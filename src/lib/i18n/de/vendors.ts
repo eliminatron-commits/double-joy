@@ -351,7 +351,7 @@ export const vendors = {
     table: 'Vergleichstabelle',
     price: 'Endpreis',
     cheapest: 'Am günstigsten ist',
-    basedOn: { one: 'Gerechnet mit {n} Gast, {tables}.', other: 'Gerechnet mit {n} Gästen, {tables}.' },
+    basedOn: { one: 'Gerechnet mit {n} Gast ({tables}).', other: 'Gerechnet mit {n} Gästen ({tables}).' },
     book: 'Diesen buchen',
     bookNamed: 'Diesen buchen: {vendor}, {offer}',
     withoutOffer: 'Ohne Angebot',

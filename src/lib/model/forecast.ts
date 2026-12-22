@@ -3,9 +3,9 @@
 
 import type { Obligation } from './instalments';
 import { convert, isValidRate } from './money';
-import type { Currency, Day, PaymentRecord, WeddingRecord } from './types';
+import type { Currency, DataOf, Day, PaymentRecord } from './types';
 
-type Savings = NonNullable<WeddingRecord['savings']>;
+type Savings = DataOf<'savings'>;
 
 export interface ForecastMonth {
   /** JJJJ-MM. */
@@ -56,9 +56,9 @@ function monthAt(index: number): string {
   return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
-/** Seit dem Eintragen aus dem Topf gezahlt. Zahlungen desselben Tages zählen, wenn sie danach entstanden sind. */
-function spentSince({ asOf, at }: Savings, payments: readonly PaymentRecord[], today: Day): PaymentRecord[] {
-  return payments.filter(({ date, updatedAt }) => date <= today && (date > asOf || (date === asOf && updatedAt > at)));
+/** Seit dem Eintragen aus dem Topf gezahlt, auch am selben Tag, wenn die Zahlung da noch nicht eingetragen war. */
+function spentSince({ asOf, counted }: Savings, payments: readonly PaymentRecord[], today: Day): PaymentRecord[] {
+  return payments.filter(({ id, date }) => date <= today && date >= asOf && !counted.includes(id));
 }
 
 /** In die Währung des Topfs; undefined ohne Kurs. */

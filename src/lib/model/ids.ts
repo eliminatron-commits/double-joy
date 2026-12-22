@@ -8,6 +8,8 @@ export function newId(): string {
 /** Einzelstücke der Einstellungen, die abgeglichen werden. */
 export const WEDDING_ID = 'setting:wedding';
 export const RATE_ID = 'setting:rate';
+export const ESTIMATE_ID = 'setting:estimate';
+export const SAVINGS_ID = 'setting:savings';
 
 /** Höchstens ein Sitzplatz je Gast. */
 export function seatId(guestId: string): string {
@@ -17,6 +19,14 @@ export function seatId(guestId: string): string {
 /** Höchstens ein verknüpfter Budgetposten je Dienstleister. */
 export function budgetIdForVendor(vendorId: string): string {
   return `budget:${vendorId}`;
+}
+
+/**
+ * Tippen beide iPhones dieselbe fällige Zahlung als bezahlt an, bevor sie sich abgleichen, entsteht sie nur einmal.
+ * `already`: So viele Zahlungen hat der Posten schon.
+ */
+export function settledPaymentId(budgetItemId: string, partId: string | undefined, already: number): string {
+  return `paid:${budgetItemId}:${partId ?? 'rest'}:${already}`;
 }
 
 const BUDGET_START = 'budget:start:';

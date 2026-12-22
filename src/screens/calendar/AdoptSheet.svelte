@@ -1,6 +1,6 @@
 <script lang="ts">
   // Rückfrage vor einem neuen Hochzeitsdatum: Daran hängen alle Fristen, die sich nach der Hochzeit richten.
-  import { setWeddingDate, wedding, weddingDate } from '../../lib/data.svelte';
+  import { setWeddingDate, updateWedding, wedding, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -29,10 +29,10 @@
   );
 
   async function adopt(): Promise<void> {
-    const previous = before;
+    const previous = { date: before, planFrom: wedding()?.planFrom };
     await setWeddingDate(day);
     showToast(t('calendar.adopt.done'), t('common.undo'), () => {
-      void setWeddingDate(previous);
+      void updateWedding(previous);
       dismissToast();
     });
     onclose();

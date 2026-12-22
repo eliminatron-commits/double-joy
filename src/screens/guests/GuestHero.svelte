@@ -1,6 +1,6 @@
 <script lang="ts">
   // Kopf der Gästeliste: wie viele Menschen kommen, wer geantwortet hat, und die Wege zu Tischplan & Co.
-  import { head, wedding } from '../../lib/data.svelte';
+  import { estimate as currentEstimate, head } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatNumber } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -12,7 +12,7 @@
 
   const counts = $derived(countGuests(store.list('guest')));
   const expected = $derived(head().expected);
-  const estimate = $derived(wedding()?.estimate);
+  const estimate = $derived(currentEstimate());
   let estimating = $state(false);
 
   const links = $derived<{ page: string; icon: IconName; label: string }[]>([

@@ -7,6 +7,7 @@ import { formatDay, formatOffset } from '../../src/lib/i18n/format';
 import { t, tn } from '../../src/lib/i18n/index.svelte';
 import { formatLunar } from '../../src/lib/lunar/format';
 import { addDays } from '../../src/lib/model/dates';
+import { ESTIMATE_ID } from '../../src/lib/model/ids';
 import { MAX_LENGTH, type DataOf } from '../../src/lib/model/types';
 import { applyTemplate } from '../../src/lib/template/apply';
 import { nav, resetNav } from '../../src/lib/ui/nav.svelte';
@@ -667,7 +668,7 @@ describe('Aufgaben: hakt sich selbst ab', () => {
   });
 
   it('sagt bei einer offenen Aufgabe, was fehlt, und dass sie sich selbst abhakt', async () => {
-    await updateWedding({ estimate: { total: 150 } });
+    await store.create('estimate', { total: 150 }, ESTIMATE_ID);
     await store.create('task', task({ title: '', tpl: 'guestListDraft' }));
     render(TasksScreen);
     const reason = t('tasks.standing.listed', { n: '0', of: '150', name: '' });

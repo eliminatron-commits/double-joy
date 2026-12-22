@@ -166,7 +166,9 @@
   {#if planned?.standing}
     <p class="standing">
       {standingText(planned.standing)}
-      {#if !planned.done}<span>{t('tasks.byItself')}</span>{/if}
+      {#if !planned.done && !planned.standing.done}
+        <span>{t(planned.standing.waits ? 'tasks.waitsForList' : 'tasks.byItself')}</span>
+      {/if}
     </p>
   {/if}
 

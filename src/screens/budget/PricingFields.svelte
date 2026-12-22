@@ -157,7 +157,12 @@
       {/if}
       {#if basis !== 'total'}
         {#if pricing.min && pricing.min >= count && pricing.min > (basis === 'person' ? head().expected : head().tables)}
-          <p>{t('budget.pricing.minUsed')}</p>
+          {#if head().expected > 0}
+            <p>{t('budget.pricing.minUsed')}</p>
+          {:else}
+            <p>{t('budget.pricing.minWithoutGuests')}</p>
+            <Button small onclick={() => (estimating = true)}>{t('budget.pricing.estimate')}</Button>
+          {/if}
         {:else}
           <p>{basis === 'table' ? t('budget.item.tableHint', { seats: DEFAULT_TABLE_SEATS }) : t('budget.item.sumHint')}</p>
         {/if}

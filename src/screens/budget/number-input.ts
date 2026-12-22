@@ -1,10 +1,11 @@
 // Zahlen aus Textfeldern: undefined = leer, null = unlesbar.
 
-/** Eine ganze Zahl; Tausenderpunkte und Leerzeichen zählen nicht. */
+/** Eine ganze Zahl, auch in Dreiergruppen („1.500“). „12,5“ ist keine und darf nicht als 125 gelten. */
 export function parseCount(text: string): number | undefined | null {
-  const digits = text.replace(/[\s.,]/g, '');
-  if (digits === '') return undefined;
-  return /^\d{1,6}$/.test(digits) ? Number(digits) : null;
+  const trimmed = text.trim();
+  if (trimmed === '') return undefined;
+  if (!/^(\d{1,6}|\d{1,3}[\s.]\d{3})$/.test(trimmed)) return null;
+  return Number(trimmed.replace(/\D/g, ''));
 }
 
 /** Ein Anteil von 0 bis 100, mit Komma oder Punkt. */

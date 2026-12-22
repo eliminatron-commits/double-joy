@@ -5,7 +5,7 @@
   import { store } from '../../lib/db/store.svelte';
   import { formatDistance, formatMoney, formatMonth, formatNumber, formatRoughMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
-  import { focus, type FocusEntry, type Stuck } from '../../lib/model/focus';
+  import { focus, type Focus, type FocusEntry, type Stuck } from '../../lib/model/focus';
   import { categoryOf } from '../../lib/model/selectors';
   import type { PlannedTask } from '../../lib/model/task-standing';
   import Button from '../../lib/ui/Button.svelte';
@@ -18,7 +18,7 @@
   import { obligationNote } from '../budget/amounts';
   import DayLeaf from '../budget/DayLeaf.svelte';
   import FrameSheet from '../budget/FrameSheet.svelte';
-  import { canSettle, settle } from '../budget/settle';
+  import { canSettle, dueName, settle } from '../budget/settle';
   import AgendaList from '../calendar/AgendaList.svelte';
   import EstimateSheet from '../guests/EstimateSheet.svelte';
   import EventSheet from '../program/EventSheet.svelte';
@@ -40,6 +40,9 @@
   /** So viele Engpässe stehen zugleich da; der nächste rückt nach, sobald einer gelöst ist. */
   const STUCK_SHOWN = 3;
 
+  /** Dass nichts drängt, lässt sich nur mit einem Plan sagen: nicht ohne Datum, nicht am Festtag und nicht danach. */
+  const QUIET: readonly Focus['mood'][] = ['onTrack', 'money', 'catchUp', 'late'];
+
   let sheet = $state<{ kind: 'estimate' | 'frame' } | { kind: 'task' | 'event'; id: string }>();
 
   const picture = $derived(focus(focusInput()));
@@ -50,7 +53,7 @@
   });
   const week = $derived.by(() => {
     const { weekTotal } = picture;
-    if (weekTotal === 0) return picture.mood === 'after' || picture.mood === 'today' ? undefined : t('overview.focus.quiet');
+    if (weekTotal === 0) return QUIET.includes(picture.mood) ? t('overview.focus.quiet') : undefined;
     const key = weekTotal > picture.week.length ? 'overview.focus.first' : 'overview.focus.week';
     return tn(key, weekTotal, { n: formatNumber(weekTotal) });
   });
@@ -179,7 +182,7 @@
             {#snippet action()}
               {#if canSettle(entry)}
                 <span class="act">
-                  <Button small onclick={() => void settle(entry)} aria-label={t('budget.due.payItem', { title: itemTitle(entry.item) })}>
+                  <Button small onclick={() => void settle(entry)} aria-label={t('budget.due.payItem', { title: dueName(entry) })}>
                     {t('budget.due.pay')}
                   </Button>
                 </span>

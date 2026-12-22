@@ -7,7 +7,10 @@ import type { Day } from './types';
 
 /** So lange vor dem Fest beginnt die Vorlage; ab dieser Zeit gelten ihre Abstände unverändert. */
 export const FULL_PLAN_DAYS = 548;
-/** Die letzten Wochen hängen am Fest und nicht am Planen: Diese Abstände bleiben, wie sie sind. */
+/**
+ * Die letzten Wochen hängen am Fest und nicht am Planen: Diese Abstände bleiben, wie sie sind. Bei weniger als einem
+ * halben Jahr Vorlauf gilt das nur für die zweite Hälfte der Zeit, sonst drängte sich alles davor in wenige Tage.
+ */
 const FIXED_DAYS = 90;
 /** So viel Luft bleibt bis zum ersten Vorschlag. */
 const LEAD_DAYS = 14;

@@ -54,22 +54,16 @@ const percent: Check = (value) => typeof value === 'number' && Number.isFinite(v
 
 const SIDES = ['bride', 'groom', 'both'] as const;
 
-const estimate: Check = (value) => {
-  if (value === null || typeof value !== 'object') return false;
-  const { total, split, closed } = value as { total?: unknown; split?: unknown; closed?: unknown };
-  const parts = split as Record<string, unknown> | null | undefined;
-  return (
-    count(total) &&
-    optional(flag)(closed) &&
-    (parts === undefined || (parts !== null && typeof parts === 'object' && SIDES.every((side) => count(parts[side]))))
-  );
-};
+const split: Check = (value) =>
+  value !== null && typeof value === 'object' && SIDES.every((side) => count((value as Record<string, unknown>)[side]));
 
-const savings: Check = (value) => {
-  if (value === null || typeof value !== 'object') return false;
-  const { saved, monthly, currency: unit, asOf, at } = value as Record<string, unknown>;
-  return amount(saved) && amount(monthly) && currency(unit) && isDay(asOf) && count(at);
-};
+const paidParts: Check = (value) =>
+  Array.isArray(value) &&
+  value.every((entry) => {
+    if (entry === null || typeof entry !== 'object') return false;
+    const part = entry as { id?: unknown; amount?: unknown };
+    return text(part.id) && amount(part.amount);
+  });
 
 const instalments: Check = (value) =>
   Array.isArray(value) &&
@@ -109,11 +103,17 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     birthB: optional(isDay),
     replyBy: optional(isDay),
     budget: optional(money),
-    estimate: optional(estimate),
     planFrom: optional(isDay),
-    savings: optional(savings),
   },
   rate: { manual: optional(positive) },
+  estimate: { total: count, split: optional(split), closed: optional(flag) },
+  savings: {
+    saved: amount,
+    monthly: amount,
+    currency,
+    asOf: isDay,
+    counted: (value) => Array.isArray(value) && value.every(text),
+  },
   profile: { name: text },
   category: { name: text, tpl: optional(text), order },
   task: {
@@ -146,6 +146,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     kind: oneOf('deposit', 'rest'),
     fixedRate: optional(positive),
     settles: optional(settlement),
+    parts: optional(paidParts),
   },
   vendor: {
     name: text,

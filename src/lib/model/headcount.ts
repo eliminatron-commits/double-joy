@@ -4,7 +4,7 @@
 import { endPrice } from './pricing';
 import { countGuests } from './selectors';
 import { DEFAULT_TABLE_SEATS } from './types';
-import type { BudgetItemRecord, GuestRecord, WeddingRecord } from './types';
+import type { BudgetItemRecord, DataOf, GuestRecord } from './types';
 
 export interface Headcount {
   confirmed: number;
@@ -25,7 +25,7 @@ export function tablesFor(persons: number): number {
  * Die Schätzung gilt nur für Personen, die noch nicht in der Liste stehen. Eine Absage senkt die Zahl deshalb sofort,
  * und stehen so viele in der Liste wie geschätzt (oder gilt sie als vollständig), zählt nur noch die Liste.
  */
-export function headcount(guests: readonly GuestRecord[], estimate?: WeddingRecord['estimate']): Headcount {
+export function headcount(guests: readonly GuestRecord[], estimate?: DataOf<'estimate'>): Headcount {
   const { confirmed, open, persons } = countGuests(guests);
   const missing = estimate && !estimate.closed ? Math.max(0, estimate.total - persons) : 0;
   const expected = confirmed + open + missing;

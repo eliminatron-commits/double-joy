@@ -41,7 +41,7 @@
   /** Ein Preis je Tisch ohne Gästezahl lässt sich nicht vergleichen. */
   const waiting = $derived(columns.some(({ offer }) => offerTotal(offer, head()) === undefined));
   const hasRate = $derived(waiting || columns.every((column) => column.price !== null));
-  const counted = $derived(!waiting && columns.some(({ offer }) => offer.per));
+  const counted = $derived(!waiting && head().expected > 0 && columns.some(({ offer }) => offer.per));
   let estimating = $state(false);
   const best = $derived.by(() => {
     if (columns.length < 2) return [];

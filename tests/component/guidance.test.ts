@@ -4,12 +4,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
-import { head, plannedItems, plannedTasks, setWeddingDate, taskTitle, updateWedding, wedding } from '../../src/lib/data.svelte';
+import { estimate, head, plannedItems, plannedTasks, setWeddingDate, taskTitle, updateWedding, wedding } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
 import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
 import { addDays } from '../../src/lib/model/dates';
-import { budgetIdForVendor, templateCategoryId, WEDDING_ID } from '../../src/lib/model/ids';
+import { budgetIdForVendor, ESTIMATE_ID, SAVINGS_ID, templateCategoryId, WEDDING_ID } from '../../src/lib/model/ids';
 import type { DataOf } from '../../src/lib/model/types';
 import { nav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
@@ -88,7 +88,8 @@ async function wed(days = 100): Promise<void> {
 
 /** Gästezahl und Rahmen sind genannt: Die beiden Grundfragen entfallen. Der Rahmen ist weit genug. */
 async function answered(): Promise<void> {
-  await updateWedding({ estimate: { total: 100 }, budget: { amount: 100_000_00, currency: 'EUR' } });
+  await store.create('estimate', { total: 100 }, ESTIMATE_ID);
+  await updateWedding({ budget: { amount: 100_000_00, currency: 'EUR' } });
 }
 
 /** Ein Vorschlag der Vorlage, dessen Tag bei `wed(100)` schon 100 Tage vorbei ist. */
@@ -179,7 +180,8 @@ describe('Lagebild: der Satz zum Stand', () => {
 
   it('meldet Geld, wenn der Plan über dem Rahmen liegt, und führt ins Budget', async () => {
     await wed();
-    await updateWedding({ estimate: { total: 100 }, budget: { amount: 100_000, currency: 'EUR' } });
+    await store.create('estimate', { total: 100 }, ESTIMATE_ID);
+  await updateWedding({ budget: { amount: 100_000, currency: 'EUR' } });
     await store.create('budgetItem', item({ plan: 300_000 }));
     show();
     expect(mood()).toBe(t('overview.focus.mood.money'));
@@ -195,7 +197,7 @@ describe('Lagebild: der Satz zum Stand', () => {
   it('nennt Monat und Betrag, wenn das Geld nicht reicht, und führt in den Monatsblick', async () => {
     await wed();
     await answered();
-    await updateWedding({ savings: { saved: 40_000, monthly: 0, currency: 'EUR', asOf: TODAY, at: Date.now() } });
+    await store.create('savings', { saved: 40_000, monthly: 0, currency: 'EUR', asOf: TODAY, counted: [] }, SAVINGS_ID);
     await store.create('budgetItem', item({ plan: 100_000, dueDate: '2027-08-01' }));
     show();
     expect(mood()).toBe(t('overview.focus.mood.money'));
@@ -230,7 +232,7 @@ describe('Lagebild: der Satz zum Stand', () => {
 });
 
 describe('Lagebild: die Dinge dieser Woche', () => {
-  it('nennt höchstens drei, nach Tag, und sagt, wie viele es insgesamt sind', async () => {
+  it('nennt höchstens drei, Zahlungen zuerst, sonst nach Tag, und sagt, wie viele es insgesamt sind', async () => {
     await wed();
     await answered();
     await store.create('budgetItem', item({ title: 'Rate', dueDate: addDays(TODAY, 3) }));
@@ -248,7 +250,7 @@ describe('Lagebild: die Dinge dieser Woche', () => {
     // Ein Programmpunkt ist nichts, was noch zu erledigen wäre.
     await store.create('event', { title: 'Programmpunkt', on: { date: addDays(TODAY, 1) }, place: '', dress: '', note: '' });
     show();
-    expect(titles(weekRows())).toEqual(['Morgen', 'Anprobe', 'Rate']);
+    expect(titles(weekRows())).toEqual(['Rate', 'Morgen', 'Anprobe']);
     expect(sentence()).toBe(flat(tn('overview.focus.first', 4, { n: '4' })));
     // Der Programmpunkt steht unter „Danach“.
     expect(titles(rowsUnder(t('overview.focus.later')))).toEqual(['Programmpunkt', 'Nächste Woche']);
@@ -335,13 +337,13 @@ describe('Lagebild: die Dinge dieser Woche', () => {
     await fireEvent.input(within(dialog()).getByLabelText(t('guests.estimate.number')), { target: { value: '150' } });
     await fireEvent.click(within(dialog()).getByRole('button', { name: t('common.save') }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(wedding()?.estimate).toEqual({ total: 150 });
+    expect(estimate()).toMatchObject({ total: 150 });
     expect(titles(weekRows())).toEqual([t('overview.focus.askBudget')]);
   });
 
   it('führt bei der Geldfrage ohne Posten ins Budget', async () => {
     await wed();
-    await updateWedding({ estimate: { total: 100 } });
+    await store.create('estimate', { total: 100 }, ESTIMATE_ID);
     show();
     await tap(weekRows()[0]!);
     expect(nav.tab).toBe('budget');
@@ -350,7 +352,7 @@ describe('Lagebild: die Dinge dieser Woche', () => {
 
   it('fragt bei vorhandenen Posten direkt nach dem Rahmen', async () => {
     await wed();
-    await updateWedding({ estimate: { total: 100 } });
+    await store.create('estimate', { total: 100 }, ESTIMATE_ID);
     await store.create('budgetItem', item({}));
     show();
     await tap(weekRows()[0]!);
@@ -396,7 +398,7 @@ describe('Lagebild: Zahlung mit „Bezahlt“', () => {
     show();
     expect(subtitle(weekRows()[0]!)).toContain(flat(format.formatMoney(30_000, 'EUR')));
     expect(subtitle(weekRows()[0]!)).toContain(t('budget.due.part', { index: 1, count: 2 }));
-    await fireEvent.click(pay('Saalmiete'));
+    await fireEvent.click(pay(`Saalmiete, ${t('budget.due.part', { index: 1, count: 2 })}`));
     await waitFor(() => expect(weekRows()).toHaveLength(0));
     expect(store.list('payment')).toMatchObject([{ amount: 30_000, kind: 'deposit', date: TODAY }]);
     // Erst die Meldung abwarten: Sonst erschiene sie im nächsten Test.
@@ -416,7 +418,7 @@ describe('Lagebild: Zahlung mit „Bezahlt“', () => {
     });
     show();
     expect(subtitle(weekRows()[0]!)).toContain(t('budget.due.planned'));
-    await fireEvent.click(pay('Saalmiete'));
+    await fireEvent.click(pay(`Saalmiete, ${t('budget.due.planned')}`));
     await waitFor(() => expect(weekRows()).toHaveLength(0));
     expect(store.get('payment', planned.id)?.date).toBe(TODAY);
     expect(store.list('payment')).toHaveLength(1);
@@ -512,7 +514,7 @@ describe('Gästeschätzung', () => {
     await type('141');
     expect(result()).toContain(tables(15));
     await save();
-    expect(wedding()?.estimate).toEqual({ total: 141 });
+    expect(estimate()).toMatchObject({ total: 141 });
   });
 
   it.each(['0', 'viele', '5001'])('speichert „%s“ nicht', async (value) => {
@@ -553,22 +555,22 @@ describe('Gästeschätzung', () => {
     await type('10', t('guests.estimate.sides.both'));
     expect(screen.getByText(tn('guests.estimate.sum', 176, { n: '176' }))).toBeTruthy();
     await save();
-    expect(wedding()?.estimate).toEqual({ total: 176, split: { bride: 90, groom: 76, both: 10 } });
+    expect(estimate()).toMatchObject({ total: 176, split: { bride: 90, groom: 76, both: 10 } });
 
     await fireEvent.click(toggle(t('guests.estimate.split')));
     expect(field().value).toBe('176');
     await save();
-    expect(wedding()?.estimate).toEqual({ total: 176 });
+    expect(estimate()).toMatchObject({ total: 176 });
   });
 
   it('beendet mit „Liste vollständig“ die Schätzung: Dann zählt nur die Liste', async () => {
-    await updateWedding({ estimate: { total: 150 } });
+    await store.create('estimate', { total: 150 }, ESTIMATE_ID);
     await store.create('guest', guest({ companions: 3 }));
     open();
     await fireEvent.click(toggle(t('guests.estimate.close')));
     await type('');
     await save();
-    expect(wedding()?.estimate).toEqual({ total: 4, closed: true });
+    expect(estimate()).toMatchObject({ total: 4, closed: true });
     expect(head()).toMatchObject({ missing: 0, expected: 4, tables: 1 });
   });
 
@@ -596,12 +598,12 @@ describe('Gästeschätzung', () => {
 
 describe('Startseite: eingetragen von geschätzt', () => {
   it('nennt beide Zahlen, bis die Liste vollständig ist', async () => {
-    await updateWedding({ estimate: { total: 150 } });
+    await store.create('estimate', { total: 150 }, ESTIMATE_ID);
     await store.create('guest', guest({ companions: 63 }));
     render(OverviewScreen);
     const listed = t('overview.guestsListed', { n: '64', of: '150' });
     expect(screen.getByText(listed)).toBeTruthy();
-    await updateWedding({ estimate: { total: 64, closed: true } });
+    await store.create('estimate', { total: 64, closed: true }, ESTIMATE_ID);
     await waitFor(() => expect(screen.queryByText(listed)).toBeNull());
   });
 });

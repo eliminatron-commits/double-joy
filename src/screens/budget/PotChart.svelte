@@ -101,6 +101,12 @@
     color: var(--c-on-lack);
   }
 
+  /* Vietnamesisch beginnen Monatsnamen („tháng 3“) klein. */
+  .month::first-letter,
+  figcaption span::first-letter {
+    text-transform: uppercase;
+  }
+
   .plot {
     position: relative;
     height: 168px;

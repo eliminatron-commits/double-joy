@@ -352,7 +352,7 @@ export const vendors: typeof de = {
     table: 'Bảng so sánh',
     price: 'Giá cuối cùng',
     cheapest: 'Giá thấp nhất là',
-    basedOn: { one: 'Tính cho {n} khách, {tables}.', other: 'Tính cho {n} khách, {tables}.' },
+    basedOn: { one: 'Tính cho {n} khách ({tables}).', other: 'Tính cho {n} khách ({tables}).' },
     book: 'Đặt nơi này',
     bookNamed: 'Đặt nơi này: {vendor}, {offer}',
     withoutOffer: 'Chưa có báo giá',

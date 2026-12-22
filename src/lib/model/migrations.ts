@@ -36,8 +36,8 @@ export const MIGRATIONS: MigrationSteps = {
   // Version 4 gibt einem leeren Titel am Budgetposten eine Bedeutung (heißt wie seine Kategorie, sinkt beim Buchen);
   // eine ältere App zeigte ihn namenlos. Vorhandene Posten haben alle einen Titel und bleiben gleich.
   // Version 5: Der Preis eines Angebots und eines Postens kann je Person oder Tisch mit Zuschlägen gelten, ein Posten
-  // mehrere Raten haben, eine Aufgabe sich aus den Daten abhaken. Vorhandenes bleibt, wie es ist; eine ältere App
-  // rechnete mit falschen Summen.
+  // mehrere Raten haben, eine Aufgabe sich aus den Daten abhaken; Gästeschätzung und Rücklage sind neue Einzelstücke.
+  // Vorhandenes bleibt, wie es ist; eine ältere App rechnete mit falschen Summen.
 };
 
 export class NewerSchemaError extends Error {

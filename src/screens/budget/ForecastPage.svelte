@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
-  import { forecast, itemTitle, weddingDate } from '../../lib/data.svelte';
+  import { forecast, itemTitle, savings, weddingDate } from '../../lib/data.svelte';
   import { formatDay, formatMoney, formatMonth, formatRoughMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import type { Obligation } from '../../lib/model/instalments';
@@ -10,7 +10,6 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { pop, push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
-  import { wedding } from '../../lib/data.svelte';
   import { obligationNote } from './amounts';
   import { verdictOf } from './forecast-text';
   import PotChart from './PotChart.svelte';
@@ -48,7 +47,7 @@
         {#snippet trailing()}<span class="amount">{money(Math.abs(shown.now))}</span>{/snippet}
       </ListRow>
       <ListRow title={t('budget.forecast.monthly')}>
-        {#snippet trailing()}<span class="amount">{money(wedding()!.savings!.monthly)}</span>{/snippet}
+        {#snippet trailing()}<span class="amount">{money(savings()!.monthly)}</span>{/snippet}
       </ListRow>
     </List>
     <Button block onclick={() => (editing = true)}>{t('budget.forecast.edit')}</Button>
@@ -58,29 +57,31 @@
       {#if shown.undated.count > 0}
         <p class="undated">{tn('budget.forecast.undated', shown.undated.count, { amount: money(shown.undated.amount) })}</p>
       {/if}
-      {#each paying as month (month.month)}
-        <List heading={formatMonth(month.month)}>
-          {#snippet trailing()}
-            <span class="left" class:short={month.balance < 0}>
-              {t('budget.forecast.atEnd', {
-                left:
-                  month.balance < 0
-                    ? t('budget.forecast.monthShort', { amount: money(-month.balance) })
-                    : t('budget.forecast.monthLeft', { amount: money(month.balance) }),
-              })}
-            </span>
-          {/snippet}
-          {#each month.entries as entry (entry.key)}
-            <ListRow
-              title={itemTitle(entry.item)}
-              subtitle={[obligationNote(entry), dueText(entry)].filter(Boolean).join(' · ')}
-              onclick={() => push('budgetItem', { id: entry.item.id })}
-            >
-              {#snippet trailing()}<span class="amount">{formatMoney(entry.rest!, entry.currency)}</span>{/snippet}
-            </ListRow>
-          {/each}
-        </List>
-      {/each}
+      <div class="months">
+        {#each paying as month (month.month)}
+          <List heading={formatMonth(month.month)}>
+            {#snippet trailing()}
+              <span class="left" class:short={month.balance < 0}>
+                {t('budget.forecast.atEnd', {
+                  left:
+                    month.balance < 0
+                      ? t('budget.forecast.monthShort', { amount: money(-month.balance) })
+                      : t('budget.forecast.monthLeft', { amount: money(month.balance) }),
+                })}
+              </span>
+            {/snippet}
+            {#each month.entries as entry (entry.key)}
+              <ListRow
+                title={itemTitle(entry.item)}
+                subtitle={[obligationNote(entry), dueText(entry)].filter(Boolean).join(' · ')}
+                onclick={() => push('budgetItem', { id: entry.item.id })}
+              >
+                {#snippet trailing()}<span class="amount">{formatMoney(entry.rest!, entry.currency)}</span>{/snippet}
+              </ListRow>
+            {/each}
+          </List>
+        {/each}
+      </div>
     {/if}
   </Screen>
 {/if}
@@ -123,6 +124,15 @@
   .left.short {
     font-weight: 600;
     color: var(--c-danger);
+  }
+
+  .months {
+    display: contents;
+  }
+
+  /* Vietnamesisch beginnen Monatsnamen („tháng 3“) klein. */
+  .months :global(h2::first-letter) {
+    text-transform: uppercase;
   }
 
   .undated {

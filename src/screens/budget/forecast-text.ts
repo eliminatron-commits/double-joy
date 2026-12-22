@@ -1,6 +1,6 @@
 // „Reicht das Geld?“ in Worten: dieselbe Aussage auf der Karte im Budget, auf der Seite und auf der Startseite.
 
-import { forecast, wedding } from '../../lib/data.svelte';
+import { forecast, needsGuests, savings, weddingDate } from '../../lib/data.svelte';
 import { formatMonth, formatRoughMoney } from '../../lib/i18n/format';
 import { t } from '../../lib/i18n/index.svelte';
 import type { Forecast } from '../../lib/model/forecast';
@@ -19,7 +19,7 @@ export function verdictOf({ currency, months, tightest, short }: Forecast): Verd
     const parts = [
       short.most > short.amount &&
         t('budget.forecast.most', { month: formatMonth(tightest.month), amount: money(short.most) }),
-      short.extra !== undefined && t('budget.forecast.extra', { amount: money(short.extra) }),
+      short.extra === undefined ? t('budget.forecast.tooSoon') : t('budget.forecast.extra', { amount: money(short.extra) }),
     ];
     return {
       title: t('budget.forecast.short', { month: formatMonth(short.month), amount: money(short.amount) }),
@@ -35,10 +35,18 @@ export function verdictOf({ currency, months, tightest, short }: Forecast): Verd
   return { title: t('budget.forecast.enough'), text: parts.join(' '), short: false };
 }
 
+export interface Gap {
+  kind: 'savings' | 'date' | 'guests' | 'rate';
+  /** Der Schritt, der jetzt dran ist, und warum. */
+  title: string;
+  text: string;
+}
+
 /** Was fehlt, damit sich die Frage beantworten lässt; undefined, wenn es eine Antwort gibt. */
-export function forecastGap(): string | undefined {
-  const { savings, date } = wedding() ?? {};
-  if (!savings) return t('budget.forecast.ask');
-  if (!date) return t('budget.forecast.noDate');
-  return forecast() ? undefined : t('budget.forecast.noRate');
+export function forecastGap(): Gap | undefined {
+  if (!savings()) return { kind: 'savings', title: t('budget.forecast.setUp'), text: t('budget.forecast.ask') };
+  if (!weddingDate()) return { kind: 'date', title: t('overview.setDate'), text: t('budget.forecast.noDate') };
+  if (needsGuests()) return { kind: 'guests', title: t('guests.estimate.set'), text: t('budget.forecast.noGuests') };
+  if (forecast()) return undefined;
+  return { kind: 'rate', title: t('budget.forecast.setRate'), text: t('budget.forecast.noRate') };
 }

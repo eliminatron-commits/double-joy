@@ -6,7 +6,7 @@
   import { formatMoney, formatNumber } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import { itemRest, type Obligation } from '../../lib/model/instalments';
+  import { itemRest, partsPaidBy, type Obligation } from '../../lib/model/instalments';
   import { closesShare } from '../../lib/model/shares';
   import { parseRate } from '../../lib/model/money';
   import { currentRate } from '../../lib/rates/rates.svelte';
@@ -107,7 +107,9 @@
       const today = currentRate();
       const closes = typed && closesShare(item, entered(amount), others, today);
       const settles = closes ? { plan: item.plan, ...(today && { rate: today }) } : payment?.settles;
-      const data = { budgetItemId: item.id, amount, currency, date, kind, fixedRate, settles };
+      const paid = typed ? partsPaidBy(item, entered(amount), others, head(), today, due) : payment?.parts;
+      const parts = paid?.length ? paid : undefined;
+      const data = { budgetItemId: item.id, amount, currency, date, kind, fixedRate, settles, parts };
       if (payment) await store.update('payment', payment.id, changedFields(payment, data));
       else {
         // Vor dem Anlegen gelesen: Danach zählt die Zahlung schon selbst, und die Frage wäre eine andere.

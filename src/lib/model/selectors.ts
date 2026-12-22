@@ -549,10 +549,11 @@ export function compareVendors(
   for (const { vendor, offers: list } of perVendor) {
     if (list.length === 0) withoutOffer.push(vendor);
     for (const offer of list) {
+      const total = offerTotal(offer, head);
       columns.push({
         vendor,
         offer,
-        price: inBoth(offerTotal(offer, head) ?? NaN, offer.currency, rate),
+        price: total === undefined ? null : inBoth(total, offer.currency, rate),
         // Ein leer gelassener Wert gilt wie ein fehlender.
         values: keys.map(
           (key) => offer.values.find((value) => foldText(value.label) === key)?.value.trim() || undefined,

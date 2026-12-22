@@ -1,7 +1,6 @@
 <script lang="ts">
   // Der gemeinsame Topf: was zurückgelegt ist und was jeden Monat dazukommt.
-  import { clock } from '../../lib/clock.svelte';
-  import { pot, updateWedding, wedding } from '../../lib/data.svelte';
+  import { pot, savings, setSavings } from '../../lib/data.svelte';
   import { formatAmountInput, formatMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { parseAmount } from '../../lib/model/money';
@@ -10,6 +9,7 @@
   import Button from '../../lib/ui/Button.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import { removeWithUndo } from '../../lib/ui/toast.svelte';
   import { leadCurrency } from './view.svelte';
 
   interface Props {
@@ -18,7 +18,7 @@
 
   let { onclose }: Props = $props();
 
-  const before = wedding()?.savings;
+  const before = savings();
   // Gespeichert wird der Stand von heute: Im Feld steht deshalb, was heute im Topf ist, nicht der alte Eintrag.
   let saved = $state<number | null>(before ? Math.max(0, pot() ?? before.saved) : null);
   let currency = $state<Currency>(before?.currency ?? leadCurrency());
@@ -29,12 +29,12 @@
 
   async function save(): Promise<void> {
     if (!valid || saved === null || monthly === null) return;
-    await updateWedding({ savings: { saved, monthly, currency, asOf: clock.today, at: Date.now() } });
+    await setSavings({ saved, monthly, currency });
     onclose();
   }
 
   async function remove(): Promise<void> {
-    await updateWedding({ savings: undefined });
+    await removeWithUndo<'savings'>(before!);
     onclose();
   }
 </script>
@@ -47,7 +47,7 @@
   onprimary={save}
   primaryDisabled={!valid}
 >
-  <AmountField label={t('budget.savings.saved')} bind:amount={saved} bind:currency />
+  <AmountField label={t('budget.savings.saved')} hint={t('budget.savings.savedHint')} bind:amount={saved} bind:currency />
   <TextField
     label={t('budget.savings.monthly', { currency })}
     bind:value={monthlyText}
