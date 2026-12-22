@@ -8,6 +8,7 @@ import { vi } from '../src/lib/i18n/vi';
 import { openApp, seed } from './helpers/app';
 import { dataset, datasetMeta, FIXED_NOW } from './helpers/dataset';
 import { expectNothingCovered, expectScreenOk, shoot, simulateSafeArea } from './helpers/layout';
+import { settled } from './helpers/settled';
 
 const dictionaries = { de, vi } as const;
 type Locale = keyof typeof dictionaries;
@@ -189,6 +190,8 @@ for (const locale of ['de', 'vi'] as const) {
     test('Querformat: die Bereiche und Unterseiten bleiben bedienbar', async ({ page }) => {
       await page.setViewportSize({ width: 956, height: 440 });
       const check = async (name: string): Promise<void> => {
+        // Während des Seitenwechsels liegt die neue Seite noch versetzt.
+        await settled(page);
         await simulateSafeArea(page, 'landscape');
         await expectNothingCovered(page);
         await shoot(page, `${locale}/landscape-${name}`);

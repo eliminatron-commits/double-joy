@@ -77,7 +77,8 @@
   button::after {
     content: '';
     position: absolute;
-    inset: 0;
+    /* Im Querformat endet sie vor der Dynamic Island. */
+    inset: 0 var(--safe-right) 0 var(--safe-left);
   }
 
   button:focus-visible {

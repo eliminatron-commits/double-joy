@@ -18,7 +18,8 @@
   import { openTab, push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import { perPersonText, planAndPaid } from '../budget/amounts';
-  import { traySlices } from '../budget/slices';
+  import { starterSlices, traySlices } from '../budget/slices';
+  import { starterCategories } from '../budget/starter';
   import Tray from '../budget/Tray.svelte';
   import AgendaList from '../calendar/AgendaList.svelte';
   import ReplyBar from '../guests/ReplyBar.svelte';
@@ -70,7 +71,12 @@
   const budget = $derived(
     summarizeBudget(plannedItems(), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
   );
-  const slices = $derived(traySlices(budget));
+  /** Ohne Posten zeigt das Tablett schon den Vorschlag, zu dem der Tipp führt. */
+  const slices = $derived(
+    budget.groups.length > 0
+      ? traySlices(budget)
+      : starterSlices(starterCategories(categories(), (id) => store.peek(id)?.deleted === true)),
+  );
   const guests = $derived(countGuests(store.list('guest')));
   const amounts = $derived(planAndPaid(budget.plan, budget.actual, 'EUR'));
   const each = $derived(perPersonText(budget.plan, head().expected, 'EUR'));

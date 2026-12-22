@@ -11,7 +11,6 @@
   import { currentRate, effectiveRate } from '../../lib/rates/rates.svelte';
   import { ATTRIBUTION } from '../../lib/rates/sources';
   import Button from '../../lib/ui/Button.svelte';
-  import { categoryColor, categoryIcon } from '../../lib/ui/category-style';
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
@@ -23,8 +22,8 @@
   import Figures from './Figures.svelte';
   import ItemSheet from './ItemSheet.svelte';
   import PaymentSheet from './PaymentSheet.svelte';
-  import { traySlices } from './slices';
-  import { starterCategories, starterPercents } from './starter';
+  import { starterSlices, traySlices } from './slices';
+  import { starterCategories } from './starter';
   import Starter from './Starter.svelte';
   import Tray from './Tray.svelte';
   import { budgetView } from './view.svelte';
@@ -59,16 +58,6 @@
 
   const offered = $derived(starterCategories(categories(), (id) => store.peek(id)?.deleted === true));
   const chosen = $derived(offered.filter((category) => !budgetView.starter.off.includes(category.id)));
-  const starterSlices = $derived.by(() => {
-    const percents = starterPercents(chosen);
-    return chosen.map((category) => ({
-      key: category.id,
-      color: categoryColor(category),
-      icon: categoryIcon(category),
-      plan: percents.get(category.id)!,
-      paid: 0,
-    }));
-  });
 
   /** Formular für einen neuen Posten, wahlweise mit vorgewählter Kategorie. */
   let creating = $state<{ category?: string }>();
@@ -134,7 +123,7 @@
   <h2 class="question type-display">{t('budget.starter.title')}</h2>
   {#if offered.length > 0}
     <div class="stage">
-      <Tray slices={starterSlices} signs>
+      <Tray slices={starterSlices(chosen)} signs>
         {#if budgetView.starter.amount}
           {@const total = formatWholeMoney(budgetView.starter.amount, budgetView.starter.currency)}
           <span class="total" style:--chars={total.length}>{total}</span>

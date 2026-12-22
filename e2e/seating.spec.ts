@@ -64,7 +64,8 @@ async function openSeating(page: Page, locale: 'de' | 'vi' = 'de'): Promise<void
   await overview.tap();
   await overview.tap();
   await page.getByRole('main').getByRole('button', { name: locale === 'de' ? /^Tischplan/ : /^Sơ đồ bàn/ }).tap();
-  await expect(view(page)).toBeVisible();
+  // Ohne Tische gibt es noch keinen Saal, die Seite erkennt man dann nur am Titel.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(locale === 'de' ? 'Tischplan' : 'Sơ đồ bàn');
   // Erst nach dem Seitenwechsel stimmen die gemessenen Punkte mit dem Bild überein.
   await settled(page);
 }
