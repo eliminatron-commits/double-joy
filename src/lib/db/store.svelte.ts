@@ -6,7 +6,7 @@
 // derselben Reihenfolge. Schlägt ein Schreiben fehl, zeigt die App „Neu laden“.
 
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { ESTIMATE_ID, newId, startCategoryId } from '../model/ids';
+import { ESTIMATE_ID, newId, SAVINGS_ID, settledItemId, startCategoryId } from '../model/ids';
 import { isPlainPrice } from '../model/pricing';
 import {
   MIGRATIONS,
@@ -131,9 +131,14 @@ interface Batch {
   meta?: MetaPatch;
 }
 
-/** Die Posten des Budget-Starts und die Schätzung, mit der sie wachsen. */
+/** Womit das Paar sein Budget beginnt: Posten des Budget-Starts, Schätzung und Rücklage. */
 function isBudgetStart(id: string): boolean {
-  return startCategoryId(id) !== undefined || id === ESTIMATE_ID;
+  return startCategoryId(id) !== undefined || id === ESTIMATE_ID || id === SAVINGS_ID;
+}
+
+/** „Bezahlt“ an einem Posten des Budget-Starts: Auch diese Kennung kann es auf beiden iPhones geben. */
+function isStartPayment(id: string): boolean {
+  return startCategoryId(settledItemId(id) ?? '') !== undefined;
 }
 
 /**
@@ -458,9 +463,9 @@ export class Store {
     await this.#local(records);
   }
 
-  /** Ein Posten des Budget-Starts, an dem außer dem Betrag nichts geändert ist, seine Löschmarke oder eine Schätzung. */
+  /** Ein Posten des Budget-Starts, an dem außer dem Betrag nichts geändert ist, seine Löschmarke, Schätzung oder Rücklage. */
   #isTrial(item: AnyRecord): boolean {
-    if (item.type === 'estimate') return true;
+    if (item.type === 'estimate' || item.type === 'savings') return true;
     if (item.type !== 'budgetItem' || item.deleted) return item.type === 'budgetItem';
     if (item.title || item.note || item.dueDate || item.instalments || !isPlainPrice(item) || item.vendorId) return false;
     // Nur eigene Zahlungen: Die des anderen Geräts können mit einer früheren Seite schon da sein, warten aber nicht.
@@ -471,10 +476,11 @@ export class Store {
    * Haben beide iPhones vor dem Koppeln den Budget-Start ausprobiert, tragen ihre Posten dieselben Kennungen. Nach
    * der Regel „die letzte Änderung gewinnt“ löschte das „Rückgängig“ des einen den ausgearbeiteten Plan des anderen.
    * Treffen zwei fremde Bestände aufeinander, verliert deshalb jede Löschmarke gegen den bestehenden Posten, und
-   * ein bloß ausprobierter eigener weicht dem aus dem Raum. Ebenso die Gästeschätzung: An ihr hängen die Beträge
-   * des Plans. Sonst undefined: Es gilt die letzte Änderung.
+   * ein bloß ausprobierter eigener weicht dem aus dem Raum. Ebenso Gästeschätzung und Rücklage, und eine Zahlung
+   * an einem solchen Posten weicht der des Raums. Sonst undefined: Es gilt die letzte Änderung.
    */
   #startWinner(local: AnyRecord, incoming: AnyRecord): 'own' | 'room' | undefined {
+    if (isStartPayment(local.id)) return incoming.deleted && !local.deleted ? 'own' : 'room';
     if (!isBudgetStart(local.id)) return undefined;
     if (incoming.deleted) return local.deleted ? undefined : 'own';
     return this.#isTrial(local) ? 'room' : undefined;
@@ -500,7 +506,7 @@ export class Store {
       const pending = this.#outbox.has(incoming.id);
       const joined = known && pending && local ? joinWedding(local, incoming) : undefined;
       const winner = local && known?.has(incoming.id) === false ? this.#startWinner(local, incoming) : undefined;
-      if (isBudgetStart(incoming.id)) known?.add(incoming.id);
+      if (isBudgetStart(incoming.id) || isStartPayment(incoming.id)) known?.add(incoming.id);
       if (joined) {
         batch.puts.push(joined);
         batch.enqueue.push(joined.id);
@@ -514,10 +520,12 @@ export class Store {
         if (pending) batch.dequeue.push(incoming.id);
         if (winner === 'room' && local?.deleted) {
           // Zahlungen am gelöschten eigenen Posten zählten nirgends; am Posten des Raums täten sie es wieder.
+          // Zeitstempel 1: Dieselbe Kennung kann im Raum eine echte Zahlung tragen, die noch ankommt.
           const orphans = this.list('payment').filter(
-            (payment) => payment.budgetItemId === incoming.id && this.#outbox.has(payment.id),
+            ({ id, budgetItemId }) =>
+              budgetItemId === incoming.id && this.#outbox.has(id) && !remote.some((record) => record.id === id),
           );
-          batch.puts.push(...orphans.map((payment) => tombstone(payment, this.#stamp(payment))));
+          batch.puts.push(...orphans.map((payment) => tombstone(payment, 1)));
         }
         result.applied += 1;
       } else if (incoming.updatedAt === local.updatedAt) {

@@ -39,10 +39,10 @@ const TOTAL = new RegExp(
 /** „Tel.“ oder „SĐT“ vor einer Nummer. */
 const PHONE_LABEL = `(?:${/(?:telefon|tel|handy|mobil|sđt|đt|điện thoại|zalo)\.?:?\s*/.source})?`;
 /** Eine Zelle, in der nur eine Telefonnummer steht. Ein Datum hat höchstens acht Ziffern. */
-const PHONE_CELL = new RegExp(`^${PHONE_LABEL}(\\+?[\\d\\s./()-]+)$`, 'i');
+const PHONE_CELL = new RegExp(`^${PHONE_LABEL}(\\+?[\\d\\s./()-]*[\\d)])[.,;]?$`, 'i');
 /** Eine Nummer hinter dem Namen. Sie beginnt mit 0 oder der Landesvorwahl. */
 const PHONE_AT_END = new RegExp(
-  `[\\s,:;(–—-]*${PHONE_LABEL}((?:\\+\\d{2}|(?<!\\d)0)[\\d\\s./()-]*\\d)\\)?[.,;]?$`,
+  `[\\s,:;(–—-]*${PHONE_LABEL}\\(?((?:\\+\\d{2}|(?<!\\d)0)[\\d\\s./()-]*\\d)\\)?[.,;]?$`,
   'i',
 );
 

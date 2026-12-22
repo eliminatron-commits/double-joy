@@ -86,9 +86,11 @@
     if (!task.done) showToast(t('tasks.lantern'), t('common.undo'), undo);
   }
 
-  /** Ohne Posten beginnt das Budget selbst mit der Frage nach der Summe. */
+  /** Ohne Posten beginnt das Budget selbst mit der Frage nach der Summe und teilt sie auf. */
+  const starts = $derived(budgetSummary().groups.length === 0);
+
   function askBudget(): void {
-    if (budgetSummary().groups.length === 0) openTab('budget');
+    if (starts) openTab('budget');
     else sheet = { kind: 'frame' };
   }
 
@@ -160,7 +162,7 @@
             {#snippet leading()}<Medal icon="guests" />{/snippet}
           </ListRow>
         {:else if entry.kind === 'askBudget'}
-          <ListRow title={t('overview.focus.askBudget')} subtitle={t('overview.focus.askBudgetHint')} onclick={askBudget}>
+          <ListRow title={t('overview.focus.askBudget')} subtitle={t(starts ? 'overview.focus.askBudgetHint' : 'overview.focus.askFrameHint')} onclick={askBudget}>
             {#snippet leading()}<Medal icon="budget" />{/snippet}
           </ListRow>
         {:else if entry.kind === 'payment'}

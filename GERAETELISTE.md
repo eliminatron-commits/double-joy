@@ -114,3 +114,19 @@ das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
 - [ ] Tischplan: „Sitzvorschlag“ ausprobieren und mit „Rückgängig“ zurücknehmen.
 - [ ] Vietnamesische Texte der neuen Bereiche (Bräuche, Sätze, Programm, Listen, Kalender) gegenlesen.
 - [ ] Einstellungen → Bedienungshilfen → „Bewegung reduzieren“ einschalten: Die App bewegt sich nicht mehr, alles bleibt bedienbar.
+
+## Phase 8 – die App führt: Startseite, Gästezahl, Saal und Geld
+
+**Zuerst beide iPhones aktualisieren** (Hinweis „Neue Version“ antippen). Solange nur eines aktualisiert ist, zeigt
+das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
+
+- [ ] Startseite: „Mit wie vielen Gästen rechnet ihr ungefähr?“ beantworten. Die Zahl steht danach bei den Gästen („0 von etwa … eingetragen“) und auf dem anderen iPhone.
+- [ ] Beide iPhones gleichzeitig: eines beantwortet die Gästefrage, das andere die Geldfrage. Nach dem Abgleich stehen auf beiden beide Antworten.
+- [ ] Startseite: Der Satz oben und die Dinge dieser Woche passen zu eurem Stand; jede Zeile führt dorthin, wo sie sich erledigen lässt.
+- [ ] Dienstleister buchen: Die passende Aufgabe hakt sich ab und nennt den Grund. Von Hand wieder öffnen: Sie bleibt offen.
+- [ ] Angebot mit Preis je Tisch, Service und Steuer eintragen: Der Endpreis stimmt mit der Rechnung des Saals überein.
+- [ ] Budgetposten → „Termin und Raten“: Raten anlegen; jede steht einzeln unter „Fällige Zahlungen“ und im Kalender. „Bezahlt“ trägt sie ein, „Rückgängig“ nimmt sie zurück.
+- [ ] Budget → „Reicht das Geld?“: Rücklage und Monatsbetrag eintragen; mit dem Finger über das Balkenbild streichen liest die Monate vor.
+- [ ] Budget → „Mehr oder weniger Gäste?“: Den Regler mit dem Finger ziehen; die Seite dahinter bewegt sich nicht mit.
+- [ ] Zahlenfelder (Prozent, Beträge): Die Zifferntastatur hat ein Komma.
+- [ ] Vietnamesische Texte der neuen Stellen gegenlesen (Startseite, Raten, Endpreis, Rücklage).

@@ -6,6 +6,7 @@ import {
   budgetItem,
   checkScreen,
   dayPlus,
+  estimate,
   expectNoField,
   expectRecord,
   liveRecords,
@@ -24,7 +25,7 @@ import {
   unfoldCategory,
   vendor,
   vndToEur,
-  WEDDING,
+  weddingWith,
   type Texts,
 } from './helpers/data';
 
@@ -32,7 +33,6 @@ const mainOf = (page: Page): Locator => page.getByRole('main');
 const toast = (page: Page): Locator => page.locator('[role="status"].host');
 const VENUE = 'tpl:cat:venue';
 const venue = rec('category', VENUE, { name: '', tpl: 'venue', order: 1 });
-const weddingWith = (data: Record<string, unknown>) => rec('wedding', 'setting:wedding', { date: WEDDING, planFrom: TODAY, ...data });
 /** Ausgerechnete Beträge ohne Nachkommastellen. */
 const rough = (x: Texts, cents: number): string => x.money(Math.round(cents / 100) * 100, 'EUR').replace(/,00(?=\D*$)/, '');
 
@@ -42,7 +42,8 @@ for (const locale of ['de', 'vi'] as const) {
     await openFixed(
       page,
       [
-        weddingWith({ estimate: { total: 183 } }),
+        weddingWith(),
+        estimate(183),
         venue,
         vendor('v1', 'Saal Süd', { categoryId: VENUE }),
         vendor('v2', 'Saal Nord', { categoryId: VENUE }),
@@ -91,6 +92,7 @@ for (const locale of ['de', 'vi'] as const) {
     await page
       .getByRole('button', { name: x.t('vendors.compareView.bookNamed', { vendor: 'Saal Süd', offer: 'Paket Gold' }), exact: true })
       .tap();
+    await toast(page).getByRole('button', { name: x.t('vendors.budget.create'), exact: true }).tap();
     await expectRecord(page, 'budget:v1', { plan: 5_500_000, currency: 'VND', per: 'table', min: 20, extra: 15_000_000, service: 5, tax: 8 });
     await tab(page, 'budget');
     await expect(page.getByRole('group', { name: x.t('budget.summary'), exact: true })).toContainText(x.money(total, 'VND'));
@@ -103,16 +105,16 @@ for (const locale of ['de', 'vi'] as const) {
     await expect(whatIf).toContainText(x.tn('budget.whatIf.persons', 220));
     await expect(whatIf).toContainText(x.t('budget.whatIf.costs', { amount: rough(x, vndToEur(2 * 5_500_000 * 1.05 * 1.08, RATE)) }));
     await checkScreen(page, locale, 'what-if-more');
-    expect(await recordById(page, 'setting:wedding')).toMatchObject({ estimate: { total: 183 } });
+    expect(await recordById(page, 'setting:estimate')).toMatchObject({ total: 183 });
     await whatIf.getByRole('button', { name: x.t('budget.whatIf.adopt'), exact: true }).tap();
-    await expectRecord(page, 'setting:wedding', { estimate: { total: 220 } });
+    await expectRecord(page, 'setting:estimate', { total: 220 });
     await toast(page).getByRole('button', { name: x.t('common.undo') }).tap();
-    await expectRecord(page, 'setting:wedding', { estimate: { total: 183 } });
+    await expectRecord(page, 'setting:estimate', { total: 183 });
   });
 
   test(`Raten vereinbaren, einzeln bezahlen, zurücknehmen (${locale})`, async ({ page }) => {
     const x = texts(locale);
-    await openFixed(page, [weddingWith({}), budgetItem('b1', 'Posten Saal', 1_000_001, 'EUR')], cachedRate(RATE, TODAY));
+    await openFixed(page, [weddingWith(), budgetItem('b1', 'Posten Saal', 1_000_001, 'EUR')], cachedRate(RATE, TODAY));
     await setLanguage(page, locale);
     await tab(page, 'budget');
     await unfoldCategory(page, x.t('common.noCategory'));
@@ -130,14 +132,17 @@ for (const locale of ['de', 'vi'] as const) {
     const parts = (await recordById(page, 'b1'))!.instalments as { percent?: number }[];
     expect(parts.map(({ percent }) => percent)).toEqual([30, 50, undefined]);
 
-    const pay = page.getByRole('button', { name: x.t('budget.due.payItem', { title: x.money(300_000, 'EUR') }), exact: true });
+    const first = `${x.money(300_000, 'EUR')}, ${x.t('budget.due.part', { index: 1, count: 3 })}`;
+    const pay = page.getByRole('button', { name: x.t('budget.due.payItem', { title: first }), exact: true });
     await expect(pay).toBeVisible();
     await checkScreen(page, locale, 'item-instalments');
     await pay.tap();
     await expect(toast(page)).toContainText(x.t('budget.due.paid', { amount: x.money(300_000, 'EUR') }));
     await expect(mainOf(page)).toContainText(x.t('budget.due.part', { index: 2, count: 3 }));
     await expect(mainOf(page)).not.toContainText(x.t('budget.due.part', { index: 1, count: 3 }));
-    expect(await liveRecords(page, 'payment')).toMatchObject([{ budgetItemId: 'b1', amount: 300_000, date: TODAY }]);
+    expect(await liveRecords(page, 'payment')).toMatchObject([
+      { budgetItemId: 'b1', amount: 300_000, date: TODAY, parts: [{ id: expect.any(String), amount: 300_000 }] },
+    ]);
     await toast(page).getByRole('button', { name: x.t('common.undo') }).tap();
     await expect(mainOf(page)).toContainText(x.t('budget.due.part', { index: 1, count: 3 }));
     expect(await liveRecords(page, 'payment')).toEqual([]);
@@ -145,6 +150,8 @@ for (const locale of ['de', 'vi'] as const) {
     await page.getByRole('button', { name: x.t('budget.instalments.title'), exact: true }).tap();
     await form.getByRole('button', { name: x.t('budget.instalments.remove'), exact: true }).tap();
     await expectNoField(page, 'b1', 'instalments');
+    await toast(page).getByRole('button', { name: x.t('common.undo') }).tap();
+    await expect(mainOf(page)).toContainText(x.t('budget.due.part', { index: 1, count: 3 }));
   });
 
   test(`Reicht das Geld? Monat für Monat mit Rücklage (${locale})`, async ({ page }) => {
@@ -152,7 +159,7 @@ for (const locale of ['de', 'vi'] as const) {
     await openFixed(
       page,
       [
-        weddingWith({}),
+        weddingWith(),
         budgetItem('b1', 'Posten Saal', 900_000, 'EUR', {
           instalments: [{ id: 'i1', percent: 50, due: { date: dayPlus(TODAY, 90) } }, { id: 'i2', due: { offsetDays: -7 } }],
         }),
@@ -169,7 +176,8 @@ for (const locale of ['de', 'vi'] as const) {
     await form.getByLabel(x.t('budget.savings.monthly', { currency: 'EUR' }), { exact: true }).fill('500');
     await checkScreen(page, locale, 'savings');
     await saveSheet(form, x);
-    await expectRecord(page, 'setting:wedding', { savings: { saved: 400_000, monthly: 50_000, currency: 'EUR', asOf: TODAY } });
+    // `counted` nennt nur Zahlungen vom Tag des Eintrags; ältere fehlen im Topf ohnehin.
+    await expectRecord(page, 'setting:savings', { saved: 400_000, monthly: 50_000, currency: 'EUR', asOf: TODAY, counted: [] });
 
     // Juni 4.000; im September sind es 5.500, davon gehen 4.500 ab. Im Februar 3.500 und 4.500 zu zahlen: 1.000 fehlen.
     // Im März kommen 500 dazu, die Ringe ohne Termin (800) stehen im Monat der Hochzeit: Dann fehlen 1.300.

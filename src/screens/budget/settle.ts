@@ -1,15 +1,15 @@
 // „Bezahlt“ mit einem Tippen: Der offene Betrag wird als Zahlung von heute eingetragen, „Rückgängig“ nimmt sie zurück.
 
 import { clock } from '../../lib/clock.svelte';
-import { head, itemTitle } from '../../lib/data.svelte';
+import { head, itemTitle, plannedItems } from '../../lib/data.svelte';
 import { store } from '../../lib/db/store.svelte';
 import { formatMoney } from '../../lib/i18n/format';
 import { t } from '../../lib/i18n/index.svelte';
 import { settledPaymentId } from '../../lib/model/ids';
-import { partsPaidBy, type Obligation } from '../../lib/model/instalments';
+import { partsPaidBy, spreadPayments, type Obligation } from '../../lib/model/instalments';
 import { paymentsOf } from '../../lib/model/selectors';
 import { closesShare } from '../../lib/model/shares';
-import type { DataOf, PaymentRecord } from '../../lib/model/types';
+import type { DataOf, PaidPart, PaymentRecord } from '../../lib/model/types';
 import { currentRate } from '../../lib/rates/rates.svelte';
 import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
 import { obligationNote } from './amounts';
@@ -48,10 +48,25 @@ export async function settle(due: Obligation): Promise<void> {
   if (closesShare(item, entered, others, rate)) data.settles = { plan: item.plan, ...(rate && { rate }) };
   const parts = partsPaidBy(item, entered, others, head(), rate, due);
   if (parts.length > 0) data.parts = parts;
-  // Vergeben ist die Kennung nur, wenn eine frühere Zahlung danach geändert wurde: Sie darf niemand überschreiben.
-  const fixed = settledPaymentId(item.id, part?.id, others.length);
-  const { id } = await store.create('payment', data, store.get('payment', fixed) ? undefined : fixed);
+  let already = 0;
+  while (store.get('payment', settledPaymentId(item.id, part?.id, already))) already += 1;
+  const { id } = await store.create('payment', data, settledPaymentId(item.id, part?.id, already));
   announce(formatMoney(rest, currency), () => store.remove(id));
+}
+
+/**
+ * Verteilt das Gezahlte neu auf die Raten eines Postens, nach einer neuen Vereinbarung oder in einer anderen Währung.
+ * `kept`: was von einem alten Vermerk weiter gilt.
+ */
+export async function respread(itemId: string, kept: (part: PaidPart) => PaidPart | undefined): Promise<void> {
+  const item = plannedItems().find(({ id }) => id === itemId);
+  if (!item) return;
+  const own = paymentsOf(itemId, store.list('payment'));
+  const marked = own.map((payment) => ({ ...payment, parts: payment.parts?.flatMap((part) => kept(part) ?? []) }));
+  const spread = spreadPayments(item, marked, head(), currentRate());
+  for (const [index, { id, parts }] of spread.entries()) {
+    if (JSON.stringify(parts) !== JSON.stringify(own[index]!.parts)) await store.update('payment', id, { parts });
+  }
 }
 
 function announce(amount: string, undo: () => Promise<unknown>): void {

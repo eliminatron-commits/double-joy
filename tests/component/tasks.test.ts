@@ -12,6 +12,7 @@ import { MAX_LENGTH, type DataOf } from '../../src/lib/model/types';
 import { applyTemplate } from '../../src/lib/template/apply';
 import { nav, resetNav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
+import TaskSheet from '../../src/screens/tasks/TaskSheet.svelte';
 import TasksScreen from '../../src/screens/tasks/TasksScreen.svelte';
 
 let n = 0;
@@ -665,6 +666,31 @@ describe('Aufgaben: hakt sich selbst ab', () => {
     await save();
     expect(store.get('task', created.id)).toMatchObject({ done: false, own: true });
     await waitFor(() => expect(check(rows()[0]!, 'als erledigt markieren')).toBeTruthy());
+  });
+
+  it.each([
+    { what: 'offen, Liste noch nicht vollständig', done: false, closed: false, waits: true },
+    { what: 'von Hand erledigt', done: true, closed: false, waits: false },
+    { what: 'mit vollständiger Liste von selbst erledigt', done: false, closed: true, waits: false },
+  ])('sagt nur bei offener Aufgabe, dass sie auf die Gästeliste wartet ($what)', async ({ done, closed, waits }) => {
+    // Alle eingetragenen Gäste sind eingeladen; die Schätzung nennt mehr Personen als die Liste.
+    await store.create('estimate', { total: 150, ...(closed && { closed }) }, ESTIMATE_ID);
+    await store.create('guest', {
+      name: 'Gast Eins',
+      side: 'both',
+      household: '',
+      status: 'open',
+      companions: 0,
+      note: '',
+      fromGermany: false,
+      invited: '2026-06-01',
+    });
+    const { id } = await store.create('task', task({ title: '', tpl: 'invitationsSend', done }));
+    render(TaskSheet, { props: { taskId: id, onclose: vi.fn() } });
+    expect(within(sheet()).getByText(t('tasks.standing.invited', { n: '1', of: '1' }), { exact: false })).toBeTruthy();
+    expect(within(sheet()).queryByText(t('tasks.waitsForList')) !== null).toBe(waits);
+    expect(within(sheet()).queryByText(t('tasks.byItself'))).toBeNull();
+    expect((within(sheet()).getByRole('switch', { name: 'Erledigt' }) as HTMLInputElement).checked).toBe(!waits);
   });
 
   it('sagt bei einer offenen Aufgabe, was fehlt, und dass sie sich selbst abhakt', async () => {

@@ -242,6 +242,25 @@ describe('Telefonnummern beim Einfügen (P8-A10)', () => {
     },
   );
 
+  it.each([
+    ['Gast Eins (0900) 000 000', '(0900) 000 000'],
+    ['Gast Eins, (0900) 000 000', '(0900) 000 000'],
+    ['Gast Eins\t(0900) 000 000', '(0900) 000 000'],
+    ['Gast Eins (+49) 151 00000000', '(+49) 151 00000000'],
+    ['Gast Eins, Tel. (0900) 000 000', '(0900) 000 000'],
+  ])('behält in „%s“ beide Klammern der Nummer', (line, phone) => {
+    expect(parseGuestLines(line)).toEqual([called(phone)]);
+  });
+
+  it.each([
+    ['Gast Eins 0900 000 000.', '0900 000 000'],
+    ['Gast Eins, 0900.000.000.', '0900.000.000'],
+    ['Gast Eins (0900 000 000).', '0900 000 000'],
+    ['Gast Eins\t0900 000 000.', '0900 000 000'],
+  ])('nimmt in „%s“ den Punkt am Zeilenende nicht zur Nummer', (line, phone) => {
+    expect(parseGuestLines(line)).toEqual([called(phone)]);
+  });
+
   it('übergeht eine Zeile, in der nur eine Nummer steht', () => {
     expect(parseGuestLines('0900 000 000\n+49 151 00000000')).toEqual([]);
   });

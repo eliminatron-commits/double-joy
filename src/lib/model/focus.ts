@@ -131,7 +131,8 @@ function stuckOf(input: FocusInput, shown: readonly FocusEntry[]): Stuck[] {
     if (!item || (item.plan === 0 && head.expected > 0)) stuck.push({ kind: 'noAmount', vendor });
   }
   const vendors = new Set(booked.map(({ id }) => id));
-  const when = { weddingDate: wedding?.date, today };
+  // Ohne Hochzeitsdatum hat eine Rate „eine Woche vor dem Fest“ noch keinen Tag, vereinbart ist sie trotzdem.
+  const when = { weddingDate: wedding?.date ?? today, today };
   const undated = obligations(items, input.payments, head, input.rate, when).filter(
     ({ item, dueDate }) => !dueDate && item.vendorId && vendors.has(item.vendorId),
   );
@@ -171,6 +172,8 @@ export function focus(input: FocusInput): Focus {
   const soft = upToWeek
     .filter((entry) => entry.kind === 'task')
     .filter(({ task }) => task.soft && !asked(task.tpl))
+    // Was vor dem Fest zu tun war, ist am Festtag hinfällig.
+    .filter(({ day }) => planning || day >= wedding.date!)
     .sort((a, b) => rank(a.task) - rank(b.task));
 
   const all = [...hard, ...asks, ...soft];

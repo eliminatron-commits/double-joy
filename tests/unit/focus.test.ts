@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../src/lib/model/dates';
-import { focus, type Focus, type FocusInput } from '../../src/lib/model/focus';
+import { focus, leftBehind, needsRefresh, type Focus, type FocusInput } from '../../src/lib/model/focus';
 import type { Forecast } from '../../src/lib/model/forecast';
 import { headcount } from '../../src/lib/model/headcount';
 import { budgetIdForVendor } from '../../src/lib/model/ids';
@@ -326,5 +326,66 @@ describe('Danach', () => {
   it('lässt den Hochzeitstag selbst weg', () => {
     const picture = focus(input({ wedding: wedding({ date: day(20) }), tasks: [own('a', day(10))] }));
     expect(names(picture.next)).toEqual(['a']);
+  });
+});
+
+describe('Plan auffrischen', () => {
+  it('wird ohne Planbeginn beim ersten Liegengebliebenen angeboten, sonst ab fünf', () => {
+    expect([0, 1].map((behind) => needsRefresh(behind, undefined))).toEqual([false, true]);
+    expect([1, 4, 5].map((behind) => needsRefresh(behind, '2026-12-01'))).toEqual([false, false, true]);
+  });
+
+  it('zählt als liegengeblieben nur offene Vorschläge, deren Tag vorbei ist', () => {
+    const tasks = [
+      soft('gestern', day(-1)),
+      soft('alt', day(-90)),
+      soft('heute', TODAY),
+      soft('morgen', day(1)),
+      soft('erledigt', day(-5), { done: true }),
+      own('frist', day(-5)),
+    ];
+    expect(leftBehind(tasks, WEDDING, TODAY)).toBe(2);
+  });
+
+  it('nennt ohne Planbeginn schon bei einem, dass etwas liegt', () => {
+    const tasks = [soft('gestern', day(-1))];
+    expect(focus(input({ wedding: wedding({ planFrom: undefined }), tasks })).mood).toBe('catchUp');
+    expect(focus(input({ tasks })).mood).toBe('onTrack');
+  });
+});
+
+describe('Ab dem Festtag', () => {
+  const past = [soft('saal', '2027-01-10', { tpl: 'venue' }), soft('ringe', '2027-02-10')];
+  const after = (weddingDay: string) => ({ wedding: wedding({ date: weddingDay }), tasks: [...past, soft('dank', day(3)), own('frist', day(-5))] });
+
+  it('drängt nichts mehr, was vor dem Fest zu tun war; eigene Fristen und der Dank bleiben', () => {
+    expect(week(after(TODAY))).toEqual(['frist', 'dank']);
+    expect(week(after(day(-8)))).toEqual(['frist', 'dank']);
+    // Am Tag davor sind die Vorschläge noch dran.
+    expect(week(after(day(1)))).toEqual(['frist', 'saal', 'ringe']);
+  });
+});
+
+describe('Vereinbarte Raten ohne Hochzeitsdatum', () => {
+  const booked = { vendors: [vendor('Saal Mẫu')], wedding: wedding({ date: undefined }) };
+  const linked = (extra: Partial<BudgetItemRecord>) => ({
+    ...booked, items: [item(budgetIdForVendor('Saal Mẫu'), { vendorId: 'Saal Mẫu', ...extra })],
+  });
+  const stuck = (extra: Partial<BudgetItemRecord>) => focus(input(linked(extra))).stuck.map(({ kind }) => kind);
+
+  it('fragt nicht nach dem Tag, wenn eine Rate am Abstand zum Fest hängt, sonst schon', () => {
+    const instalments = [{ id: 'a', percent: 30, due: { date: day(30) } }, { id: 'b', due: { offsetDays: -7 } }];
+    expect(stuck({ instalments })).toEqual([]);
+    expect(stuck({ instalments: [instalments[0]!, { id: 'b' }] })).toEqual(['noDue']);
+    expect(stuck({})).toEqual(['noDue']);
+  });
+});
+
+describe('Zahlungen vor Terminen', () => {
+  it('nennt eine Zahlung Ende der Woche vor dem Termin von heute und vor alten Fristen', () => {
+    const items = [item('anzahlung', { dueDate: day(6) })];
+    expect(week({ items, events: [appointment('anprobe', TODAY)] })).toEqual(['anzahlung', 'anprobe']);
+    const tasks = [own('a', day(-30)), own('b', day(-20)), own('c', day(-10))];
+    expect(week({ items, tasks })).toEqual(['anzahlung', 'a', 'b']);
   });
 });

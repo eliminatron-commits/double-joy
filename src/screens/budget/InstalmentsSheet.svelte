@@ -2,16 +2,15 @@
   // Die vereinbarten Raten eines Postens. Die letzte ist immer der Rest: So stimmt die Summe von selbst.
   import { untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
-  import { head, paidPayments, weddingDate } from '../../lib/data.svelte';
+  import { weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatAmountInput, formatMoney, formatNumber, formatOffset } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { effectiveDay, isRelativeDue } from '../../lib/model/dates';
   import { newId } from '../../lib/model/ids';
-  import { coveredParts, instalmentAmounts } from '../../lib/model/instalments';
+  import { instalmentAmounts } from '../../lib/model/instalments';
   import { parseAmount } from '../../lib/model/money';
-  import { paymentsOf } from '../../lib/model/selectors';
-  import { MAX_LENGTH, type BudgetItemRecord, type Due, type Instalment } from '../../lib/model/types';
+  import { MAX_LENGTH, type BudgetItemRecord, type Due, type Instalment, type PaidPart } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
   import DateField from '../../lib/ui/DateField.svelte';
@@ -20,8 +19,8 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
-  import { currentRate } from '../../lib/rates/rates.svelte';
   import { parsePercent } from './number-input';
+  import { respread } from './settle';
 
   interface Props {
     /** Mit ausgerechnetem Planbetrag. */
@@ -111,26 +110,15 @@
     if (!valid) return;
     // Die Raten tragen ihre eigenen Tage; eine Frist für den ganzen Rest gäbe es daneben ein zweites Mal.
     const agreed = $state.snapshot(instalments);
+    const before = stored?.instalments ?? [];
     await store.update('budgetItem', item.id, { instalments: agreed, dueDate: undefined });
-    await markPaid(agreed);
+    // Was schon gezahlt ist, trägt die neuen Raten. Eine unveränderte bleibt beglichen, eine andere Höhe gilt neu.
+    const same = ({ id }: PaidPart): boolean => {
+      const [old, now] = [before, agreed].map((parts) => parts.find((part) => part.id === id));
+      return old !== undefined && now !== undefined && old.amount === now.amount && old.percent === now.percent;
+    };
+    await respread(item.id, (part) => (same(part) ? part : undefined));
     onclose();
-  }
-
-  /** Was schon gezahlt ist, begleicht die ersten Raten: Mit einer anderen Gästezahl gehen sie nicht wieder auf. */
-  async function markPaid(agreed: Instalment[]): Promise<void> {
-    const same = ({ id, amount, percent }: Instalment): boolean =>
-      stored?.instalments?.some((old) => old.id === id && old.amount === amount && old.percent === percent) ?? false;
-    const kept = new Set(agreed.filter(same).map(({ id }) => id));
-    const paid = paymentsOf(item.id, paidPayments()).map((payment) => ({
-      ...payment,
-      parts: payment.parts?.filter(({ id }) => kept.has(id)),
-    }));
-    const last = paid.sort((a, b) => a.date.localeCompare(b.date)).at(-1);
-    if (last) last.parts = [...(last.parts ?? []), ...coveredParts({ ...item, instalments: agreed }, paid, head(), currentRate())];
-    for (const { id, parts } of paid) {
-      const before = store.get('payment', id)?.parts;
-      if (JSON.stringify(parts ?? []) !== JSON.stringify(before ?? [])) await store.update('payment', id, { parts });
-    }
   }
 
   async function remove(): Promise<void> {

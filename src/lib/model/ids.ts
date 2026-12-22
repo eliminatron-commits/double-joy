@@ -21,12 +21,19 @@ export function budgetIdForVendor(vendorId: string): string {
   return `budget:${vendorId}`;
 }
 
+const PAID = 'paid:';
+
 /**
  * Tippen beide iPhones dieselbe fällige Zahlung als bezahlt an, bevor sie sich abgleichen, entsteht sie nur einmal.
- * `already`: So viele Zahlungen hat der Posten schon.
+ * `already`: So viele hat dieselbe Rate schon; nach einer Preiserhöhung kann ein Rest ein zweites Mal fällig werden.
  */
 export function settledPaymentId(budgetItemId: string, partId: string | undefined, already: number): string {
-  return `paid:${budgetItemId}:${partId ?? 'rest'}:${already}`;
+  return `${PAID}${budgetItemId}:${partId ?? 'rest'}:${already}`;
+}
+
+/** Der Posten, zu dem eine solche Zahlung gehört, abgelesen an ihrer Kennung: Eine Löschmarke nennt ihn nicht mehr. */
+export function settledItemId(paymentId: string): string | undefined {
+  return paymentId.startsWith(PAID) ? paymentId.slice(PAID.length).split(':').slice(0, -2).join(':') : undefined;
 }
 
 const BUDGET_START = 'budget:start:';

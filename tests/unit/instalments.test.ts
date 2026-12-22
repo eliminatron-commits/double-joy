@@ -6,6 +6,8 @@ import {
   itemRest,
   obligations,
   openPayments,
+  partsPaidBy,
+  spreadPayments,
   type When,
 } from '../../src/lib/model/instalments';
 import type { BudgetItemRecord, Instalment, PaymentRecord } from '../../src/lib/model/types';
@@ -379,5 +381,249 @@ describe('Offene Zahlungen mit Tag', () => {
     ];
     expect(openPayments(items, [], nobody, undefined, NOW).map((entry) => entry.item.id)).toEqual(['alt', 'a', 'b']);
     expect(obligations(items, [], nobody, undefined, NOW).map((entry) => entry.item.id)).toContain('ohne');
+  });
+});
+
+describe('Beglichene Raten bleiben zu (parts)', () => {
+  const instalments: Instalment[] = [
+    { id: 'a', percent: 30, due: { date: '2027-01-15' } },
+    { id: 'b', percent: 40, due: { offsetDays: -30 } },
+    { id: 'c', due: { offsetDays: -7 } },
+  ];
+  // 50 € je Person, bei 100 Gästen 5.000 €: a = 1.500 €, b = 2.000 €, c = 1.500 €.
+  const food = item('essen', 50_00, { per: 'person', instalments });
+  const guests = (total: number) => headcount([], { total });
+  const paidA = () => pay('essen', 1_500_00, { parts: [{ id: 'a', amount: 1_500_00, of: 1_500_00 }] });
+  const rows = (
+    costs: BudgetItemRecord,
+    payments: readonly PaymentRecord[],
+    total = 100,
+    rate: number | undefined = undefined,
+  ) => obligations([costs], payments, guests(total), rate, NOW).map(({ key, rest }) => [key.split(':')[1] ?? key, rest]);
+
+  it.each([
+    // 6.000 €: b = 2.400 €, c = 6.000 − 1.500 − 2.400 = 2.100 € (1.800 € und die 300 € Unterschied aus a).
+    ['mehr Gäste', 50_00, 120, 2_400_00, 2_100_00],
+    ['höherer Preis', 60_00, 100, 2_400_00, 2_100_00],
+    // 4.000 €: b = 1.600 €, c = 4.000 − 1.500 − 1.600 = 900 € (1.200 € abzüglich der 300 € zu viel an a).
+    ['weniger Gäste', 50_00, 80, 1_600_00, 900_00],
+    ['niedrigerer Preis', 40_00, 100, 1_600_00, 900_00],
+  ])('%s: Die erste Rate bleibt bezahlt, den Unterschied trägt die letzte', (_what, plan, total, b, c) => {
+    expect(rows({ ...food, plan }, [paidA()], total)).toEqual([['b', b], ['c', c]]);
+  });
+
+  it('nimmt, was der letzten nicht mehr abzuziehen ist, von der davor, nie von der bezahlten', () => {
+    // 40 Gäste: 2.000 €, noch 500 € offen. b wäre 800 €, für c blieben 500 − 800 = −300 €.
+    expect(rows(food, [paidA()], 40)).toEqual([['b', 500_00]]);
+    // 20 Gäste: 1.000 € und damit weniger als schon gezahlt.
+    expect(rows(food, [paidA()], 20)).toEqual([]);
+  });
+
+  // 90 Mio. ₫ in 30 %, 50 % und Rest: 27, 45 und 18 Mio. Die erste ist mit 1.000 € beglichen (bei 27.000 genau).
+  const venue = item('saal', 90_000_000, {
+    currency: 'VND',
+    instalments: [{ id: 'a', percent: 30 }, { id: 'b', percent: 50 }, { id: 'c' }],
+  });
+  const euros = (extra: Partial<PaymentRecord> = {}) =>
+    pay('saal', 1_000_00, { parts: [{ id: 'a', amount: 27_000_000, of: 27_000_000 }], ...extra });
+
+  it.each([
+    [27_000, 45_000_000, 18_000_000],
+    // 1.000 € sind nur noch 25 Mio.: offen 65 Mio., b bleibt 45 Mio., c trägt 20 Mio.
+    [25_000, 45_000_000, 20_000_000],
+    // 1.000 € sind jetzt 30 Mio.: offen 60 Mio., b bleibt 45 Mio., c trägt nur noch 15 Mio.
+    [30_000, 45_000_000, 15_000_000],
+  ])('bei Kurs %i bleibt die erste Rate zu und der Unterschied liegt bei der letzten', (rate, b, c) => {
+    expect(rows(venue, [euros()], 100, rate)).toEqual([['b', b], ['c', c]]);
+  });
+
+  it('rührt mit fixiertem Kurs kein späterer Tageskurs an', () => {
+    for (const rate of [25_000, 30_000, undefined]) {
+      expect(rows(venue, [euros({ fixedRate: 27_000 })], 100, rate)).toEqual([['b', 45_000_000], ['c', 18_000_000]]);
+    }
+  });
+
+  it('bleibt auch ohne jeden Kurs zu; die übrigen nennen dann keinen Betrag', () => {
+    expect(rows(venue, [euros()])).toEqual([['b', undefined], ['c', undefined]]);
+  });
+
+  it('gilt auch für Raten ohne Termin', () => {
+    const open = item('essen', 50_00, { per: 'person', instalments: [{ id: 'a', percent: 30 }, { id: 'b' }] });
+    const [only, ...more] = obligations([open], [paidA()], guests(120), undefined, NOW);
+    expect(more).toEqual([]);
+    // 6.000 € − 1.500 €
+    expect(only).toMatchObject({ key: 'essen:b', rest: 4_500_00, part: { id: 'b', index: 1, count: 2 } });
+    expect(only!.dueDate).toBeUndefined();
+    expect(openPayments([open], [paidA()], guests(120), undefined, NOW)).toEqual([]);
+  });
+
+  it('hält mit einer Zahlung über zwei Raten beide zu', () => {
+    const both = pay('essen', 3_500_00, {
+      parts: [{ id: 'a', amount: 1_500_00, of: 1_500_00 }, { id: 'b', amount: 2_000_00, of: 2_000_00 }],
+    });
+    // 6.000 € − 3.500 €; ohne den Vermerk stünden bei a 300 € und bei b 400 € wieder offen.
+    expect(rows(food, [both], 120)).toEqual([['c', 2_500_00]]);
+  });
+
+  it('hält eine für später eingetragene Zahlung ihre Rate auch dann zu, wenn sich die Zahl ändert', () => {
+    const later = { ...paidA(), date: '2027-04-01' };
+    expect(obligations([food], [later], guests(120), undefined, NOW).map(({ key, rest }) => [key, rest])).toEqual([
+      [later.id, 1_500_00],
+      ['essen:b', 2_400_00],
+      ['essen:c', 2_100_00],
+    ]);
+  });
+
+  it('rechnet eine Teilzahlung nach der bezahlten Rate auf die nächste an', () => {
+    const partial = pay('essen', 500_00);
+    // 6.000 €: b = 2.400 − 500 = 1.900 €, c = 6.000 − 2.000 − 1.900 = 2.100 €.
+    expect(rows(food, [paidA(), partial], 120)).toEqual([['b', 1_900_00], ['c', 2_100_00]]);
+  });
+
+  it('lässt ältere Zahlungen ohne Vermerk weiter der Reihe nach decken, neben den vermerkten', () => {
+    const old = pay('essen', 1_500_00);
+    const rateB = pay('essen', 2_000_00, { parts: [{ id: 'b', amount: 2_000_00, of: 2_000_00 }] });
+    // 6.000 €, offen 2.500 €: Die alte Zahlung deckt 1.500 € von a (1.800 €), b bleibt zu, c = 2.500 − 300.
+    expect(rows(food, [old, rateB], 120)).toEqual([['a', 300_00], ['c', 2_200_00]]);
+  });
+
+  it('beachtet den Vermerk zu einer entfernten Rate nicht; das Geld zählt weiter', () => {
+    const gone = pay('essen', 1_500_00, { parts: [{ id: 'weg', amount: 1_500_00, of: 1_500_00 }] });
+    expect(rows(food, [gone])).toEqual([['b', 2_000_00], ['c', 1_500_00]]);
+  });
+
+  it('geht wieder auf, wenn eine der beiden Teilzahlungen gelöscht wird', () => {
+    const first = pay('essen', 500_00, { parts: [{ id: 'a', amount: 500_00 }] });
+    const second = pay('essen', 1_000_00, { parts: [{ id: 'a', amount: 1_000_00, of: 1_500_00 }] });
+    expect(rows(food, [first, second], 120)).toEqual([['b', 2_400_00], ['c', 2_100_00]]);
+    // Bei 100 Gästen fehlen von a wieder genau die 500 €.
+    expect(rows(food, [second])).toEqual([['a', 500_00], ['b', 2_000_00], ['c', 1_500_00]]);
+  });
+
+  it('schiebt weder Kursgewinn noch Rundung auf die nächste Rate', () => {
+    // 1.031,21 € zu 26.183 sind 27.000.171 ₫: Die 171 ₫ über der ersten Rate mindern die letzte, nicht b.
+    const crooked = pay('saal', 1_031_21, { fixedRate: 26_183 });
+    const parts = partsPaidBy(venue, crooked, [], guests(100), 27_000);
+    expect(parts[0]).toEqual({ id: 'a', amount: 27_000_000, of: 27_000_000 });
+    const [b, c] = rows(venue, [{ ...crooked, parts }], 100, 27_000);
+    expect(b![1]).toBeGreaterThanOrEqual(45_000_000 - 270);
+    expect((b![1] as number) + (c![1] as number)).toBe(90_000_000 - 27_000_171);
+  });
+});
+
+describe('Welche Raten eine Zahlung begleicht', () => {
+  // 5.000 €: a = 1.500 €, b = 2.000 €, c (Rest) = 1.500 €.
+  const costs = item('p', 5_000_00, {
+    instalments: [{ id: 'a', percent: 30 }, { id: 'b', percent: 40 }, { id: 'c' }],
+  });
+  const A = { id: 'a', amount: 1_500_00, of: 1_500_00 };
+  const B = { id: 'b', amount: 2_000_00, of: 2_000_00 };
+  const dueOf = (id: string, payments: readonly PaymentRecord[] = []) =>
+    obligations([costs], payments, nobody, undefined, NOW).find((entry) => entry.part?.id === id)!;
+  const by = (amount: number, others: readonly PaymentRecord[] = [], due?: ReturnType<typeof dueOf>) =>
+    partsPaidBy(costs, pay('p', amount), others, nobody, undefined, due);
+
+  it('sind der Reihe nach alle, für die sie reicht; was nicht mehr reicht, zählt als Teil der nächsten', () => {
+    expect(by(1_499_99)).toEqual([{ id: 'a', amount: 1_499_99 }]);
+    expect(by(1_500_00)).toEqual([A]);
+    expect(by(2_000_00)).toEqual([A, { id: 'b', amount: 500_00 }]);
+    expect(by(3_500_00)).toEqual([A, B]);
+    // Die letzte trägt immer, was übrig ist: Sie gilt nie als beglichen bei einer bestimmten Höhe.
+    expect(by(5_000_00)).toEqual([A, B, { id: 'c', amount: 1_500_00 }]);
+  });
+
+  it('zählen eine frühere Teilzahlung mit und nennen nichts zweimal', () => {
+    expect(by(500_00, [pay('p', 1_000_00, { parts: by(1_000_00) })])).toEqual([{ id: 'a', amount: 500_00, of: 1_500_00 }]);
+    expect(by(2_000_00, [pay('p', 1_500_00, { parts: [A] })])).toEqual([B]);
+  });
+
+  it('ist die angetippte Rate, auch wenn eine frühere noch offen ist', () => {
+    const parts = by(2_000_00, [], dueOf('b'));
+    expect(parts).toEqual([B]);
+    const open = obligations([costs], [pay('p', 2_000_00, { parts })], nobody, undefined, NOW);
+    expect(open.map(({ key, rest }) => [key, rest])).toEqual([['p:a', 1_500_00], ['p:c', 1_500_00]]);
+  });
+
+  it('gilt auch für die letzte: Wer sie zuerst zahlt, hat die davor noch offen', () => {
+    const parts = by(1_500_00, [], dueOf('c'));
+    const open = obligations([costs], [pay('p', 1_500_00, { parts })], nobody, undefined, NOW);
+    expect(open.map(({ key, rest }) => [key, rest])).toEqual([['p:a', 1_500_00], ['p:b', 2_000_00]]);
+  });
+
+  it('begleicht mit zu wenig Geld die angetippte Rate nicht, trägt aber einen Teil', () => {
+    expect(by(1_000_00, [], dueOf('b'))).toEqual([{ id: 'b', amount: 1_000_00 }]);
+  });
+
+  it('sind beide, wenn vom Blatt einer Rate aus gleich die nächste mitbezahlt wird', () => {
+    // Im Blatt zur ersten Rate den Betrag auf 3.500 € geändert: Auch die zweite ist damit bezahlt.
+    expect(by(3_500_00, [], dueOf('a'))).toEqual([A, B]);
+  });
+
+  it('ist ohne jeden Kurs keine, wenn sich Zahlung und Rate nicht vergleichen lassen', () => {
+    // 1 € aus dem Blatt einer Rate über 27 Mio. ₫: Ob das reicht, weiß ohne Kurs niemand.
+    const venue = item('saal', 90_000_000, { currency: 'VND', instalments: costs.instalments });
+    const [due] = obligations([venue], [], nobody, undefined, NOW);
+    expect(partsPaidBy(venue, pay('saal', 1_00), [], nobody, undefined, due)).toEqual([]);
+  });
+
+  it('behält beim Ändern einer Zahlung, wofür sie war, auch wenn die Rate inzwischen teurer ist', () => {
+    // 6.000 €: a wäre jetzt 1.800 €. Wer die alten 1.500 € auf 1.600 € berichtigt, hat a weiter bezahlt.
+    const dearer = { ...costs, plan: 6_000_00 };
+    const edited = pay('p', 1_600_00, { parts: [A] });
+    expect(partsPaidBy(dearer, edited, [], nobody, undefined)).toEqual([{ id: 'a', amount: 1_600_00, of: 1_500_00 }]);
+    // Auf 1.000 € berichtigt, ist sie es nicht mehr.
+    expect(partsPaidBy(dearer, { ...edited, amount: 1_000_00 }, [], nobody, undefined)).toEqual([{ id: 'a', amount: 1_000_00 }]);
+  });
+
+  it('verteilen sich nach einer neuen Vereinbarung nach Tag auf die neuen Raten', () => {
+    const early = pay('p', 1_000_00, { date: '2027-01-02' });
+    const late = pay('p', 2_000_00, { date: '2027-02-02' });
+    expect(spreadPayments(costs, [late, early], nobody, undefined).map(({ id, parts }) => [id, parts])).toEqual([
+      [early.id, [{ id: 'a', amount: 1_000_00 }]],
+      [late.id, [{ id: 'a', amount: 500_00, of: 1_500_00 }, { id: 'b', amount: 1_500_00 }]],
+    ]);
+    // Ohne Raten gibt es nichts zu vermerken.
+    expect(spreadPayments(item('p', 5_000_00), [early], nobody, undefined)).toEqual([early]);
+  });
+
+  it('hält über viele erzeugte Abläufe jede vermerkte Rate zu und die Summe des Offenen richtig', () => {
+    const next = random(4);
+    let closedChecked = 0;
+    for (let round = 0; round < 3_000; round += 1) {
+      const plan = 1 + next(2_000_000);
+      const own = item('p', plan, { instalments: randomInstalments(next, plan) });
+      const payments: PaymentRecord[] = [];
+      for (let step = next(4); step >= 0; step -= 1) {
+        const open = obligations([own], payments, nobody, undefined, NOW);
+        if (open.length === 0) break;
+        // Mal „Bezahlt“ an irgendeiner Rate, mal ein frei eingetippter Betrag.
+        const due = next(2) === 0 ? open[next(open.length)] : undefined;
+        const payment = pay('p', due ? due.rest! : 1 + next(plan));
+        const parts = partsPaidBy(own, payment, payments, nobody, undefined, due);
+        payments.push(parts.length > 0 ? { ...payment, parts } : payment);
+      }
+      const changed = { ...own, plan: next(2 * plan + 1) };
+      const entries = obligations([changed], payments, nobody, undefined, NOW);
+      const paid = sum(payments.map(({ amount }) => amount));
+      const label = JSON.stringify({
+        plan, changed: changed.plan, instalments: own.instalments,
+        payments: payments.map(({ amount, parts }) => ({ amount, parts })),
+      });
+      expect(sum(entries.map(({ rest }) => rest)), label).toBe(Math.max(0, changed.plan - paid));
+      expect(entries.every(({ rest }) => rest! > 0), label).toBe(true);
+      expect(new Set(entries.map(({ key }) => key)).size, label).toBe(entries.length);
+
+      const last = own.instalments!.at(-1)!.id;
+      const closed = payments.flatMap(({ parts = [] }) => parts.filter(({ of }) => of !== undefined).map(({ id }) => id));
+      closedChecked += closed.length;
+      const full = instalmentAmounts(changed.plan, own.instalments!);
+      for (const { key, rest } of entries) {
+        const id = key.split(':')[1] ?? own.instalments![0]!.id;
+        expect(closed, label).not.toContain(id);
+        const index = own.instalments!.findIndex((entry) => entry.id === id);
+        if (id !== last) expect(rest!, label).toBeLessThanOrEqual(full[index]!);
+      }
+    }
+    expect(closedChecked).toBeGreaterThan(1_000);
   });
 });

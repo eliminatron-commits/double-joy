@@ -269,6 +269,15 @@ describe('CSV: Budget', () => {
     expect(on('2027-06-02')[1]!.slice(4, 6)).toEqual(['500,00', '500,00']);
   });
 
+  it('nennt eine künftige Zahlung „geplant“ statt ihrer Art, ab ihrem Tag wieder die Art', () => {
+    const due = [item('Saal', { plan: 100_000 })];
+    const booked = [payment('p1', 'Saal', 20_000, 'EUR', { date: '2027-06-02', kind: 'rest' })];
+    const kind = (today: string) =>
+      cells(budgetCsv({ items: due, payments: booked, vendors: [], categories: [], today }, env)).at(-1)![2];
+    expect(kind('2027-06-01')).toBe('geplant');
+    expect(kind('2027-06-02')).toBe(t('budget.kind.rest'));
+  });
+
   it('nennt einen Posten ohne Titel in beiden Blöcken wie seine Kategorie', () => {
     const untitled = [
       item('i1', { title: '', categoryId: 'cat-saal', plan: 1000 }),

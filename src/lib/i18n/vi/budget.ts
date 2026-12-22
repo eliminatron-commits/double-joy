@@ -152,6 +152,10 @@ export const budget: typeof de = {
       one: '{n} khoản chưa có hạn ({amount}) được tính vào tháng cưới.',
       other: '{n} khoản chưa có hạn ({amount}) được tính vào tháng cưới.',
     },
+    undatedNow: {
+      one: '{n} khoản chưa có hạn ({amount}) được tính vào tháng này.',
+      other: '{n} khoản chưa có hạn ({amount}) được tính vào tháng này.',
+    },
     monthLeft: 'còn {amount}',
     monthShort: 'thiếu {amount}',
     monthDue: 'phải trả {amount}',

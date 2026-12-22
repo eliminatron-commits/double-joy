@@ -17,6 +17,8 @@
 
   const shown = $derived(forecast());
   const verdict = $derived(shown && verdictOf(shown));
+  /** Nach dem Monat der Hochzeit steht Geld ohne Termin im laufenden. */
+  const married = $derived(shown !== undefined && shown.months[0]!.month > weddingDate()!.slice(0, 7));
   const paying = $derived(shown?.months.filter(({ due }) => due > 0) ?? []);
   let editing = $state(false);
 
@@ -55,7 +57,7 @@
     {#if paying.length > 0}
       <h2 class="type-display">{t('budget.forecast.payments')}</h2>
       {#if shown.undated.count > 0}
-        <p class="undated">{tn('budget.forecast.undated', shown.undated.count, { amount: money(shown.undated.amount) })}</p>
+        <p class="undated">{tn(married ? 'budget.forecast.undatedNow' : 'budget.forecast.undated', shown.undated.count, { amount: money(shown.undated.amount) })}</p>
       {/if}
       <div class="months">
         {#each paying as month (month.month)}

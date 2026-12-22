@@ -14,6 +14,7 @@ import {
   pot,
   savings,
   setEstimate,
+  setManualRate,
   setWeddingDate,
   updateWedding,
   wedding,
@@ -21,7 +22,7 @@ import {
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
 import { t } from '../../src/lib/i18n/index.svelte';
-import { ESTIMATE_ID, SAVINGS_ID, templateCategoryId } from '../../src/lib/model/ids';
+import { ESTIMATE_ID, SAVINGS_ID, settledPaymentId, templateCategoryId } from '../../src/lib/model/ids';
 import { MAX_LENGTH, type DataOf, type Instalment } from '../../src/lib/model/types';
 import { nav, push } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
@@ -30,9 +31,12 @@ import BudgetScreen from '../../src/screens/budget/BudgetScreen.svelte';
 import ForecastPage from '../../src/screens/budget/ForecastPage.svelte';
 import InstalmentsSheet from '../../src/screens/budget/InstalmentsSheet.svelte';
 import ItemSheet from '../../src/screens/budget/ItemSheet.svelte';
+import PaymentSheet from '../../src/screens/budget/PaymentSheet.svelte';
 import SavingsSheet from '../../src/screens/budget/SavingsSheet.svelte';
+import { settle } from '../../src/screens/budget/settle';
 import WhatIfSheet from '../../src/screens/budget/WhatIfSheet.svelte';
 import { budgetView } from '../../src/screens/budget/view.svelte';
+import EstimateSheet from '../../src/screens/guests/EstimateSheet.svelte';
 
 let n = 0;
 const realToday = clock.today;
@@ -329,6 +333,60 @@ describe('Raten vereinbaren', () => {
     expect(screen.getByRole('status')).toBeTruthy();
   });
 
+  // Planbetrag 8.000 €. „Aufgeteilt“ heißt: Die Raten davor ergeben ihn genau; „zu viel“: mindestens 1 Cent darüber.
+  it.each([
+    // 30 % + 70 % = 100 %.
+    { what: '30 % und 70 %', first: null, second: '70', warning: 'budget.instalments.allSplit' },
+    // 30 % + 71 % = 101 %.
+    { what: '30 % und 71 %', first: null, second: '71', warning: 'budget.instalments.tooMuch' },
+    // 30 % + 69 % = 99 %: 80 € bleiben für den Rest.
+    { what: '30 % und 69 %', first: null, second: '69', warning: undefined },
+    // 4.000 € + 50 % (4.000 €) = 8.000 €.
+    { what: '4.000 € und 50 %', first: '4.000', second: '50', warning: 'budget.instalments.allSplit' },
+    // 4.000,01 € + 4.000 € = 8.000,01 €.
+    { what: '4.000,01 € und 50 %', first: '4.000,01', second: '50', warning: 'budget.instalments.tooMuch' },
+  ] as const)('unterscheidet bei $what zwischen „alles aufgeteilt“ und „zu viel“', async ({ first, second, warning }) => {
+    const { id } = await item();
+    openSheet(id);
+    await fireEvent.click(button('30, 50 und Rest'));
+    if (first !== null) {
+      await fireEvent.click(row(0).getByRole('radio', { name: 'Betrag' }));
+      await type(row(0).getByLabelText('Betrag (EUR)'), first);
+    }
+    await type(row(1).getByLabelText('Anteil in %'), second);
+    expect(screen.queryByRole('status')?.textContent).toBe(warning && t(warning));
+  });
+
+  it('hält bei krummen Cent zwei Hälften für aufgeteilt, nicht für zu viel', async () => {
+    // 100,01 €: 50 % sind gerundet 50,01 €, für die zweite Hälfte bleiben 50,00 €; zusammen genau 100 %.
+    const { id } = await item({ plan: 10_001 });
+    openSheet(id);
+    await fireEvent.click(button('30, 50 und Rest'));
+    await type(row(0).getByLabelText('Anteil in %'), '50');
+    expect(values()).toEqual([money(5_001), money(5_000), money(0)]);
+    expect(screen.getByRole('status').textContent).toBe(t('budget.instalments.allSplit'));
+  });
+
+  it('holt entfernte Raten mit „Rückgängig“ zurück; die bezahlte bleibt dabei beglichen', async () => {
+    await setWeddingDate(WEDDING);
+    const { id } = await item({ instalments: threeParts() });
+    await settle(openPayments()[0]!);
+    const { onclose } = openSheet(id);
+    await fireEvent.click(button('Raten entfernen'));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    await waitFor(() => expect(toast.current?.text).toBe(t('budget.instalments.removed')));
+    // Ohne Raten: 8.000 € − 2.400 € an einem Tag.
+    expect(openPayments()).toMatchObject([{ rest: 560_000, dueDate: '2027-06-13' }]);
+
+    await undo();
+    await waitFor(() => expect(stored(id).instalments).toEqual(threeParts()));
+    expect(stored(id).dueDate).toBeUndefined();
+    expect(openPayments().map((entry) => [entry.part?.id, entry.rest])).toEqual([
+      ['b', 400_000],
+      ['c', 160_000],
+    ]);
+  });
+
   it('speichert beim Abbrechen nichts', async () => {
     const { id } = await item();
     const { onclose } = openSheet(id);
@@ -472,6 +530,187 @@ describe('Seite eines Postens: offene Raten und „Bezahlt“', () => {
     // Die erste Hälfte hat noch keinen Termin und steht deshalb zuletzt.
     expect(openTexts().map((texts) => texts[1])).toEqual(['2. Rate von 2', '1. Rate von 2']);
     expect(amounts()).toEqual([money(400_000), money(400_000)]);
+  });
+});
+
+describe('„Bezahlt“: dieselbe Rate nur einmal', () => {
+  /** Beide iPhones kennen denselben Posten; jedes tippt die erste Rate an, bevor es sich abgleicht. */
+  async function settleOnPhone(dbName: string, at: number) {
+    await store.init({ dbName });
+    vi.setSystemTime(at);
+    await store.create('budgetItem', { title: 'Saal Mẫu', plan: 800_000, currency: 'EUR', note: '', instalments: threeParts() }, 'hall');
+    await setWeddingDate(WEDDING);
+    await settle(openPayments()[0]!);
+    return store.list('payment')[0]!;
+  }
+
+  it('zählt nach dem Abgleich eine Zahlung, wenn beide iPhones dieselbe Rate als bezahlt eintragen', async () => {
+    const theirs = await settleOnPhone(`budget-plan-${n}-a`, NOW);
+    const mine = await settleOnPhone(`budget-plan-${n}-b`, NOW + 1000);
+    expect([theirs.id, mine.id]).toEqual([settledPaymentId('hall', 'a', 0), settledPaymentId('hall', 'a', 0)]);
+
+    await store.applyRemote([theirs]);
+    expect(store.list('payment')).toMatchObject([{ amount: 240_000, parts: [{ id: 'a', amount: 240_000 }] }]);
+    expect(openPayments().map((entry) => entry.rest)).toEqual([400_000, 160_000]);
+  });
+
+  it('bleibt auch nach „Rückgängig“ und erneutem Antippen bei einer Zahlung', async () => {
+    await setWeddingDate(WEDDING);
+    const { id } = await item({ instalments: threeParts() });
+    render(BudgetItemPage, { params: { id } });
+    const pay = () => button(`Als bezahlt eintragen: ${money(240_000)}, 1. Rate von 3`);
+    await fireEvent.click(pay());
+    await undo();
+    await waitFor(() => expect(store.list('payment')).toEqual([]));
+    await fireEvent.click(await waitFor(pay));
+    await waitFor(() => expect(store.list('payment')).toHaveLength(1));
+    expect(store.list('payment')[0]).toMatchObject({ id: settledPaymentId(id, 'a', 0), amount: 240_000 });
+  });
+
+  it('lässt eine bezahlte Rate zu, wenn mehr Gäste kommen: Den Unterschied tragen die offenen', async () => {
+    await setWeddingDate(WEDDING);
+    await setEstimate({ total: 100 });
+    // 10 Tische × 500 € = 5.000 €; 30 % davon sind 1.500 €.
+    const { id } = await item({ plan: 50_000, per: 'table', instalments: threeParts() });
+    await settle(openPayments()[0]!);
+    const paid = store.list('payment')[0]!;
+    expect(paid).toMatchObject({ amount: 150_000, parts: [{ id: 'a', amount: 150_000 }] });
+
+    // 15 Tische = 7.500 €: b sind 50 % = 3.750 €, der Rest 7.500 − 1.500 − 3.750 = 2.250 €.
+    await setEstimate({ total: 150 });
+    expect(openPayments().map((entry) => [entry.part?.id, entry.rest])).toEqual([
+      ['b', 375_000],
+      ['c', 225_000],
+    ]);
+
+    // Wird an der alten Zahlung nur die Art geändert, begleicht sie weiter genau die erste Rate.
+    const onclose = vi.fn();
+    render(PaymentSheet, { item: plannedItems().find((entry) => entry.id === id)!, payment: paid, onclose });
+    await fireEvent.click(screen.getByRole('radio', { name: t('budget.kind.rest') }));
+    await fireEvent.click(button('Speichern'));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(store.get('payment', paid.id)).toMatchObject({ kind: 'rest', parts: [{ id: 'a', amount: 150_000 }] });
+    expect(openPayments().map((entry) => entry.rest)).toEqual([375_000, 225_000]);
+  });
+});
+
+describe('Zahlung im Formular: welche Raten sie begleicht', () => {
+  // 8.000 €: a = 30 % = 2.400 €, b = 50 % = 4.000 €, c = Rest 1.600 €.
+  const open = () => openPayments().map((entry) => entry.rest);
+  const planned = (id: string) => plannedItems().find((entry) => entry.id === id)!;
+
+  async function hall(): Promise<string> {
+    await setWeddingDate(WEDDING);
+    return (await item({ instalments: threeParts() })).id;
+  }
+
+  async function saveSheet(props: Record<string, unknown>, id: string, amount?: string): Promise<void> {
+    const onclose = vi.fn();
+    const view = render(PaymentSheet, { item: planned(id), onclose, ...props });
+    if (amount !== undefined) await type(field('Betrag'), amount);
+    await fireEvent.click(button('Speichern'));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    view.unmount();
+  }
+
+  it.each([
+    { what: 'die erste Rate', due: 0, parts: [{ id: 'a', amount: 240_000, of: 240_000 }], rest: [400_000, 160_000] },
+    // Außer der Reihe: Wer die zweite antippt, hat die zweite bezahlt, die erste bleibt offen.
+    { what: 'die zweite Rate', due: 1, parts: [{ id: 'b', amount: 400_000, of: 400_000 }], rest: [240_000, 160_000] },
+  ])('begleicht, vom Antippen auf $what vorbelegt, genau diese', async ({ due, parts, rest }) => {
+    const id = await hall();
+    await saveSheet({ due: openPayments()[due] }, id);
+    expect(store.list('payment')).toMatchObject([{ amount: parts[0]!.amount, kind: 'deposit', date: TODAY, parts }]);
+    expect(open()).toEqual(rest);
+  });
+
+  it.each([
+    // 7.000 € decken a und b; 600 € gehen in den Rest, von dem 1.000 € offen bleiben.
+    {
+      amount: '7.000',
+      parts: [
+        { id: 'a', amount: 240_000, of: 240_000 },
+        { id: 'b', amount: 400_000, of: 400_000 },
+        { id: 'c', amount: 60_000 },
+      ],
+      rest: [100_000],
+    },
+    // 1.000 € decken keine Rate ganz, aber einen Teil der ersten.
+    { amount: '1.000', parts: [{ id: 'a', amount: 100_000 }], rest: [140_000, 400_000, 160_000] },
+  ])('verteilt $amount € ohne angetippte Rate der Reihe nach', async ({ amount, parts, rest }) => {
+    const id = await hall();
+    await saveSheet({}, id, amount);
+    expect(store.list('payment')[0]!.parts).toEqual(parts);
+    expect(open()).toEqual(rest);
+  });
+
+  const pay = (id: string, amount: number, part: string) =>
+    store.create('payment', {
+      budgetItemId: id,
+      amount,
+      currency: 'EUR',
+      date: TODAY,
+      kind: 'deposit',
+      parts: [{ id: part, amount, of: amount }],
+    });
+
+  it('öffnet die Rate wieder, wenn der Betrag der Zahlung gesenkt wird, und schließt mehr beim Erhöhen', async () => {
+    const id = await hall();
+    const { id: paymentId } = await pay(id, 240_000, 'a');
+    const edit = (amount: string) => saveSheet({ payment: store.get('payment', paymentId) }, id, amount);
+
+    await edit('1.000');
+    expect(store.get('payment', paymentId)).toMatchObject({ amount: 100_000, parts: [{ id: 'a', amount: 100_000 }] });
+    expect(store.get('payment', paymentId)!.parts![0]!.of).toBeUndefined();
+    expect(open()).toEqual([140_000, 400_000, 160_000]);
+
+    await edit('6.400');
+    expect(store.get('payment', paymentId)!.parts).toEqual([
+      { id: 'a', amount: 240_000, of: 240_000 },
+      { id: 'b', amount: 400_000, of: 400_000 },
+    ]);
+    expect(open()).toEqual([160_000]);
+    expect(store.list('payment')).toHaveLength(1);
+  });
+
+  it('rührt beim Ändern eines Betrags nicht an, was eine andere Zahlung beglichen hat', async () => {
+    const id = await hall();
+    const { id: first } = await pay(id, 240_000, 'a');
+    const other = await pay(id, 400_000, 'b');
+    await saveSheet({ payment: store.get('payment', first) }, id, '1.000');
+    expect(store.get('payment', first)!.parts).toEqual([{ id: 'a', amount: 100_000 }]);
+    expect(store.get('payment', other.id)).toEqual(other);
+    expect(open()).toEqual([140_000, 160_000]);
+  });
+
+  it('lässt eine teurer gewordene Rate zu, wenn nur der Kurs der Bank nachgetragen wird', async () => {
+    const id = await hall();
+    const { id: paymentId } = await pay(id, 240_000, 'a');
+    await store.update('budgetItem', id, { plan: 1_000_000 });
+    // 10.000 €: b = 5.000 €, der Rest trägt 10.000 − 2.400 − 5.000 = 2.600 €.
+    expect(open()).toEqual([500_000, 260_000]);
+    const onclose = vi.fn();
+    render(PaymentSheet, { item: planned(id), payment: store.get('payment', paymentId), onclose });
+    await type(field('Fixierter Kurs (optional)'), '27.100');
+    await fireEvent.click(button('Speichern'));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(store.get('payment', paymentId)).toMatchObject({ fixedRate: 27_100, parts: [{ id: 'a', of: 240_000 }] });
+    expect(open()).toEqual([500_000, 260_000]);
+  });
+
+  it('rechnet nach einem Währungswechsel des Postens auch um, was die Zahlungen tragen', async () => {
+    await setManualRate(27_000);
+    const id = await hall();
+    await pay(id, 240_000, 'a');
+    const onclose = vi.fn();
+    render(ItemSheet, { item: stored(id), onclose });
+    await fireEvent.click(screen.getByRole('radio', { name: 'VND' }));
+    await type(field('Planbetrag'), '216.000.000');
+    await fireEvent.click(button('Speichern'));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    // 216 Mio. ₫: a = 64,8 Mio. (2.400 €), b = 108 Mio., Rest 43,2 Mio.
+    expect(store.list('payment')[0]!.parts).toEqual([{ id: 'a', amount: 64_800_000, of: 64_800_000 }]);
+    expect(open()).toEqual([108_000_000, 43_200_000]);
   });
 });
 
@@ -666,6 +905,110 @@ describe('Rücklage', () => {
     await fireEvent.click(button('Rücklage entfernen'));
     await waitFor(() => expect(onclose).toHaveBeenCalled());
     expect(savings()).toBeUndefined();
+  });
+
+  it('zählt eine Zahlung des anderen iPhones, die bei offenem Blatt ankommt, weiter vom Topf ab', async () => {
+    const { id } = await item();
+    await store.create('savings', { saved: 1_000_000, monthly: 50_000, currency: 'EUR', asOf: TODAY, counted: [] }, SAVINGS_ID);
+    const onclose = vi.fn();
+    render(SavingsSheet, { onclose });
+    await store.create('payment', { budgetItemId: id, amount: 200_000, currency: 'EUR', date: TODAY, kind: 'deposit' });
+    await type(monthly(), '600');
+    await fireEvent.click(save());
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(savings()).toMatchObject({ saved: 1_000_000, monthly: 60_000, counted: [] });
+    expect(pot()).toBe(800_000);
+  });
+
+  it('holt mit „Rückgängig“ den letzten Stand zurück, nicht den vom Öffnen des Blatts', async () => {
+    await store.create('savings', { saved: 200_000, monthly: 50_000, currency: 'EUR', asOf: TODAY, counted: [] }, SAVINGS_ID);
+    render(SavingsSheet, { onclose: vi.fn() });
+    await store.update('savings', SAVINGS_ID, { monthly: 90_000 });
+    await fireEvent.click(button('Rücklage entfernen'));
+    await undo();
+    await waitFor(() => expect(savings()).toMatchObject({ monthly: 90_000 }));
+  });
+
+  it('holt die entfernte Rücklage mit „Rückgängig“ mit allen Angaben zurück', async () => {
+    const data = { saved: 200_000, monthly: 50_000, currency: 'EUR', asOf: '2026-11-10', counted: ['alt'] } as const;
+    await store.create('savings', { ...data, counted: [...data.counted] }, SAVINGS_ID);
+    const onclose = vi.fn();
+    render(SavingsSheet, { onclose });
+    await fireEvent.click(button('Rücklage entfernen'));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    await undo();
+    await waitFor(() => expect(savings()).toMatchObject(data));
+  });
+
+  it('zieht beim Eintragen schon Gezahltes von heute nicht noch einmal ab, später Gezahltes schon', async () => {
+    const { id } = await item();
+    const spend = (amount: number) =>
+      store.create('payment', { budgetItemId: id, amount, currency: 'EUR', date: TODAY, kind: 'deposit' });
+    const before = await spend(40_000);
+    const onclose = vi.fn();
+    render(SavingsSheet, { onclose });
+    await type(saved(), '2.000');
+    await fireEvent.click(save());
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(savings()).toMatchObject({ saved: 200_000, monthly: 0, counted: [before.id] });
+    expect(pot()).toBe(200_000);
+    // 2.000 € − 300 €.
+    await spend(30_000);
+    expect(pot()).toBe(170_000);
+  });
+
+  it('zeigt einen überzogenen Topf als 0 und speichert ihn so', async () => {
+    const { id } = await item();
+    // 100 € eingetragen, danach 400 € gezahlt.
+    await store.create('savings', { saved: 10_000, monthly: 50_000, currency: 'EUR', asOf: '2027-01-10', counted: [] }, SAVINGS_ID);
+    await store.create('payment', { budgetItemId: id, amount: 40_000, currency: 'EUR', date: '2027-01-12', kind: 'deposit' });
+    expect(pot()).toBe(-30_000);
+    render(SavingsSheet, { onclose: vi.fn() });
+    expect(saved().value).toBe('0,00');
+    await fireEvent.click(save());
+    await waitFor(() => expect(savings()).toMatchObject({ saved: 0, monthly: 50_000, asOf: TODAY }));
+    expect(pot()).toBe(0);
+  });
+
+  it('sagt, dass bei „noch nichts“ eine 0 gehört und was die App selbst abzieht', async () => {
+    render(SavingsSheet, { onclose: vi.fn() });
+    expect(screen.getByText(t('budget.savings.savedHint'))).toBeTruthy();
+    expect(screen.getByText(t('budget.savings.hint'))).toBeTruthy();
+    // Sobald etwas dasteht, nennt das Feld stattdessen, wie es gelesen wird.
+    await type(saved(), '0');
+    expect(screen.queryByText(t('budget.savings.savedHint'))).toBeNull();
+    expect(screen.getByText((text) => flat(text).startsWith(`= ${money(0)}`))).toBeTruthy();
+  });
+});
+
+describe('Rücklage und Schätzung: je ein eigener Datensatz', () => {
+  it('überschreiben weder einander noch den Budgetrahmen', async () => {
+    const budget = { amount: 2_000_000, currency: 'EUR' } as const;
+    await updateWedding({ budget });
+    const frame = wedding()!;
+
+    let onclose = vi.fn();
+    const first = render(EstimateSheet, { onclose });
+    await type(field(t('guests.estimate.number')), '120');
+    await fireEvent.click(button('Speichern'));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    first.unmount();
+    onclose = vi.fn();
+    render(SavingsSheet, { onclose });
+    await type(field('Schon zurückgelegt'), '2.000');
+    await fireEvent.click(button('Speichern'));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+
+    expect(store.get('estimate', 'setting:estimate')).toMatchObject({ total: 120 });
+    expect(store.get('savings', 'setting:savings')).toMatchObject({ saved: 200_000 });
+    // Der Datensatz der Hochzeit wurde dabei gar nicht angefasst.
+    expect(wedding()).toEqual(frame);
+
+    // Das andere iPhone hat später den Rahmen geändert und kennt die beiden Antworten noch nicht.
+    await store.applyRemote([{ ...frame, budget: { ...budget, amount: 3_000_000 }, updatedAt: frame.updatedAt + 60_000 }]);
+    expect(wedding()?.budget?.amount).toBe(3_000_000);
+    expect(currentEstimate()).toMatchObject({ total: 120 });
+    expect(savings()).toMatchObject({ saved: 200_000 });
   });
 });
 
@@ -960,6 +1303,97 @@ describe('Preisform im Posten', () => {
     await type(field(label), '');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(save().disabled).toBe(false);
+  });
+
+  /** Der Anteil einer Kategorie (ohne Titel) und ein Posten Mẫu, der darin schon verplant ist. */
+  async function seedShare(tpl: 'venue' | 'catering', share: Partial<DataOf<'budgetItem'>>, planned: number) {
+    const categoryId = templateCategoryId(tpl);
+    await store.create('category', { name: '', tpl, order: 1 }, categoryId);
+    const whole = await item({ title: '', categoryId, ...share });
+    if (planned > 0) await item({ plan: planned, categoryId });
+    return whole.id;
+  }
+  const openPart = (id: string) => plannedItems().find((entry) => entry.id === id)?.plan;
+  const saveAndClose = async (onclose: () => void) => {
+    await fireEvent.click(save());
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+  };
+
+  it.each([
+    // Offen 3.000 €, dazu 10 % Steuer = 3.300 €; mit den verplanten 2.000 € sind das 5.300 €.
+    { planned: 200_000, shown: '3.000,00', extra: '', service: '', open: 330_000, whole: 530_000 },
+    // (3.000 € + 500 €) × 1,05 × 1,10 = 4.042,50 €.
+    { planned: 200_000, shown: '3.000,00', extra: '500', service: '5', open: 404_250, whole: 604_250 },
+    // Nichts verplant: 5.000 € + 10 % = 5.500 €.
+    { planned: 0, shown: '5.000,00', extra: '', service: '', open: 550_000, whole: 550_000 },
+  ])('rechnet Zuschläge am Anteil einer Kategorie in den Betrag ein ($open)', async (choice) => {
+    const id = await seedShare('venue', { plan: 500_000 }, choice.planned);
+    const onclose = vi.fn();
+    const first = render(ItemSheet, { item: stored(id), onclose });
+    expect(field('Planbetrag').value).toBe(choice.shown);
+    await more();
+    await type(field('Einmalig dazu (EUR)'), choice.extra);
+    await type(field('Service in %'), choice.service);
+    await type(field('Steuer in %'), '10');
+    await saveAndClose(onclose);
+
+    expect(stored(id)).toMatchObject({ title: '', plan: choice.whole });
+    const { per, min, extra, service, tax } = stored(id);
+    expect([per, min, extra, service, tax]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(openPart(id)).toBe(choice.open);
+    first.unmount();
+
+    // Beim nächsten Speichern ohne Änderung kommt nichts ein zweites Mal dazu.
+    const before = stored(id);
+    const again = vi.fn();
+    render(ItemSheet, { item: before, onclose: again });
+    await saveAndClose(again);
+    expect(stored(id)).toEqual(before);
+  });
+
+  it('rechnet Zuschläge auch am mitgewachsenen Anteil auf den gezeigten Betrag', async () => {
+    await setEstimate({ total: 100 });
+    // 1.500 € für 75 Gäste sind bei 100 Gästen 2.000 €; 500 € davon sind verplant, offen 1.500 €.
+    const id = await seedShare('catering', { plan: 150_000, forGuests: 75 }, 50_000);
+    const onclose = vi.fn();
+    render(ItemSheet, { item: stored(id), onclose });
+    expect(field('Planbetrag').value).toBe('1.500,00');
+    await more();
+    await type(field('Steuer in %'), '10');
+    await saveAndClose(onclose);
+    // 1.500 € × 1,10 = 1.650 € offen, mit den 500 € zusammen 2.150 € für 100 Gäste.
+    expect(stored(id)).toMatchObject({ plan: 215_000, forGuests: 100 });
+    expect(stored(id).tax).toBeUndefined();
+    expect(openPart(id)).toBe(165_000);
+  });
+
+  it.each([
+    { what: 'am Anteil mit Verplantem', tpl: 'venue', share: { plan: 500_000 }, typed: '3000' },
+    // 2.000 € gezeigt (für 100 Gäste), gespeichert 1.500 € für 75: minus 500 € verplant = 1.500 € offen.
+    { what: 'am mitgewachsenen Anteil', tpl: 'catering', share: { plan: 150_000, forGuests: 75 }, typed: '1500' },
+  ] as const)('speichert nichts, wenn der Preis $what nur anders geschrieben ist', async ({ tpl, share, typed }) => {
+    await setEstimate({ total: 100 });
+    const id = await seedShare(tpl, share, tpl === 'venue' ? 200_000 : 50_000);
+    const before = stored(id);
+    const onclose = vi.fn();
+    render(ItemSheet, { item: before, onclose });
+    await type(field('Planbetrag'), typed);
+    await saveAndClose(onclose);
+    expect(stored(id)).toEqual(before);
+  });
+
+  it('speichert auch bei anders geschriebenen Zuschlägen nichts', async () => {
+    await setEstimate({ total: 100 });
+    const { id } = await item({ plan: 50_000, per: 'table', min: 12, extra: 100_000, service: 5, tax: 10 });
+    const before = stored(id);
+    const onclose = vi.fn();
+    render(ItemSheet, { item: before, onclose });
+    await type(field('Planbetrag'), '500');
+    await type(field('Einmalig dazu (EUR)'), '1000');
+    await type(field('Service in %'), '5,0');
+    await type(field('Steuer in %'), '10,00');
+    await saveAndClose(onclose);
+    expect(stored(id)).toEqual(before);
   });
 
   it('zeigt vorhandene Angaben aufgeklappt, lässt sie beim Speichern stehen und entfernt sie bei „gesamt“', async () => {

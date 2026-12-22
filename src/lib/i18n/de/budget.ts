@@ -150,6 +150,10 @@ export const budget = {
       one: '{n} Betrag ohne Termin ({amount}) ist im Monat der Hochzeit eingerechnet.',
       other: '{n} Beträge ohne Termin ({amount}) sind im Monat der Hochzeit eingerechnet.',
     },
+    undatedNow: {
+      one: '{n} Betrag ohne Termin ({amount}) ist in diesem Monat eingerechnet.',
+      other: '{n} Beträge ohne Termin ({amount}) sind in diesem Monat eingerechnet.',
+    },
     monthLeft: '{amount} übrig',
     monthShort: '{amount} fehlen',
     monthDue: '{amount} zu zahlen',

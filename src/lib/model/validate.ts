@@ -61,8 +61,8 @@ const paidParts: Check = (value) =>
   Array.isArray(value) &&
   value.every((entry) => {
     if (entry === null || typeof entry !== 'object') return false;
-    const part = entry as { id?: unknown; amount?: unknown };
-    return text(part.id) && amount(part.amount);
+    const part = entry as { id?: unknown; amount?: unknown; of?: unknown };
+    return text(part.id) && amount(part.amount) && optional(amount)(part.of);
   });
 
 const instalments: Check = (value) =>

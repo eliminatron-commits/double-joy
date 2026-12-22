@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { clock } from '../../src/lib/clock.svelte';
+import { forecast as appForecast, pot, potStand, setSavings } from '../../src/lib/data.svelte';
+import { store } from '../../src/lib/db/store.svelte';
 import { forecast, potToday, type Forecast, type ForecastInput } from '../../src/lib/model/forecast';
 import { headcount } from '../../src/lib/model/headcount';
 import { obligations, type Obligation } from '../../src/lib/model/instalments';
@@ -290,5 +294,61 @@ describe('Zahlungen nach dem Eintragen werden abgezogen und nie doppelt', () => 
     const before = at([pay(2_000_00, '2026-11-01')]);
     expect(before.now).toBe(3_000_00);
     expect(balances(before).at(-1)).toBe(END + 2_000_00);
+  });
+});
+
+describe('Rücklage eintragen (savings.counted)', () => {
+  const realToday = clock.today;
+  let run = 0;
+  let id = '';
+
+  beforeEach(async () => {
+    run += 1;
+    clock.today = TODAY;
+    await store.init({ dbName: `forecast-${run}` });
+    await store.create('wedding', { date: WEDDING }, 'setting:wedding');
+    ({ id } = await store.create('budgetItem', { title: 'Saal Mẫu', plan: 5_000_00, currency: 'EUR', note: '' }));
+  });
+
+  afterEach(() => {
+    clock.today = realToday;
+  });
+
+  const enter = (amount: number, date: string) =>
+    store.create('payment', { budgetItemId: id, amount, currency: 'EUR', date, kind: 'deposit' });
+
+  it('zieht schon Abgezogenes nicht noch einmal ab, Späteres schon', async () => {
+    const before = await enter(2_000_00, TODAY);
+    await enter(700_00, '2026-12-01');
+    await setSavings({ saved: 3_000_00, monthly: 0, currency: 'EUR', ...potStand() });
+    expect(store.get('savings', 'setting:savings')!.counted).toEqual([before.id]);
+    expect(pot()).toBe(3_000_00);
+    // Am selben Tag nach dem Eintragen gezahlt.
+    await enter(300_00, TODAY);
+    expect(pot()).toBe(2_700_00);
+    // Die schon vorher für später eingetragene Zahlung geht an ihrem Tag ab: 3.000 − 300 − 700.
+    clock.today = '2026-12-01';
+    expect(pot()).toBe(2_000_00);
+  });
+
+  it('zieht eine schon gezählte Zahlung ab, sobald sie auf einem späteren Tag liegt', async () => {
+    const { id: payment } = await enter(2_000_00, TODAY);
+    await setSavings({ saved: 3_000_00, monthly: 0, currency: 'EUR', ...potStand() });
+    // Doch erst am 1. Dezember gezahlt: verlegt oder gelöscht und neu eingetragen, die Kennung ist dieselbe.
+    await store.update('payment', payment, { date: '2026-12-01' });
+    expect(pot()).toBe(3_000_00);
+    clock.today = '2026-12-01';
+    expect(pot()).toBe(1_000_00);
+  });
+
+  it('zählt die Zahlung eines gelöschten Postens nirgends', async () => {
+    await setSavings({ saved: 3_000_00, monthly: 0, currency: 'EUR', ...potStand() });
+    await enter(2_000_00, TODAY);
+    expect(pot()).toBe(1_000_00);
+    await store.remove(id);
+    // Ohne Posten zählt die Zahlung nicht, und von ihm ist nichts mehr zu zahlen.
+    expect(pot()).toBe(3_000_00);
+    expect(appForecast()!.months.map(({ due }) => due)).toEqual([0, 0, 0, 0, 0]);
+    expect(appForecast()!.short).toBeUndefined();
   });
 });

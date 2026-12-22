@@ -951,6 +951,52 @@ describe('Dienstleister: Seite', () => {
     expect(card).toContain(`${money(4_500_000, 'VND')} je Tisch + 5 % Service + 10 % Steuer`);
   });
 
+  it.each([
+    // 80 Gäste sind 8 Tische, berechnet werden mindestens 30: 30 × 4.500.000 = 135.000.000.
+    {
+      pricing: { per: 'table', min: 30 },
+      price: 4_500_000,
+      text: () => `${money(4_500_000, 'VND')} je Tisch, mindestens 30 Tische`,
+      total: 135_000_000,
+    },
+    // 100 Personen mindestens: 100 × 500.000 = 50.000.000, mit 5 % Service 52.500.000.
+    {
+      pricing: { per: 'person', min: 100, service: 5 },
+      price: 500_000,
+      text: () => `${money(500_000, 'VND')} je Person + 5 % Service, mindestens 100 Personen`,
+      total: 52_500_000,
+    },
+  ] as const)('nennt die Mindestzahl im Preistext der Angebote und im Vergleich ($total)', async (choice) => {
+    await guestsOf(80);
+    const created = await store.create('vendor', vendor());
+    await store.create('offer', offer(created.id, { price: choice.price, currency: 'VND', ...choice.pricing }));
+    const list = render(VendorPage, { params: { id: created.id } });
+    const card = norm(screen.getByText('Paket Eins').closest('li')!.textContent);
+    expect(card).toContain(norm(choice.text()));
+    expect(card).toContain(money(choice.total, 'VND'));
+    list.unmount();
+
+    render(VendorComparePage, { params: { categoryId: '' } });
+    const cell = norm(screen.getByRole('rowheader', { name: 'Endpreis' }).closest('tr')!.textContent);
+    expect(cell).toContain(norm(choice.text()));
+    expect(cell).toContain(money(choice.total, 'VND'));
+  });
+
+  it('rechnet ohne Gästezahl mit der Mindestzahl und nennt in der Liste den Endpreis statt „je Tisch“', async () => {
+    const created = await store.create('vendor', vendor());
+    await store.create('offer', offer(created.id, { price: 4_500_000, currency: 'VND', per: 'table', min: 30 }));
+    const list = render(VendorsScreen);
+    const row = norm(screen.getByText('Saal Süd').closest('li')!.textContent);
+    expect(row).toContain(money(135_000_000, 'VND'));
+    expect(row).not.toContain('je Tisch');
+    list.unmount();
+
+    render(VendorPage, { params: { id: created.id } });
+    const card = norm(screen.getByText('Paket Eins').closest('li')!.textContent);
+    expect(card).toContain(`${money(4_500_000, 'VND')} je Tisch, mindestens 30 Tische`);
+    expect(card).not.toContain('Endpreis erst mit Gästezahl');
+  });
+
   it('schlägt bekannte Bezeichnungen vor und entfernt eine Zeile', async () => {
     const created = await store.create('vendor', vendor());
     await store.create('offer', offer(created.id, { values: [{ label: 'Plätze', value: '80' }] }));

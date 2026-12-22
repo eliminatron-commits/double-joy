@@ -60,6 +60,11 @@ export function estimate(): EstimateRecord | undefined {
   return store.get('estimate', ESTIMATE_ID);
 }
 
+/** Ein Anteil am Essen oder an den Einladungen, der noch keiner Gästezahl zugeordnet ist. */
+function isUnbound(item: BudgetItemRecord): boolean {
+  return isShare(item) && !item.per && !item.forGuests && growsWithGuests(item.categoryId, item.includes);
+}
+
 /**
  * Merkt sich, mit wie vielen Gästen das Paar rechnet. Bei der ersten Zahl gelten die Anteile aus dem Budget-Start,
  * die an den Gästen hängen, für genau diese Zahl: Von da an verändern sie sich mit ihr. Das Ergebnis macht alles
@@ -67,13 +72,12 @@ export function estimate(): EstimateRecord | undefined {
  */
 export async function setEstimate({ total, split, closed }: DataOf<'estimate'>): Promise<() => Promise<void>> {
   const before = estimate();
+  // Kam der Budget-Start vom anderen iPhone oder aus einer Sicherung, gilt er für die Zahl von bisher.
+  const known = before ? head().expected : 0;
   await store.create('estimate', { total, split, closed }, ESTIMATE_ID);
-  const { expected } = head();
-  const bound = store
-    .list('budgetItem')
-    .filter((item) => expected > 0 && isShare(item) && !item.per && !item.forGuests)
-    .filter((item) => growsWithGuests(item.categoryId, item.includes));
-  for (const { id } of bound) await store.update('budgetItem', id, { forGuests: expected });
+  const forGuests = known || head().expected;
+  const bound = forGuests > 0 ? store.list('budgetItem').filter(isUnbound) : [];
+  for (const { id } of bound) await store.update('budgetItem', id, { forGuests });
   return async () => {
     if (before) await store.create('estimate', { total: before.total, split: before.split, closed: before.closed }, ESTIMATE_ID);
     else await store.remove(ESTIMATE_ID);
@@ -97,11 +101,14 @@ export function savings(): SavingsRecord | undefined {
   return store.get('savings', SAVINGS_ID);
 }
 
-/** Merkt sich, was heute im Topf ist. Was heute schon als gezahlt dasteht, fehlt darin bereits. */
-export async function setSavings(data: Omit<DataOf<'savings'>, 'asOf' | 'counted'>): Promise<void> {
+/** Der Stand, für den ein Betrag im Topf gilt: Was heute schon als gezahlt dasteht, fehlt darin bereits. */
+export function potStand(): Pick<DataOf<'savings'>, 'asOf' | 'counted'> {
   const asOf = clock.today;
-  const counted = store.list('payment').flatMap(({ id, date }) => (date === asOf ? [id] : []));
-  await store.create('savings', { ...data, asOf, counted }, SAVINGS_ID);
+  return { asOf, counted: store.list('payment').flatMap(({ id, date }) => (date === asOf ? [id] : [])) };
+}
+
+export async function setSavings(data: DataOf<'savings'>): Promise<void> {
+  await store.create('savings', data, SAVINGS_ID);
 }
 
 /** Zahlungen, deren Posten besteht: Ohne ihn zählen sie nirgends. */
@@ -120,11 +127,21 @@ export function when(): When {
 }
 
 /**
+ * Die gespeicherten Budgetposten. Ein Anteil, der mit den Gästen wächst, aber noch keiner Zahl zugeordnet ist, gilt für
+ * die geschätzte: Der Budget-Start und die Schätzung können von verschiedenen iPhones kommen.
+ */
+export function budgetItems(): BudgetItemRecord[] {
+  const items = store.list('budgetItem');
+  const forGuests = estimate() ? head().expected : 0;
+  return forGuests > 0 ? items.map((item) => (isUnbound(item) ? { ...item, forGuests } : item)) : items;
+}
+
+/**
  * Budgetposten mit ausgerechnetem Planbetrag, der Anteil einer Kategorie ohne das schon Verplante – nur zum
  * Rechnen und Anzeigen, nicht für Formulare.
  */
 export function plannedItems(): BudgetItemRecord[] {
-  return plannedBudget(store.list('budgetItem'), payments(), head(), currentRate(), when());
+  return plannedBudget(budgetItems(), payments(), head(), currentRate(), when());
 }
 
 /** Soll und Ist, wie sie das Budget zeigt; dieselbe Rechnung für alle Bildschirme. */
@@ -144,7 +161,7 @@ export function openPayments(): OpenPayment[] {
 
 /** Was die Hochzeit mit einer anderen Personenzahl kosten würde, sonst alles wie jetzt. */
 export function planFor(persons: number): Totals {
-  const items = plannedBudget(store.list('budgetItem'), payments(), headFor(persons, head()), currentRate(), when());
+  const items = plannedBudget(budgetItems(), payments(), headFor(persons, head()), currentRate(), when());
   return summarizeBudget(items, [], categories(), currentRate()).plan;
 }
 

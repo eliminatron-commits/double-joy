@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { effectivePlan, headcount, headFor } from '../../src/lib/model/headcount';
 import { budgetIdForStart, templateCategoryId } from '../../src/lib/model/ids';
 import { openPayments } from '../../src/lib/model/instalments';
-import { closesShare, isShare, plannedBudget, shareOf } from '../../src/lib/model/shares';
+import { closesShare, finalDay, isShare, plannedBudget, shareOf } from '../../src/lib/model/shares';
 import type { BudgetItemRecord, PaymentRecord } from '../../src/lib/model/types';
 
 const CATERING = templateCategoryId('catering');
@@ -152,5 +152,59 @@ describe('Mitwachsender Anteil', () => {
     const head = headFor(150, headcount([]));
     const [resolved] = plannedBudget([own], [], head, undefined);
     expect(effectivePlan(resolved!, head)).toBe(10_500);
+  });
+});
+
+describe('Zuschläge am Anteil', () => {
+  // 100 € je Person, 100 Gäste, 5 % Service und darauf 10 % Steuer: 10.000 × 1,05 × 1,10 = 11.550 €.
+  const own = { ...share(CATERING, 100_00), per: 'person' as const, service: 5, tax: 10, dueDate: '2027-06-01' };
+  const head = headcount([], { total: 100 });
+  const resolved = (items: readonly BudgetItemRecord[]) => plannedBudget(items, [], head, undefined);
+
+  it('zieht vom Endpreis ab, was einzeln darin steht, auch mit dessen Zuschlag', () => {
+    const [left, cake] = resolved([own, item('Torte', 1_000_00, { tax: 8 })]);
+    // Torte: 1.000 € + 8 % = 1.080 €; vom Anteil bleiben 11.550 − 1.080 = 10.470 €.
+    expect(cake!.plan).toBe(1_080_00);
+    expect(left!.plan).toBe(10_470_00);
+  });
+
+  it('rechnet die Zuschläge beim Fälligen nicht ein zweites Mal hinein', () => {
+    const items = resolved([own, item('Torte', 1_000_00)]);
+    const due = openPayments(items, [], head, undefined);
+    expect(due.map(({ item: entry, rest }) => [entry.id, rest])).toEqual([
+      [own.id, 10_550_00],
+      ['Torte', 1_000_00],
+    ]);
+  });
+});
+
+describe('Frist aus Raten', () => {
+  const WEDDING = '2027-06-12';
+  const instalments = [
+    { id: 'a', percent: 30, due: { date: '2027-01-15' } },
+    { id: 'b', due: { offsetDays: -7 } },
+  ];
+  const own = { ...share(CATERING, 7000), instalments };
+
+  it('ist der Tag der letzten Rate; eine eigene Frist geht vor, ein Abstand braucht das Datum', () => {
+    expect(finalDay(own, WEDDING)).toBe('2027-06-05');
+    expect(finalDay({ ...own, dueDate: '2027-04-01' }, WEDDING)).toBe('2027-04-01');
+    expect(finalDay(own, undefined)).toBeUndefined();
+    expect(finalDay(undefined, WEDDING)).toBeUndefined();
+  });
+
+  it('erbt ein Posten im Anteil; der Anteil selbst bleibt bei seinen Raten', () => {
+    const [left, band] = plannedBudget([own, item('Band', 3000)], [], headcount([]), undefined, {
+      weddingDate: WEDDING,
+    });
+    expect(band!.dueDate).toBe('2027-06-05');
+    expect(left!.dueDate).toBeUndefined();
+    const due = openPayments([left!, band!], [], headcount([]), undefined, { weddingDate: WEDDING });
+    // Vom Anteil bleiben 4.000: 30 % = 1.200, Rest 2.800.
+    expect(due.map(({ key, dueDate, rest }) => [key, dueDate, rest])).toEqual([
+      [`${own.id}:a`, '2027-01-15', 1200],
+      ['Band', '2027-06-05', 3000],
+      [`${own.id}:b`, '2027-06-05', 2800],
+    ]);
   });
 });

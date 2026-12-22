@@ -42,6 +42,7 @@ export const overview = {
     askGuestsHint: 'Eine Schätzung genügt. Budget und Tische rechnen damit.',
     askBudget: 'Was darf eure Hochzeit kosten?',
     askBudgetHint: 'Eine Summe genügt, die App schlägt eine Aufteilung vor.',
+    askFrameHint: 'Eine Summe genügt. Dann seht ihr, ob euer Plan im Rahmen bleibt.',
     stuck: 'Klemmt gerade',
     overFrame: 'Euer Plan liegt {amount} über dem Rahmen',
     overFrameHint: 'Seht nach, wo ihr sparen könnt',

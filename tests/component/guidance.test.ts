@@ -4,7 +4,18 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
-import { estimate, head, plannedItems, plannedTasks, setWeddingDate, taskTitle, updateWedding, wedding } from '../../src/lib/data.svelte';
+import {
+  estimate,
+  head,
+  plannedItems,
+  plannedTasks,
+  setManualRate,
+  setWeddingDate,
+  taskTitle,
+  updateWedding,
+  wedding,
+  weddingDate,
+} from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
 import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
@@ -13,6 +24,8 @@ import { budgetIdForVendor, ESTIMATE_ID, SAVINGS_ID, templateCategoryId, WEDDING
 import type { DataOf } from '../../src/lib/model/types';
 import { nav } from '../../src/lib/ui/nav.svelte';
 import { toast } from '../../src/lib/ui/toast.svelte';
+import ForecastPage from '../../src/screens/budget/ForecastPage.svelte';
+import AdoptSheet from '../../src/screens/calendar/AdoptSheet.svelte';
 import EstimateSheet from '../../src/screens/guests/EstimateSheet.svelte';
 import FocusSection from '../../src/screens/overview/FocusSection.svelte';
 import OverviewScreen from '../../src/screens/overview/OverviewScreen.svelte';
@@ -31,6 +44,7 @@ beforeEach(async () => {
 afterEach(() => {
   clock.today = realToday;
   applyLocale('de');
+  vi.unstubAllGlobals();
 });
 
 // Die Formate setzen geschützte Leerzeichen; verglichen wird mit gewöhnlichen.
@@ -345,6 +359,7 @@ describe('Lagebild: die Dinge dieser Woche', () => {
     await wed();
     await store.create('estimate', { total: 100 }, ESTIMATE_ID);
     show();
+    expect(subtitle(weekRows()[0]!)).toBe(t('overview.focus.askBudgetHint'));
     await tap(weekRows()[0]!);
     expect(nav.tab).toBe('budget');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -355,6 +370,8 @@ describe('Lagebild: die Dinge dieser Woche', () => {
     await store.create('estimate', { total: 100 }, ESTIMATE_ID);
     await store.create('budgetItem', item({}));
     show();
+    // Eine Aufteilung schlägt die App nur einem leeren Budget vor.
+    expect(subtitle(weekRows()[0]!)).toBe(t('overview.focus.askFrameHint'));
     await tap(weekRows()[0]!);
     expect(within(dialog()).getByLabelText(t('budget.starter.amount'))).toBeTruthy();
     expect(nav.tab).toBe('overview');
@@ -484,6 +501,57 @@ describe('Lagebild: „Klemmt gerade“', () => {
     await tap(stuck()[0]!);
     expect(nav.tab).toBe('budget');
     expect(page()).toMatchObject({ name: 'budgetItem', params: { id: budgetIdForVendor(created.id) } });
+  });
+});
+
+describe('Lagebild: „Reicht das Geld?“', () => {
+  const stuck = () => titles(rowsUnder(t('overview.focus.stuck'))).map(flat);
+  const shortTitle = (month: string, amount: number) =>
+    flat(
+      t('overview.focus.short', {
+        month: format.formatMonth(month),
+        amount: format.formatRoughMoney(amount, 'EUR'),
+      }),
+    );
+
+  it.each(['savings', 'date', 'guests', 'rate'] as const)(
+    'nennt keinen Fehlbetrag, solange „%s“ fehlt, und danach Monat und Betrag',
+    async (gap) => {
+      // 10 Tische × 5.000.000 ₫ bei 25.000 ₫ je Euro = 2.000 €; im Topf sind 100 €: Im August fehlen 1.900 €.
+      const fill = {
+        date: () => wed(),
+        guests: () => store.create('estimate', { total: 100 }, ESTIMATE_ID),
+        rate: () => setManualRate(25_000),
+        savings: () =>
+          store.create('savings', { saved: 10_000, monthly: 0, currency: 'EUR', asOf: TODAY, counted: [] }, SAVINGS_ID),
+      };
+      await store.create('budgetItem', item({ plan: 5_000_000, currency: 'VND', per: 'table', dueDate: '2027-08-01' }));
+      for (const [name, step] of Object.entries(fill)) if (name !== gap) await step();
+      show();
+      expect(stuck()).not.toContain(shortTitle('2027-08', 190_000));
+      expect(stuck()).toHaveLength(0);
+      expect(mood()).not.toBe(t('overview.focus.mood.money'));
+
+      await fill[gap]();
+      await waitFor(() => expect(stuck()).toEqual([shortTitle('2027-08', 190_000)]));
+    },
+  );
+
+  it('sagt, wenn es zum Sparen zu spät ist, weil schon im laufenden Monat Geld fehlt', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    await wed();
+    await answered();
+    // 400 € im Topf, 1.000 € noch im Juni fällig: 600 € fehlen, und bis dahin kommt kein Monatsbetrag mehr dazu.
+    await store.create('savings', { saved: 40_000, monthly: 50_000, currency: 'EUR', asOf: TODAY, counted: [] }, SAVINGS_ID);
+    await store.create('budgetItem', item({ plan: 100_000, dueDate: addDays(TODAY, 5) }));
+    const view = show();
+    expect(stuck()).toEqual([shortTitle('2027-06', 60_000)]);
+    await tap(rowsUnder(t('overview.focus.stuck'))[0]!);
+    expect(page()?.name).toBe('forecast');
+    view.unmount();
+
+    render(ForecastPage);
+    expect(flat(document.querySelector('.more')!.textContent)).toBe(flat(t('budget.forecast.tooSoon')));
   });
 });
 
@@ -643,6 +711,16 @@ describe('„Plan auffrischen“', () => {
     await waitFor(() => expect(offered()).toBeTruthy());
   });
 
+  it('bietet sich ohne Planbeginn schon beim ersten liegengebliebenen Vorschlag an, vorher nicht', async () => {
+    await store.create('wedding', { date: addDays(TODAY, 100) }, WEDDING_ID);
+    // 30 Tage vor dem Fest liegt noch vor uns.
+    await behind('Kommt noch', -30);
+    render(PlanRefresh);
+    expect(offered()).toBeNull();
+    await behind('Vorschlag');
+    await waitFor(() => expect(offered()).toBeTruthy());
+  });
+
   it('steht auch auf der Startseite', async () => {
     await store.create('wedding', { date: addDays(TODAY, 100) }, WEDDING_ID);
     await behind('Vorschlag');
@@ -655,5 +733,28 @@ describe('„Plan auffrischen“', () => {
     await behind('Vorschlag');
     render(PlanRefresh);
     expect(offered()).toBeNull();
+  });
+});
+
+describe('Neues Hochzeitsdatum aus dem Kalender', () => {
+  const NEXT = '2028-03-04';
+
+  it.each([
+    { what: 'Datum und Planbeginn', before: { date: '2027-09-23', planFrom: '2027-01-01' } },
+    // Ein Stand von vor Phase 8.
+    { what: 'ein Datum ohne Planbeginn', before: { date: '2027-09-23', planFrom: undefined } },
+    { what: 'noch kein Datum', before: { date: undefined, planFrom: undefined } },
+  ])('stellt mit „Rückgängig“ den Stand von vorher wieder her: $what', async ({ before }) => {
+    await store.create('wedding', { ...before }, WEDDING_ID);
+    const onclose = vi.fn();
+    render(AdoptSheet, { props: { day: NEXT, onclose } });
+    await fireEvent.click(screen.getByRole('button', { name: t('calendar.adopt.primary') }));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect([weddingDate(), wedding()?.planFrom]).toEqual([NEXT, TODAY]);
+
+    await waitFor(() => expect(toast.current?.actionLabel).toBe(t('common.undo')));
+    toast.current!.action!();
+    await waitFor(() => expect(weddingDate()).toBe(before.date));
+    expect(wedding()?.planFrom).toBe(before.planFrom);
   });
 });

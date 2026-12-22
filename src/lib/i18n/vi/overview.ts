@@ -44,6 +44,7 @@ export const overview: typeof de = {
     askGuestsHint: 'Chỉ cần ước lượng. Ngân sách và số bàn sẽ tính theo đó.',
     askBudget: 'Hai bạn dự định chi bao nhiêu cho đám cưới?',
     askBudgetHint: 'Chỉ cần một con số, ứng dụng sẽ gợi ý cách chia.',
+    askFrameHint: 'Chỉ cần một con số. Hai bạn sẽ thấy ngay kế hoạch có nằm trong khung ngân sách không.',
     stuck: 'Đang vướng',
     overFrame: 'Dự kiến đang vượt khung {amount}',
     overFrameHint: 'Xem có thể tiết kiệm ở đâu',

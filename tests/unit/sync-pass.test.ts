@@ -2,8 +2,21 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../../src/lib/db/store.svelte';
-import { budgetIdForStart, templateCategoryId, templateTaskId, WEDDING_ID } from '../../src/lib/model/ids';
-import { MAX_LENGTH, type AnyRecord, type GuestRecord } from '../../src/lib/model/types';
+import { clock } from '../../src/lib/clock.svelte';
+import { obligations as openObligations, plannedItems, planFor, setEstimate } from '../../src/lib/data.svelte';
+import { store as appStore } from '../../src/lib/db/store.svelte';
+import {
+  budgetIdForStart,
+  ESTIMATE_ID,
+  SAVINGS_ID,
+  settledPaymentId,
+  templateCategoryId,
+  templateTaskId,
+  WEDDING_ID,
+} from '../../src/lib/model/ids';
+import { MAX_LENGTH, SCHEMA_VERSION, type AnyRecord, type GuestRecord } from '../../src/lib/model/types';
+import { dismissToast } from '../../src/lib/ui/toast.svelte';
+import { settle as markPaid } from '../../src/screens/budget/settle';
 import { MAX_RECORD_CHARS } from '../../src/lib/sync/client';
 import { generateCode } from '../../src/lib/sync/code';
 import { blindId, derivePairing, open, seal, type Pairing } from '../../src/lib/sync/crypto';
@@ -1015,6 +1028,249 @@ describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
     await join(b, false);
     await settle([a, b]);
     for (const dev of [a, b]) expect(dev.store.get('wedding', WEDDING_ID)?.place).toBeUndefined();
+  });
+});
+
+describe('Schätzung, Rücklage und „Bezahlt“ auf zwei iPhones', () => {
+  const current = (name: string) => device(name, { schemaVersion: SCHEMA_VERSION });
+  const SAVINGS = { saved: 3_000_00, monthly: 500_00, currency: 'EUR', asOf: '2027-01-01', counted: [] as string[] } as const;
+  const FRAME = { amount: 20_000_00, currency: 'EUR' } as const;
+
+  /** Zwei gekoppelte Geräte mit demselben Stand, in dem schon das Datum steht. */
+  async function couple(): Promise<[Device, Device]> {
+    const a = await current('a');
+    const b = await current('b');
+    at(a);
+    await a.store.create('wedding', { date: '2028-03-04' }, WEDDING_ID);
+    await settle([a, b]);
+    tick();
+    return [a, b];
+  }
+
+  it('die Schätzung des einen und der Rahmen des anderen bleiben beide', async () => {
+    const [a, b] = await couple();
+    at(a);
+    await a.store.create('estimate', { total: 120 }, ESTIMATE_ID);
+    tick();
+    at(b);
+    await b.store.update('wedding', WEDDING_ID, { budget: FRAME });
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(dev.store.get('estimate', ESTIMATE_ID)).toMatchObject({ total: 120 });
+      expect(dev.store.get('wedding', WEDDING_ID)).toMatchObject({ date: '2028-03-04', budget: FRAME });
+    }
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+
+  it('die Rücklage des einen und die Schätzung des anderen bleiben beide', async () => {
+    const [a, b] = await couple();
+    at(a);
+    await a.store.create('savings', { ...SAVINGS, counted: [] }, SAVINGS_ID);
+    tick();
+    at(b);
+    await b.store.create('estimate', { total: 90 }, ESTIMATE_ID);
+    await settle([b, a]);
+    for (const dev of [a, b]) {
+      expect(dev.store.get('savings', SAVINGS_ID)).toMatchObject({ saved: 3_000_00, monthly: 500_00 });
+      expect(dev.store.get('estimate', ESTIMATE_ID)).toMatchObject({ total: 90 });
+    }
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+
+  /** Bedient auf diesem Gerät die App selbst: Ihre Knöpfe arbeiten auf dem Speicher der App. */
+  async function onApp(dev: Device, act: () => Promise<unknown>): Promise<void> {
+    at(dev);
+    dev.store.close();
+    await appStore.init({ dbName: `sync-${run}-${dev.name}`, schemaVersion: dev.ctx.schemaVersion });
+    await act();
+    dismissToast();
+    await restart(dev);
+  }
+
+  /** Tippt „Bezahlt“ an der frühesten offenen Zahlung. */
+  const tapPaid = (dev: Device) => onApp(dev, () => markPaid(openObligations()[0]!));
+
+  it.each([
+    ['dieselbe Rate', [{ id: 'a', percent: 30 }, { id: 'b' }], [300_00, 700_00]],
+    ['denselben Rest ohne Raten', undefined, [1_000_00]],
+  ])('beide tippen für %s „Bezahlt“: am Ende steht eine Zahlung', async (_what, instalments, amounts) => {
+    const today = clock.today;
+    clock.today = '2027-01-01';
+    try {
+      const [a, b] = await couple();
+      at(a);
+      const costs = { title: 'Saal Mẫu', plan: 1_000_00, currency: 'EUR', note: '', instalments } as const;
+      const { id } = await a.store.create('budgetItem', { ...costs, instalments: instalments?.slice() });
+      await settle([a, b]);
+      // Jede Rate nacheinander, jedes Mal auf beiden Geräten vor dem Abgleich.
+      for (const [index] of amounts.entries()) {
+        tick();
+        await tapPaid(a);
+        tick();
+        await tapPaid(b);
+        await settle([a, b]);
+        for (const dev of [a, b]) {
+          const paid = dev.store.list('payment').map(({ budgetItemId, amount }) => [budgetItemId, amount]);
+          expect(paid.sort((x, y) => (x[1] as number) - (y[1] as number))).toEqual(
+            amounts.slice(0, index + 1).map((amount) => [id, amount]),
+          );
+        }
+        expect(snapshot(a)).toEqual(snapshot(b));
+      }
+    } finally {
+      clock.today = today;
+    }
+  });
+
+  /** Gerät B tritt dem Raum von A bei, wie es `join` in der Engine tut. */
+  async function join(dev: Device): Promise<void> {
+    at(dev);
+    await dev.store.enqueueAll({ pullFirst: true, merging: [] });
+    await runPass(dev.ctx, { pullFirst: true });
+  }
+
+  it('beim Koppeln gilt die Schätzung des Raums, auch gegen eine jüngere auf dem neuen Gerät; danach die letzte', async () => {
+    const a = await current('a');
+    const b = await current('b');
+    at(a);
+    await a.store.create('estimate', { total: 150 }, ESTIMATE_ID);
+    await pass(a);
+    tick();
+    at(b);
+    await b.store.create('estimate', { total: 80 }, ESTIMATE_ID);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('estimate', ESTIMATE_ID)).toMatchObject({ total: 150 });
+
+    tick();
+    at(b);
+    await b.store.update('estimate', ESTIMATE_ID, { total: 160 });
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('estimate', ESTIMATE_ID)).toMatchObject({ total: 160 });
+  });
+
+  it('zahlt eines zwei Raten, das andere nur die zweite, steht am Ende jede einmal da', async () => {
+    const [a, b] = await couple();
+    at(a);
+    const instalments = [{ id: 'x', percent: 30 }, { id: 'y', percent: 20 }, { id: 'z' }];
+    await a.store.create('budgetItem', { title: 'Saal Mẫu', plan: 10_000_00, currency: 'EUR', note: '', instalments });
+    await settle([a, b]);
+    tick();
+    await tapPaid(a);
+    await tapPaid(a);
+    tick();
+    await onApp(b, () => markPaid(openObligations()[1]!));
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(dev.store.list('payment').map(({ amount }) => amount).sort((x, y) => x - y)).toEqual([2_000_00, 3_000_00]);
+    }
+  });
+
+  it('beim Koppeln löscht eine nur ausprobierte und gelöschte Rücklage die des Raums nicht', async () => {
+    const a = await current('a');
+    const b = await current('b');
+    at(a);
+    await a.store.create('savings', { ...SAVINGS, counted: [] }, SAVINGS_ID);
+    await pass(a);
+    tick();
+    at(b);
+    await b.store.create('savings', { ...SAVINGS, saved: 100_00, counted: [] }, SAVINGS_ID);
+    await b.store.remove(SAVINGS_ID);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('savings', SAVINGS_ID)).toMatchObject({ saved: 3_000_00 });
+  });
+
+  const FOOD = budgetIdForStart(templateCategoryId('catering'));
+  const food = { title: '', plan: 6_000_00, currency: 'EUR', note: '', categoryId: templateCategoryId('catering') } as const;
+
+  // Beide haben vor dem Koppeln den Budget-Start übernommen und dort „Bezahlt“ getippt: Die Kennungen sind gleich.
+  it.each(['die Zahlung', 'den Posten'])('beim Koppeln bleibt eine echte Zahlung, auch wenn das neue Gerät %s zur Probe gelöscht hat', async (what) => {
+    const id = settledPaymentId(FOOD, undefined, 0);
+    const paid = { budgetItemId: FOOD, amount: 6_000_00, currency: 'EUR', date: '2027-01-01', kind: 'rest' } as const;
+    const a = await current('a');
+    const b = await current('b');
+    for (const dev of [a, b]) {
+      tick();
+      at(dev);
+      await dev.store.create('budgetItem', food, FOOD);
+      await dev.store.create('payment', paid, id);
+    }
+    await pass(a);
+    tick();
+    at(b);
+    await b.store.remove(what === 'die Zahlung' ? id : FOOD);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(dev.store.get('budgetItem', FOOD)).toMatchObject({ plan: 6_000_00 });
+      expect(dev.store.list('payment')).toMatchObject([{ id, amount: 6_000_00 }]);
+    }
+    expect(snapshot(a)).toEqual(snapshot(b));
+  });
+
+  it('das Essen wächst auch dann mit, wenn Budget-Start und Schätzung von verschiedenen Geräten kommen', async () => {
+    const [a, b] = await couple();
+    at(a);
+    await a.store.create('budgetItem', food, FOOD);
+    tick();
+    at(b);
+    await b.store.create('estimate', { total: 100 }, ESTIMATE_ID);
+    await settle([a, b]);
+    tick();
+    await onApp(a, async () => {
+      // 60 € je Person: Der Regler nennt für 200 Gäste das Doppelte, bevor etwas gespeichert ist …
+      expect(planFor(100).native.EUR).toBe(6_000_00);
+      expect(planFor(200).native.EUR).toBe(12_000_00);
+      // … und die neue Schätzung rechnet genauso.
+      const undo = await setEstimate({ total: 200 });
+      expect(plannedItems().map(({ plan }) => plan)).toEqual([12_000_00]);
+      await undo();
+      expect(plannedItems().map(({ plan }) => plan)).toEqual([6_000_00]);
+    });
+  });
+
+  it('hat der Raum keine Schätzung, bleibt die des neuen Geräts', async () => {
+    const a = await current('a');
+    const b = await current('b');
+    at(a);
+    await a.store.create('guest', guest('Gast Eins'));
+    await pass(a);
+    tick();
+    at(b);
+    await b.store.create('estimate', { total: 80 }, ESTIMATE_ID);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('estimate', ESTIMATE_ID)).toMatchObject({ total: 80 });
+  });
+
+  it('ein Gerät mit altem Schema bleibt heil und holt nach dem Update alles nach', async () => {
+    const old = await device('alt', { schemaVersion: 4 });
+    const fresh = await current('neu');
+    at(old);
+    const own = await old.store.create('guest', guest('Gast Eins'));
+    await settle([old, fresh]);
+    tick();
+    at(fresh);
+    await fresh.store.create('estimate', { total: 120 }, ESTIMATE_ID);
+    await fresh.store.create('savings', { ...SAVINGS, counted: [] }, SAVINGS_ID);
+    await pass(fresh);
+
+    const before = snapshot(old);
+    const cursor = old.store.meta.cursor;
+    tick();
+    expect((await pass(old)).state).toBe('needsUpdate');
+    await restart(old);
+    expect(snapshot(old)).toEqual(before);
+    expect(old.store.meta.cursor).toBe(cursor);
+    expect(old.store.get('guest', own.id)).toEqual(own);
+
+    old.ctx = { ...old.ctx, schemaVersion: SCHEMA_VERSION };
+    await restart(old);
+    expect((await pass(old)).state).toBe('ok');
+    expect(old.store.get('estimate', ESTIMATE_ID)).toMatchObject({ total: 120 });
+    expect(old.store.get('savings', SAVINGS_ID)).toMatchObject({ saved: 3_000_00 });
+    expect(snapshot(old)).toEqual(snapshot(fresh));
   });
 });
 

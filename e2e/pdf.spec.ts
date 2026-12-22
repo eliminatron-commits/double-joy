@@ -94,7 +94,7 @@ test('„Übersicht als PDF“ gibt eine PDF-Datei an das Teilen-Menü, ohne fre
   expect(web.filter((url) => new URL(url).origin !== origin)).toEqual([]);
 });
 
-test('der Tischplan gibt dasselbe PDF aus seinem Kopf weiter', async ({ page }) => {
+test('der Tischplan gibt aus seinem Kopf ein eigenes PDF ohne Budget weiter', async ({ page }) => {
   await stubShare(page);
   await page.clock.setFixedTime(NOW);
   await openApp(page);
@@ -104,7 +104,7 @@ test('der Tischplan gibt dasselbe PDF aus seinem Kopf weiter', async ({ page }) 
   await expect.poll(async () => (await sharedFiles(page)).length).toBe(1);
 
   const [file] = await sharedFiles(page);
-  expect(file!.name).toBe(FILE_NAME);
+  expect(file!.name).toBe(`double-joy-tischplan-${TODAY}.pdf`);
   expect(file!.type).toBe('application/pdf');
   expect(file!.bytes.slice(0, 4)).toEqual(PDF_HEAD);
 });

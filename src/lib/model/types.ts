@@ -175,8 +175,8 @@ export interface PaymentRecord extends Base<'payment'> {
    */
   settles?: { plan: number; rate?: number };
   /**
-   * Raten, die mit dieser Zahlung beglichen sind (instalments.ts), mit ihrer Höhe in dem Moment. Verändern Gästezahl
-   * oder Kurs danach den Planbetrag, gehen sie nicht wieder auf: Den Unterschied trägt die letzte Rate.
+   * Welche Raten diese Zahlung trägt (instalments.ts). Verändern Gästezahl, Preis oder Kurs danach den Planbetrag,
+   * gehen beglichene nicht wieder auf: Den Unterschied trägt die letzte.
    */
   parts?: PaidPart[];
 }
@@ -184,8 +184,10 @@ export interface PaymentRecord extends Base<'payment'> {
 export interface PaidPart {
   /** Kennung der Rate. */
   id: string;
-  /** In der Währung des Postens. */
+  /** Was von der Zahlung auf sie entfällt, in der Währung des Postens. */
   amount: number;
+  /** Mit dieser Zahlung ist die Rate beglichen: bei dieser Höhe. */
+  of?: number;
 }
 
 export interface VendorRecord extends Base<'vendor'> {

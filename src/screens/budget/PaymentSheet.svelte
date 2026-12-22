@@ -83,7 +83,8 @@
   /** Diese Zahlung, wie eingetippt. */
   function entered(amount: number): PaymentRecord {
     const record = { id: '', type: 'payment', updatedAt: 0, deleted: false } as const;
-    return { ...record, budgetItemId: item.id, amount, currency, date: clock.today, kind, fixedRate };
+    const { parts } = payment ?? {};
+    return { ...record, budgetItemId: item.id, amount, currency, date: clock.today, kind, fixedRate, parts };
   }
 
   // Ohne Fälligkeit stünde der Rest nach einer Anzahlung in keiner Terminansicht: Deshalb fragt das
@@ -107,8 +108,10 @@
       const today = currentRate();
       const closes = typed && closesShare(item, entered(amount), others, today);
       const settles = closes ? { plan: item.plan, ...(today && { rate: today }) } : payment?.settles;
-      const paid = typed ? partsPaidBy(item, entered(amount), others, head(), today, due) : payment?.parts;
-      const parts = paid?.length ? paid : undefined;
+      // Ein nachgetragener Kurs ändert nicht, wofür gezahlt wurde.
+      const same = payment?.amount === amount && payment.currency === currency;
+      const paid = same && payment.parts ? payment.parts : partsPaidBy(item, entered(amount), others, head(), today, due);
+      const parts = paid.length > 0 ? paid : undefined;
       const data = { budgetItemId: item.id, amount, currency, date, kind, fixedRate, settles, parts };
       if (payment) await store.update('payment', payment.id, changedFields(payment, data));
       else {

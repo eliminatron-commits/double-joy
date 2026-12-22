@@ -3,10 +3,12 @@
 // selbst wieder da, und beim Abgleich kann nichts auseinanderlaufen. Nur Vorlagen-Aufgaben haben eine Regel.
 
 import { isRelativeDue } from './dates';
+import { headcount } from './headcount';
 import { templateListId } from './ids';
 import type { Obligation } from './instalments';
 import { listProgress } from './lists';
 import { suggestedDay } from './plan-days';
+import { needsHeadcount } from './pricing';
 import { areaStanding, countGuests, linkedBudgetItem, seatingPlan } from './selectors';
 import { isShare, shareOf } from './shares';
 import type {
@@ -182,13 +184,15 @@ const RULES: Readonly<Record<string, (input: RuleInput) => TaskStanding | undefi
       ? { kind: 'seated', ...onceComplete(input, true) }
       : undefined;
   },
-  finalPayments: ({ payments, obligations, items, vendors }) => {
+  finalPayments: ({ payments, obligations, items, vendors, guests, estimate }) => {
     if (payments.length === 0) return undefined;
     const owed = obligations.filter((entry) => isOwed(entry, items)).length;
     if (owed > 0) return { kind: 'unpaid', done: false, n: owed };
-    // Solange niemand gebucht ist oder von einem Gebuchten der Betrag fehlt, kommen die Rechnungen erst noch.
-    const booked = vendors.filter(({ status }) => status === 'booked');
-    const known = booked.length > 0 && booked.every(({ id }) => (linkedBudgetItem(id, items)?.plan ?? 0) > 0);
+    // Solange niemand gebucht ist oder von einem Gebuchten der Betrag fehlt, kommen die Rechnungen erst noch. Ein Preis
+    // je Tisch ist ohne Gästezahl keiner.
+    const head = headcount(guests, estimate);
+    const booked = vendors.filter(({ status }) => status === 'booked').map(({ id }) => linkedBudgetItem(id, items));
+    const known = booked.length > 0 && booked.every((item) => item && item.plan > 0 && !needsHeadcount(item, head));
     return known ? { kind: 'paid', done: true } : undefined;
   },
 };

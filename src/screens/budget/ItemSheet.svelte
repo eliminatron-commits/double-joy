@@ -8,6 +8,7 @@
   import { effectivePlan } from '../../lib/model/headcount';
   import { inPercent } from '../../lib/model/instalments';
   import { endPrice, isPlainPrice, pricingOf } from '../../lib/model/pricing';
+  import { inBoth } from '../../lib/model/selectors';
   import { finalDay, isShare, plannedFrom, shareFor, shareOf } from '../../lib/model/shares';
   import { MAX_LENGTH, type BudgetItemRecord, type Currency, type Day, type Pricing } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
@@ -21,6 +22,7 @@
   import { showToast } from '../../lib/ui/toast.svelte';
   import { reducedCategory, removeBudgetItem, reopenShare } from './open-part';
   import PricingFields from './PricingFields.svelte';
+  import { respread } from './settle';
   import { leadCurrency } from './view.svelte';
 
   interface Props {
@@ -124,6 +126,14 @@
       const saved = item
         ? await store.update('budgetItem', item.id, changedFields(item, data))
         : await store.create('budgetItem', data);
+      if (item?.instalments?.length && currency !== item.currency) {
+        // Auch was an den Zahlungen vermerkt ist, steht in der Währung des Postens.
+        const inNew = (amount: number): number | undefined => inBoth(amount, item.currency, currentRate())?.[currency];
+        await respread(item.id, ({ id, amount, of }) => {
+          const value = inNew(amount);
+          return value === undefined ? undefined : { id, amount: value, ...(of !== undefined && { of: inNew(of) }) };
+        });
+      }
       // Verglichen mit dem Feld, nicht mit dem Datensatz: Der neue ganze Anteil kann zufällig der alte sein.
       if (share && (plan !== shown || currency !== item.currency || repriced)) {
         await reopenShare(item.id);

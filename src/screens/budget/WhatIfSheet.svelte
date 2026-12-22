@@ -1,7 +1,7 @@
 <script lang="ts">
   // „Was wäre, wenn“: die Gästezahl verschieben und sofort sehen, was sie kostet. Gespeichert wird erst mit
   // „Übernehmen“.
-  import { head, planFor, setEstimate } from '../../lib/data.svelte';
+  import { budgetItems, head, planFor, setEstimate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatNumber, formatRoughMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -47,7 +47,7 @@
   );
 
   /** Hängt überhaupt ein Betrag an der Gästezahl? Unter einer Mindestzahl bleibt er trotzdem stehen. */
-  const tied = $derived(store.list('budgetItem').some(({ per, forGuests }) => per || forGuests));
+  const tied = $derived(budgetItems().some(({ per, forGuests }) => per || forGuests));
 
   async function adopt(): Promise<void> {
     // Absagen stehen noch in der Liste und zählen in der Schätzung mit.

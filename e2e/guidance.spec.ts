@@ -6,6 +6,7 @@ import {
   budgetItem,
   checkScreen,
   dayPlus,
+  estimate,
   expectRecord,
   FIXED_NOW,
   guest,
@@ -23,17 +24,17 @@ import {
   TODAY,
   vendor,
   WEDDING,
+  weddingWith,
 } from './helpers/data';
 
 const mainOf = (page: Page): Locator => page.getByRole('main');
 const lead = (page: Page): Locator => page.locator('.focus .mood');
 const toast = (page: Page): Locator => page.locator('[role="status"].host');
-const weddingWith = (data: Record<string, unknown>) => rec('wedding', 'setting:wedding', { date: WEDDING, planFrom: TODAY, ...data });
 
 for (const locale of ['de', 'vi'] as const) {
   test(`Gästezahl schätzen: von der Frage bis zu Budget und Tischen (${locale})`, async ({ page }) => {
     const x = texts(locale);
-    await openFixed(page, [weddingWith({})], cachedRate(RATE, TODAY));
+    await openFixed(page, [weddingWith()], cachedRate(RATE, TODAY));
     await setLanguage(page, locale);
     await expect(lead(page)).toContainText(x.t('overview.focus.mood.start'));
     await checkScreen(page, locale, 'focus-start');
@@ -52,7 +53,7 @@ for (const locale of ['de', 'vi'] as const) {
     await expect(form).toContainText(x.tn('guests.estimate.sum', 185));
     await checkScreen(page, locale, 'estimate-split');
     await saveSheet(form, x);
-    await expectRecord(page, 'setting:wedding', { estimate: { total: 185, split: { bride: 90, groom: 75, both: 20 } } });
+    await expectRecord(page, 'setting:estimate', { total: 185, split: { bride: 90, groom: 75, both: 20 } });
     await expect(mainOf(page)).not.toContainText(x.t('overview.focus.askGuests'));
 
     // Budget-Start rechnet damit, die Gästeseite nennt beide Zahlen.
@@ -84,11 +85,9 @@ for (const locale of ['de', 'vi'] as const) {
     await openFixed(
       page,
       [
-        weddingWith({
-          estimate: { total: 120 },
-          budget: { amount: 2_000_000, currency: 'EUR' },
-          savings: { saved: 100_000, monthly: 10_000, currency: 'EUR', asOf: TODAY, at: 1 },
-        }),
+        weddingWith({ budget: { amount: 2_000_000, currency: 'EUR' } }),
+        estimate(120),
+        rec('savings', 'setting:savings', { saved: 100_000, monthly: 10_000, currency: 'EUR', asOf: TODAY, counted: [] }),
         rec('category', 'tpl:cat:venue', { name: '', tpl: 'venue', order: 1 }),
         rec('category', 'tpl:cat:photoVideo', { name: '', tpl: 'photoVideo', order: 2 }),
         vendor('v1', 'Studio Ảnh Mẫu', { categoryId: 'tpl:cat:photoVideo', status: 'booked' }),
@@ -125,7 +124,7 @@ for (const locale of ['de', 'vi'] as const) {
     const x = texts(locale);
     const venueTask = 'tpl:task:venue';
     await openFixed(page, [
-      weddingWith({}),
+      weddingWith(),
       rec('category', 'tpl:cat:venue', { name: '', tpl: 'venue', order: 1 }),
       rec('task', venueTask, { title: '', tpl: 'venue', due: { offsetDays: -200 }, categoryId: 'tpl:cat:venue', done: false, note: '' }),
       rec('task', 'eigene', { title: 'Eigene Aufgabe', due: { date: dayPlus(TODAY, 20) }, done: false, note: '' }),
@@ -186,7 +185,7 @@ test('Startseite am Hochzeitstag und danach', async ({ page }) => {
   const x = texts('de');
   await page.clock.setFixedTime(new Date(`${WEDDING}T10:00:00`));
   await page.goto('./');
-  await seed(page, [weddingWith({}), budgetItem('b1', 'Ringe', 80_000, 'EUR', { dueDate: dayPlus(WEDDING, 1) })], cachedRate(RATE, WEDDING));
+  await seed(page, [weddingWith(), budgetItem('b1', 'Ringe', 80_000, 'EUR', { dueDate: dayPlus(WEDDING, 1) })], cachedRate(RATE, WEDDING));
   await expect(lead(page)).toContainText(x.t('overview.focus.mood.today'));
   // Am Festtag fragt niemand mehr nach Schätzung und Rahmen.
   await expect(mainOf(page)).not.toContainText(x.t('overview.focus.askGuests'));

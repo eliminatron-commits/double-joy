@@ -56,9 +56,12 @@ function monthAt(index: number): string {
   return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
-/** Seit dem Eintragen aus dem Topf gezahlt, auch am selben Tag, wenn die Zahlung da noch nicht eingetragen war. */
+/**
+ * Seit dem Eintragen aus dem Topf gezahlt, auch am selben Tag, wenn die Zahlung da noch nicht eingetragen war. Wer eine
+ * gezählte Zahlung danach auf einen späteren Tag verlegt, zahlt sie erst dann.
+ */
 function spentSince({ asOf, counted }: Savings, payments: readonly PaymentRecord[], today: Day): PaymentRecord[] {
-  return payments.filter(({ id, date }) => date <= today && date >= asOf && !counted.includes(id));
+  return payments.filter(({ id, date }) => date <= today && (date > asOf || (date === asOf && !counted.includes(id))));
 }
 
 /** In die Währung des Topfs; undefined ohne Kurs. */

@@ -10,7 +10,7 @@ import { seatGuest } from '../../src/screens/guests/seating/seat';
 import SeatingPage from '../../src/screens/guests/seating/SeatingPage.svelte';
 
 // Schriften lädt der nachgeladene Block über das Netz; das PDF selbst prüft tests/unit/pdf.test.ts.
-const { pdfFile } = vi.hoisted(() => ({ pdfFile: vi.fn<() => Promise<File>>() }));
+const { pdfFile } = vi.hoisted(() => ({ pdfFile: vi.fn<(scope?: 'all' | 'seating') => Promise<File>>() }));
 vi.mock('../../src/lib/pdf/pdf', () => ({ pdfFile }));
 
 let n = 0;
@@ -832,6 +832,8 @@ describe('Tischplan: PDF', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'PDF mit Tischplan teilen' }));
     await waitFor(() => expect(toast.current?.actionLabel).toBe('Jetzt teilen'));
+    // Es geht an den Saal und die Familien: ohne Budget (P8-A10).
+    expect(pdfFile).toHaveBeenLastCalledWith('seating');
     toast.current!.action!();
     await waitFor(() => expect(share).toHaveBeenCalledTimes(2));
     expect(share).toHaveBeenLastCalledWith({ files: [pdf] });

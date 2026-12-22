@@ -359,3 +359,98 @@ describe('Tag einer Aufgabe zum Anzeigen', () => {
     expect(result.soft).toBe(true);
   });
 });
+
+describe('Warten auf die vollständige Gästeliste', () => {
+  const ready: [string, Partial<StandingInput>, TaskStanding][] = [
+    ['accommodation', { guests: [lodged] }, { kind: 'lodged', done: false, waits: true, n: 1, of: 1 }],
+    ['invitationsSend', { guests: [invited] }, { kind: 'invited', done: false, waits: true, n: 1, of: 1 }],
+    [
+      'seatingPlan',
+      { guests: [guest('Gast Eins')], tables: [table], seats: [seat('Gast Eins')] },
+      { kind: 'seated', done: false, waits: true },
+    ],
+  ];
+  const listTask = (done: boolean) => task('guestListDraft', { done });
+  const standingOf = (tpl: string, data: Partial<StandingInput>, listDone: boolean) =>
+    plannedTasks([task(tpl), listTask(listDone)], input(data))[0]!.standing;
+
+  it.each(ready)('%s wartet ohne Schätzung, bis das Paar die Gästeliste abhakt', (tpl, data, waiting) => {
+    expect(standingOf(tpl, data, false)).toEqual(waiting);
+    const { waits: _waits, ...rest } = waiting;
+    expect(standingOf(tpl, data, true)).toEqual({ ...rest, done: true });
+  });
+
+  it.each(ready)('%s richtet sich mit Schätzung nach der Liste, nicht nach dem Haken', (tpl, data, waiting) => {
+    // Geschätzt 50, in der Liste eine oder zwei Personen: Der Haken an der Gästeliste zählt nicht.
+    expect(standingOf(tpl, { ...data, estimate: { total: 50 } }, true)).toEqual(waiting);
+    const persons = data.guests!.reduce((sum, { companions }) => sum + 1 + companions, 0);
+    expect(standingOf(tpl, { ...data, estimate: { total: persons } }, false)?.done).toBe(true);
+    expect(standingOf(tpl, { ...data, estimate: { total: 50, closed: true } }, false)?.done).toBe(true);
+  });
+
+  it('nennt kein Warten, solange für die Eingetragenen selbst noch etwas fehlt', () => {
+    const data = { estimate: { total: 50 }, guests: [invited, guest('Gast Zwei')] };
+    expect(standingOf('invitationsSend', data, false)).toEqual({ kind: 'invited', done: false, n: 1, of: 2 });
+  });
+});
+
+describe('Letzte Zahlungen ohne vollständiges Bild', () => {
+  const result = (data: Partial<StandingInput>) => shown('finalPayments', data);
+  const paid = paying(1000);
+
+  it('gelten ohne gebuchten Dienstleister nie als erledigt', () => {
+    const free: BudgetItemRecord = { ...item, id: 'frei', vendorId: undefined };
+    const payments = [{ ...payment(1000), budgetItemId: free.id }];
+    const done = result({ items: [free], payments, obligations: [] });
+    expect(done.done).toBe(false);
+    expect(done.standing).toBeUndefined();
+    const asked = result({ ...paid, vendors: [vendor('Saal Eins', 'venue', { status: 'offer' })] });
+    expect(asked.standing).toBeUndefined();
+  });
+
+  it('machen keine Aussage, solange von einem Gebuchten der Betrag fehlt', () => {
+    const vendors = [...paid.vendors!, vendor('Foto Eins', 'photoVideo')];
+    // Ohne Posten, und mit Posten ohne Betrag.
+    const empty: BudgetItemRecord = { ...item, id: 'budget:Foto Eins', vendorId: 'Foto Eins', plan: 0 };
+    for (const items of [[item], [item, empty]]) {
+      const open = result({ ...paid, items, vendors });
+      expect(open.done).toBe(false);
+      expect(open.standing).toBeUndefined();
+    }
+  });
+
+  it('machen keine Aussage, solange ein Preis je Tisch auf die Gästezahl wartet', () => {
+    // 100 € je Tisch, 400 € angezahlt: Ohne Gästezahl weiß niemand, was der Saal kostet.
+    const items: BudgetItemRecord[] = [{ ...item, plan: 100, per: 'table' }];
+    const data = { ...paid, items, obligations: [] };
+    expect(result(data).standing).toBeUndefined();
+    expect(result({ ...data, estimate: { total: 40 } }).standing).toEqual({ kind: 'paid', done: true });
+  });
+
+  it('beachten Abgesagte nicht', () => {
+    const vendors = [...paid.vendors!, vendor('Foto Eins', 'photoVideo', { status: 'cancelled' })];
+    expect(result({ ...paid, vendors }).standing).toEqual({ kind: 'paid', done: true });
+  });
+
+  it('nennen Offenes auch dann, wenn anderswo ein Betrag fehlt', () => {
+    const vendors = [...paying(400).vendors!, vendor('Foto Eins', 'photoVideo')];
+    expect(result({ ...paying(400), vendors }).standing).toEqual({ kind: 'unpaid', done: false, n: 1 });
+  });
+
+  it('zählen den Rest eines Anteils neben seinen Posten nicht als Rechnung, ohne Posten schon', () => {
+    const share: BudgetItemRecord = {
+      ...item, id: 'anteil', title: '', vendorId: undefined, categoryId: templateCategoryId('catering'), plan: 500,
+    };
+    const inside: BudgetItemRecord = { ...item, categoryId: templateCategoryId('catering') };
+    const owing = (items: BudgetItemRecord[], payments: PaymentRecord[]) =>
+      obligations(items, payments, headcount([]), undefined);
+    const payments = [payment(1000)];
+    expect(result({ ...paid, items: [inside, share], obligations: owing([inside, share], payments) }).standing).toEqual({
+      kind: 'paid', done: true,
+    });
+    const alone = [{ ...item, categoryId: templateCategoryId('venue') }, share];
+    expect(result({ ...paid, items: alone, obligations: owing(alone, payments) }).standing).toEqual({
+      kind: 'unpaid', done: false, n: 1,
+    });
+  });
+});

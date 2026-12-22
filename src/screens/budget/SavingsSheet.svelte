@@ -1,6 +1,6 @@
 <script lang="ts">
   // Der gemeinsame Topf: was zurückgelegt ist und was jeden Monat dazukommt.
-  import { pot, savings, setSavings } from '../../lib/data.svelte';
+  import { pot, potStand, savings, setSavings } from '../../lib/data.svelte';
   import { formatAmountInput, formatMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { parseAmount } from '../../lib/model/money';
@@ -19,6 +19,8 @@
   let { onclose }: Props = $props();
 
   const before = savings();
+  // Was das andere iPhone bezahlt, während das Blatt offen ist, steckt in dem Betrag im Feld noch drin.
+  const stand = potStand();
   // Gespeichert wird der Stand von heute: Im Feld steht deshalb, was heute im Topf ist, nicht der alte Eintrag.
   let saved = $state<number | null>(before ? Math.max(0, pot() ?? before.saved) : null);
   let currency = $state<Currency>(before?.currency ?? leadCurrency());
@@ -29,12 +31,13 @@
 
   async function save(): Promise<void> {
     if (!valid || saved === null || monthly === null) return;
-    await setSavings({ saved, monthly, currency });
+    await setSavings({ saved, monthly, currency, ...stand });
     onclose();
   }
 
   async function remove(): Promise<void> {
-    await removeWithUndo<'savings'>(before!);
+    // Der aktuelle Stand, nicht die Kopie vom Öffnen: „Rückgängig“ holt auch Änderungen des anderen Geräts zurück.
+    await removeWithUndo<'savings'>(savings() ?? before!);
     onclose();
   }
 </script>

@@ -130,6 +130,10 @@ export function rec(type: string, id: string, data: Record<string, unknown> = {}
 }
 
 export const wedding = (date: string): SeedRecord => rec('wedding', 'setting:wedding', { date });
+/** Hochzeitsdatum mit Planbeginn heute, dazu weitere Felder. */
+export const weddingWith = (data: Record<string, unknown> = {}): SeedRecord =>
+  rec('wedding', 'setting:wedding', { date: WEDDING, planFrom: TODAY, ...data });
+export const estimate = (total: number): SeedRecord => rec('estimate', 'setting:estimate', { total });
 export const manualRate = (manual: number): SeedRecord => rec('rate', 'setting:rate', { manual });
 export const category = (id: string, name: string, order: number): SeedRecord =>
   rec('category', id, { name: nfc(name), order });
