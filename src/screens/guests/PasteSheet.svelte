@@ -1,10 +1,11 @@
 <script lang="ts">
   // Viele Gäste auf einmal: Text aus Notizen oder Zalo einfügen, ansehen, anlegen.
   import { store } from '../../lib/db/store.svelte';
+  import { formatNumber } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
   import { newId } from '../../lib/model/ids';
   import { parseGuestLines } from '../../lib/model/paste-names';
-  import { knownHouseholds } from '../../lib/model/selectors';
+  import { knownHouseholds, partySize } from '../../lib/model/selectors';
   import { MAX_LENGTH, type DataOf, type Side } from '../../lib/model/types';
   import Avatar from '../../lib/ui/Avatar.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -37,6 +38,7 @@
   const guests = $derived(store.list('guest'));
   const parsed = $derived(parseGuestLines(text, guests.map((guest) => guest.name)));
   const fresh = $derived(parsed.filter((entry) => !entry.exists));
+  const persons = $derived(parsed.reduce((sum, entry) => sum + partySize(entry), 0));
   const households = $derived(knownHouseholds(guests, INTL_LOCALE[i18n.locale]));
 
   async function create(): Promise<void> {
@@ -85,7 +87,9 @@
 
   {#if parsed.length > 0}
     <div class="preview">
-      <List heading={tn('guests.entries', parsed.length)}>
+      <List
+        heading={`${tn('guests.entries', parsed.length)} · ${tn('guests.persons', persons, { n: formatNumber(persons) })}`}
+      >
         {#each parsed as entry, index (index)}
           <ListRow title={entry.name} subtitle={details(entry)} flag={entry.exists ? t('guests.paste.exists') : undefined}>
             {#snippet leading()}

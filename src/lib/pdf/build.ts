@@ -15,6 +15,7 @@ import {
   seatingPlan,
   sortGuests,
   summarizeBudget,
+  titleCategory,
   type BudgetLine,
   type Totals,
 } from '../model/selectors';
@@ -241,7 +242,7 @@ export async function buildPdf(data: PdfData, env: PdfEnv, fonts: PdfFonts): Pro
       ]);
       for (const line of group.lines) {
         // Ein Posten ohne eigenen Titel heißt wie seine Kategorie.
-        const title = line.item.title.trim() !== '' ? line.item.title : env.categoryName(group.category);
+        const title = line.item.title.trim() !== '' ? line.item.title : env.categoryName(titleCategory(line.item, live(data.categories)));
         body.push([cell(title), right(money(line.item.plan, line.item.currency)), right(paid(line))]);
       }
     }

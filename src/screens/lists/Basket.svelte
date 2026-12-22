@@ -10,18 +10,28 @@
     size?: number;
     /** Steht auf Lack statt auf hellem Grund. */
     onLack?: boolean;
+    /** Ohne Ring: `space` lässt seinen Platz frei, `tight` schneidet das Bild auf das Tablett zu. */
+    bare?: 'space' | 'tight';
   }
 
-  let { done, total, tpl, size = 60, onLack = false }: Props = $props();
+  let { done, total, tpl, size = 60, onLack = false, bare }: Props = $props();
 
   const RADIUS = 28.5;
   const LENGTH = 2 * Math.PI * RADIUS;
 
-  const arcs = $derived(ringArcs(done, total));
+  // Eine leere Liste hat einen geschlossenen blassen Ring: So springt das Bild beim ersten Eintrag nicht.
+  const arcs = $derived(bare ? [] : total === 0 ? [{ from: 0, length: 1, done: false }] : ringArcs(done, total));
 </script>
 
 <!-- Ein Tablett von oben, wie man die Brautgaben trägt; die Zahlen dazu stehen als Text daneben. -->
-<svg class:on-lack={onLack} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+<svg
+  class:on-lack={onLack}
+  width={size}
+  height={size}
+  viewBox={bare === 'tight' ? '9 9 46 46' : '0 0 64 64'}
+  aria-hidden="true"
+  focusable="false"
+>
   {#each arcs as arc, index (index)}
     <circle
       class="arc"

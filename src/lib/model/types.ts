@@ -7,6 +7,12 @@ export const SCHEMA_VERSION = 4;
 export type Currency = 'EUR' | 'VND';
 export const CURRENCIES: readonly Currency[] = ['EUR', 'VND'];
 
+/** Betrag in kleinster Einheit mit der Währung, in der er eingegeben wurde. */
+export interface Money {
+  amount: number;
+  currency: Currency;
+}
+
 /** Kalendertag ohne Uhrzeit und Zeitzone: JJJJ-MM-TT. */
 export type Day = string;
 
@@ -48,6 +54,8 @@ export interface WeddingRecord extends Base<'wedding'> {
   birthB?: Day;
   /** Bis wann Gäste antworten sollen; steht auf der Einladungskarte. */
   replyBy?: Day;
+  /** Der Rahmen des Paars: was die Hochzeit insgesamt kosten darf. */
+  budget?: Money;
 }
 
 /** Einzelstück `setting:rate`: der manuelle Kurs (VND je 1 EUR) als Rückfall. */
@@ -92,6 +100,8 @@ export interface BudgetItemRecord extends Base<'budgetItem'> {
   note: string;
   /** Verknüpfter Dienstleister. */
   vendorId?: string;
+  /** Was beim Eintragen vom noch nicht verplanten Teil abging (Kennung dieses Postens); beim Löschen kommt es zurück. */
+  taken?: Money & { id: string };
 }
 
 export interface PaymentRecord extends Base<'payment'> {

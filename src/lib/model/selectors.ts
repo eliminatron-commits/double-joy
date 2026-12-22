@@ -5,7 +5,7 @@
 // Angebot → Dienstleister, Geschenk und Sitzplatz → Gast). Die übergebenen Listen enthalten nur
 // nicht gelöschte Datensätze (so liefert sie `store.list`).
 
-import { budgetIdForVendor, seatId } from './ids';
+import { budgetIdForVendor, seatId, templateCategoryKey } from './ids';
 import { compareDue, effectiveDay, isOverdue } from './dates';
 import { convert, isValidRate, type DualAmount } from './money';
 import { CURRENCIES } from './types';
@@ -75,6 +75,25 @@ export function categoryOf(
   categories: readonly CategoryRecord[],
 ): CategoryRecord | undefined {
   return categoryId ? categories.find((category) => category.id === categoryId) : undefined;
+}
+
+/**
+ * Die Kategorie, nach der ein Budgetposten ohne eigenen Titel heißt. Auch nach dem Löschen einer
+ * Vorlagen-Kategorie: Sonst hießen ihre Posten alle „Ohne Kategorie“, und niemand wüsste, welcher Betrag wofür war.
+ */
+export function titleCategory(
+  item: BudgetItemRecord,
+  categories: readonly CategoryRecord[],
+): CategoryRecord | undefined {
+  const category = categoryOf(item.categoryId, categories);
+  const tpl = templateCategoryKey(item.categoryId);
+  if (category || !tpl) return category;
+  return { id: item.categoryId!, type: 'category', updatedAt: 0, deleted: true, name: '', tpl, order: 0 };
+}
+
+/** Ein Posten ohne Titel, Dienstleister und Zahlung ist der noch nicht verplante Teil seiner Kategorie. */
+export function isOpenPart(item: BudgetItemRecord, payments: readonly PaymentRecord[]): boolean {
+  return item.title.trim() === '' && !item.vendorId && paymentsOf(item.id, payments).length === 0;
 }
 
 // ───────────────────────────── Aufgaben ─────────────────────────────

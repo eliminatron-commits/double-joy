@@ -681,6 +681,14 @@ describe('Gäste: mehrere einfügen', () => {
     await waitFor(() => expect(store.list('guest').map((entry) => entry.id)).toEqual([known.id]));
   });
 
+  it('nennt über der Vorschau neben den Einträgen die Personen', async () => {
+    render(GuestsScreen);
+    await paste('Bên nội:\nFamilie Gast (4)\nCô Mẫu Ắng + chồng\nGast Eins');
+    expect(within(sheet()).getByRole('heading', { name: '3 Einträge · 7 Personen' })).toBeTruthy();
+    await fireEvent.click(within(sheet()).getByRole('button', { name: '3 Gäste anlegen' }));
+    await waitFor(() => expect(store.list('guest').map((entry) => entry.companions).sort()).toEqual([0, 1, 3]));
+  });
+
   it('legt nichts an, wenn alle schon in der Liste stehen', async () => {
     await store.create('guest', guest({ name: 'Gast Eins' }));
     render(GuestsScreen);

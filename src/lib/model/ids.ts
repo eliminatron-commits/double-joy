@@ -19,9 +19,16 @@ export function budgetIdForVendor(vendorId: string): string {
   return `budget:${vendorId}`;
 }
 
+const BUDGET_START = 'budget:start:';
+
 /** Höchstens ein Posten je Kategorie aus dem Budget-Start: Übernehmen beide Geräte einen Plan, steht er nicht doppelt da. */
 export function budgetIdForStart(categoryId: string): string {
-  return `budget:start:${categoryId}`;
+  return `${BUDGET_START}${categoryId}`;
+}
+
+/** Die Kategorie eines Postens aus dem Budget-Start, abgelesen an seiner Kennung; undefined bei allen anderen. */
+export function startCategoryId(budgetItemId: string): string | undefined {
+  return budgetItemId.startsWith(BUDGET_START) ? budgetItemId.slice(BUDGET_START.length) : undefined;
 }
 
 /** Jeder Vorlagen-Eintrag genau einmal, auch nach wiederholtem Anwenden oder nach dem Koppeln. */
@@ -29,8 +36,15 @@ export function templateTaskId(key: string): string {
   return `tpl:task:${key}`;
 }
 
+const TEMPLATE_CATEGORY = 'tpl:cat:';
+
 export function templateCategoryId(key: string): string {
-  return `tpl:cat:${key}`;
+  return `${TEMPLATE_CATEGORY}${key}`;
+}
+
+/** Der Vorlagen-Schlüssel einer Kategorie, abgelesen an ihrer Kennung; er übersteht auch ihre Löschung. */
+export function templateCategoryKey(categoryId: string | undefined): string | undefined {
+  return categoryId?.startsWith(TEMPLATE_CATEGORY) ? categoryId.slice(TEMPLATE_CATEGORY.length) : undefined;
 }
 
 export function templateEventId(key: string): string {

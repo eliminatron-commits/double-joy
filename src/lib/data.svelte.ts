@@ -6,7 +6,7 @@ import { i18n, INTL_LOCALE, t, type TextKey } from './i18n/index.svelte';
 import type { AgendaInput } from './model/agenda';
 import { headcount, withEffectivePlans, type Headcount } from './model/headcount';
 import { RATE_ID, WEDDING_ID } from './model/ids';
-import { sortCategories } from './model/selectors';
+import { sortCategories, titleCategory } from './model/selectors';
 import type {
   BudgetItemRecord,
   CategoryRecord,
@@ -121,7 +121,7 @@ export function taskTitle(task: TaskRecord): string {
  * heißt wie sie, auf jedem Gerät in dessen Sprache.
  */
 export function itemTitle(item: BudgetItemRecord): string {
-  return item.title.trim() !== '' ? item.title : categoryName(store.get('category', item.categoryId));
+  return item.title.trim() !== '' ? item.title : categoryName(titleCategory(item, store.list('category')));
 }
 
 /** Titel eines Programmpunkts; Vorlagen-Einträge ohne eigenen Titel zeigen den Text der Sprachdatei. */

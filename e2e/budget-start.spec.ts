@@ -66,6 +66,44 @@ for (const locale of ['de', 'vi'] as const) {
     await expect(page.getByRole('status')).toContainText(x.tn('budget.starter.created', CATEGORY_COUNT - 1));
     await expect(page.getByRole('group', { name: x.t('budget.summary'), exact: true })).toContainText(x.money(12_500_000_000, 'VND'));
     await checkScreen(page, locale, 'budget-start-done');
+
+    // Der genannte Rahmen bleibt stehen und lässt sich antippen.
+    const total12 = x.money(12_500_000_000, 'VND');
+    await page.getByRole('button', { name: x.t('budget.frame.within', { frame: total12 }), exact: true }).tap();
+    const form = sheet(page, x.t('budget.starter.frame'));
+    await checkScreen(page, locale, 'budget-frame');
+    await form.getByLabel(x.t('budget.starter.amount'), { exact: true }).fill('10.000.000.000');
+    await saveSheet(form, x);
+    const over = x.t('budget.frame.over', { amount: x.money(2_500_000_000, 'VND'), frame: x.money(10_000_000_000, 'VND') });
+    await expect(page.getByRole('button', { name: over, exact: true })).toBeVisible();
+    await checkScreen(page, locale, 'budget-frame-over');
+  });
+
+  test(`Budget-Start mit Anzeigezoom: Beträge und Namen bleiben ganz (${locale})`, async ({ page }) => {
+    const x = texts(locale);
+    await page.setViewportSize({ width: 320, height: 693 });
+    await openFixed(page, [], cachedRate(RATE, TODAY));
+    await setLanguage(page, locale);
+    await tab(page, 'budget');
+    await page.getByRole('radio', { name: 'VND', exact: true }).tap();
+    await page.getByRole('button', { name: x.money(500_000_000, 'VND'), exact: true }).tap();
+    await checkScreen(page, locale, 'budget-start-zoom');
+    // Kein Wort wird in der Mitte umbrochen, kein Betrag ragt aus seiner Pille.
+    const cut = await mainOf(page).evaluate((main) => {
+      const range = document.createRange();
+      const broken: string[] = [];
+      for (const title of main.querySelectorAll('.parts .title')) {
+        const text = title.firstChild as Text;
+        for (const word of text.data.matchAll(/\S+/g)) {
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          if (range.getClientRects().length > 1) broken.push(word[0]);
+        }
+      }
+      for (const face of main.querySelectorAll('.quick .face')) if (face.scrollWidth > face.clientWidth) broken.push(face.textContent!);
+      return broken;
+    });
+    expect(cut).toEqual([]);
   });
 }
 

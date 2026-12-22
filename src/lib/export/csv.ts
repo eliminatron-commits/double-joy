@@ -16,6 +16,7 @@ import {
   statusOf,
   summarizeBudget,
   seatedTable,
+  titleCategory,
 } from '../model/selectors';
 import type {
   BudgetItemRecord,
@@ -103,8 +104,8 @@ export interface CsvEnv {
 const live = <T extends { deleted: boolean }>(records: readonly T[]): T[] => records.filter((record) => !record.deleted);
 
 /** Ein Posten ohne eigenen Titel heißt wie seine Kategorie. */
-const itemTitle = (env: CsvEnv, item: BudgetItemRecord, category: CategoryRecord | undefined): string =>
-  item.title.trim() !== '' ? item.title : env.categoryName(category);
+const itemTitle = (env: CsvEnv, item: BudgetItemRecord, categories: readonly CategoryRecord[]): string =>
+  item.title.trim() !== '' ? item.title : env.categoryName(titleCategory(item, categories));
 
 const yesNo = (env: CsvEnv, value: boolean): string => env.t(value ? 'common.yes' : 'common.no');
 
@@ -122,7 +123,8 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
   const items = live(data.items);
   const vendors = live(data.vendors);
   // Zahlungen ohne bestehenden Posten zählt summarizeBudget nicht.
-  const summary = summarizeBudget(items, live(data.payments), live(data.categories), undefined, env.locale);
+  const categories = live(data.categories);
+  const summary = summarizeBudget(items, live(data.payments), categories, undefined, env.locale);
   const lines = summary.groups.flatMap((group) => group.lines.map((line) => ({ group, line })));
 
   const rows: Row[] = [
@@ -138,7 +140,7 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
     const vendor = vendors.find((entry) => entry.id === item.vendorId);
     rows.push([
       env.categoryName(group.category),
-      itemTitle(env, item, group.category),
+      itemTitle(env, item, categories),
       item.currency,
       { amount: item.plan, currency: item.currency },
       sameCurrency ? { amount: native[item.currency], currency: item.currency } : '',
@@ -155,7 +157,7 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
   for (const { group, line } of lines) {
     for (const payment of line.payments) {
       rows.push([
-        itemTitle(env, line.item, group.category),
+        itemTitle(env, line.item, categories),
         { day: payment.date },
         env.t(`budget.kind.${payment.kind}` as const),
         { amount: payment.amount, currency: payment.currency },
@@ -242,7 +244,7 @@ export function vendorsCsv(data: VendorsCsvData, env: CsvEnv): Row[] {
       vendor.mapUrl?.trim() ?? '',
       vendor.notes,
       { number: offersOf(vendor.id, offers, env.locale).length },
-      item ? itemTitle(env, item, categoryOf(item.categoryId, categories)) : '',
+      item ? itemTitle(env, item, categories) : '',
     ]);
   }
 

@@ -258,6 +258,18 @@ describe('CSV: Budget', () => {
     expect(lines.slice(5).map((row) => row[0])).toEqual(['Saal Sued', t('common.noCategory')]);
   });
 
+  it('nennt ihn auch nach dem Löschen seiner Vorlagen-Kategorie noch mit deren Namen', () => {
+    const untitled = [
+      item('i1', { title: '', categoryId: 'tpl:cat:music', plan: 1000 }),
+      item('i2', { title: '', categoryId: 'tpl:cat:travel', plan: 2000 }),
+    ];
+    const named: CsvEnv = { ...env, categoryName: (entry) => (entry ? `Vorlage ${entry.tpl}` : t('common.noCategory')) };
+    const lines = cells(budgetCsv({ items: untitled, payments: [], vendors: [], categories }, named));
+    // Die Gruppe selbst gibt es nicht mehr.
+    expect(lines.slice(1, 3).map((row) => row[0])).toEqual([t('common.noCategory'), t('common.noCategory')]);
+    expect(lines.slice(1, 3).map((row) => row[1])).toEqual(['Vorlage music', 'Vorlage travel']);
+  });
+
   it('nimmt Beträge nie als Tausenderpunkt-Zahl und keine Zahlung eines gelöschten Postens auf', () => {
     const text = decode(encodeCsv(rows));
     expect(text).not.toMatch(/\d\.\d{3}/);

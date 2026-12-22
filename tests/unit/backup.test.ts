@@ -173,5 +173,10 @@ describe('Prüfung einzelner Datensätze', () => {
     expect(isValidRecord({ id: '', type: 'profile', updatedAt: 3, deleted: false, name: 'x' })).toBe(false);
     expect(isValidRecord({ id: 'x', type: 'wedding', updatedAt: 3, deleted: false, replyBy: '2028-01-31' })).toBe(true);
     expect(isValidRecord({ id: 'x', type: 'wedding', updatedAt: 3, deleted: false, replyBy: 'bald' })).toBe(false);
+    expect(isValidRecord({ id: 'x', type: 'wedding', updatedAt: 3, deleted: false, budget: { amount: 100, currency: 'EUR' } })).toBe(true);
+    expect(isValidRecord({ id: 'x', type: 'wedding', updatedAt: 3, deleted: false, budget: { amount: 100 } })).toBe(false);
+    const item = { id: 'x', type: 'budgetItem', updatedAt: 3, deleted: false, title: 'Ringe', plan: 1, currency: 'EUR', note: '' };
+    expect(isValidRecord({ ...item, taken: { id: 'y', amount: 1, currency: 'EUR' } })).toBe(true);
+    expect(isValidRecord({ ...item, taken: { amount: 1, currency: 'EUR' } })).toBe(false);
   });
 });

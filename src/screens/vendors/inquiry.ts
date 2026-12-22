@@ -7,7 +7,12 @@ import { formatLunar } from '../../lib/lunar/format';
 import type { Headcount } from '../../lib/model/headcount';
 import { mailLink } from '../../lib/model/selectors';
 import type { Day } from '../../lib/model/types';
-import { AREA_QUESTIONS, GENERAL_QUESTIONS, type InquiryQuestion } from '../../lib/template/inquiry';
+import {
+  AREA_QUESTIONS,
+  GENERAL_QUESTIONS,
+  PRICE_QUESTIONS,
+  type InquiryQuestion,
+} from '../../lib/template/inquiry';
 
 const areaQuestions = (tpl: string | undefined): readonly InquiryQuestion[] => (tpl && AREA_QUESTIONS[tpl]) || [];
 
@@ -19,7 +24,14 @@ export function questionsFor(tpl: string | undefined): InquiryQuestion[] {
 
 /** Vorgewählt: alles zum Bereich und was jede erste Anfrage klären muss. */
 export function preselectedFor(tpl: string | undefined): InquiryQuestion[] {
-  return ['available', ...areaQuestions(tpl), 'deposit'];
+  const own = areaQuestions(tpl);
+  return [
+    // Eine Druckerei muss am Hochzeitstag nicht frei sein.
+    ...(tpl === 'invitations' ? [] : (['available'] as const)),
+    ...own,
+    ...(own.some((key) => PRICE_QUESTIONS.includes(key)) ? [] : (['price'] as const)),
+    'deposit',
+  ];
 }
 
 export interface InquiryInput {

@@ -14,7 +14,7 @@
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { removeWithUndo } from '../../lib/ui/toast.svelte';
-  import { announceBooked } from './booking.svelte';
+  import { announceBooked, announceUnbooked } from './booking.svelte';
 
   interface Props {
     /** Kennung des Dienstleisters; ohne Angabe entsteht ein neuer. */
@@ -78,6 +78,7 @@
     }
     onclose();
     if (saved && status === 'booked' && vendor?.status !== 'booked') announceBooked(saved.id);
+    if (saved && status !== 'booked' && vendor?.status === 'booked') announceUnbooked(saved.id);
   }
 
   /**

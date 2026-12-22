@@ -79,10 +79,10 @@ describe('Anfrage: Knopf auf der Seite des Dienstleisters', () => {
 });
 
 describe('Anfrage: Nachricht zusammenstellen', () => {
-  it('wählt die Fragen der Kategorie mit Termin und Anzahlung vor, nicht aber „Wir sind in Deutschland“', async () => {
+  it('wählt die Fragen der Kategorie mit Termin, Preis und Anzahlung vor, nicht aber „Wir sind in Deutschland“', async () => {
     const category = await store.create('category', { name: 'Eigener Name', tpl: 'music', order: 1 });
     await open({ categoryId: category.id });
-    const expected = ['available', ...AREA_QUESTIONS.music!, 'deposit'] as (keyof typeof labels)[];
+    const expected = ['available', ...AREA_QUESTIONS.music!, 'price', 'deposit'] as (keyof typeof labels)[];
     expect(pressed()).toEqual(expected.map((key) => labels[key].label));
     expect(inSheet('Wir sind in Deutschland').getAttribute('aria-pressed')).toBe('false');
   });
@@ -93,18 +93,57 @@ describe('Anfrage: Nachricht zusammenstellen', () => {
     expect(preview()).toContain('Chúng tôi là Mẫu Ắng & Gast Eins');
     expect(preview()).toContain('Musterstadt');
 
-    const { ask, label } = dictionaries.vi.vendors.inquiry.questions.price;
-    expect(label).not.toBe(labels.price.label);
+    const { ask, label } = dictionaries.vi.vendors.inquiry.questions.cancel;
+    expect(label).not.toBe(labels.cancel.label);
     expect(preview()).not.toContain(ask);
-    await fireEvent.click(inSheet(labels.price.label));
+    await fireEvent.click(inSheet(labels.cancel.label));
     expect(preview()).toContain(`– ${ask}`);
-    await fireEvent.click(inSheet(labels.price.label));
+    await fireEvent.click(inSheet(labels.cancel.label));
     expect(preview()).not.toContain(ask);
 
     const abroad = dictionaries.vi.vendors.inquiry.message.inGermany;
     expect(preview()).not.toContain(abroad);
     await fireEvent.click(inSheet('Wir sind in Deutschland'));
     expect(preview()).toContain(abroad);
+  });
+
+  async function addGuests(persons: number): Promise<void> {
+    await store.create('guest', {
+      name: 'Gast Eins',
+      side: 'both',
+      household: '',
+      status: 'open',
+      companions: persons - 1,
+      note: '',
+      fromGermany: false,
+    });
+  }
+
+  it('nennt die Gästezahl erst ab einem vollen Tisch von allein, auf Antippen aber immer', async () => {
+    await addGuests(3);
+    await open();
+    await fireEvent.click(within(sheet()).getByRole('radio', { name: 'Deutsch' }));
+    const chip = inSheet('Mit 3 Gästen');
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    expect(preview()).not.toContain('Wir rechnen mit');
+    await fireEvent.click(chip);
+    expect(preview()).toContain('Wir rechnen mit etwa 3 Gästen, das ist 1 Tisch.');
+  });
+
+  it('wählt die Gästezahl ab zehn Personen vor und lässt sie abwählen', async () => {
+    await addGuests(10);
+    await open();
+    await fireEvent.click(within(sheet()).getByRole('radio', { name: 'Deutsch' }));
+    const chip = inSheet('Mit 10 Gästen');
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(preview()).toContain('Wir rechnen mit etwa 10 Gästen');
+    await fireEvent.click(chip);
+    expect(preview()).not.toContain('Wir rechnen mit');
+  });
+
+  it('bietet ohne Gäste keine Gästezahl an', async () => {
+    await open();
+    expect(within(sheet()).queryByRole('button', { name: /^Mit \d/ })).toBeNull();
   });
 
   it('wechselt mit der Sprache nur die Nachricht, nicht die Beschriftungen', async () => {

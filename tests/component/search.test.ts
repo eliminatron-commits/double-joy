@@ -72,6 +72,13 @@ describe('Suche: vor der Eingabe', () => {
     expect(rows().every((row) => row.textContent!.includes('Gast Nummer'))).toBe(true);
   });
 
+  it('zählt bei einer leeren Liste nichts', async () => {
+    await store.create('list', { name: 'Muster Liste', order: 1 });
+    render(SearchPage);
+    expect(rows()[0]!.textContent).toContain(t('lists.itemsEmptyTitle'));
+    expect(rows()[0]!.textContent).not.toContain('0');
+  });
+
   it('zeigt ohne Daten nur den Hinweis', () => {
     render(SearchPage);
     expect(headings()).toEqual([]);
@@ -105,7 +112,7 @@ describe('Suche: Ergebnisse', () => {
       '1.200,00 €',
       '04.03.2028 · 09:05',
       '1 von 1',
-      'Muster Liste',
+      'Erledigt · Muster Liste',
       '10 Plätze',
     ]) {
       expect(texts.some((text) => text.includes(detail)), detail).toBe(true);

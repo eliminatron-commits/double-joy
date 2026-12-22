@@ -124,7 +124,8 @@
     justify-content: center;
     gap: 3px;
     max-width: 53px;
-    min-height: 11px;
+    /* Drei Reihen: Der Monat steht bis 24 Punkte auf einer Linie mit den Nachbarn. */
+    min-height: 18px;
   }
 
   i {
@@ -134,7 +135,9 @@
     background: currentColor;
   }
 
+  /* Der 2-px-Rand darf keine Knotenbreite kosten: Acht je Reihe müssen passen, sonst rutscht der Monat hoch. */
   .wedding {
+    padding: 8px 1px 9px;
     border: 2px solid var(--c-gold);
     color: var(--c-gilt);
   }

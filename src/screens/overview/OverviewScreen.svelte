@@ -6,6 +6,7 @@
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
   import { agenda, overdue, type AgendaEntry } from '../../lib/model/agenda';
   import { addDays, diffDays } from '../../lib/model/dates';
+  import { startCategoryId } from '../../lib/model/ids';
   import { countGuests, countTasks, summarizeBudget, sumGifts } from '../../lib/model/selectors';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import { sync } from '../../lib/sync/engine.svelte';
@@ -21,6 +22,7 @@
   import { starterSlices, traySlices } from '../budget/slices';
   import { starterCategories } from '../budget/starter';
   import Tray from '../budget/Tray.svelte';
+  import { leadCurrency } from '../budget/view.svelte';
   import AgendaList from '../calendar/AgendaList.svelte';
   import ReplyBar from '../guests/ReplyBar.svelte';
   import Medal from '../settings/Medal.svelte';
@@ -44,6 +46,8 @@
   const days = $derived(date ? diffDays(clock.today, date) : undefined);
   const names = $derived(coupleNames());
   const allTasks = $derived(store.list('task'));
+  /** Der Budget-Start entscheidet nichts über Vorlage und Koppeln: Seine Posten zählen hier nicht. */
+  const ownItems = $derived(store.list('budgetItem').some((item) => startCategoryId(item.id) === undefined));
   const counts = $derived(countTasks(allTasks, date, clock.today));
   const done = $derived(allTasks.length - counts.open);
   const counting = $derived(days !== undefined && days <= 0 && days >= -COUNTING_DAYS);
@@ -78,8 +82,8 @@
       : starterSlices(starterCategories(categories(), (id) => store.peek(id)?.deleted === true)),
   );
   const guests = $derived(countGuests(store.list('guest')));
-  const amounts = $derived(planAndPaid(budget.plan, budget.actual, 'EUR'));
-  const each = $derived(perPersonText(budget.plan, head().expected, 'EUR'));
+  const amounts = $derived(planAndPaid(budget.plan, budget.actual, leadCurrency()));
+  const each = $derived(perPersonText(budget.plan, head().expected, leadCurrency()));
 </script>
 
 <Screen title={names ?? t('common.appName')}>
@@ -111,7 +115,7 @@
   {/snippet}
 
   <!-- Auf einem zweiten Gerät kommen die Daten des Partners per Abgleich, `onboarded` aber ist gerätelokal. -->
-  {#if !store.meta.onboarded && allTasks.length === 0 && store.list('budgetItem').length === 0}
+  {#if !store.meta.onboarded && allTasks.length === 0 && !ownItems}
     <!-- Vor der Vorlage: Wer hier zuerst selbst etwas einträgt, überschreibt beim Koppeln das andere iPhone. -->
     {#if sync.available && !sync.paired}
       <div class="join">
@@ -346,6 +350,7 @@
   .muted {
     font-size: var(--fs-small);
     color: var(--c-text-muted);
+    text-wrap: balance;
   }
 
   .replies {

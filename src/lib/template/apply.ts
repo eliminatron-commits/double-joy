@@ -1,6 +1,6 @@
 import { store } from '../db/store.svelte';
 import { templateCategoryId, templateTaskId } from '../model/ids';
-import { TEMPLATE_CATEGORIES, TEMPLATE_TASKS } from './template';
+import { TEMPLATE_CATEGORIES, TEMPLATE_TASKS, templateOrderBase } from './template';
 
 /**
  * Legt Vorlagen-Kategorien und -Aufgaben an und gibt ihre Zahl zurück. Feste Kennungen und
@@ -8,8 +8,7 @@ import { TEMPLATE_CATEGORIES, TEMPLATE_TASKS } from './template';
  * nicht zurückholt. Titel und Name bleiben leer: Jedes Gerät zeigt den Text in seiner Sprache.
  */
 export async function applyTemplate(): Promise<number> {
-  // Eigene Kategorien, die es schon gibt, behalten ihre Reihenfolge; die Vorlage reiht sich dahinter ein.
-  const base = Math.max(0, ...store.list('category').map((category) => category.order));
+  const base = templateOrderBase(store.list('category'));
   const categories = TEMPLATE_CATEGORIES.map((category) => ({
     id: templateCategoryId(category.key),
     type: 'category' as const,

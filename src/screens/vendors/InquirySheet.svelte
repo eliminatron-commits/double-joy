@@ -2,8 +2,10 @@
   import { untrack } from 'svelte';
   import { coupleNames, head, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { t, type Locale } from '../../lib/i18n/index.svelte';
+  import { formatNumber } from '../../lib/i18n/format';
+  import { t, tn, type Locale } from '../../lib/i18n/index.svelte';
   import { categoryOf, statusOf, zaloLink } from '../../lib/model/selectors';
+  import { DEFAULT_TABLE_SEATS } from '../../lib/model/types';
   import type { InquiryQuestion } from '../../lib/template/inquiry';
   import Button from '../../lib/ui/Button.svelte';
   import Chip from '../../lib/ui/Chip.svelte';
@@ -25,6 +27,8 @@
   let language = $state<Locale>('vi');
   let chosen = $state<InquiryQuestion[]>(untrack(() => preselectedFor(area)));
   let inGermany = $state(false);
+  // Eine angefangene Gästeliste sagt dem Saal eine falsche Zahl; unter einem vollen Tisch bleibt sie weg.
+  let withGuests = $state(untrack(() => head().expected >= DEFAULT_TABLE_SEATS));
   let copied = $state('');
   /** Kopiert, geteilt oder als E-Mail geöffnet: Erst dann ist „angefragt“ eine sinnvolle Frage. */
   let sent = $state(false);
@@ -37,7 +41,7 @@
       both: Boolean(wedding()?.nameA && wedding()?.nameB),
       date: wedding()?.date,
       place: wedding()?.place,
-      head: head(),
+      head: withGuests ? head() : { expected: 0, tables: 0 },
       questions: questions.filter((key) => chosen.includes(key)),
       inGermany,
     }),
@@ -91,6 +95,11 @@
         <Chip pressed={chosen.includes(key)} onclick={() => toggle(key)}>{t(`vendors.inquiry.questions.${key}.label`)}</Chip>
       {/each}
       <Chip pressed={inGermany} onclick={() => (inGermany = !inGermany)}>{t('vendors.inquiry.inGermany')}</Chip>
+      {#if head().expected > 0}
+        <Chip pressed={withGuests} onclick={() => (withGuests = !withGuests)}>
+          {tn('vendors.inquiry.withGuests', head().expected, { n: formatNumber(head().expected) })}
+        </Chip>
+      {/if}
     </div>
   </section>
 

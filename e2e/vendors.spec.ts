@@ -368,11 +368,15 @@ test('Status antippen, im Vergleich buchen und den Budgetposten über den Hinwei
   await expectRecord(page, 'v3', { status: 'requested' });
   await backButton(page, x).tap();
 
-  // Mit Angebot führt kein Weg hinter „Angebot“ zurück; das steht auch da.
+  // Mit Angebot führt kein Weg hinter „Angebot“ zurück; wer es antippt, liest warum.
   await rowOf(page, 'Anbieter Eins').getByRole('button').tap();
   await expect(steps.getByRole('radio', { name: x.t('vendors.status.offer'), exact: true })).toBeChecked();
   await expect(steps.getByRole('radio', { name: x.t('vendors.status.requested'), exact: true })).toBeDisabled();
+  await expect(page.getByText(x.t('vendors.path.offered'), { exact: true })).toHaveCount(0);
+  // `force`: Playwright hält `aria-disabled` für nicht antippbar, ein Finger nicht.
+  await steps.getByRole('radio', { name: x.t('vendors.status.requested'), exact: true }).tap({ force: true });
   await expect(page.getByText(x.t('vendors.path.offered'), { exact: true })).toBeVisible();
+  await expect(steps.getByRole('radio', { name: x.t('vendors.status.offer'), exact: true })).toBeChecked();
   await backButton(page, x).tap();
 
   await groupOf(page, 'Kategorie Eins').getByRole('button', { name: x.t('vendors.compare'), exact: true }).tap();

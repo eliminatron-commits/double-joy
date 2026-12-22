@@ -24,7 +24,7 @@
     budgetItem: { icon: 'budget', tone: 'traditions' },
     event: { icon: 'program', tone: 'venue' },
     list: { icon: 'lists', tone: 'decoration' },
-    listItem: { icon: 'check', tone: 'decoration' },
+    listItem: { icon: 'lists', tone: 'decoration' },
     table: { icon: 'seating', tone: 'catering' },
     custom: { icon: 'culture', tone: 'music' },
     phrase: { icon: 'culture', tone: 'music' },

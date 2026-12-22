@@ -92,6 +92,17 @@
     overflow-wrap: anywhere;
   }
 
+  /* Mit Anzeigezoom reichen fünf gleiche Spalten nicht für „Dienstleister“: Die Spalten richten sich nach dem Wort. */
+  @media (max-width: 359px) {
+    .tabbar {
+      grid-template-columns: repeat(5, auto);
+    }
+
+    .label {
+      overflow-wrap: break-word;
+    }
+  }
+
   /* Solange ein Eingabefeld den Fokus hat, verdeckt die iOS-Tastatur den unteren Rand. */
   :global(body.keyboard-open) .tabbar {
     display: none;

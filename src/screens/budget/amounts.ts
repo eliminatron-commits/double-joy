@@ -4,7 +4,14 @@
 import { formatMoney, formatNumber } from '../../lib/i18n/format';
 import { costPerPerson, openPayments, type Headcount } from '../../lib/model/headcount';
 import type { BudgetProgress, Totals } from '../../lib/model/selectors';
-import { CURRENCIES, type BudgetItemRecord, type Currency, type Day, type PaymentRecord } from '../../lib/model/types';
+import {
+  CURRENCIES,
+  type BudgetItemRecord,
+  type Currency,
+  type Day,
+  type Money,
+  type PaymentRecord,
+} from '../../lib/model/types';
 
 export interface AmountText {
   main: string;
@@ -62,6 +69,24 @@ export function perPersonText(plan: Totals, persons: number, lead: Currency): st
   if (!currency) return undefined;
   const each = costPerPerson(plan.total ? plan.total[currency] : plan.native[currency], persons);
   return each === undefined ? undefined : formatMoney(each, currency);
+}
+
+/** Rund ein Euro: Was darunter liegt, stammt vom Umrechnen und nicht vom Planen. */
+const NEGLIGIBLE: Readonly<Record<Currency, number>> = { EUR: 1_00, VND: 30_000 };
+
+export interface FrameStanding {
+  kind: 'over' | 'under' | 'within';
+  amount: number;
+}
+
+/** Wie der Plan zum Rahmen des Paars steht, in dessen Währung. undefined, wenn sich beide ohne Kurs nicht vergleichen lassen. */
+export function frameStanding(plan: Totals, frame: Money): FrameStanding | undefined {
+  const { currency } = frame;
+  const planned = plan.total ? plan.total[currency] : plan.native[currency];
+  if (!plan.total && plan.native[otherOf(currency)] !== 0) return undefined;
+  const amount = Math.abs(planned - frame.amount);
+  if (amount < NEGLIGIBLE[currency]) return { kind: 'within', amount: 0 };
+  return { kind: planned > frame.amount ? 'over' : 'under', amount };
 }
 
 /** Womit ein Betrag „je Person“ oder „je Tisch“ malgenommen wird. */

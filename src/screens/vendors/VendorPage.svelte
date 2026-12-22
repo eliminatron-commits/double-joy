@@ -20,7 +20,7 @@
   import Screen from '../../lib/ui/Screen.svelte';
   import Sheet from '../../lib/ui/Sheet.svelte';
   import EventSheet from '../program/EventSheet.svelte';
-  import { announceBooked, booking, createBudgetItem } from './booking.svelte';
+  import { announceBooked, announceUnbooked, booking, createBudgetItem } from './booking.svelte';
   import BookingPath from './BookingPath.svelte';
   import InquirySheet from './InquirySheet.svelte';
   import OfferSheet from './OfferSheet.svelte';
@@ -110,9 +110,10 @@
   async function setStatus(status: VendorStatus): Promise<void> {
     // Gegen den angezeigten Stand: Ein Tipp auf die markierte Station schreibt nichts.
     if (!vendor || station === status) return;
-    const { id } = vendor;
+    const { id, status: before } = vendor;
     await store.update('vendor', id, { status });
     if (status === 'booked') announceBooked(id);
+    else if (before === 'booked') announceUnbooked(id);
   }
 </script>
 

@@ -127,6 +127,7 @@
   .title {
     overflow-wrap: anywhere;
     line-height: 1.3;
+    text-wrap: pretty;
   }
 
   .title.muted {

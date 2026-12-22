@@ -6,7 +6,7 @@
 // derselben Reihenfolge. Schlägt ein Schreiben fehl, zeigt die App „Neu laden“.
 
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { newId } from '../model/ids';
+import { newId, startCategoryId } from '../model/ids';
 import {
   MIGRATIONS,
   migrateRecord,
@@ -61,6 +61,11 @@ export interface MetaValues {
    * verlassenen Raum.
    */
   pullFirst: boolean;
+  /**
+   * Beim Beitreten in einen fremden Raum, bis ein Durchgang gelungen ist: Dann treffen zwei getrennt
+   * begonnene Bestände aufeinander. Nicht gesetzt, wenn das Gerät nur dem Umzug des anderen folgt.
+   */
+  merging: boolean;
   /** Marke, bis zu der Änderungen vom Server geholt sind. */
   cursor: number;
   rate: CachedRate;
@@ -125,15 +130,31 @@ interface Batch {
 /**
  * Wer die App auf dem zweiten iPhone öffnet, trägt oft zuerst das Datum ein und koppelt dann. Nach der
  * Regel „die letzte Änderung gewinnt“ nähme dieser fast leere Datensatz dem anderen Gerät Namen, Ort und
- * Geburtstage. Beim Beitreten füllt deshalb der ältere Stand die Lücken des jüngeren. Ohne Lücke: undefined.
+ * Geburtstage. Beim Beitreten füllt deshalb der ältere Stand die Lücken des jüngeren. Der Budgetrahmen gehört
+ * zu den Posten des Budget-Starts und kommt wie sie aus dem Raum. Ohne Unterschied zum jüngeren: undefined.
  */
 function joinWedding(local: AnyRecord, incoming: AnyRecord): AnyRecord | undefined {
   if (local.type !== 'wedding' || incoming.type !== 'wedding' || local.deleted || incoming.deleted) return undefined;
   const [older, newer] = incoming.updatedAt > local.updatedAt ? [local, incoming] : [incoming, local];
   const known = Object.entries(newer).filter(([, value]) => value !== undefined && value !== '');
-  const merged = { ...older, ...Object.fromEntries(known) };
-  if (Object.keys(merged).length === known.length) return undefined;
+  const merged = { ...older, ...Object.fromEntries(known), ...(incoming.budget && { budget: incoming.budget }) };
+  if (Object.keys(merged).length === known.length && merged.budget === newer.budget) return undefined;
   return { ...merged, updatedAt: newer.updatedAt + 1 };
+}
+
+/**
+ * Haben beide iPhones vor dem Koppeln den Budget-Start ausprobiert, tragen ihre Posten dieselben Kennungen. Nach
+ * der Regel „die letzte Änderung gewinnt“ löschte das „Rückgängig“ des einen den ausgearbeiteten Plan des anderen.
+ * Beim Beitreten verliert deshalb eine Löschmarke gegen den bestehenden Posten, und ein unberührter eigener Posten
+ * weicht dem aus dem Raum. Sonst undefined: Es gilt die letzte Änderung.
+ */
+function joinStartItem(local: AnyRecord, incoming: AnyRecord): 'own' | 'room' | undefined {
+  if (local.type !== 'budgetItem' || incoming.type !== 'budgetItem') return undefined;
+  if (startCategoryId(local.id) === undefined || (local.deleted && incoming.deleted)) return undefined;
+  if (local.deleted) return 'room';
+  if (incoming.deleted) return 'own';
+  const untouched = local.title === '' && local.note === '' && !local.dueDate && !local.vendorId;
+  return untouched ? 'room' : undefined;
 }
 
 export class Store {
@@ -449,7 +470,7 @@ export class Store {
    * – gleich alt: übernehmen, außer der lokale Stand wartet auf den Versand – dann wird er
    *   um eins höher gestempelt und gewinnt beim nächsten Senden;
    * – lokal neuer: behalten; wartet er nicht auf den Versand, wird er erneut eingereiht.
-   * Einzige Ausnahme: die Hochzeitsdaten beim ersten Abgleich nach dem Beitreten, siehe `joinWedding`.
+   * Ausnahmen gibt es nur beim ersten Abgleich nach dem Beitreten, siehe `joinWedding` und `joinStartItem`.
    */
   async applyRemote(remote: readonly AnyRecord[], cursor?: number, meta?: MetaPatch): Promise<ApplyResult> {
     const result: ApplyResult = { applied: 0, restamped: 0, requeued: 0, kept: 0 };
@@ -458,11 +479,16 @@ export class Store {
       const local = this.peek(incoming.id);
       const pending = this.#outbox.has(incoming.id);
       const joined = this.meta.pullFirst && pending && local ? joinWedding(local, incoming) : undefined;
+      const winner = this.meta.merging && pending && local ? joinStartItem(local, incoming) : undefined;
       if (joined) {
         batch.puts.push(joined);
         batch.enqueue.push(joined.id);
         result.applied += 1;
-      } else if (!local || incoming.updatedAt > local.updatedAt) {
+      } else if (local && winner === 'own' && incoming.updatedAt > local.updatedAt) {
+        batch.puts.push({ ...local, updatedAt: incoming.updatedAt + 1 });
+        batch.enqueue.push(local.id);
+        result.restamped += 1;
+      } else if (!local || winner === 'room' || incoming.updatedAt > local.updatedAt) {
         batch.puts.push(incoming);
         if (pending) batch.dequeue.push(incoming.id);
         result.applied += 1;

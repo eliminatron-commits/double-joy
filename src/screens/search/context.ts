@@ -51,10 +51,11 @@ function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] 
     }
     case 'list': {
       const { done, total } = listProgress(id, store.list('listItem'), store.list('list'));
+      if (total === 0) return [t('lists.itemsEmptyTitle')];
       return [t('lists.progress', { done: formatNumber(done), total: formatNumber(total) })];
     }
     case 'listItem':
-      return [parentTitle];
+      return [store.get('listItem', id)?.done ? t('tasks.done') : undefined, parentTitle];
     case 'table': {
       const table = store.get('table', id);
       return [table && tn('search.seats', table.seats)];

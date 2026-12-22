@@ -9,6 +9,9 @@ export type InquiryQuestion = keyof typeof de.inquiry.questions;
 /** Passen zu jedem Dienstleister. */
 export const GENERAL_QUESTIONS = ['available', 'price', 'deposit', 'cancel', 'transfer'] as const satisfies readonly InquiryQuestion[];
 
+/** Bereichsfragen, die selbst nach dem Preis fragen; die allgemeine Preisfrage wäre daneben doppelt. */
+export const PRICE_QUESTIONS: readonly InquiryQuestion[] = ['perTable', 'menus', 'rentOrBuy'];
+
 /** Fragen je Bereich; „Sonstiges“ und eigene Kategorien haben keine. */
 export const AREA_QUESTIONS: Readonly<Record<string, readonly InquiryQuestion[]>> = {
   venue: ['tables', 'perTable', 'hallIncluded', 'ownVendors', 'hallHours', 'visit'],

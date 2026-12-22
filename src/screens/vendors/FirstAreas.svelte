@@ -32,7 +32,7 @@
   <List>
     {#each categories as category (category.id)}
       <ListRow title={categoryName(category)} subtitle={next(category)} chevron={false} onclick={() => onselect(category)}>
-        {#snippet leading()}<CategoryMark {category} size={44} />{/snippet}
+        {#snippet leading()}<CategoryMark {category} />{/snippet}
         {#snippet trailing()}<span class="plus"><Icon name="plus" size={22} /></span>{/snippet}
       </ListRow>
     {/each}

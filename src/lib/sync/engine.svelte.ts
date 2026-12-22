@@ -248,6 +248,7 @@ class SyncEngine {
         this.#pullFirst = false;
         await store.setMeta('syncLockedBuild', undefined);
         await store.setMeta('pullFirst', undefined);
+        await store.setMeta('merging', undefined);
       }
       // Was der Durchgang nicht geschafft hat (oder währenddessen hinzukam), geht gleich weiter.
       if (outcome.state === 'ok' && store.pendingCount > outcome.tooLarge.size && !options.pushOnly) {
@@ -308,6 +309,7 @@ class SyncEngine {
       foreignMarker: undefined,
       syncLockedBuild: undefined,
       pullFirst: undefined,
+      merging: undefined,
       ...extra,
     });
     this.#pairing = pairing;
@@ -402,7 +404,9 @@ class SyncEngine {
       // einem Neustart gilt: Ist der Code veraltet (im Raum liegt ein Umzugs-Vermerk) oder stammen
       // die Daten dort von einer neueren App, geht vom eigenen Bestand nichts hinein – der alte
       // Code gilt als in fremde Hände gelangt.
-      await this.#enter(code, pairing, { onboarded: true, pullFirst: true });
+      // Ein Umzug des anderen Geräts führt nur weiter, was schon zusammengeführt ist – es sei denn, es kam nie dazu.
+      const merging = store.meta.merging === true || store.meta.moved !== true;
+      await this.#enter(code, pairing, { onboarded: true, pullFirst: true, merging });
     });
     await this.now();
     return store.meta.moved ? 'moved' : 'ok';
@@ -442,6 +446,7 @@ class SyncEngine {
       await store.setMeta('foreignMarker', undefined);
       await store.setMeta('syncLockedBuild', undefined);
       await store.setMeta('pullFirst', undefined);
+      await store.setMeta('merging', undefined);
     });
   }
 }

@@ -17,7 +17,7 @@ export const vendors: typeof de = {
     areas: { one: 'trong số {n} hạng mục đã đặt', other: 'trong số {n} hạng mục đã đặt' },
     filter: 'Các bước đến khi đặt, dùng để lọc danh sách',
     station: '{status}: {n}',
-    offered: 'Đã có báo giá nên không quay lại bước “Ý tưởng” hay “Đã hỏi giá” được.',
+    offered: 'Đã có báo giá nên không quay lại bước “Cân nhắc” hay “Đã hỏi giá” được.',
   },
   standing: {
     booked: 'đã đặt',
@@ -34,7 +34,7 @@ export const vendors: typeof de = {
   appointments: 'Lịch hẹn',
   addAppointment: 'Thêm lịch hẹn',
   status: {
-    idea: 'Ý tưởng',
+    idea: 'Cân nhắc',
     requested: 'Đã hỏi giá',
     offer: 'Có báo giá',
     booked: 'Đã đặt',
@@ -66,6 +66,7 @@ export const vendors: typeof de = {
     language: 'Ngôn ngữ của tin nhắn',
     ask: 'Hai bạn muốn hỏi gì?',
     inGermany: 'Chúng mình đang ở Đức',
+    withGuests: { one: 'Khoảng {n} khách', other: 'Khoảng {n} khách' },
     share: 'Chia sẻ',
     openZalo: 'Mở Zalo',
     zaloHint: 'Sao chép tin nhắn trước, rồi dán vào Zalo.',
@@ -83,11 +84,11 @@ export const vendors: typeof de = {
       noDay: 'Chúng tôi chưa chốt ngày cưới.',
       availableNoDay: 'Anh/chị còn nhận lịch những ngày nào ạ?',
       place: 'Đám cưới tổ chức tại {place}.',
-      guests: { one: 'Dự kiến khoảng {n} khách, {tables}.', other: 'Dự kiến khoảng {n} khách, {tables}.' },
-      tables: { one: 'tức là {n} bàn', other: 'tức là {n} bàn' },
-      questions: 'Chúng tôi muốn hỏi:',
+      guests: { one: 'Dự kiến khoảng {n} khách ({tables}).', other: 'Dự kiến khoảng {n} khách ({tables}).' },
+      tables: { one: '{n} bàn', other: '{n} bàn' },
+      questions: 'Anh/chị cho chúng tôi hỏi:',
       inGermany: 'Hiện chúng tôi ở Đức nên trao đổi qua tin nhắn là tiện nhất ạ.',
-      closing: 'Mong anh/chị phản hồi giúp. Chúng tôi xin cảm ơn!',
+      closing: 'Rất mong nhận được phản hồi của anh/chị. Chúng tôi xin cảm ơn!',
     },
     questions: {
       available: {
@@ -96,7 +97,7 @@ export const vendors: typeof de = {
       },
       price: {
         label: 'Giá và dịch vụ',
-        ask: 'Giá bao nhiêu và đã gồm những gì ạ?',
+        ask: 'Giá trọn gói là bao nhiêu và đã gồm những khoản nào ạ?',
       },
       deposit: {
         label: 'Đặt cọc và thanh toán',
@@ -123,8 +124,8 @@ export const vendors: typeof de = {
         ask: 'Giá đã gồm sảnh, sân khấu, ánh sáng và âm thanh chưa ạ?',
       },
       ownVendors: {
-        label: 'Tự mang trang trí, ban nhạc, đồ uống',
-        ask: 'Chúng tôi tự mang trang trí, ban nhạc hoặc đồ uống vào được không, và có tính thêm phí không ạ?',
+        label: 'Thuê dịch vụ ngoài, mang đồ uống',
+        ask: 'Chúng tôi thuê trang trí, ban nhạc bên ngoài hoặc tự mang đồ uống được không, và có phụ thu không ạ?',
       },
       hallHours: {
         label: 'Được dùng sảnh bao lâu?',
@@ -140,7 +141,7 @@ export const vendors: typeof de = {
       },
       vegetarian: {
         label: 'Món chay và dị ứng',
-        ask: 'Có món chay không, và có lưu ý được cho khách bị dị ứng không ạ?',
+        ask: 'Có món chay không, và có đổi món cho khách bị dị ứng được không ạ?',
       },
       mild: {
         label: 'Nấu ít cay',
@@ -160,7 +161,7 @@ export const vendors: typeof de = {
       },
       rentOrBuy: {
         label: 'Thuê hay may',
-        ask: 'Có cho thuê không hay chỉ may và bán, giá thế nào ạ?',
+        ask: 'Bên anh/chị cho thuê, may đo hay bán sẵn, và giá thế nào ạ?',
       },
       tailoring: {
         label: 'Thời gian may đo',
@@ -168,7 +169,7 @@ export const vendors: typeof de = {
       },
       fittings: {
         label: 'Thử đồ',
-        ask: 'Cần thử đồ mấy lần ạ? Có thể chúng tôi chỉ ở đó ít ngày.',
+        ask: 'Cần thử đồ mấy lần ạ? Có thể chúng tôi chỉ có mặt được ít ngày.',
       },
       sizes: {
         label: 'Cỡ lớn',
@@ -176,7 +177,7 @@ export const vendors: typeof de = {
       },
       families: {
         label: 'Áo dài cho hai gia đình',
-        ask: 'Có áo dài cho bố mẹ hai bên và phù dâu, phù rể không ạ?',
+        ask: 'Có áo dài cho cha mẹ hai bên và phù dâu, phù rể không ạ?',
       },
       coverage: {
         label: 'Từ lễ gia tiên đến tiệc',
@@ -195,8 +196,8 @@ export const vendors: typeof de = {
         ask: 'Chúng tôi có được nhận toàn bộ file gốc không ạ?',
       },
       preWedding: {
-        label: 'Chụp ảnh cưới trước',
-        ask: 'Có chụp ảnh cưới trước ngày cưới, kèm trang phục và trang điểm không ạ?',
+        label: 'Chụp ảnh pre-wedding',
+        ask: 'Có gói chụp ảnh pre-wedding kèm trang phục và trang điểm không ạ?',
       },
       samples: {
         label: 'Xem trọn bộ ảnh mẫu',
@@ -204,7 +205,7 @@ export const vendors: typeof de = {
       },
       lineup: {
         label: 'Ban nhạc, DJ hay cả hai',
-        ask: 'Có những lựa chọn nào: ban nhạc, DJ hay cả hai ạ?',
+        ask: 'Anh/chị có ban nhạc, DJ hay cả hai ạ?',
       },
       host: {
         label: 'MC nói tiếng nước ngoài',
@@ -212,7 +213,7 @@ export const vendors: typeof de = {
       },
       gear: {
         label: 'Âm thanh, ánh sáng',
-        ask: 'Có mang theo âm thanh và ánh sáng không ạ?',
+        ask: 'Anh/chị có mang theo dàn âm thanh, ánh sáng không ạ?',
       },
       wishes: {
         label: 'Bài hát theo yêu cầu',
@@ -223,8 +224,8 @@ export const vendors: typeof de = {
         ask: 'Biểu diễn trong bao lâu, thêm giờ thì tính phí thế nào ạ?',
       },
       scope: {
-        label: 'Sân khấu, bàn tiệc, cổng hoa, phông ảnh',
-        ask: 'Gói trang trí gồm những gì: sân khấu, bàn tiệc, cổng hoa, phông chụp ảnh ạ?',
+        label: 'Sân khấu, bàn tiệc, cổng hoa, backdrop',
+        ask: 'Gói trang trí gồm những gì, có sân khấu, bàn tiệc, cổng hoa và backdrop chụp ảnh không ạ?',
       },
       freshFlowers: {
         label: 'Hoa tươi hay hoa lụa',
@@ -239,8 +240,8 @@ export const vendors: typeof de = {
         ask: 'Cho chúng tôi xem ảnh những đám cưới đã trang trí được không ạ?',
       },
       brideHome: {
-        label: 'Trang trí cả nhà gái',
-        ask: 'Có trang trí cả nhà gái cho lễ gia tiên không ạ?',
+        label: 'Trang trí gia tiên tại nhà gái',
+        ask: 'Có nhận trang trí gia tiên tại nhà gái không ạ?',
       },
       giftTrays: {
         label: 'Số mâm quả (tráp)',
@@ -295,7 +296,11 @@ export const vendors: typeof de = {
   offer: {
     newTitle: 'Báo giá mới',
     editTitle: 'Sửa báo giá',
-    price: 'Giá',
+    price: 'Tổng giá',
+    perTableCheck: {
+      one: 'Đây là giá mỗi bàn? Với {n} bàn thì tổng là {total}.',
+      other: 'Đây là giá mỗi bàn? Với {n} bàn thì tổng là {total}.',
+    },
     values: 'Mục so sánh',
     valueLabel: 'Tên mục',
     valueValue: 'Giá trị',
@@ -313,6 +318,7 @@ export const vendors: typeof de = {
     createHint: 'Khi có khoản ngân sách, hai bạn sẽ thấy ở đây đã trả bao nhiêu và còn lại bao nhiêu.',
     created: 'Đã tạo khoản ngân sách',
     createdAdjusted: 'Đã tạo khoản ngân sách và điều chỉnh mức dự kiến cho {category}',
+    kept: 'Khoản ngân sách vẫn được giữ lại',
     open: 'Xem khoản này',
     pickText: 'Chọn mức giá nào làm số tiền dự kiến?',
     noAmount: 'Không ghi số tiền',

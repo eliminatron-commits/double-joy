@@ -182,6 +182,11 @@ p {
   margin: 0;
 }
 
+/* Kein einzelnes Restwort in der letzten Zeile. */
+p {
+  text-wrap: pretty;
+}
+
 /* Große Überschriften in der Schmuckschrift; sie hat nur einen Schnitt. */
 .type-display {
   font-family: var(--font-display);

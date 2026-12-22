@@ -64,6 +64,7 @@ export const vendors = {
     language: 'Sprache der Nachricht',
     ask: 'Was wollt ihr fragen?',
     inGermany: 'Wir sind in Deutschland',
+    withGuests: { one: 'Mit {n} Gast', other: 'Mit {n} Gästen' },
     share: 'Teilen',
     openZalo: 'Zalo öffnen',
     zaloHint: 'Nachricht erst kopieren, dann in Zalo einfügen.',
@@ -85,7 +86,7 @@ export const vendors = {
       guests: { one: 'Wir rechnen mit etwa {n} Gast, {tables}.', other: 'Wir rechnen mit etwa {n} Gästen, {tables}.' },
       tables: { one: 'das ist {n} Tisch', other: 'das sind {n} Tische' },
       questions: 'Wir würden gern wissen:',
-      inGermany: 'Wir sind gerade in Deutschland und erreichen Sie am besten über Nachrichten.',
+      inGermany: 'Wir sind gerade in Deutschland und am besten über Nachrichten zu erreichen.',
       closing: 'Vielen Dank und freundliche Grüße',
     },
     questions: {
@@ -95,7 +96,7 @@ export const vendors = {
       },
       price: {
         label: 'Preis und Leistungen',
-        ask: 'Was kostet das, und was ist im Preis enthalten?',
+        ask: 'Was kostet Ihr Angebot insgesamt, und was ist im Preis enthalten?',
       },
       deposit: {
         label: 'Anzahlung und Rest',
@@ -294,7 +295,11 @@ export const vendors = {
   offer: {
     newTitle: 'Neues Angebot',
     editTitle: 'Angebot bearbeiten',
-    price: 'Preis',
+    price: 'Gesamtpreis',
+    perTableCheck: {
+      one: 'Preis je Tisch? Bei {n} Tisch wären es {total}.',
+      other: 'Preis je Tisch? Bei {n} Tischen wären es {total}.',
+    },
     values: 'Vergleichswerte',
     valueLabel: 'Bezeichnung',
     valueValue: 'Wert',
@@ -312,6 +317,7 @@ export const vendors = {
     createHint: 'Mit einem Budgetposten seht ihr hier, was bezahlt und was noch offen ist.',
     created: 'Budgetposten angelegt',
     createdAdjusted: 'Budgetposten angelegt, der Planwert für {category} ist angepasst',
+    kept: 'Der Budgetposten bleibt bestehen',
     open: 'Zum Posten',
     pickText: 'Welcher Preis soll als geplanter Betrag gelten?',
     noAmount: 'Ohne Betrag',

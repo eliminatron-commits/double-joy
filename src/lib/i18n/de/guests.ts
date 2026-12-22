@@ -70,7 +70,7 @@ export const guests = {
     action: 'Mehrere einfügen',
     title: 'Mehrere Gäste',
     names: 'Namen, einer je Zeile',
-    hint: '„+2“ am Ende der Zeile steht für zwei Begleitpersonen.',
+    hint: 'Am Ende der Zeile steht „+2“ für zwei Begleitpersonen, „(4)“ für vier Personen insgesamt.',
     exists: 'schon vorhanden',
     existsHint: 'Wer schon in der Liste steht, wird nicht noch einmal angelegt.',
     shared: 'Gilt für alle',

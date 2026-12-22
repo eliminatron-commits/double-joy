@@ -3,7 +3,7 @@
 
 import { templateCategoryId } from '../../lib/model/ids';
 import type { CategoryRecord, Currency } from '../../lib/model/types';
-import { TEMPLATE_CATEGORIES } from '../../lib/template/template';
+import { TEMPLATE_CATEGORIES, templateOrderBase } from '../../lib/template/template';
 
 /** Anteile je Vorlagen-Schlüssel in Prozent. */
 export const STARTER_SHARES: Readonly<Record<string, number>> = {
@@ -42,12 +42,7 @@ export function starterCategories(
   isDeleted: (id: string) => boolean,
 ): CategoryRecord[] {
   const existing = categories.filter((category) => shareOf(category) > 0);
-  // Wie beim Laden der Vorlage: Eigene Kategorien behalten ihre Reihenfolge, die Vorlage folgt dahinter. Stehen
-  // schon welche der Vorlage da, reihen sich die fehlenden an ihrem Platz ein.
-  const first = existing[0];
-  const base = first
-    ? first.order - TEMPLATE_CATEGORIES.find(({ key }) => key === first.tpl)!.order
-    : Math.max(0, ...categories.map((category) => category.order));
+  const base = templateOrderBase(categories);
   const missing = TEMPLATE_CATEGORIES.filter(({ key }) => !existing.some((category) => category.tpl === key))
     .map(
       ({ key, order }): CategoryRecord => ({

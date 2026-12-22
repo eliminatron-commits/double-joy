@@ -64,9 +64,9 @@
   <EmptyStage title={t('lists.emptyTitle')} text={t('lists.emptyText')}>
     {#snippet art()}
       <div class="trays">
-        <Basket done={0} total={0} tpl="suitcase" size={92} onLack />
-        <Basket done={0} total={0} tpl="betrothalGifts" size={132} onLack />
-        <Basket done={0} total={0} tpl="music" size={92} onLack />
+        <Basket done={0} total={0} tpl="suitcase" size={92} onLack bare="space" />
+        <Basket done={0} total={0} tpl="betrothalGifts" size={132} onLack bare="space" />
+        <Basket done={0} total={0} tpl="music" size={92} onLack bare="space" />
       </div>
     {/snippet}
   </EmptyStage>
@@ -103,7 +103,7 @@
         {#each templates as { key, items } (key)}
           {@const name = t(`lists.templates.${key}.name`)}
           <ListRow title={name} subtitle={tn('lists.itemCount', items.length)}>
-            {#snippet leading()}<Basket done={0} total={0} tpl={key} size={56} />{/snippet}
+            {#snippet leading()}<Basket done={0} total={0} tpl={key} size={40} bare="tight" />{/snippet}
             {#snippet action()}
               <span class="take">
                 <Button small onclick={() => void take(key)} aria-label="{t('lists.useTemplate')}: {name}">
@@ -174,10 +174,6 @@
     flex-direction: column;
     gap: 12px;
     margin-top: 12px;
-  }
-
-  .templates :global(.row:has(> .leading) + .row:has(> .leading))::before {
-    left: calc(var(--bleed-left) + 68px);
   }
 
   .intro {

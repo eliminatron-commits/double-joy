@@ -30,7 +30,7 @@ export const settings = {
     heading: 'Wechselkurs',
     missing: 'Noch kein Kurs – unten eintragen oder abrufen',
     manual: 'Manueller Kurs (VND je 1 EUR)',
-    manualHint: 'Gilt, wenn kein Tageskurs der letzten 7 Tage vorliegt, z. B. 27.000.',
+    manualHint: 'Gilt, wenn kein Tageskurs der letzten 7 Tage vorliegt, z.\u00a0B.\u00a027.000.',
     invalid: 'Bitte einen gültigen Kurs zwischen {min} und {max} eingeben',
     fetch: 'Kurs jetzt abrufen',
     fetched: 'Kurs aktualisiert',

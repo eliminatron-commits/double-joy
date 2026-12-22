@@ -6,7 +6,7 @@ import { store } from '../../src/lib/db/store.svelte';
 import * as format from '../../src/lib/i18n/format';
 import { applyLocale, t, tn } from '../../src/lib/i18n/index.svelte';
 import { addDays } from '../../src/lib/model/dates';
-import { templateTaskId } from '../../src/lib/model/ids';
+import { budgetIdForStart, templateCategoryId, templateTaskId } from '../../src/lib/model/ids';
 import { countGuests, countTasks, summarizeBudget } from '../../src/lib/model/selectors';
 import { formatCode, generateCode } from '../../src/lib/sync/code';
 import { sync } from '../../src/lib/sync/engine.svelte';
@@ -387,6 +387,17 @@ describe('Startseite: Stand der Planung', () => {
     }
   });
 
+  it('legt über „Hinzufügen“ von hier aus einen Budgetposten an', async () => {
+    render(OverviewScreen);
+    await fireEvent.click(screen.getByRole('button', { name: 'Schnell hinzufügen' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Budgetposten' }));
+    await fireEvent.input(await screen.findByLabelText('Titel'), { target: { value: 'Ringe' } });
+    await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '1.200' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(store.list('budgetItem')).toMatchObject([{ title: 'Ringe', plan: 1200_00 }]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('fügt über „Hinzufügen“ von hier aus eine Aufgabe an', async () => {
     render(OverviewScreen);
     await fireEvent.click(screen.getByRole('button', { name: 'Schnell hinzufügen' }));
@@ -471,6 +482,18 @@ describe('Vorlage anbieten', () => {
     await store.create('budgetItem', { title: 'Blumen', plan: 100, currency: 'EUR', note: '' });
     render(OverviewScreen);
     expect(screen.queryByRole('button', { name: 'Vorlage laden' })).toBeNull();
+  });
+
+  it('bleibt nach dem Budget-Start im Angebot und stellt einen dabei ausgelassenen Saal an seinen Platz', async () => {
+    for (const { key, order } of TEMPLATE_CATEGORIES.slice(1)) {
+      const id = templateCategoryId(key);
+      await store.createIfAbsent([{ id, type: 'category', data: { name: '', tpl: key, order } }]);
+      await store.create('budgetItem', { title: '', plan: 100, currency: 'EUR', note: '', categoryId: id }, budgetIdForStart(id));
+    }
+    render(OverviewScreen);
+    await fireEvent.click(screen.getByRole('button', { name: 'Vorlage laden' }));
+    await waitFor(() => expect(store.list('task').length).toBeGreaterThan(0));
+    expect(categories().map((entry) => entry.tpl)).toEqual(TEMPLATE_CATEGORIES.map(({ key }) => key));
   });
 
   it('wird in Aufgaben nicht mehr angeboten, sobald Aufgaben bestehen', async () => {

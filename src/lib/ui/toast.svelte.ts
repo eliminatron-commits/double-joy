@@ -21,7 +21,8 @@ export function showToast(text: string, actionLabel?: string, action?: () => voi
   clearTimeout(timer);
   toast.current = { id: nextId++, text, actionLabel, action };
   // Mit Aktion länger: Wer etwas zurückholen will, muss den Hinweis erst bemerken.
-  timer = setTimeout(dismissToast, action ? 7000 : 2600);
+  // Ohne Aktion so lange, wie das Lesen dauert.
+  timer = setTimeout(dismissToast, action ? 7000 : Math.max(2600, text.length * 70));
 }
 
 export function dismissToast(): void {

@@ -172,15 +172,15 @@
     {#snippet hero()}
       <div class="standing">
         <Basket {...progress} tpl={list.tpl} size={132} onLack />
-        <div class="words">
-          <p class="count type-display">
-            {t('lists.progress', { done: formatNumber(progress.done), total: formatNumber(progress.total) })}
-          </p>
-          {#if progress.total > 0}
-            {@const left = progress.total - progress.done}
+        {#if progress.total > 0}
+          {@const left = progress.total - progress.done}
+          <div class="words">
+            <p class="count type-display">
+              {t('lists.progress', { done: formatNumber(progress.done), total: formatNumber(progress.total) })}
+            </p>
             <p>{left === 0 ? t('lists.allDone') : `${formatNumber(left)} ${tn('lists.open', left)}`}</p>
-          {/if}
-        </div>
+          </div>
+        {/if}
       </div>
       {#if list.tpl}<p class="hint">{t(`lists.templates.${list.tpl}.hint` as TextKey)}</p>{/if}
     {/snippet}

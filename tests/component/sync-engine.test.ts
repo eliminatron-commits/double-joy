@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store, store } from '../../src/lib/db/store.svelte';
-import { WEDDING_ID } from '../../src/lib/model/ids';
+import { budgetIdForStart, templateCategoryId, WEDDING_ID } from '../../src/lib/model/ids';
 import { SCHEMA_VERSION } from '../../src/lib/model/types';
 import { parseCode } from '../../src/lib/sync/code';
 import { derivePairing } from '../../src/lib/sync/crypto';
@@ -363,6 +363,31 @@ describe('Kopplung', () => {
     expect(store.get('category', entry.id)!.name).toBe('Neuer Name');
     await partner.pass();
     expect(partner.store.get('category', entry.id)!.name).toBe('Neuer Name');
+  });
+
+  it('führt den Budget-Start nur beim Beitreten zusammen, nicht beim Folgen eines Umzugs', async () => {
+    const id = budgetIdForStart(templateCategoryId('catering'));
+    const part = { title: '', categoryId: templateCategoryId('catering'), plan: 7000_00, currency: 'EUR', note: '' } as const;
+    const { generateCode } = await import('../../src/lib/sync/code');
+    const first = generateCode();
+    const other = await otherDevice(first);
+    await other.store.create('budgetItem', { ...part, title: 'Bankett' }, id);
+    await other.pass();
+
+    await sync.start(server);
+    await store.create('budgetItem', part, id);
+    await store.remove(id);
+    expect(await sync.join(first)).toBe('ok');
+    expect(store.get('budgetItem', id)?.title).toBe('Bankett');
+    expect(store.meta.merging).toBeUndefined();
+
+    // Das andere Gerät zieht um; währenddessen wird der Posten hier bewusst gelöscht.
+    const partner = await partnerMoves(first);
+    await store.remove(id);
+    await sync.now();
+    expect(sync.status).toBe('moved');
+    expect(await sync.join(partner.code)).toBe('ok');
+    expect(store.get('budgetItem', id)).toBeUndefined();
   });
 
   it('zieht in einem Schritt in den neuen Raum: scheitert das Schreiben, bleibt alles beim Alten', async () => {

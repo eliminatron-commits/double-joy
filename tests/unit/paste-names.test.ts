@@ -30,6 +30,74 @@ describe('parseGuestLines', () => {
     ]);
   });
 
+  it.each([
+    ['Familie Gast (4)', 'Familie Gast', 3],
+    ['Familie Gast ( 4 )', 'Familie Gast', 3],
+    ['Familie Gast(2)', 'Familie Gast', 1],
+    ['Bác Mẫu Hai (3 người)', 'Bác Mẫu Hai', 2],
+    ['Bác Mẫu Hai 3 người', 'Bác Mẫu Hai', 2],
+    ['Bác Mẫu Hai - 4 Người', 'Bác Mẫu Hai', 3],
+    ['Bác Mẫu Hai: 5 người', 'Bác Mẫu Hai', 4],
+    ['Gast Zwei 4 Personen', 'Gast Zwei', 3],
+    ['Gast Zwei, 4 Pers.', 'Gast Zwei', 3],
+    ['Gast Zwei (4 Pers)', 'Gast Zwei', 3],
+    ['Gast Zwei 1 Person', 'Gast Zwei', 0],
+    ['Gast Zwei (1)', 'Gast Zwei', 0],
+    ['Gast Zwei (0)', 'Gast Zwei', 0],
+    ['Familie Gast (21)', 'Familie Gast', 20],
+    ['Cô Mẫu Ắng + chồng', 'Cô Mẫu Ắng', 1],
+    ['Chú Mẫu Ba +vợ', 'Chú Mẫu Ba', 1],
+    ['Gast Drei + Frau', 'Gast Drei', 1],
+    ['Gast Vier (+ Mann)', 'Gast Vier', 1],
+    ['Cô Mẫu Ắng, + Chồng', 'Cô Mẫu Ắng', 1],
+    ['Gast Fünf +2 Personen', 'Gast Fünf', 2],
+    ['Bác Mẫu Năm + 3 người', 'Bác Mẫu Năm', 3],
+    ['Gast Sechs (+2 người)', 'Gast Sechs', 2],
+    ['Anh Mẫu (bạn học) (2)', 'Anh Mẫu (bạn học)', 1],
+  ])('liest die Personenangabe in „%s“', (line, name, companions) => {
+    expect(parseGuestLines(line)).toEqual([entry(name, companions)]);
+  });
+
+  it.each([
+    'Gast 4',
+    'Bàn 4',
+    'Gast (Nachbar)',
+    'Cô Mẫu (bạn của mẹ)',
+    'Familie Gast (ab 18)',
+    'Gast Jahrgang (1990)',
+    'Gast Eins + Freundin',
+    'Gast Eins + Gast Zwei',
+    'Gast Eins + Frau Muster',
+    'Cô Mẫu + chồng con',
+    'Gast Frau',
+    'Herr Mann',
+    'Vợ chồng Mẫu Hai',
+    'Gast Eins 4-5 người',
+    'Gast Eins 4 - 5 người',
+    // Zwischensummen und Alter: So viele kommen nicht mit einer Einladung.
+    'Familie Gast (22)',
+    'Nhà gái (30 người)',
+    'Tổng cộng: 78 người',
+    'Gast Eins (25)',
+    'Gast Person',
+    'Gast4 Personen',
+  ])('lässt „%s“ unberührt', (line) => {
+    expect(parseGuestLines(line)).toEqual([entry(line)]);
+  });
+
+  it('liest Personenangaben auch aus Spalten und übergeht Zeilen ohne Namen', () => {
+    expect(parseGuestLines('Gast Eins\t4 người\nGast Zwei\tHaus\t(3)\nGast Drei; + vợ; Haus\n4 người\n(+ chồng)')).toEqual([
+      entry('Gast Eins', 3),
+      { ...entry('Gast Zwei', 2), household: 'Haus' },
+      { ...entry('Gast Drei', 1), household: 'Haus' },
+    ]);
+  });
+
+  it('übergeht Überschriften, die mit Doppelpunkt enden', () => {
+    const text = 'Bên nội:\nGast Eins\n- Bên ngoại (12 người):  \n2. Gast Zwei (2)\nFreunde aus Berlin:\t';
+    expect(parseGuestLines(text)).toEqual([entry('Gast Eins'), entry('Gast Zwei', 1)]);
+  });
+
   it('trennt den Haushalt mit Tabulator oder Semikolon', () => {
     expect(parseGuestLines('Gast Eins\tHaus Muster\nGast Zwei +1; Haus Muster\nGast Drei; Haus Muster +2\nGast Vier;')).toEqual([
       { ...entry('Gast Eins'), household: 'Haus Muster' },
@@ -48,6 +116,22 @@ describe('parseGuestLines', () => {
   it('fasst Dubletten zusammen', () => {
     expect(parseGuestLines('Mẫu Ắng\nmẫu  ắng +2\nMẪU ẮNG; Haus Muster')).toEqual([
       { ...entry('Mẫu Ắng', 2), household: 'Haus Muster' },
+    ]);
+  });
+
+  it('hält gleichnamige Familien mit verschiedener Personenzahl auseinander', () => {
+    expect(parseGuestLines('Familie Mẫu (4)\nFamilie Mẫu (3)\nFamilie Mẫu (4)\nfamilie mẫu')).toEqual([
+      entry('Familie Mẫu', 3),
+      entry('Familie Mẫu', 2),
+    ]);
+  });
+
+  it('rechnet die Personenzahl eines Haushalts nicht jedem Mitglied an', () => {
+    const text = 'Gast Eins; Familie Zwei (3)\nGast Zwei; Familie Zwei (3)\nGast Drei (2)\tBàn 4 (10 người)';
+    expect(parseGuestLines(text)).toEqual([
+      { ...entry('Gast Eins'), household: 'Familie Zwei (3)' },
+      { ...entry('Gast Zwei'), household: 'Familie Zwei (3)' },
+      { ...entry('Gast Drei', 1), household: 'Bàn 4 (10 người)' },
     ]);
   });
 

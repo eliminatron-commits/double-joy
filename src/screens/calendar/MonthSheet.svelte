@@ -251,9 +251,22 @@
     color: var(--c-gilt);
   }
 
+  /* Dicht unter der Mondzahl: Mitten zwischen zwei Wochen läse sich der Punkt als Zeichen des Tags darunter. */
   .marks {
     display: flex;
     gap: 4px;
+    margin-top: -2px;
+  }
+
+  /* Unter einem günstigen Tag liegt noch die goldene Linie. */
+  .cell:has(.good) .marks {
+    margin-top: 0;
+  }
+
+  /* Hier liegt er sonst unter der Goldscheibe oder auf dem Ring. */
+  .cell.selected .marks,
+  .cell.today .marks,
+  .cell.wedding .marks {
     margin-top: 1px;
   }
 

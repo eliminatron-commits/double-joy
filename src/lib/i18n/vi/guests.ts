@@ -71,7 +71,7 @@ export const guests: typeof de = {
     action: 'Dán nhiều tên',
     title: 'Nhiều khách mời',
     names: 'Tên khách, mỗi dòng một người',
-    hint: 'Thêm “+2” ở cuối dòng nếu có hai người đi cùng.',
+    hint: 'Ở cuối dòng, “+2” là thêm hai người đi cùng, “(4)” là tổng cộng bốn người.',
     exists: 'đã có trong danh sách',
     existsHint: 'Người đã có trong danh sách sẽ không được thêm lần nữa.',
     shared: 'Áp dụng cho tất cả',

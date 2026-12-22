@@ -20,7 +20,7 @@
   import Figures from './Figures.svelte';
   import ItemSheet from './ItemSheet.svelte';
   import PaymentSheet from './PaymentSheet.svelte';
-  import { budgetView } from './view.svelte';
+  import { leadCurrency } from './view.svelte';
 
   interface Props {
     params: { id: string };
@@ -90,7 +90,7 @@
         </div>
       {/if}
       <div role="group" aria-label={t('budget.summary')}>
-        <Figures plan={line.plan} actual={line.actual} lead={budgetView.currency} />
+        <Figures plan={line.plan} actual={line.actual} lead={leadCurrency()} />
       </div>
     {/snippet}
 

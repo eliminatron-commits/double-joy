@@ -142,6 +142,12 @@
     text-align: right;
   }
 
+  /* Mit Verweis, aber ohne Ort bestimmte die Zeitspalte die Zeilenhöhe: Zwischen Titel und Verweis klaffte
+     eine leere Zeile. „bis …“ ragt neben den Verweis, nie in den nächsten Punkt. */
+  .event:has(> .custom) .time {
+    margin-bottom: -20px;
+  }
+
   .start {
     line-height: 1;
     color: var(--c-accent);

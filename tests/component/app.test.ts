@@ -5,7 +5,7 @@ import { start, watchKeyboard } from '../../src/lib/app';
 import { store } from '../../src/lib/db/store.svelte';
 import { t } from '../../src/lib/i18n/index.svelte';
 import { currentPage, resetNav } from '../../src/lib/ui/nav.svelte';
-import { showToast } from '../../src/lib/ui/toast.svelte';
+import { showToast, toast } from '../../src/lib/ui/toast.svelte';
 
 let n = 0;
 
@@ -96,6 +96,19 @@ describe('Navigation und Hinweise', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
     expect(action).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByText('Erledigt')).toBeNull());
+  });
+
+  it('lässt einen langen Hinweis so lange stehen, wie das Lesen dauert', () => {
+    vi.useFakeTimers();
+    showToast('Gespeichert');
+    vi.advanceTimersByTime(2600);
+    expect(toast.current).toBeUndefined();
+    showToast('x'.repeat(70));
+    vi.advanceTimersByTime(4800);
+    expect(toast.current).toBeDefined();
+    vi.advanceTimersByTime(200);
+    expect(toast.current).toBeUndefined();
+    vi.useRealTimers();
   });
 
   it('Wischen vom linken Rand führt zurück, aber nicht aus einem offenen Formular heraus', async () => {

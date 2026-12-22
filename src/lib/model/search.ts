@@ -1,7 +1,7 @@
 // Suche über alle Module. Reine Funktionen: Die Titel von Vorlagen-Einträgen kommen von außen, weil
 // sie von der Sprache abhängen.
 
-import { categoryOf, foldText, matchesSearch } from './selectors';
+import { categoryOf, foldText, matchesSearch, titleCategory } from './selectors';
 import type {
   BudgetItemRecord,
   CategoryRecord,
@@ -106,7 +106,7 @@ export interface SearchResults {
 
 /** Ein Budgetposten ohne eigenen Titel heißt wie seine Kategorie. */
 export function budgetItemTitle(item: BudgetItemRecord, data: SearchData, labels: SearchLabels): string {
-  return item.title.trim() !== '' ? item.title : labels.categoryName(categoryOf(item.categoryId, data.categories));
+  return item.title.trim() !== '' ? item.title : labels.categoryName(titleCategory(item, data.categories));
 }
 
 const collapse = (text: string): string => text.replace(/\s+/g, ' ');

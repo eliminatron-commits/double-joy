@@ -38,6 +38,13 @@ const due: Check = (value) => {
   );
 };
 
+const money: Check = (value) => {
+  if (value === null || typeof value !== 'object') return false;
+  const candidate = value as { amount?: unknown; currency?: unknown };
+  return amount(candidate.amount) && currency(candidate.currency);
+};
+const taken: Check = (value) => money(value) && text((value as { id?: unknown }).id);
+
 const offerValues: Check = (value) =>
   Array.isArray(value) &&
   value.every(
@@ -58,6 +65,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     birthA: optional(isDay),
     birthB: optional(isDay),
     replyBy: optional(isDay),
+    budget: optional(money),
   },
   rate: { manual: optional(positive) },
   profile: { name: text },
@@ -79,6 +87,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     dueDate: optional(isDay),
     note: text,
     vendorId: optional(text),
+    taken: optional(taken),
   },
   payment: {
     budgetItemId: text,

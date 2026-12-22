@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../../src/lib/db/store.svelte';
-import { templateTaskId, WEDDING_ID } from '../../src/lib/model/ids';
+import { budgetIdForStart, templateCategoryId, templateTaskId, WEDDING_ID } from '../../src/lib/model/ids';
 import { MAX_LENGTH, type AnyRecord, type GuestRecord } from '../../src/lib/model/types';
 import { MAX_RECORD_CHARS } from '../../src/lib/sync/client';
 import { generateCode } from '../../src/lib/sync/code';
@@ -740,6 +740,97 @@ describe('Hochzeitsdaten beim Beitreten', () => {
     await b.store.update('wedding', WEDDING_ID, { place: undefined });
     await settle([a, b]);
     for (const dev of [a, b]) expect(dev.store.get('wedding', WEDDING_ID)?.place).toBeUndefined();
+  });
+});
+
+describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
+  const START = budgetIdForStart(templateCategoryId('catering'));
+  const part = (plan: number) =>
+    ({ title: '', categoryId: templateCategoryId('catering'), plan, currency: 'EUR', note: '' }) as const;
+  const WORKED_OUT = { title: 'Bankett Haus Eins', plan: 8500_00, dueDate: '2028-01-10', note: 'Zehn Gänge' };
+
+  async function join(dev: Device, merging = true): Promise<void> {
+    at(dev);
+    await dev.store.enqueueAll({ pullFirst: true, merging });
+    await runPass(dev.ctx, { pullFirst: true });
+    await dev.store.setMeta('pullFirst', undefined);
+    await dev.store.setMeta('merging', undefined);
+  }
+
+  /** `first` füllt Gerät A und seinen Raum, `second` danach das noch ungekoppelte Gerät B; dann tritt B bei. */
+  async function meet(first: (dev: Device) => Promise<unknown>, second: (dev: Device) => Promise<unknown>, merging = true) {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await first(a);
+    await pass(a);
+    tick();
+    at(b);
+    await second(b);
+    await join(b, merging);
+    await settle([a, b]);
+    expect(snapshot(a)).toEqual(snapshot(b));
+    return a.store.get('budgetItem', START);
+  }
+  const adopt = (plan: number) => (dev: Device) => dev.store.create('budgetItem', part(plan), START);
+  const workedOut = (dev: Device) => dev.store.create('budgetItem', { ...part(0), ...WORKED_OUT }, START);
+  const undone = (plan: number) => async (dev: Device) => {
+    await adopt(plan)(dev);
+    tick();
+    await dev.store.remove(START);
+  };
+
+  it('ein Ausprobieren mit „Rückgängig“ löscht den ausgearbeiteten Posten des anderen nicht', async () => {
+    expect(await meet(workedOut, undone(3500_00))).toMatchObject(WORKED_OUT);
+  });
+
+  it('ein bloß übernommener Plan überschreibt ihn auch nicht', async () => {
+    expect(await meet(workedOut, adopt(3500_00))).toMatchObject(WORKED_OUT);
+  });
+
+  it('hat der Raum seinen Plan zurückgenommen, bleibt der eigene', async () => {
+    expect(await meet(undone(7000_00), adopt(3500_00))).toMatchObject({ plan: 3500_00 });
+  });
+
+  it('auch eine jüngere Rücknahme im Raum löscht den eigenen Plan nicht', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(b);
+    await adopt(3500_00)(b);
+    tick();
+    at(a);
+    await undone(7000_00)(a);
+    await pass(a);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('budgetItem', START)).toMatchObject({ plan: 3500_00 });
+  });
+
+  it('ist der eigene Posten ausgearbeitet, gilt die letzte Änderung', async () => {
+    expect(await meet(adopt(7000_00), workedOut)).toMatchObject(WORKED_OUT);
+  });
+
+  it('beim Folgen eines Umzugs gilt immer die letzte Änderung, auch eine Löschung', async () => {
+    expect(await meet(workedOut, undone(3500_00), false)).toBeUndefined();
+  });
+
+  it('der Rahmen kommt wie die Posten aus dem Raum, die übrigen Angaben bleiben', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await a.store.create('wedding', { budget: { amount: 20_000_00, currency: 'EUR' } }, WEDDING_ID);
+    await pass(a);
+    tick();
+    at(b);
+    await b.store.create('wedding', { date: '2028-03-04', budget: { amount: 10_000_00, currency: 'EUR' } }, WEDDING_ID);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(dev.store.get('wedding', WEDDING_ID)).toMatchObject({
+        date: '2028-03-04',
+        budget: { amount: 20_000_00, currency: 'EUR' },
+      });
+    }
   });
 });
 

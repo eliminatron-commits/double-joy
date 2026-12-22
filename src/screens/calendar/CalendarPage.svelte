@@ -79,7 +79,7 @@
         <p class="chosen">{formatDayHeading(day)}</p>
         <p class="phase">{t(`lunar.phase.${moonPhase(day).name}`)}</p>
       </div>
-      <Moon {day} size="96px" glow />
+      <div class="halo"><Moon {day} size="96px" /></div>
     </div>
     <div class="turn">
       <button class="icon-button" type="button" onclick={() => turn(-1)} aria-label={t('calendar.previous')}>
@@ -187,6 +187,23 @@
     min-width: 0;
   }
 
+  /* Eigener Mondschein statt `glow`: Das Kopfband sitzt 10 px über dem Mond und schnitte den Schein hart ab.
+     Er beginnt deshalb erst dort und wird weich voll; rechts endet er am Bildschirmrand. */
+  .halo {
+    position: relative;
+    flex: none;
+    display: flex;
+  }
+
+  .halo::before {
+    content: '';
+    position: absolute;
+    inset: -56px -22px -56px -56px;
+    background: radial-gradient(circle 104px at 104px 104px, var(--c-moon-glow) 30%, transparent);
+    mask-image: linear-gradient(transparent 46px, black 90px);
+    pointer-events: none;
+  }
+
   .month {
     font-size: var(--fs-display);
     color: var(--c-gilt);
@@ -208,7 +225,9 @@
     color: var(--c-on-lack-muted);
   }
 
+  /* Positioniert, damit die Knöpfe über dem Mondschein liegen. */
   .turn {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;

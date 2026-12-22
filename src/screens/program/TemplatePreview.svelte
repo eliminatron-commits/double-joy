@@ -54,8 +54,8 @@
   .disc {
     display: grid;
     place-items: center;
-    width: 46px;
-    height: 46px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     background: var(--c-lack);
     box-shadow:

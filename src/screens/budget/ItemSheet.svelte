@@ -21,9 +21,10 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
-  import { removeWithUndo, showToast } from '../../lib/ui/toast.svelte';
-  import { takeFromOpenPart } from '../vendors/booking.svelte';
+  import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
   import { basisCount } from './amounts';
+  import { removeBudgetItem, takeFromOpenPart } from './open-part';
+  import { leadCurrency } from './view.svelte';
 
   interface Props {
     /** Ohne Posten legt das Blatt einen neuen an. */
@@ -43,7 +44,7 @@
   const shownTitle = item ? itemTitle(item) : '';
   let title = $state(shownTitle);
   let plan = $state<number | null>(item?.plan ?? null);
-  let currency = $state<Currency>(item?.currency ?? 'EUR');
+  let currency = $state<Currency>(item?.currency ?? leadCurrency());
   let basis = $state<PlanBasis | 'total'>(item?.per ?? 'total');
   let dueDate = $state<Day | undefined>(item?.dueDate);
   let categoryId = $state<string | undefined>(item ? item.categoryId : untrack(() => category));
@@ -90,16 +91,20 @@
         dueDate,
         note,
       };
-      if (item) {
-        await store.update('budgetItem', item.id, changedFields(item, data));
-        // Ohne Angebot gebucht, der Preis kommt erst jetzt: Er geht wie beim Buchen vom offenen Teil der Kategorie ab.
-        const price = basis === 'total' ? plan : plan * basisCount(basis, head());
-        if (item.vendorId && item.plan === 0 && categoryId && (await takeFromOpenPart(categoryId, price, currency))) {
-          showToast(t('budget.item.adjusted', { category: categoryName(store.get('category', categoryId)) }));
-        }
-      }
-      else oncreated?.(await store.create('budgetItem', data));
+      const saved = item
+        ? await store.update('budgetItem', item.id, changedFields(item, data))
+        : await store.create('budgetItem', data);
+      // Ein neuer Posten geht vom noch nicht verplanten Teil seiner Kategorie ab, ebenso ein bisher ohne Preis
+      // angelegter. Eine spätere Preisänderung ist kein neuer Posten.
+      const price = basis === 'total' ? plan : plan * basisCount(basis, head());
+      const adjusted = saved && !item?.plan ? await takeFromOpenPart(saved, price, currency) : undefined;
+      if (saved && !item) oncreated?.(saved);
       onclose();
+      if (!adjusted) return;
+      showToast(t('budget.item.adjusted', { category: categoryName(adjusted.category) }), t('common.undo'), () => {
+        dismissToast();
+        void adjusted.undo();
+      });
     } finally {
       saving = false;
     }
@@ -108,7 +113,7 @@
   async function remove(): Promise<void> {
     if (!liveItem) return;
     // Zahlungen bleiben bestehen, zählen aber ohne Posten nirgends – und wieder, sobald er zurückkommt.
-    await removeWithUndo<'budgetItem'>(liveItem);
+    await removeBudgetItem(liveItem);
     onclose();
   }
 </script>

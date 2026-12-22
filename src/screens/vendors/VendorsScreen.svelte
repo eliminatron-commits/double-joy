@@ -114,7 +114,7 @@
       {@const state = standing(group.vendors, offers)}
       <section class="area">
         <header>
-          <CategoryMark category={group.category} size={44} />
+          <CategoryMark category={group.category} />
           <div>
             <h2 class="type-display">{categoryName(group.category)}</h2>
             <p class="standing" class:booked={state.kind === 'booked'}>

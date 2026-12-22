@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n/index.svelte';
   import type { VendorStatus } from '../../lib/model/types';
+  import { showToast } from '../../lib/ui/toast.svelte';
   import Seal from './Seal.svelte';
   import { PATH, type Station } from './vendor-logic';
 
@@ -49,21 +50,21 @@
           {@render face(station, index)}
         </button>
       {:else}
+        {@const locked = offered && index < PATH.indexOf('offer')}
+        <!-- Gesperrt, aber antippbar: Ohne die Antwort wirkte der Tipp wie ein Fehler. -->
         <button
           type="button"
           class="station"
           role="radio"
           aria-checked={value === station}
-          disabled={offered && index < PATH.indexOf('offer')}
-          onclick={() => onselect(station)}
+          aria-disabled={locked}
+          onclick={() => (locked ? showToast(t('vendors.path.offered')) : onselect(station))}
         >
           {@render face(station, index)}
         </button>
       {/if}
     {/each}
   </div>
-  <!-- Sonst wirkte der Tipp auf eine frühere Station wie ein Fehler. -->
-  {#if offered}<p class="floor">{t('vendors.path.offered')}</p>{/if}
   <!-- Außerhalb der Auswahlgruppe: Eine gefüllte Kapsel „Abgesagt“ läse sich als Stand. Zurück geht
        es über ein Siegel. -->
   {#if !counts}
@@ -110,7 +111,8 @@
     transition: background 260ms var(--ease);
   }
 
-  .station:disabled {
+  .station:disabled,
+  .station[aria-disabled='true'] {
     cursor: default;
   }
 
@@ -119,7 +121,7 @@
     transition: transform 320ms var(--ease-spring);
   }
 
-  .station:active:not(:disabled) .mark {
+  .station:active:not(:disabled, [aria-disabled='true']) .mark {
     transform: scale(0.92);
   }
 
@@ -166,13 +168,6 @@
   .station[aria-pressed='true'] .mark,
   .station[aria-checked='true'] .mark {
     transform: scale(1.1);
-  }
-
-  .floor {
-    margin: 0;
-    color: var(--c-on-lack-muted);
-    font-size: var(--fs-small);
-    text-align: center;
   }
 
   .cancel {

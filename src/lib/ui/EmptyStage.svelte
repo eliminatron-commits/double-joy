@@ -101,6 +101,13 @@
     color: var(--c-on-lack);
   }
 
+  /* Kleine Geräte: Der Knopf soll ohne Scrollen zu sehen sein. */
+  @media (max-height: 700px) {
+    .hills .middle {
+      padding-bottom: 14px;
+    }
+  }
+
   .foot {
     margin-top: 20px;
     padding-top: 22px;

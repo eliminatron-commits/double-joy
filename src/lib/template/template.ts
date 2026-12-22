@@ -6,6 +6,8 @@
 // Die Texte stehen nicht hier, sondern in den Sprachdateien unter `template.tasks.<key>` und
 // `template.categories.<key>`; gespeichert wird nur der Schlüssel (`tpl`).
 
+import type { CategoryRecord } from '../model/types';
+
 export interface TemplateCategory {
   key: string;
   order: number;
@@ -31,6 +33,18 @@ export const TEMPLATE_CATEGORIES: readonly TemplateCategory[] = [
   { key: 'invitations', order: 9 },
   { key: 'other', order: 10 },
 ];
+
+/**
+ * Wo die Kategorien der Vorlage in der Reihenfolge beginnen. Eigene Kategorien behalten ihren Platz, die Vorlage
+ * folgt dahinter. Stehen schon welche der Vorlage da, reihen sich die fehlenden an ihrem Platz ein.
+ */
+export function templateOrderBase(categories: readonly CategoryRecord[]): number {
+  for (const { tpl, order } of categories) {
+    const known = TEMPLATE_CATEGORIES.find(({ key }) => key === tpl);
+    if (known) return order - known.order;
+  }
+  return Math.max(0, ...categories.map((category) => category.order));
+}
 
 export const TEMPLATE_TASKS: readonly TemplateTask[] = [
   // Ohne Frist: Sie hinge sonst am Datum, das diese Aufgabe erst festlegt.

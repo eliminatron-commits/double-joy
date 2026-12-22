@@ -32,7 +32,7 @@ export const settings: typeof de = {
     heading: 'Tỷ giá',
     missing: 'Chưa có tỷ giá – hãy nhập bên dưới hoặc tải tỷ giá',
     manual: 'Tỷ giá nhập tay (VND cho 1 EUR)',
-    manualHint: 'Dùng khi không có tỷ giá ngày nào trong 7 ngày qua, ví dụ 27.000.',
+    manualHint: 'Dùng khi không có tỷ giá ngày nào trong 7 ngày qua, ví\u00a0dụ\u00a027.000.',
     invalid: 'Vui lòng nhập tỷ giá hợp lệ từ {min} đến {max}',
     fetch: 'Lấy tỷ giá ngay',
     fetched: 'Đã cập nhật tỷ giá',

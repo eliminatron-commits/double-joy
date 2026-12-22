@@ -206,6 +206,13 @@
     overflow-wrap: anywhere;
   }
 
+  @media (max-width: 359px) {
+    h2 {
+      padding: 0;
+      font-size: var(--fs-small);
+    }
+  }
+
   h2:focus {
     outline: none;
   }

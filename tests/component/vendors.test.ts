@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tick } from 'svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import { clock } from '../../src/lib/clock.svelte';
 import { formatDay, formatMoney } from '../../src/lib/i18n/format';
@@ -11,7 +12,7 @@ import { mailLink, mapLink, phoneLink, zaloLink } from '../../src/lib/model/sele
 import { contextOf } from '../../src/screens/search/context';
 import type { DataOf } from '../../src/lib/model/types';
 import { nav } from '../../src/lib/ui/nav.svelte';
-import { toast } from '../../src/lib/ui/toast.svelte';
+import { dismissToast, toast } from '../../src/lib/ui/toast.svelte';
 import VendorComparePage from '../../src/screens/vendors/VendorComparePage.svelte';
 import VendorPage from '../../src/screens/vendors/VendorPage.svelte';
 import VendorsScreen from '../../src/screens/vendors/VendorsScreen.svelte';
@@ -420,7 +421,7 @@ describe('Dienstleister: Seite', () => {
   const addOffer = async (): Promise<void> => {
     await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
     await fireEvent.input(within(sheet()).getByLabelText('Titel'), { target: { value: 'Paket Eins' } });
-    await fireEvent.input(within(sheet()).getByLabelText('Preis'), { target: { value: '100' } });
+    await fireEvent.input(within(sheet()).getByLabelText('Gesamtpreis'), { target: { value: '100' } });
     await save();
   };
   const steps = () => within(screen.getByRole('radiogroup', { name: 'Status' }));
@@ -476,16 +477,25 @@ describe('Dienstleister: Seite', () => {
     );
   });
 
-  it('sperrt mit einem Angebot die früheren Stationen, sagt warum und schreibt beim Tipp auf „Angebot“ nichts', async () => {
-    const hint = () => screen.queryByText(t('vendors.path.offered'));
+  it('sperrt mit einem Angebot die früheren Stationen, sagt beim Tipp warum und schreibt dabei nichts', async () => {
+    dismissToast();
     const created = await store.create('vendor', vendor({ status: 'requested' }));
     render(VendorPage, { params: { id: created.id } });
-    const step = (name: string) => steps().getByRole('radio', { name }) as HTMLButtonElement;
-    expect([step('Idee').disabled, step('Angefragt').disabled, hint()]).toEqual([false, false, null]);
+    const step = (name: string) => steps().getByRole('radio', { name });
+    const locked = (...names: string[]) => names.map((name) => step(name).getAttribute('aria-disabled') === 'true');
+    expect(locked('Idee', 'Angefragt')).toEqual([false, false]);
     await store.create('offer', offer(created.id));
-    await waitFor(() => expect(hint()).toBeTruthy());
-    expect([step('Idee').disabled, step('Angefragt').disabled]).toEqual([true, true]);
-    expect([step('Angebot').disabled, step('Gebucht').disabled]).toEqual([false, false]);
+    await waitFor(() => expect(locked('Idee', 'Angefragt')).toEqual([true, true]));
+    expect(locked('Angebot', 'Gebucht')).toEqual([false, false]);
+    // Der Grund steht nicht dauerhaft da, erst ein Tipp auf eine gesperrte Station nennt ihn.
+    expect(screen.queryByText(t('vendors.path.offered'))).toBeNull();
+    expect(toast.current).toBeUndefined();
+    for (const name of ['Idee', 'Angefragt']) {
+      dismissToast();
+      await fireEvent.click(step(name));
+      expect(toast.current?.text, name).toBe(t('vendors.path.offered'));
+      expect(store.get('vendor', created.id), name).toEqual(created);
+    }
     await fireEvent.click(step('Angebot'));
     expect(store.get('vendor', created.id)).toEqual(created);
     // Von „Abgesagt“ führt „Angebot“ zurück.
@@ -659,8 +669,8 @@ describe('Dienstleister: Seite', () => {
     expect(primary.disabled).toBe(true);
 
     await fireEvent.input(form.getByLabelText('Titel'), { target: { value: '  Paket Zwei ' } });
-    await fireEvent.input(form.getByLabelText('Preis'), { target: { value: '1.500' } });
-    await fireEvent.blur(form.getByLabelText('Preis'));
+    await fireEvent.input(form.getByLabelText('Gesamtpreis'), { target: { value: '1.500' } });
+    await fireEvent.blur(form.getByLabelText('Gesamtpreis'));
     expect(primary.disabled).toBe(false);
 
     for (let i = 0; i < 3; i += 1) await fireEvent.click(form.getByRole('button', { name: 'Vergleichswert hinzufügen' }));
@@ -696,6 +706,59 @@ describe('Dienstleister: Seite', () => {
       ['Preis pro Tisch', '450 €'],
       ['Kapazität', '120'],
     ]);
+  });
+
+  it('rechnet bei Saal und Essen vor, was ein Preis je Tisch für alle Tische wäre', async () => {
+    await store.create('guest', {
+      name: 'Gast Eins',
+      side: 'both',
+      household: '',
+      status: 'open',
+      companions: 51,
+      note: '',
+      fromGermany: false,
+    });
+    const line = () => sheet().querySelector('.per-table');
+    const openOffer = async (tpl: string): Promise<void> => {
+      cleanup();
+      const category = await store.create('category', { name: '', tpl, order: 1 });
+      const created = await store.create('vendor', vendor({ categoryId: category.id }));
+      render(VendorPage, { params: { id: created.id } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
+      await fireEvent.input(within(sheet()).getByLabelText('Gesamtpreis'), { target: { value: '4500000' } });
+      await fireEvent.click(within(sheet()).getByRole('radio', { name: 'VND' }));
+    };
+    for (const tpl of ['venue', 'catering']) {
+      await openOffer(tpl);
+      expect(norm(line()!.textContent)).toBe(`Preis je Tisch? Bei 6 Tischen wären es ${money(27_000_000, 'VND')}.`);
+    }
+    await openOffer('music');
+    expect(line()).toBeNull();
+  });
+
+  it('rechnet ohne Gäste, mit einem einzigen Tisch oder ohne Betrag nichts vor', async () => {
+    const category = await store.create('category', { name: '', tpl: 'venue', order: 1 });
+    const created = await store.create('vendor', vendor({ categoryId: category.id }));
+    render(VendorPage, { params: { id: created.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Angebot hinzufügen' }));
+    await fireEvent.input(within(sheet()).getByLabelText('Gesamtpreis'), { target: { value: '100' } });
+    expect(sheet().querySelector('.per-table')).toBeNull();
+    const first = await store.create('guest', {
+      name: 'Gast Eins',
+      side: 'both',
+      household: '',
+      status: 'open',
+      companions: 0,
+      note: '',
+      fromGermany: false,
+    });
+    // Ein Tisch wiederholte nur den eingetragenen Betrag und wirkte wie eine Bestätigung.
+    await tick();
+    expect(sheet().querySelector('.per-table')).toBeNull();
+    await store.update('guest', first.id, { companions: 10 });
+    await waitFor(() => expect(sheet().querySelector('.per-table')).not.toBeNull());
+    await fireEvent.input(within(sheet()).getByLabelText('Gesamtpreis'), { target: { value: '' } });
+    expect(sheet().querySelector('.per-table')).toBeNull();
   });
 
   it('schlägt bekannte Bezeichnungen vor und entfernt eine Zeile', async () => {

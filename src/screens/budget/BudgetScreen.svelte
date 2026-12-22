@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
-  import { categories, categoryName, head, itemTitle, plannedItems } from '../../lib/data.svelte';
+  import { categories, categoryName, head, itemTitle, plannedItems, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatDistance, formatMoney, formatNumber, formatRate, formatWholeMoney } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
@@ -16,33 +16,44 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { push } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
-  import { perPersonText, planAndPaid } from './amounts';
+  import { frameStanding, perPersonText, planAndPaid } from './amounts';
   import CategorySection from './CategorySection.svelte';
   import DayLeaf from './DayLeaf.svelte';
   import Figures from './Figures.svelte';
+  import FrameSheet from './FrameSheet.svelte';
   import ItemSheet from './ItemSheet.svelte';
   import PaymentSheet from './PaymentSheet.svelte';
   import { starterSlices, traySlices } from './slices';
   import { starterCategories } from './starter';
   import Starter from './Starter.svelte';
   import Tray from './Tray.svelte';
-  import { budgetView } from './view.svelte';
+  import { budgetView, leadCurrency } from './view.svelte';
 
   const summary = $derived(
     summarizeBudget(plannedItems(), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
   );
+  const lead = $derived(leadCurrency());
   /** Ohne Posten beginnt das Budget mit einer Summe und ihrer Aufteilung. */
   const starting = $derived(summary.groups.length === 0);
   const progress = $derived(budgetProgress(summary.plan, summary.actual));
   // Ohne Beträge bliebe das Tablett leer.
   const slices = $derived(traySlices(summary).filter((slice) => slice.plan > 0 || slice.paid > 0));
-  const each = $derived(perPersonText(summary.plan, head().expected, budgetView.currency));
+  const each = $derived(perPersonText(summary.plan, head().expected, lead));
   const due = $derived(openPayments(store.list('budgetItem'), store.list('payment'), head(), currentRate()));
   const unused = $derived(
     categories().filter((category) => !summary.groups.some((group) => group.category?.id === category.id)),
   );
 
-  const lead = $derived(budgetView.currency);
+  /** Liegt der Plan im Rahmen des Paars? Ohne Rahmen die Einladung, einen zu nennen. */
+  const frameText = $derived.by(() => {
+    const frame = wedding()?.budget;
+    if (!frame) return t('budget.frame.set');
+    const shown = formatWholeMoney(frame.amount, frame.currency);
+    const standing = frameStanding(summary.plan, frame);
+    if (!standing) return t('budget.frame.plain', { frame: shown });
+    return t(`budget.frame.${standing.kind}`, { amount: formatWholeMoney(standing.amount, frame.currency), frame: shown });
+  });
+
   const other = $derived(CURRENCIES.find((currency) => currency !== lead)!);
   const convertible = $derived(!starting && !!summary.plan.total && !!summary.actual.total);
 
@@ -62,6 +73,7 @@
   /** Formular für einen neuen Posten, wahlweise mit vorgewählter Kategorie. */
   let creating = $state<{ category?: string }>();
   let settling = $state<BudgetItemRecord>();
+  let framing = $state(false);
   let showUnused = $state(false);
 
   /** Im Tablett gewählte Kategorie; '' steht für „ohne Kategorie“. */
@@ -117,6 +129,10 @@
     {/if}
     {#if !effective}<p class="aside">{t('budget.rate.missing')}</p>{/if}
   </div>
+  <button type="button" class="frame" onclick={() => (framing = true)}>
+    <span>{frameText}</span>
+    <Icon name="edit" size={18} />
+  </button>
 {/snippet}
 
 {#snippet starterHero()}
@@ -252,6 +268,7 @@
     onclose={() => (creating = undefined)}
   />
 {/if}
+{#if framing}<FrameSheet onclose={() => (framing = false)} />{/if}
 {#if settling}
   <PaymentSheet item={settling} settle onclose={() => (settling = undefined)} />
 {/if}
@@ -294,9 +311,11 @@
     text-align: center;
   }
 
+  /* Der Schatten endet vor der Goldkante des Kopfs. */
   .question + .stage {
     margin-top: 18px;
     margin-bottom: 8px;
+    box-shadow: 0 10px 22px -12px var(--c-lack-deep);
   }
 
   /* Der Kreis fasst gut 130 Punkte: Je länger der Betrag, desto kleiner steht er, immer in einer Zeile. */
@@ -349,6 +368,29 @@
 
   .aside + .aside {
     margin-top: 4px;
+  }
+
+  .frame {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: var(--tap);
+    margin-top: 14px;
+    padding: 6px 0 0;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--c-lack-line);
+    color: var(--c-on-lack);
+    font-size: var(--fs-small);
+    text-align: left;
+    text-wrap: balance;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .frame :global(svg) {
+    flex: none;
   }
 
   .settle {

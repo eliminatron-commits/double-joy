@@ -1,6 +1,6 @@
 <script lang="ts">
   // Der Einstieg ins Budget: eine Summe, ein Vorschlag zur Aufteilung, ein Tippen macht daraus den Plan.
-  import { categoryName, head } from '../../lib/data.svelte';
+  import { categoryName, head, updateWedding, wedding } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatMoney, formatNumber, formatWholeMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -30,6 +30,9 @@
   let { offered, chosen, onsingle }: Props = $props();
 
   const input = budgetView.starter;
+  // Sind alle Posten wieder gelöscht, steht der schon genannte Rahmen noch im Feld.
+  const known = wedding()?.budget;
+  if (input.amount === null && known) Object.assign(input, known);
 
   let box: HTMLElement;
   let busy = $state(false);
@@ -54,16 +57,19 @@
   }
 
   async function adopt(): Promise<void> {
-    if (busy || parts.length === 0) return;
+    const { amount } = input;
+    if (busy || amount === null || parts.length === 0) return;
     busy = true;
     try {
       const plan = parts;
+      const before = wedding()?.budget;
       // Der Knopf steht unten, das fertige Budget beginnt oben.
       box.closest('[data-scroll]')!.scrollTop = 0;
       // Vorhandene Kategorien bleiben dabei, wie sie sind.
       await store.createIfAbsent(
         chosen.map(({ id, tpl, order }) => ({ id, type: 'category', data: { name: '', tpl, order } })),
       );
+      await updateWedding({ budget: { amount, currency } });
       // Gleichzeitig: Alle Posten stehen im selben Bild da. Ohne Titel, damit jedes Gerät den Namen der
       // Kategorie in seiner Sprache zeigt.
       const items = await Promise.all(
@@ -75,6 +81,7 @@
       budgetView.currency = currency;
       showToast(tn('budget.starter.created', items.length), t('common.undo'), () => {
         void store.removeMany(items.map((item) => item.id));
+        void updateWedding({ budget: before });
       });
     } finally {
       busy = false;
@@ -164,9 +171,10 @@
     gap: 8px;
   }
 
-  /* Drei gleich breite Pillen: Auch neunstellige Đồng-Beträge stehen so in einer Zeile. */
+  /* Drei gleich breite Pillen: Auch neunstellige Đồng-Beträge stehen so in einer Zeile. Nur mit Anzeigezoom
+     rutscht die dritte darunter, statt dass die Beträge über den Rand laufen. */
   .quick :global(.chip) {
-    flex: 1;
+    flex: 1 0 auto;
   }
 
   .quick :global(.face) {
@@ -174,6 +182,17 @@
     padding: 0 6px;
     font-size: var(--fs-caption);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Mit Anzeigezoom bleiben neben neunstelligen Beträgen nur 50 Punkte: Passt das längste Wort des Namens nicht,
+     rückt der Betrag darunter, statt das Wort zu zerhacken. */
+  .parts :global(.main .text) {
+    min-width: min-content;
+  }
+
+  .parts :global(.main .title),
+  .parts :global(.main .subtitle) {
+    overflow-wrap: break-word;
   }
 
   .amount {

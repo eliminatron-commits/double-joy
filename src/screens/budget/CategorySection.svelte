@@ -4,7 +4,13 @@
   import { store } from '../../lib/db/store.svelte';
   import { formatMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
-  import { budgetProgress, type BudgetGroup, type BudgetLine, type BudgetProgress } from '../../lib/model/selectors';
+  import {
+    budgetProgress,
+    isOpenPart,
+    type BudgetGroup,
+    type BudgetLine,
+    type BudgetProgress,
+  } from '../../lib/model/selectors';
   import type { Currency } from '../../lib/model/types';
   import CategoryMark from '../../lib/ui/CategoryMark.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
@@ -50,7 +56,8 @@
     // das Bezahlte in VND dabei – vergleichbar mit dem Plan in VND daneben.
     const measured = progress?.split && progress.rest[0]!.currency;
     if (measured && measured !== lead) main += ` (${formatMoney(native[measured], measured)})`;
-    const paid = native.EUR === 0 && native.VND === 0 ? t('budget.nothingPaid') : t('budget.paid', { paid: main });
+    const nothing = isOpenPart(line.item, line.payments) ? t('budget.unallocated') : t('budget.nothingPaid');
+    const paid = native.EUR === 0 && native.VND === 0 ? nothing : t('budget.paid', { paid: main });
     const stored = store.get('budgetItem', line.item.id);
     const how = stored && derivation(stored, head());
     return how ? `${how} · ${paid}` : paid;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyLocale, dictionaries, LOCALES } from '../../src/lib/i18n/index.svelte';
-import { AREA_QUESTIONS, GENERAL_QUESTIONS } from '../../src/lib/template/inquiry';
+import { AREA_QUESTIONS, GENERAL_QUESTIONS, PRICE_QUESTIONS } from '../../src/lib/template/inquiry';
 import { TEMPLATE_CATEGORIES } from '../../src/lib/template/template';
 import { inquiryMail, inquiryText, preselectedFor, questionsFor, type InquiryInput } from '../../src/screens/vendors/inquiry';
 
@@ -48,15 +48,27 @@ describe('Fragen je Bereich', () => {
   it('bietet ohne passende Kategorie nur die allgemeinen Fragen an', () => {
     for (const tpl of [undefined, 'other']) {
       expect(questionsFor(tpl)).toEqual([...GENERAL_QUESTIONS]);
-      expect(preselectedFor(tpl)).toEqual(['available', 'deposit']);
+      expect(preselectedFor(tpl)).toEqual(['available', 'price', 'deposit']);
     }
   });
 
-  it('wählt die Fragen des Bereichs mit Termin und Anzahlung vor, alle davon stehen zur Auswahl', () => {
+  it('wählt die Fragen des Bereichs mit Termin, Preis und Anzahlung vor, alle davon stehen zur Auswahl', () => {
     for (const [tpl, own] of Object.entries(AREA_QUESTIONS)) {
-      expect([...preselectedFor(tpl)].sort()).toEqual([...own, 'available', 'deposit'].sort());
+      // Säle, Caterer und Ausstatter fragen schon in ihrem Bereich nach dem Preis.
+      const price = ['venue', 'catering', 'attire'].includes(tpl) ? [] : ['price'];
+      const date = tpl === 'invitations' ? [] : ['available'];
+      expect([...preselectedFor(tpl)].sort()).toEqual([...own, ...date, ...price, 'deposit'].sort());
       expect([...questionsFor(tpl)].sort()).toEqual([...own, ...GENERAL_QUESTIONS].sort());
     }
+  });
+
+  it('fragt mit jeder Vorauswahl nach dem Preis, eine Druckerei aber nicht nach dem Hochzeitstag', () => {
+    for (const tpl of [undefined, ...TEMPLATE_CATEGORIES.map((category) => category.key)]) {
+      const asked = preselectedFor(tpl).filter((key) => key === 'price' || PRICE_QUESTIONS.includes(key));
+      expect(asked.length, tpl).toBe(1);
+    }
+    expect(preselectedFor('invitations')).not.toContain('available');
+    expect(questionsFor('invitations')).toContain('available');
   });
 });
 
@@ -73,7 +85,7 @@ describe('Nachricht', () => {
         '– Sind Sie an diesem Tag noch frei?',
         '– Wie viele Tische müssen wir mindestens buchen, und wie viele passen höchstens in den Saal?',
         '',
-        'Wir sind gerade in Deutschland und erreichen Sie am besten über Nachrichten.',
+        'Wir sind gerade in Deutschland und am besten über Nachrichten zu erreichen.',
         '',
         'Vielen Dank und freundliche Grüße',
         'Mẫu Ắng & Gast Eins',
@@ -88,15 +100,15 @@ describe('Nachricht', () => {
         '',
         'Chúng tôi là Mẫu Ắng & Gast Eins, đang chuẩn bị đám cưới. ' +
           'Ngày cưới là Thứ Bảy, ngày 4 tháng 3 năm 2028 (nhằm mùng 9 tháng 2 năm Mậu Thân). ' +
-          'Đám cưới tổ chức tại Musterstadt. Dự kiến khoảng 120 khách, tức là 12 bàn.',
+          'Đám cưới tổ chức tại Musterstadt. Dự kiến khoảng 120 khách (12 bàn).',
         '',
-        'Chúng tôi muốn hỏi:',
+        'Anh/chị cho chúng tôi hỏi:',
         '– Ngày đó anh/chị còn nhận lịch không ạ?',
         '– Cần đặt tối thiểu bao nhiêu bàn và sảnh chứa được tối đa bao nhiêu bàn ạ?',
         '',
         'Hiện chúng tôi ở Đức nên trao đổi qua tin nhắn là tiện nhất ạ.',
         '',
-        'Mong anh/chị phản hồi giúp. Chúng tôi xin cảm ơn!',
+        'Rất mong nhận được phản hồi của anh/chị. Chúng tôi xin cảm ơn!',
         'Mẫu Ắng & Gast Eins',
       ].join('\n'),
     );
@@ -108,7 +120,7 @@ describe('Nachricht', () => {
     );
     expect(inquiryText({ ...EMPTY, language: 'vi' })).toBe(
       'Chào anh/chị,\n\nChúng tôi đang chuẩn bị đám cưới. Chúng tôi chưa chốt ngày cưới.\n\n' +
-        'Mong anh/chị phản hồi giúp. Chúng tôi xin cảm ơn!',
+        'Rất mong nhận được phản hồi của anh/chị. Chúng tôi xin cảm ơn!',
     );
   });
 
