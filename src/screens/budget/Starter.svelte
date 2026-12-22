@@ -15,7 +15,7 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { showToast } from '../../lib/ui/toast.svelte';
   import Toggle from '../../lib/ui/Toggle.svelte';
-  import { splitPlan, STARTER_AMOUNTS, starterPercents } from './starter';
+  import { includedCategory, splitPlan, STARTER_AMOUNTS, starterPercents } from './starter';
   import { budgetView } from './view.svelte';
 
   interface Props {
@@ -74,7 +74,11 @@
       // Kategorie in seiner Sprache zeigt.
       const items = await Promise.all(
         plan.map((part) =>
-          store.create('budgetItem', { title: '', ...part, currency, note: '' }, budgetIdForStart(part.categoryId)),
+          store.create(
+            'budgetItem',
+            { title: '', ...part, currency, note: '', includes: includedCategory(part.categoryId, plan) },
+            budgetIdForStart(part.categoryId),
+          ),
         ),
       );
       // Das fertige Budget zeigt zuerst die Währung, in der geplant wurde.

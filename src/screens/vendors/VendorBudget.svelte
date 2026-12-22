@@ -35,11 +35,9 @@
   /** „Ohne Betrag“ angelegt: Dann gibt es weder Rest noch Überschreitung zu melden. */
   const planned = $derived(line !== undefined && line.item.plan > 0);
 
-  /** Der gespeicherte Posten, nicht die Kopie mit ausgerechnetem Planbetrag: Nur ihn kennt das Blatt. */
-  const stored = $derived(line && store.get('budgetItem', line.item.id));
   const dueDate = $derived(
-    stored && openRest(stored, store.list('payment'), head(), currentRate(), clock.today) !== 0
-      ? stored.dueDate
+    line && openRest(line.item, store.list('payment'), head(), currentRate(), clock.today) !== 0
+      ? line.item.dueDate
       : undefined,
   );
   /** undefined = Blatt zu; ohne `payment` entsteht eine neue Zahlung. */
@@ -97,8 +95,8 @@
   {/if}
 </section>
 
-{#if paymentSheet && stored}
-  <PaymentSheet item={stored} payment={paymentSheet.payment} onclose={() => (paymentSheet = undefined)} />
+{#if paymentSheet && line}
+  <PaymentSheet item={line.item} payment={paymentSheet.payment} onclose={() => (paymentSheet = undefined)} />
 {/if}
 
 <style>

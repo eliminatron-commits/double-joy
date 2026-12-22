@@ -82,6 +82,16 @@ export interface StarterPart {
   plan: number;
 }
 
+/** In Vietnam steckt der Saal oft im Tischpreis: Ist eine der beiden Kategorien ausgelassen, deckt die andere sie mit ab. */
+const COMBINED = [templateCategoryId('venue'), templateCategoryId('catering')] as const;
+
+/** Die ausgelassene Kategorie, die der Anteil von `categoryId` mit abdeckt. */
+export function includedCategory(categoryId: string, parts: readonly StarterPart[]): string | undefined {
+  const [venue, catering] = COMBINED;
+  const partner = categoryId === venue ? catering : categoryId === catering ? venue : undefined;
+  return parts.some((part) => part.categoryId === partner) ? undefined : partner;
+}
+
 /** Teilt die Summe in runde Beträge. Was sich nicht rund teilen lässt, trägt die größte Kategorie. */
 export function splitPlan(amount: number, currency: Currency, categories: readonly CategoryRecord[]): StarterPart[] {
   if (categories.length === 0) return [];

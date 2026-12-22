@@ -694,7 +694,7 @@ describe('Hochzeitsdaten beim Beitreten', () => {
   /** Gerät B tritt dem Raum von A bei, wie es `join` in der Engine tut. */
   async function join(dev: Device): Promise<void> {
     at(dev);
-    await dev.store.enqueueAll({ pullFirst: true });
+    await dev.store.enqueueAll({ pullFirst: true, merging: [] });
     await runPass(dev.ctx, { pullFirst: true });
   }
 
@@ -750,8 +750,7 @@ describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
 
   async function join(dev: Device, merging = true): Promise<void> {
     at(dev);
-    if (merging) await dev.store.yieldStartItems();
-    await dev.store.enqueueAll({ pullFirst: true, merging });
+    await dev.store.enqueueAll({ pullFirst: true, merging: merging ? [] : undefined });
     await runPass(dev.ctx, { pullFirst: true });
   }
 
@@ -856,7 +855,7 @@ describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
     server.fault = (kind) => (kind === 'push' ? 'after' : 'none');
     await expect(join(b)).rejects.toThrow();
     server.fault = () => 'none';
-    expect(b.store.meta).toMatchObject({ merged: true });
+    expect(b.store.meta.merged).toBe(pairing.roomId);
     expect(b.store.meta.merging).toBeUndefined();
     tick();
     at(b);
@@ -892,6 +891,92 @@ describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
     }
   });
 
+  it.each([
+    ['zurückgenommen', undone(3500_00)],
+    ['übernommen', adopt(3500_00)],
+  ])('auch ein erst nach dem Beitreten, aber vor dem ersten Abruf %s Probeplan weicht dem Raum', async (_how, trial) => {
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await workedOut(a);
+    await pass(a);
+    server.fault = () => 'before';
+    await expect(join(b)).rejects.toThrow();
+    tick();
+    at(b);
+    await trial(b);
+    await restart(b);
+    server.fault = () => 'none';
+    await runPass(b.ctx, { pullFirst: true });
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('budgetItem', START)).toMatchObject(WORKED_OUT);
+  });
+
+  it('ein neu eingerichtetes iPhone löscht den gemeinsamen Plan auch dann nicht, wenn dieser selbst ein Probeplan war', async () => {
+    const a = await device('a');
+    const old = await device('alt');
+    at(a);
+    await a.store.create('guest', guest('Gast Eins'));
+    await pass(a);
+    at(old);
+    await adopt(7000_00)(old);
+    await join(old);
+    await settle([a, old]);
+    expect(a.store.get('budgetItem', START)).toMatchObject({ plan: 7000_00, updatedAt: 1 });
+    const fresh = await device('neu');
+    tick();
+    at(fresh);
+    await undone(3500_00)(fresh);
+    await join(fresh);
+    await settle([a, fresh]);
+    for (const dev of [a, fresh]) expect(dev.store.get('budgetItem', START)).toMatchObject({ plan: 7000_00 });
+  });
+
+  it('was schon aus dem Raum kam, gilt nicht als eigenes: Löscht es das andere Gerät, bleibt es gelöscht', async () => {
+    server.pageSize = 1;
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await adopt(7000_00)(a);
+    await a.store.create('guest', guest('Gast Eins'));
+    await pass(a);
+    // Der erste Abruf bricht nach der ersten Seite ab.
+    let pulls = 0;
+    server.fault = (kind) => (kind === 'pull' && (pulls += 1) > 1 ? 'before' : 'none');
+    await expect(join(b)).rejects.toThrow();
+    expect(b.store.get('budgetItem', START)).toBeDefined();
+    server.fault = () => 'none';
+    tick();
+    at(a);
+    await a.store.remove(START);
+    await pass(a);
+    await runPass(b.ctx, { pullFirst: true });
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('budgetItem', START)).toBeUndefined();
+  });
+
+  it('eine Zahlung am gelöschten eigenen Probeposten zählt nicht am Posten des anderen', async () => {
+    const paidThenRemoved = async (dev: Device) => {
+      await adopt(3500_00)(dev);
+      await dev.store.create('payment', { budgetItemId: START, amount: 500_00, currency: 'EUR', date: '2027-01-01', kind: 'deposit' });
+      tick();
+      await dev.store.remove(START);
+    };
+    const a = await device('a');
+    const b = await device('b');
+    at(a);
+    await workedOut(a);
+    await pass(a);
+    at(b);
+    await paidThenRemoved(b);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(dev.store.get('budgetItem', START)).toMatchObject(WORKED_OUT);
+      expect(dev.store.list('payment')).toEqual([]);
+    }
+  });
+
   it('beim Folgen eines Umzugs gilt auch für den Rahmen die letzte Änderung', async () => {
     const a = await device('a');
     const b = await device('b');
@@ -904,6 +989,20 @@ describe('Budget-Start auf beiden iPhones vor dem Beitreten', () => {
     await join(b, false);
     await settle([a, b]);
     for (const dev of [a, b]) expect(dev.store.get('wedding', WEDDING_ID)).toMatchObject({ budget: { amount: 25_000_00 } });
+  });
+
+  it('beim Folgen eines Umzugs bleibt ein inzwischen geleertes Hochzeitsfeld leer', async () => {
+    const a = await device('a');
+    const b = await device('b');
+    at(b);
+    await b.store.create('wedding', { place: 'Hội An', date: '2028-03-04' }, WEDDING_ID);
+    tick();
+    at(a);
+    await a.store.create('wedding', { date: '2028-03-04' }, WEDDING_ID);
+    await pass(a);
+    await join(b, false);
+    await settle([a, b]);
+    for (const dev of [a, b]) expect(dev.store.get('wedding', WEDDING_ID)?.place).toBeUndefined();
   });
 });
 

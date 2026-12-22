@@ -4,10 +4,10 @@
 import { store } from './db/store.svelte';
 import { i18n, INTL_LOCALE, t, type TextKey } from './i18n/index.svelte';
 import type { AgendaInput } from './model/agenda';
-import { headcount, withEffectivePlans, type Headcount } from './model/headcount';
+import { headcount, type Headcount } from './model/headcount';
 import { RATE_ID, WEDDING_ID } from './model/ids';
 import { sortCategories, titleCategory } from './model/selectors';
-import { withOpenShares } from './model/shares';
+import { plannedBudget } from './model/shares';
 import type {
   BudgetItemRecord,
   CategoryRecord,
@@ -47,7 +47,7 @@ export function head(): Headcount {
  * Rechnen und Anzeigen, nicht für Formulare.
  */
 export function plannedItems(): BudgetItemRecord[] {
-  return withOpenShares(withEffectivePlans(store.list('budgetItem'), head()), store.list('payment'), currentRate());
+  return plannedBudget(store.list('budgetItem'), store.list('payment'), head(), currentRate());
 }
 
 /** Alles mit Datum, für Startseite und Kalender. */

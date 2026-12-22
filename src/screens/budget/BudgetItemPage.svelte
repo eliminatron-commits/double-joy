@@ -7,6 +7,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { effectivePlan } from '../../lib/model/headcount';
   import { budgetProgress, categoryOf, inBoth, summarizeBudget } from '../../lib/model/selectors';
+  import { isShare, plannedFrom } from '../../lib/model/shares';
   import type { PaymentRecord } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -50,11 +51,11 @@
   /** „52 × 18,00 €“, oder wie viel eines Anteils schon in anderen Posten steckt. */
   const how = $derived.by(() => {
     if (!item || !line) return undefined;
-    const full = effectivePlan(item, head());
-    if (full === line.item.plan) return derivation(item, head());
+    const used = isShare(item) ? plannedFrom(item, store.list('budgetItem'), head(), currentRate()) : 0;
+    if (used === 0) return derivation(item, head());
     return t('budget.item.planned', {
-      planned: formatMoney(full - line.item.plan, item.currency),
-      share: formatMoney(full, item.currency),
+      planned: formatMoney(used, item.currency),
+      share: formatMoney(effectivePlan(item, head()), item.currency),
     });
   });
 
@@ -62,9 +63,10 @@
   // `payment` fehlt beim Anlegen; `settle` belegt den offenen Rest vor.
   let paymentSheet = $state<{ payment?: PaymentRecord; settle?: boolean }>();
 
-  // Wurde der Posten gelöscht oder der Anteil ganz verplant (auch auf dem anderen Gerät), gibt es hier nichts mehr zu zeigen.
+  // Wurde der Posten gelöscht oder der Anteil ganz verplant (auch auf dem anderen Gerät), gibt es hier nichts mehr
+  // zu zeigen. Ein offenes Blatt bleibt dabei stehen: Die Eingabe gilt noch, solange es den Datensatz gibt.
   $effect(() => {
-    if (!line) untrack(pop);
+    if (!item || (!line && !editing && !paymentSheet)) untrack(pop);
   });
 
   /** Die Zahlung in der anderen Währung, zu ihrem fixierten Kurs, sonst zum geltenden. */
@@ -175,18 +177,18 @@
 
     <Button variant="primary" block onclick={() => (paymentSheet = {})}>{t('budget.addPayment')}</Button>
   </Screen>
+{/if}
 
-  {#if editing}
-    <ItemSheet {item} onclose={() => (editing = false)} />
-  {/if}
-  {#if paymentSheet}
-    <PaymentSheet
-      item={line.item}
-      payment={paymentSheet.payment}
-      settle={paymentSheet.settle}
-      onclose={() => (paymentSheet = undefined)}
-    />
-  {/if}
+{#if item && editing}
+  <ItemSheet {item} onclose={() => (editing = false)} />
+{/if}
+{#if item && paymentSheet}
+  <PaymentSheet
+    item={line?.item ?? { ...item, plan: 0, per: undefined }}
+    payment={paymentSheet.payment}
+    settle={paymentSheet.settle}
+    onclose={() => (paymentSheet = undefined)}
+  />
 {/if}
 
 <style>

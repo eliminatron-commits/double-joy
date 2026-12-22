@@ -16,7 +16,8 @@ Nur, was sonst neu diskutiert würde:
 - Einladungskarten bleiben auf Wunsch des Auftraggebers, wie sie sind (keine weitere Arbeit, keine eigenen Tests).
 - Die Live-Adresse steht nicht im Repo (enthält den Kontonamen; `CLAUDE.md`: keine Konto-Kennungen).
 - Offen oder bezahlt entscheidet die Währung des Postens; ein VND-Posten wird in Đồng verglichen.
-- Status „Angebot“ ist abgeleitet, nie gespeichert; ein Budgetposten ohne Titel heißt wie seine Kategorie.
+- Status „Angebot“ ist abgeleitet, nie gespeichert. Ebenso der noch nicht verplante Rest einer Budgetkategorie
+  (`src/lib/model/shares.ts`): Ein fortgeschriebener Rest lief bei jeder zweiten Bedienfolge auseinander.
 - Keine Profile, kein „zuständig“: Das Paar plant alles gemeinsam.
 - Titel unter der Statusleiste bleibt in der installierten App ab iOS 26 leicht unscharf (Auftraggeber: „so lassen“).
 

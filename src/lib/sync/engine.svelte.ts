@@ -362,7 +362,7 @@ class SyncEngine {
       await store.setMeta('moving', undefined);
       return false;
     }
-    await this.#enter(code, target);
+    await this.#enter(code, target, { merged: target.roomId });
     return true;
   }
 
@@ -377,7 +377,7 @@ class SyncEngine {
     const pairing = await derivePairing(code);
     await this.#exclusive(async () => {
       await store.createIfAbsent([{ id: WEDDING_ID, type: 'wedding', data: {} }]);
-      await this.#enter(code, pairing);
+      await this.#enter(code, pairing, { merged: pairing.roomId });
     });
     await this.now();
     return code;
@@ -404,10 +404,9 @@ class SyncEngine {
       // die Daten dort von einer neueren App, geht vom eigenen Bestand nichts hinein – der alte
       // Code gilt als in fremde Hände gelangt.
       // Ein Umzug des anderen Geräts führt nur weiter, was schon zusammengeführt ist – es sei denn, es kam nie
-      // dazu. Dasselbe gilt für ein erneutes Koppeln, nachdem die Kopplung gelöst war.
-      const { merging: pending, moved, merged } = store.meta;
-      const merging = pending === true || (!moved && !merged);
-      if (merging) await store.yieldStartItems();
+      // dazu. Dasselbe gilt für die Rückkehr in denselben Raum, nachdem die Kopplung gelöst war.
+      const { merging: unfinished, moved, merged } = store.meta;
+      const merging = unfinished ?? (moved || merged === pairing.roomId ? undefined : []);
       await this.#enter(code, pairing, { onboarded: true, pullFirst: true, merging });
     });
     await this.now();

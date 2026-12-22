@@ -176,6 +176,10 @@ test('Buchen zieht den Preis vom Planwert der Kategorie ab, derselbe Saal zählt
     norm(x.t('vendors.budget.createdAdjusted', { category: x.t('template.categories.venue') })),
   );
   // 27.000.000 ₫ zu 27.000 sind 1.000 €.
-  await expectRecord(page, 'i1', { plan: 200_00, title: '' });
-  await expect.poll(async () => recordById(page, 'budget:v1')).toMatchObject({ title: 'Saal Eins', plan: 27_000_000, currency: 'VND' });
+  await expectRecord(page, 'budget:v1', { title: 'Saal Eins', plan: 27_000_000, currency: 'VND' });
+  await tab(page, 'budget');
+  await page.getByRole('button', { name: x.t('template.categories.venue'), exact: true }).tap();
+  await expect(rowOf(page, 'Saal Eins')).toContainText(norm(x.money(1000_00, 'EUR')));
+  const rest = page.getByRole('listitem').filter({ hasText: x.t('budget.unallocated') });
+  await expect(rest).toContainText(norm(x.money(200_00, 'EUR')));
 });

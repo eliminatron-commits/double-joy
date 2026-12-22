@@ -209,7 +209,7 @@ async function pull(ctx: PassContext, outcome: PassOutcome): Promise<boolean> {
       // Stand, den der nächste Abruf vom Server zurückbringt, ist nicht mehr der des anderen Geräts.
       const joined = store.meta.pullFirst === true && !page.more;
       if (joined || records.length > 0 || page.seq !== cursor) {
-        const ends = { pullFirst: undefined, merging: undefined, ...(store.meta.merging && { merged: true }) };
+        const ends = { pullFirst: undefined, merging: undefined, merged: pairing.roomId };
         await store.applyRemote(records, page.seq, joined ? ends : undefined);
       }
     }

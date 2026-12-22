@@ -414,12 +414,16 @@ describe('Buchen nach dem Budget-Start', () => {
     expect(toast.current?.text).toBe(PLAIN);
   });
 
-  it('lässt im Anteil stehen, was darauf schon gezahlt ist', async () => {
-    await store.create('payment', { budgetItemId: share.id, amount: 200_00, currency: 'EUR', date: '2027-01-01', kind: 'deposit' });
+  it('zeigt den Anteil weiter, solange eine Zahlung daran hängt, und zählt trotzdem nichts doppelt', async () => {
+    // Ohne Kurs: Die Anzahlung in Đồng lässt sich nicht mit dem Anteil in Euro vergleichen.
+    await store.create('payment', { budgetItemId: share.id, amount: 5_000_000, currency: 'VND', date: '2027-01-01', kind: 'deposit' });
     await book(500_00);
     expect([rest(share), total()]).toEqual([700_00, 1200_00]);
     await store.update('budgetItem', booked().id, { plan: 1200_00 });
-    expect([rest(share), total()]).toEqual([200_00, 1400_00]);
+    expect(items().map((item) => [item.id, item.plan])).toContainEqual([share.id, 0]);
+    expect(total()).toBe(1200_00);
+    render(BudgetScreen);
+    expect(flat(screen.getByRole('group', { name: 'Zusammenfassung' }).textContent)).toContain('5.000.000 ₫');
     await removeBudgetItem(booked());
     expect(rest(share)).toBe(1200_00);
   });
@@ -430,6 +434,11 @@ describe('Buchen nach dem Budget-Start', () => {
     await book(300_00);
     expect(rest(share)).toBe(700_00);
     expect(total()).toBe(1000_00);
+    // Ohne Gäste ergibt der Anteil noch nichts, ist aber nicht verbraucht.
+    const guests = store.list('guest').map(({ id }) => id);
+    await store.removeMany(guests);
+    expect(items().map((item) => [item.id, item.plan])).toContainEqual([share.id, 0]);
+    await guest(9);
     // „10 × 100 €“ ergäbe den gezeigten Rest nicht.
     render(BudgetItemPage, { params: { id: share.id } });
     expect(flat(document.body.textContent)).toContain('300,00 € von 1.000,00 € sind schon verplant');
@@ -444,11 +453,36 @@ describe('Buchen nach dem Budget-Start', () => {
       food = await startItem(catering.id, 7950_00);
     });
 
-    it('zieht vom Essen ab, wenn der Saal beim Budget-Start ausgelassen oder zurückgenommen wurde', async () => {
-      await store.remove(share.id);
-      await book(5000_00);
-      expect(rest(food)).toBe(2950_00);
-      expect(toast.current?.text).toBe('Budgetposten angelegt, der Planwert für Essen und Getränke ist angepasst');
+    it.each(['beim ersten Mal', 'nach „Rückgängig“'])(
+      'zieht vom Essen ab, wenn der Saal beim Budget-Start %s ausgelassen wurde',
+      async (when) => {
+        await store.removeMany([share.id, food.id]);
+        render(BudgetScreen);
+        await fireEvent.click(screen.getAllByRole('button', { name: (name) => flat(name) === '20.000 €' })[0]!);
+        const adoptPlan = () => fireEvent.click(screen.getByRole('button', { name: 'Als Plan übernehmen' }));
+        if (when !== 'beim ersten Mal') {
+          await adoptPlan();
+          await waitFor(() => expect(total()).toBe(20_000_00));
+          await waitFor(() => expect(toast.current?.actionLabel).toBe('Rückgängig'));
+          toast.current!.action!();
+          await waitFor(() => expect(items()).toEqual([]));
+        }
+        await fireEvent.click(screen.getByRole('switch', { name: 'Saal und Location' }));
+        await adoptPlan();
+        await waitFor(() => expect(total()).toBe(20_000_00));
+        const before = rest(food);
+        await book(5000_00);
+        expect(rest(food)).toBe(before - 5000_00);
+        expect(total()).toBe(20_000_00);
+        expect(toast.current?.text).toBe('Budgetposten angelegt, der Planwert für Essen und Getränke ist angepasst');
+      },
+    );
+
+    it('nimmt beim Löschen des übrigen Saal-Anteils nur diesen Rest aus dem Plan', async () => {
+      await book(1000_00);
+      expect(total()).toBe(1200_00 + 7950_00);
+      await removeBudgetItem(store.get('budgetItem', share.id)!);
+      expect([rest(food), total()]).toEqual([7950_00, 1000_00 + 7950_00]);
     });
 
     it('lässt das Essen in Ruhe, wenn der Saal einen eigenen Anteil hat, auch wenn der schon verbraucht ist', async () => {
@@ -496,12 +530,43 @@ describe('Buchen nach dem Budget-Start', () => {
     expect(toast.current?.text).toBe('Gelöscht');
   });
 
-  it('schließt die Seite des Anteils, sobald er ganz verplant ist', async () => {
+  it('schließt die Seite des Anteils, sobald er ganz verplant ist, aber nie mitten in einer Eingabe', async () => {
     resetNav();
     push('budgetItem', { id: share.id });
     render(BudgetItemPage, { params: { id: share.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '2.000' } });
+    // Das andere iPhone bucht den Saal währenddessen.
     await book(1200_00);
+    expect(currentPage()?.name).toBe('budgetItem');
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(rest(share)).toBe(2000_00));
+    expect(currentPage()?.name).toBe('budgetItem');
+
+    await store.update('budgetItem', booked().id, { plan: 3200_00 });
     await waitFor(() => expect(currentPage()).toBeUndefined());
+  });
+
+  it('bleibt nach „Rest 0“ auch bei einem anderen Kurs weg', async () => {
+    await setRate(25_000);
+    await book(25_000_000, 'VND');
+    render(BudgetItemPage, { params: { id: share.id } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '0' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(items()).toHaveLength(1));
+    await setRate(25_100);
+    expect(items()).toHaveLength(1);
+  });
+
+  it('rechnet die Schnellwahl beim Dienstleister mit dem ganzen Preis, nicht mit dem je Person', async () => {
+    await createBudgetItem(vendorId, undefined);
+    await store.update('budgetItem', booked().id, { plan: 50_00, per: 'person' });
+    await guest(99);
+    render(VendorPage, { params: { id: vendorId } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Hälfte' }));
+    expect((screen.getByLabelText('Betrag') as HTMLInputElement).value).toBe('2.500,00');
   });
 
   it('weist beim Zurücknehmen der Buchung auf den Posten hin, der im Budget bleibt', async () => {

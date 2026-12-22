@@ -26,18 +26,6 @@ export function effectivePlan(item: BudgetItemRecord, head: Headcount): number {
   return item.plan;
 }
 
-/**
- * Kopien der Posten mit dem Gesamtbetrag in `plan`, nur zum Rechnen. `per` fällt weg, damit ein
- * zweites Auflösen nicht noch einmal vervielfacht; Formulare brauchen deshalb den Originalposten.
- */
-export function withEffectivePlans(items: readonly BudgetItemRecord[], head: Headcount): BudgetItemRecord[] {
-  return items.map((item) => {
-    const copy: BudgetItemRecord = { ...item, plan: effectivePlan(item, head) };
-    delete copy.per;
-    return copy;
-  });
-}
-
 /** Auf die kleinste Einheit gerundet; ohne Personen gibt es keinen Wert. */
 export function costPerPerson(totalMinor: number, persons: number): number | undefined {
   return persons > 0 ? Math.round(totalMinor / persons) : undefined;

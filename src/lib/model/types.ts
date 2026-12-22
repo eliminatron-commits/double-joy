@@ -100,6 +100,8 @@ export interface BudgetItemRecord extends Base<'budgetItem'> {
   note: string;
   /** Verknüpfter Dienstleister. */
   vendorId?: string;
+  /** Beim Budget-Start ausgelassene Kategorie, deren Posten in diesem Anteil stecken (Saal im Tischpreis). */
+  includes?: string;
 }
 
 export interface PaymentRecord extends Base<'payment'> {

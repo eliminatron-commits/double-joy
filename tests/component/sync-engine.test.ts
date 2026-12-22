@@ -412,6 +412,28 @@ describe('Kopplung', () => {
     expect(partner.store.get('budgetItem', id)?.title).toBe('Bankett');
   });
 
+  it('schützt den ausgearbeiteten Plan, wenn das andere iPhone neu eingerichtet ist und einen neuen Raum aufmacht', async () => {
+    const id = budgetIdForStart(templateCategoryId('catering'));
+    const part = { title: '', categoryId: templateCategoryId('catering'), plan: 7000_00, currency: 'EUR', note: '' } as const;
+    const { generateCode } = await import('../../src/lib/sync/code');
+    const first = await partnerRoom('Kategorie Dort');
+    await sync.start(server);
+    expect(await sync.join(first.code)).toBe('ok');
+    await store.create('budgetItem', { ...part, title: 'Bankett' }, id);
+    await sync.now();
+    await sync.unpair();
+
+    n += 1000; // eigener Speicher für das neu eingerichtete Gerät
+    const code = generateCode();
+    const fresh = await otherDevice(code);
+    n -= 1000;
+    await fresh.store.create('budgetItem', part, id);
+    await fresh.store.remove(id);
+    await fresh.pass();
+    expect(await sync.join(code)).toBe('ok');
+    expect(store.get('budgetItem', id)?.title).toBe('Bankett');
+  });
+
   it('behandelt den Partner nach dem Lösen der Kopplung nicht wieder wie einen fremden', async () => {
     const id = budgetIdForStart(templateCategoryId('catering'));
     const part = { title: '', categoryId: templateCategoryId('catering'), plan: 7000_00, currency: 'EUR', note: '' } as const;

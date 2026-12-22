@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { headcount } from '../../src/lib/model/headcount';
 import { budgetIdForStart, templateCategoryId } from '../../src/lib/model/ids';
-import { isShare, shareOf, withOpenShares } from '../../src/lib/model/shares';
+import { isShare, plannedBudget, shareOf } from '../../src/lib/model/shares';
 import type { BudgetItemRecord } from '../../src/lib/model/types';
 
 const CATERING = templateCategoryId('catering');
@@ -11,7 +12,8 @@ const item = (id: string, plan: number, extra: Partial<BudgetItemRecord> = {}): 
 });
 const share = (categoryId: string, plan: number): BudgetItemRecord =>
   item(budgetIdForStart(categoryId), plan, { title: '', categoryId });
-const total = (items: readonly BudgetItemRecord[]) => withOpenShares(items, [], undefined).reduce((sum, { plan }) => sum + plan, 0);
+const planned = (items: readonly BudgetItemRecord[]) => plannedBudget(items, [], headcount([]), undefined);
+const total = (items: readonly BudgetItemRecord[]) => planned(items).reduce((sum, { plan }) => sum + plan, 0);
 
 describe('Anteil einer Kategorie', () => {
   it('ist ein Posten mit Kategorie, aber ohne Titel und Dienstleister', () => {
@@ -31,9 +33,9 @@ describe('Anteil einer Kategorie', () => {
   });
 
   it('ergibt auf beiden Geräten dasselbe, gleich in welcher Reihenfolge die Datensätze ankamen', () => {
-    const records = [share(CATERING, 700), item('zweiter', 300, { title: '' }), item('Torte', 250), item('Saal', 100, { categoryId: VENUE })];
+    const records = [{ ...share(CATERING, 700), includes: VENUE }, item('zweiter', 300, { title: '' }), item('Torte', 250), item('Saal', 100, { categoryId: VENUE })];
     const key = (items: readonly BudgetItemRecord[]) =>
-      withOpenShares(items, [], undefined).map(({ id, plan }) => `${id}:${plan}`).sort().join();
+      planned(items).map(({ id, plan }) => `${id}:${plan}`).sort().join();
     expect(key([...records].reverse())).toBe(key(records));
     expect(total(records)).toBe(1000);
   });

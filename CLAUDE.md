@@ -75,6 +75,8 @@ tests/unit · tests/component · e2e (helpers/ mit Layout-Prüfungen)
   Sitzplatz → Gast). Diese Regel steht einmal in `selectors.ts`; Bildschirme rechnen nicht selbst.
 - Einzelstücke haben feste Kennungen (`ids.ts`) und entstehen erst durch eine Nutzeraktion; gelesen
   wird mit Vorgabewerten. Vorlagen-Einträge entstehen über `createIfAbsent` mit Zeitstempel 1.
+- Ein Budgetposten ohne Titel ist der Anteil seiner Kategorie: Gezeigt wird immer der ausgerechnete Rest (`shares.ts`).
+  Bildschirme und Exporte nehmen deshalb `plannedItems()`; den gespeicherten Posten braucht nur das Formular.
 - Beträge sind ganze Zahlen in kleinster Einheit (Cent, Đồng) in der eingegebenen Währung; umgerechnet
   wird nur für die Anzeige (`money.ts`). Kurs = VND je 1 EUR.
 - Kalendertage sind Zeichenketten `JJJJ-MM-TT` (`dates.ts`), nie `Date` mit Uhrzeit.

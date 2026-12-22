@@ -5,7 +5,6 @@
   import { formatMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
-  import { withEffectivePlans } from '../../lib/model/headcount';
   import { isShare, plannedFrom } from '../../lib/model/shares';
   import {
     DEFAULT_TABLE_SEATS,
@@ -90,8 +89,9 @@
   function planToSave(entered: number, untitled: boolean): number {
     if (!item || !share || !untitled || basis !== 'total') return entered;
     if (entered === shown && currency === item.currency && !item.per) return item.plan;
-    const items = withEffectivePlans(store.list('budgetItem'), head());
-    return entered + plannedFrom(item, items, currency, currentRate());
+    // Kein Rest mehr heißt: kein Anteil. Mitgespeichertes käme mit dem nächsten Tageskurs als Kleinbetrag zurück.
+    if (entered === 0) return 0;
+    return entered + plannedFrom(item, store.list('budgetItem'), head(), currentRate(), currency);
   }
 
   async function save(): Promise<void> {

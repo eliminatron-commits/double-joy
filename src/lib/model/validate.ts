@@ -86,6 +86,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     dueDate: optional(isDay),
     note: text,
     vendorId: optional(text),
+    includes: optional(text),
   },
   payment: {
     budgetItemId: text,

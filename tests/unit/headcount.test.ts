@@ -4,9 +4,9 @@ import {
   effectivePlan,
   headcount,
   openPayments,
-  withEffectivePlans,
 } from '../../src/lib/model/headcount';
 import { budgetProgress, sumPayments, summarizeBudget, totalsFromNative } from '../../src/lib/model/selectors';
+import { plannedBudget } from '../../src/lib/model/shares';
 import type { BudgetItemRecord, GuestRecord, PaymentRecord } from '../../src/lib/model/types';
 
 const base = { updatedAt: 1, deleted: false } as const;
@@ -48,14 +48,14 @@ describe('Planbeträge je Person und Tisch', () => {
   });
 
   it('liefert Kopien, die summarizeBudget richtig summiert, und lässt die Originale stehen', () => {
-    const resolved = withEffectivePlans(items, head);
+    const resolved = plannedBudget(items, [], head, undefined);
     expect(summarizeBudget(resolved, [], [], RATE).plan.native.EUR).toBe(3600);
     expect(items[0]).toMatchObject({ plan: 100, per: 'person' });
   });
 
   it('vervielfacht beim zweiten Auflösen nicht noch einmal', () => {
-    const twice = withEffectivePlans(withEffectivePlans(items, head), head);
-    expect(twice.map((entry) => entry.plan)).toEqual([1100, 2000, 500]);
+    const resolved = plannedBudget(items, [], head, undefined);
+    expect(resolved.map((entry) => effectivePlan(entry, head))).toEqual([1100, 2000, 500]);
   });
 
   it('teilt die Kosten je Person gerundet, ohne Personen gar nicht', () => {

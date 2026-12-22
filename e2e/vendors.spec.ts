@@ -2,6 +2,7 @@
 // „gebucht“ → Budgetposten mit fester Kennung (auch bei doppeltem Tippen), Zahlung im Budget-Tab.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cachedRate, seed, setLanguage } from './helpers/app';
+import { settled } from './helpers/settled';
 import {
   category,
   checkScreen,
@@ -373,7 +374,9 @@ test('Status antippen, im Vergleich buchen und den Budgetposten über den Hinwei
   await expect(steps.getByRole('radio', { name: x.t('vendors.status.offer'), exact: true })).toBeChecked();
   await expect(steps.getByRole('radio', { name: x.t('vendors.status.requested'), exact: true })).toBeDisabled();
   await expect(page.getByText(x.t('vendors.path.offered'), { exact: true })).toHaveCount(0);
-  // `force`: Playwright hält `aria-disabled` für nicht antippbar, ein Finger nicht.
+  // `force`: Playwright hält `aria-disabled` für nicht antippbar, ein Finger nicht. Es wartet dann aber auch nicht
+  // auf das Ende des Seitenwechsels.
+  await settled(page);
   await steps.getByRole('radio', { name: x.t('vendors.status.requested'), exact: true }).tap({ force: true });
   await expect(page.getByText(x.t('vendors.path.offered'), { exact: true })).toBeVisible();
   await expect(steps.getByRole('radio', { name: x.t('vendors.status.offer'), exact: true })).toBeChecked();
