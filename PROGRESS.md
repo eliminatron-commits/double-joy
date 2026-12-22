@@ -63,6 +63,9 @@ Lokal auf dem ausgelieferten Stand (22.12.2026):
 - **„Bewegung reduzieren“:** Der erste Lauf auf GitHub hielt die Auslieferung an, weil beim Koppeln ein Blatt unter dem
   Bildschirm stehen blieb. Ursache war ein WebKit-Fehler bei Animationen mit einer Dauer nahe null (nachgestellt mit
   3000 Öffnungen). Sie sind dort jetzt ganz aus; mit normaler Bewegung blieb keines von 960 stehen.
+- **Testhelfer `settled`:** Der zweite Lauf auf GitHub blieb im Test des Festtags stehen, ohne Fehler in der App: Der
+  Helfer wartete auf das Ende der Boote, die die App außer Sicht anhält. Er sieht jetzt Bild für Bild nach
+  (nachgestellt: vorher 4 von 4 Versuchen hängend, danach keiner).
 
 ### Offene Punkte aus Phase 7
 
