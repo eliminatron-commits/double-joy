@@ -41,6 +41,8 @@ test('reduzierte Bewegung: Sheets blenden ohne Bewegung ein', async ({ page }) =
   await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).tap();
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(await longestMotion(page)).toBeLessThan(20);
+  // Auch keine Animation nahe null: Mit ihr bliebe ein Sheet in WebKit gelegentlich unter dem Bildschirm stehen.
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
 test('reduzierte Bewegung: kein Bereich, auch nicht Lackbild, Budgetkategorien und Tischplan, bewegt sich', async ({ page }) => {

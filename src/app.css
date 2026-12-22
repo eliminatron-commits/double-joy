@@ -319,19 +319,17 @@ nav {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Ganz aus, nicht nur kurz: Bei einer Dauer nahe null lässt WebKit ein Sheet gelegentlich im Startbild stehen, also
+     unter dem Bildschirm, und die App wäre gesperrt. Jede Animation muss deshalb im normalen Zustand enden. */
   ::view-transition-group(*),
   ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
-  }
-
+  ::view-transition-new(*),
   *,
   *::before,
   *::after,
   ::backdrop {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

@@ -783,3 +783,4 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 | 2026-12-22 | Versionsnummer 1.0.0 (bisher 0.1.0) | In den Einstellungen beider iPhones ist so zu sehen, ob die neue Fassung läuft |
 | 2026-12-22 | „Nach Updates suchen“ gibt nach zehn Sekunden ohne Antwort des Browsers auf | WebKit beendet `registration.update()` ohne Netz gelegentlich nie |
 | 2026-12-22 | Zwischenauslieferung in der Nacht (Stand vor der Kritikerrunde), danach die Endfassung | Freigabe für Phase 7; so liegt auch bei einem Abbruch ein geprüfter Stand bereit |
+| 2026-12-22 | „Bewegung reduzieren“ schaltet Animationen ganz ab, statt sie auf 0,001 ms zu kürzen; „Gekoppelt“ erscheint im selben Blatt wie das Warten davor | Der Lauf vor der Auslieferung fand ein Blatt, das unter dem Bildschirm stehen blieb. Nachgestellt: In WebKit kam mit 0,001 ms etwa jedes dritte Blatt verspätet, einzelne nie; ohne Animation keines von 3000 |

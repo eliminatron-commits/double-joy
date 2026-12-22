@@ -150,22 +150,22 @@
       </Step>
     </ol>
   </Sheet>
-{:else if step === 'waiting'}
-  <Sheet open title={t('sync.join.title')} {onclose} closeLabel={t('common.done')}>
-    <PhonePair status={sync.status} panel />
-    <!-- Warum noch nicht abgeglichen ist, sagt der Status: offline, Update nötig oder angehalten. -->
-    <SyncStatus />
-    {#if sync.status === 'offline'}
-      <p class="note">{t('sync.join.successPending')}</p>
-      <Button block disabled={retrying || sync.running} onclick={() => void retry()}>{t('sync.create.retry')}</Button>
-    {:else}
-      <p class="note">{t('sync.join.pairedWaiting')}</p>
-    {/if}
-  </Sheet>
 {:else}
+  <!-- Dasselbe Blatt vor und nach dem ersten Abgleich: Es wechselt oft binnen eines Augenblicks. -->
   <Sheet open title={t('sync.join.title')} {onclose} closeLabel={t('sync.join.finish')}>
-    <PhonePair status="current" panel />
-    <p role="status">{t('sync.join.success')}</p>
+    <PhonePair status={step === 'done' ? 'current' : sync.status} panel />
+    {#if step === 'done'}
+      <p role="status">{t('sync.join.success')}</p>
+    {:else}
+      <!-- Warum noch nicht abgeglichen ist, sagt der Status: offline, Update nötig oder angehalten. -->
+      <SyncStatus />
+      {#if sync.status === 'offline'}
+        <p class="note">{t('sync.join.successPending')}</p>
+        <Button block disabled={retrying || sync.running} onclick={() => void retry()}>{t('sync.create.retry')}</Button>
+      {:else}
+        <p class="note">{t('sync.join.pairedWaiting')}</p>
+      {/if}
+    {/if}
   </Sheet>
 {/if}
 

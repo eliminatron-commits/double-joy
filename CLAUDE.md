@@ -108,7 +108,8 @@ tests/unit · tests/component · e2e (helpers/ mit Layout-Prüfungen)
   in den Parametern der Seite.
 - Zeigt ein Knopf nur Kürzel, steht sein Name als `.visually-hidden`-Text darin und das Kürzel trägt `aria-hidden`;
   ein abweichendes `aria-label` besteht die Prüfung nicht.
-- Eingaben mindestens 16 px, Tap-Ziele mindestens 44 px, Übergänge achten `prefers-reduced-motion`.
+- Eingaben mindestens 16 px, Tap-Ziele mindestens 44 px, Übergänge achten `prefers-reduced-motion`: Dort sind Animationen
+  ganz aus, nie nur auf eine Dauer nahe null gekürzt (WebKit lässt Sheets sonst im Startbild stehen, also unsichtbar).
 - Formulare liegen in `Sheet` (volle Höhe, Aktionen in der Kopfzeile, Formularbereich scrollt).
 - Externe Adressen nur als `<a target="_blank" rel="noopener">`.
 - Navigation ist Zustand (`nav.svelte.ts`); keine URL-Änderungen, keine Router-Bibliothek.

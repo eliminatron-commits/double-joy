@@ -60,6 +60,10 @@ Lokal auf dem ausgelieferten Stand (22.12.2026):
   und lässt sich erneut fragen. Der Offline-Ablauf läuft im Test mit einem Profil auf der Platte wie auf dem iPhone; im
   flüchtigen Testprofil verlor WebKit nach dem Neuladen gelegentlich den gesamten Speicher der Seite.
 
+- **„Bewegung reduzieren“:** Der erste Lauf auf GitHub hielt die Auslieferung an, weil beim Koppeln ein Blatt unter dem
+  Bildschirm stehen blieb. Ursache war ein WebKit-Fehler bei Animationen mit einer Dauer nahe null (nachgestellt mit
+  3000 Öffnungen). Sie sind dort jetzt ganz aus; mit normaler Bewegung blieb keines von 960 stehen.
+
 ### Offene Punkte aus Phase 7
 
 - **Einladungskarten** sind gebaut, aber auf Wunsch des Auftraggebers nicht weiter bearbeitet: ohne eigene Tests und ohne
