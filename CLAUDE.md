@@ -44,7 +44,7 @@ Feste Versionen (`package.json`) werden nicht nebenbei angehoben: TypeScript ble
 
 ```
 src/lib/model/    Typen, Kennungen, Geld, Kalendertage, Migration, Auswertungen (selectors.ts, focus.ts, pricing.ts,
-                  instalments.ts, forecast.ts)
+                  instalments.ts, forecast.ts, papers.ts)
 src/lib/db/       IndexedDB (idb.ts) und der reaktive Speicher (store.svelte.ts)
 src/lib/i18n/     t(), Formate; de/<modul>.ts und vi/<modul>.ts je Namensraum
 src/lib/ui/       Grundkomponenten und Navigation (nav.svelte.ts)
@@ -83,6 +83,8 @@ tests/unit · tests/component · e2e (helpers/ mit Layout-Prüfungen)
   werden nie gespeichert. Es gibt eine Personenzahl (`head()`), Schätzung eingerechnet.
 - Beantworten beide iPhones gleichzeitig verschiedene Fragen, gewinnt je Datensatz der spätere: Unabhängige Angaben sind
   deshalb eigene Einzelstücke (`estimate`, `savings`), nicht Felder von `wedding`.
+- Mitgelieferte Unterlagen (`template/papers.ts`) gelten ohne Datensatz; er entsteht mit der ersten Änderung (`changePaper`). Gelesen wird
+  über `papers()`, Stand und Frist stehen in `model/papers.ts`. Termine dazu haben feste Kennungen (`paperEventId`) und keinen Titel.
 - „Bezahlt“ trägt über `settle.ts` ein: feste Kennung je Rate und `parts` (beglichene Raten). Beglichenes geht nie wieder auf.
 - Beträge sind ganze Zahlen in kleinster Einheit (Cent, Đồng) in der eingegebenen Währung; umgerechnet
   wird nur für die Anzeige (`money.ts`). Kurs = VND je 1 EUR.

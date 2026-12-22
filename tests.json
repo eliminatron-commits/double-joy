@@ -737,6 +737,70 @@
       "check": "e2e/screens.spec.ts, e2e/guidance.spec.ts, e2e/money.spec.ts",
       "status": "erfuellt",
       "evidence": "`checkScreen` ruft `expectScreenOk` an jeder Station von e2e/guidance.spec.ts und e2e/money.spec.ts in beiden Sprachen; e2e/screens.spec.ts prüft das Bildschirm-Register"
+    },
+    {
+      "id": "P9-A1",
+      "phase": 9,
+      "text": "Die Seite nennt alle Unterlagen und Schritte des Merkblatts mit Form (Original oder Kopie), Aussteller und nächstem Schritt, in beiden Sprachen und ohne dass vorher etwas angelegt wird.",
+      "check": "tests/component/papers.test.ts, tests/unit/content.test.ts, e2e/papers.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/component/papers.test.ts: jede Unterlage und jeder Schritt mit dem, was verlangt ist, in beiden Sprachen, und kein Datensatz angelegt; tests/unit/content.test.ts: Texte und Liste decken sich in beiden Sprachen"
+    },
+    {
+      "id": "P9-A2",
+      "phase": 9,
+      "text": "Ein Tipp hakt den nächsten Schritt ab, „Rückgängig“ und erneutes Tippen nehmen ihn zurück; nicht benötigte Unterlagen zählen nicht mit und lassen sich zurückholen; eigene Unterlagen lassen sich ergänzen, ändern und löschen.",
+      "check": "tests/unit/papers.test.ts, tests/component/papers.test.ts, e2e/papers.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/component/papers.test.ts: Schritt für Schritt abhaken, „Rückgängig“, wieder öffnen, weglassen und zurückholen, eigene ergänzen, umbenennen, löschen; e2e/papers.spec.ts in beiden Sprachen"
+    },
+    {
+      "id": "P9-A3",
+      "phase": 9,
+      "text": "Der Satz im Kopf folgt dem Stand vom ersten Tag bis nach der Trauung, auch wenn Schritte in anderer Reihenfolge abgehakt werden.",
+      "check": "tests/unit/papers.test.ts, e2e/papers.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/papers.test.ts „Wo das Paar steht“: alle acht Stände der Reihe nach und bei fehlenden Haken davor"
+    },
+    {
+      "id": "P9-A4",
+      "phase": 9,
+      "text": "Aus Befreiung und Mitteilung entsteht der letzte Tag für die Trauung (die frühere Frist zählt, Monatsenden stimmen); ein Trautermin danach steht auf der Seite und der Startseite als Problem.",
+      "check": "tests/unit/papers.test.ts, tests/unit/focus.test.ts, e2e/papers.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/papers.test.ts „Frist für die Trauung“: Monatsenden, frühere Frist, letzter Tag, Tag danach; e2e/papers.spec.ts: Trautermin nach der Frist steht auf Seite und Startseite"
+    },
+    {
+      "id": "P9-A5",
+      "phase": 9,
+      "text": "Termine beim Standesamt erscheinen im Kalender und auf der Startseite in der Sprache des jeweiligen Geräts; legen beide iPhones denselben an, gibt es ihn einmal.",
+      "check": "tests/component/papers.test.ts, tests/unit/sync-pass.test.ts, e2e/papers.spec.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/sync-pass.test.ts: von beiden eingetragen, einmal vorhanden; e2e/papers.spec.ts: Termin ohne gespeicherten Titel, angezeigt in der Sprache des Geräts"
+    },
+    {
+      "id": "P9-A6",
+      "phase": 9,
+      "text": "Haken beide iPhones verschiedene Unterlagen ab, stehen nach dem Abgleich beide Haken auf beiden Geräten; ein Stand aus Schema 5 wird ohne Verlust übernommen.",
+      "check": "tests/unit/sync-pass.test.ts, tests/unit/ids-migrations.test.ts, e2e/papers.spec.ts",
+      "status": "erfuellt",
+      "evidence": "e2e/papers.spec.ts: zwei gekoppelte Browser haken verschiedene Unterlagen ab, beide Haken auf beiden; tests/unit/ids-migrations.test.ts „Stand aus Schema 5“"
+    },
+    {
+      "id": "P9-A7",
+      "phase": 9,
+      "text": "Die Vorlagen-Aufgaben zu Unterlagen und Eheschließung führen zur Seite und zeigen ihren Stand; die Suche findet jede Unterlage in der Sprache der App.",
+      "check": "tests/unit/task-standing.test.ts, tests/unit/destination.test.ts, tests/component/papers.test.ts",
+      "status": "erfuellt",
+      "evidence": "tests/unit/task-standing.test.ts: Stand beider Aufgaben; tests/component/papers.test.ts: Karte, Aufgabe und Suche nach jeder Unterlage"
+    },
+    {
+      "id": "P9-A8",
+      "phase": 9,
+      "text": "Seite, Karte und Formulare bestehen `expectScreenOk` in beiden Sprachen.",
+      "check": "e2e/papers.spec.ts, e2e/screens.spec.ts",
+      "status": "erfuellt",
+      "evidence": "`checkScreen` ruft `expectScreenOk` an jeder Station von e2e/papers.spec.ts in beiden Sprachen; e2e/screens.spec.ts prüft Seite und Formular mit dem festen Datenbestand"
     }
   ]
 }

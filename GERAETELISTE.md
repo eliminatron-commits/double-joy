@@ -130,3 +130,14 @@ das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
 - [ ] Budget → „Mehr oder weniger Gäste?“: Den Regler mit dem Finger ziehen; die Seite dahinter bewegt sich nicht mit.
 - [ ] Zahlenfelder (Prozent, Beträge): Die Zifferntastatur hat ein Komma.
 - [ ] Vietnamesische Texte der neuen Stellen gegenlesen (Startseite, Raten, Endpreis, Rücklage).
+
+## Phase 9 – Papierkram fürs Standesamt
+
+**Zuerst beide iPhones aktualisieren** (Datenformat 6, bis dahin „Update nötig“ auf dem anderen).
+
+- [ ] Aufgaben: Die Karte „Papierkram fürs Standesamt“ steht oben und nennt euren Stand; ein Tipp öffnet die Seite.
+- [ ] Die Liste mit dem Merkblatt eures Standesamts vergleichen: Fehlt etwas, mit „Unterlage ergänzen“ eintragen; was ihr nicht braucht, mit „Brauchen wir nicht“ weglassen.
+- [ ] „Euer Standesamt“: Name, Anschrift und Aktenzeichen eintragen. Sie stehen danach auch auf dem anderen iPhone.
+- [ ] Beide iPhones gleichzeitig: jedes hakt eine andere Unterlage ab. Nach dem Abgleich stehen auf beiden beide Haken.
+- [ ] Eine Urkunde aus Vietnam öffnen: „Auf Vietnamesisch teilen“ öffnet das Teilen-Menü, die Nachricht kommt vollständig an.
+- [ ] Vietnamesische Texte der Seite und die Nachricht an die Familie gegenlesen.
