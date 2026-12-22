@@ -9,7 +9,7 @@ import { settledPaymentId } from '../../lib/model/ids';
 import { partsPaidBy, spreadPayments, type Obligation } from '../../lib/model/instalments';
 import { paymentsOf } from '../../lib/model/selectors';
 import { closesShare } from '../../lib/model/shares';
-import type { DataOf, PaidPart, PaymentRecord } from '../../lib/model/types';
+import type { DataOf, PaymentRecord } from '../../lib/model/types';
 import { currentRate } from '../../lib/rates/rates.svelte';
 import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
 import { obligationNote } from './amounts';
@@ -56,16 +56,14 @@ export async function settle(due: Obligation): Promise<void> {
 
 /**
  * Verteilt das Gezahlte neu auf die Raten eines Postens, nach einer neuen Vereinbarung oder in einer anderen Währung.
- * `kept`: was von einem alten Vermerk weiter gilt.
+ * `adapt`: die Zahlungen mit dem, was von ihren Vermerken weiter gilt.
  */
-export async function respread(itemId: string, kept: (part: PaidPart) => PaidPart | undefined): Promise<void> {
+export async function respread(itemId: string, adapt: (payments: PaymentRecord[]) => PaymentRecord[]): Promise<void> {
   const item = plannedItems().find(({ id }) => id === itemId);
   if (!item) return;
-  const own = paymentsOf(itemId, store.list('payment'));
-  const marked = own.map((payment) => ({ ...payment, parts: payment.parts?.flatMap((part) => kept(part) ?? []) }));
-  const spread = spreadPayments(item, marked, head(), currentRate());
-  for (const [index, { id, parts }] of spread.entries()) {
-    if (JSON.stringify(parts) !== JSON.stringify(own[index]!.parts)) await store.update('payment', id, { parts });
+  const adapted = adapt(paymentsOf(itemId, store.list('payment')));
+  for (const { id, parts } of spreadPayments(item, adapted, head(), currentRate())) {
+    if (JSON.stringify(parts) !== JSON.stringify(store.get('payment', id)?.parts)) await store.update('payment', id, { parts });
   }
 }
 

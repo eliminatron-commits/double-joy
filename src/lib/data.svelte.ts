@@ -73,9 +73,8 @@ function isUnbound(item: BudgetItemRecord): boolean {
 export async function setEstimate({ total, split, closed }: DataOf<'estimate'>): Promise<() => Promise<void>> {
   const before = estimate();
   // Kam der Budget-Start vom anderen iPhone oder aus einer Sicherung, gilt er für die Zahl von bisher.
-  const known = before ? head().expected : 0;
   await store.create('estimate', { total, split, closed }, ESTIMATE_ID);
-  const forGuests = known || head().expected;
+  const forGuests = before?.total ?? head().expected;
   const bound = forGuests > 0 ? store.list('budgetItem').filter(isUnbound) : [];
   for (const { id } of bound) await store.update('budgetItem', id, { forGuests });
   return async () => {
@@ -132,8 +131,9 @@ export function when(): When {
  */
 export function budgetItems(): BudgetItemRecord[] {
   const items = store.list('budgetItem');
-  const forGuests = estimate() ? head().expected : 0;
-  return forGuests > 0 ? items.map((item) => (isUnbound(item) ? { ...item, forGuests } : item)) : items;
+  // Die geschätzte, nicht die erwartete: Mit jeder Absage soll der Betrag sinken.
+  const forGuests = estimate()?.total;
+  return forGuests ? items.map((item) => (isUnbound(item) ? { ...item, forGuests } : item)) : items;
 }
 
 /**

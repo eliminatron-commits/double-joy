@@ -117,7 +117,9 @@
       const [old, now] = [before, agreed].map((parts) => parts.find((part) => part.id === id));
       return old !== undefined && now !== undefined && old.amount === now.amount && old.percent === now.percent;
     };
-    await respread(item.id, (part) => (same(part) ? part : undefined));
+    // Das Geld bleibt auch bei einer anderen Höhe zuerst der Rate, für die es gezahlt wurde.
+    const adapt = (part: PaidPart): PaidPart => (same(part) ? part : { id: part.id, amount: 0 });
+    await respread(item.id, (paid) => paid.map((payment) => ({ ...payment, parts: payment.parts?.map(adapt) })));
     onclose();
   }
 

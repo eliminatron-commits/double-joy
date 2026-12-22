@@ -753,12 +753,12 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 
 **Teilschritte**
 
-- [ ] **8.1 Modell** – Schema 5, `pricing.ts`, `instalments.ts`, `forecast.ts`, `plan-days.ts`, `task-standing.ts`, `focus.ts`, Schätzung in `headcount.ts`. Check: `tests/unit`.
-- [ ] **8.2 Startseite und Aufgaben** – Lagebild, abgeleiteter Stand, „Plan auffrischen“. Check: `tests/component/overview.test.ts`, `tests/component/tasks.test.ts`, `e2e/overview.spec.ts`, `e2e/tasks.spec.ts`.
-- [ ] **8.3 Budget** – Raten, Monatsblick, Gästeregler, Budget-Start mit Gästezahl. Check: `tests/component/budget*.test.ts`, `e2e/budget*.spec.ts`.
-- [ ] **8.4 Dienstleister** – Preisform im Angebot, Endpreis in Liste, Seite und Vergleich, Buchen. Check: `tests/component/vendors.test.ts`, `e2e/vendors.spec.ts`.
-- [ ] **8.5 Gäste** – Schätzung, Einfügen, Essen je Person, PDF. Check: `tests/component/guests.test.ts`, `e2e/guests.spec.ts`, `e2e/pdf.spec.ts`.
-- [ ] **8.6 Prüfung** – voller Lauf, Layout-Prüfung in beiden Sprachen, Kritikerrunde, Review. Check: alle Befehle aus CLAUDE.md grün.
+- [x] **8.1 Modell** – Schema 5, `pricing.ts`, `instalments.ts`, `forecast.ts`, `plan-days.ts`, `task-standing.ts`, `focus.ts`, Schätzung in `headcount.ts`. Check: `tests/unit`.
+- [x] **8.2 Startseite und Aufgaben** – Lagebild, abgeleiteter Stand, „Plan auffrischen“. Check: `tests/component/guidance.test.ts`, `tests/component/tasks.test.ts`, `e2e/guidance.spec.ts`, `e2e/overview.spec.ts`.
+- [x] **8.3 Budget** – Raten, Monatsblick, Gästeregler, Budget-Start mit Gästezahl. Check: `tests/component/budget*.test.ts`, `e2e/money.spec.ts`, `e2e/budget*.spec.ts`.
+- [x] **8.4 Dienstleister** – Preisform im Angebot, Endpreis in Liste, Seite und Vergleich, Buchen. Check: `tests/component/vendors.test.ts`, `e2e/vendors.spec.ts`.
+- [x] **8.5 Gäste** – Schätzung, Einfügen, Essen je Person, PDF. Check: `tests/component/guests.test.ts`, `e2e/guests.spec.ts`, `e2e/pdf.spec.ts`.
+- [x] **8.6 Prüfung** – voller Lauf, Layout-Prüfung in beiden Sprachen, Kritikerrunde, Review. Check: alle Befehle aus CLAUDE.md grün.
 - [ ] **8.7 Auslieferung** – Doku, Push auf `main`, Live-Prüfung.
 
 **Akzeptanzkriterien**
@@ -842,5 +842,6 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 | 2026-12-22 | Schätzung und Rücklage sind eigene Einzelstücke (`estimate`, `savings`) statt Felder von `wedding`; Zahlungen merken sich, welche Raten sie tragen und beglichen haben (`payment.parts`), und „Bezahlt“ nutzt eine abgeleitete Kennung | Prüfrunde: Beantworteten beide iPhones gleichzeitig verschiedene Fragen, ging eine Antwort verloren; nach einer neuen Gästezahl war eine bezahlte Rate wieder offen; zweimal „Bezahlt“ auf zwei Geräten zahlte doppelt |
 | 2026-12-22 | Bei weniger als 180 Tagen Vorlauf bleibt nicht das letzte Vierteljahr unverändert, sondern die zweite Hälfte der Zeit | Sonst drängten sich bei einem Fest in vier Monaten alle früheren Aufgaben in zwei Wochen |
 | 2026-12-22 | „Diese Woche“ nennt Zahlungen immer zuerst, danach Termine und eigene Fristen nach Tag | Prüfrunde: Eine fällige Zahlung fiel sonst hinter drei früheren Aufgaben aus der Liste |
-| 2026-12-22 | Beim Koppeln gilt auch die Rücklage des Raums, und eine Zahlung an einem Posten des Budget-Starts weicht der gleichnamigen des Raums | Nachprüfung: Eine nur ausprobierte und gelöschte Rücklage löschte die echte auf beiden iPhones |
+| 2026-12-22 | Beim Koppeln verliert auch bei Rücklage und „Bezahlt“ jede Löschmarke gegen Bestehendes; haben beide gezahlt, gehört die Zahlung zu dem Posten, der gilt; Zahlungen an einem gelöschten Posten leben am anderen nicht auf | Nachprüfung: Eine nur ausprobierte und gelöschte Rücklage löschte die echte auf beiden iPhones |
 | 2026-12-22 | Ab dem Festtag drängt nichts mehr, was vor dem Fest zu tun war; eigene Fristen, Zahlungen und der Dank bleiben | Nachprüfung: „Saal besichtigen und buchen“ stand eine Woche nach der Hochzeit unter „Diese Woche“ |
+| 2026-12-22 | Versionsnummer 1.1.0 | In den Einstellungen beider iPhones ist so zu sehen, ob Phase 8 läuft |

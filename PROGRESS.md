@@ -1,6 +1,6 @@
 # PROGRESS
 
-Stand: 22.12.2026 · Phase 7 „Sơn mài“ ist gebaut, geprüft und ausgeliefert. Gearbeitet wird auf dem Sitzungs-Branch
+Stand: 22.12.2026 · Phase 8 „Die App führt“ ist gebaut, geprüft und ausgeliefert (Version 1.1.0). Gearbeitet wird auf dem Sitzungs-Branch
 `claude/pensive-tesla-o5685p`, von dort geht jeder geprüfte Stand auf `main`; jeder Push auf `main` liefert aus.
 
 ## Kurzfassung
@@ -9,22 +9,69 @@ Aus der schlichten Listen-App ist ein Planungsbuch geworden: eigene Gestaltung n
 eine lebende Startseite, dazu Mondkalender mit guten Tagen, Festprogramm mit Live-Ansicht, Termine mit Dienstleistern,
 Listen, Bräuche und Sätze, Anreise und Essen, Sitzvorschlag, Suche über alles, Budget je Person und je Tisch,
 Budgetvorschlag aus einer Summe mit dauerhaft sichtbarem Rahmen und fertige Anfragen an Dienstleister auf Vietnamesisch oder Deutsch.
+Seit Phase 8 führt die App: Die Startseite sagt, ob das Paar im Plan liegt und was diese Woche dran ist, Aufgaben haken
+sich selbst ab, eine geschätzte Gästezahl trägt Budget und Tische, Angebote zeigen den Endpreis, Posten haben Raten,
+und „Reicht das Geld?“ bekommt Monat für Monat eine Antwort.
 Unverändert: Daten auf dem Gerät, Abgleich Ende-zu-Ende-verschlüsselt, alles offline, Deutsch und Vietnamesisch.
 Was nur ein iPhone oder ein Mensch prüfen kann, steht im nächsten Abschnitt.
 
 ## Wartet auf den Auftraggeber (in dieser Reihenfolge)
 
 1. **Beide iPhones aktualisieren** (Hinweis „Neue Version“ antippen; danach steht in den
-   Einstellungen „Version 1.0.0“), erst dann koppeln. Das Datenformat hat jetzt Version 4: Solange nur
+   Einstellungen „Version 1.1.0“), erst dann koppeln. Das Datenformat hat jetzt Version 5: Solange nur
    ein Gerät aktualisiert ist, zeigt das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
-2. **Geräteliste Phase 7** in `GERAETELISTE.md` durchgehen, dazu die Listen der Phasen 2 bis 5, soweit noch offen
+2. **Gerätelisten Phase 7 und 8** in `GERAETELISTE.md` durchgehen, dazu die Listen der Phasen 2 bis 5, soweit noch offen
    (Koppeln der beiden iPhones: Phase 3).
 3. **Vietnamesische Texte und die Vorlage gegenlesen** (Tabelle unten; Bräuche, Sätze, Programm und Kalender in der App).
 4. **Kalender vergleichen:** drei bekannte Tage mit einem gedruckten vietnamesischen Kalender (Tagesstern, gute Stunden).
 5. Modell, iOS-Version und Anzeigezoom des zweiten iPhones nennen (bestimmt die Startbild-Klassen).
 6. Nutzungsbedingungen von open.er-api.com lesen (zweite Kursquelle, Quellenhinweis steht in der App).
 7. Optional: Setup-Skript für die Cloud-Umgebung „double-joy“ (Teilschritt 1.13).
-8. **Definition of Done bestätigen.**
+8. **Vor Paket 3 entscheiden:** Zeitplan für die Papiere der Trauung? Erinnerungen aufs iPhone? Beides sind bisher Nicht-Ziele.
+9. **Definition of Done bestätigen.**
+
+## Bericht Phase 8
+
+Anlass waren fünf unabhängige Kritiker, die den Nutzen der App bewertet haben; der Auftraggeber hat daraus Paket 1
+(„Die App führt euch“) und Paket 2 („Saal und Geld“) freigegeben.
+
+### Checks des letzten Laufs
+
+Lokal auf dem ausgelieferten Stand (22.12.2026):
+
+| Check | Ergebnis |
+|---|---|
+| `npm run check` | @@CHECK@@ |
+| `npm test` | @@TEST@@ |
+| `npm run build` und `scripts/check-build.mjs` | @@BUILD@@ |
+| `npm run e2e` | @@E2E@@ |
+| `scripts/check-secrets.mjs` | @@SECRETS@@ |
+| `scripts/check-tests-json.mjs` | jede Kennung aus `PLAN.md` steht mit Status in `tests.json` |
+
+### Was geprüft wurde und wie
+
+- **Drei Prüfrunden** mit unabhängigen Prüfern nach dem Bau (Geld, Abgleich, Führung): @@ROUNDS@@
+  Die wichtigsten Funde: Beantworteten beide iPhones gleichzeitig verschiedene Fragen, ging eine Antwort verloren
+  (Schätzung und Rücklage sind jetzt eigene Datensätze); eine bezahlte Rate stand nach einer neuen Gästezahl wieder als
+  überfällig da (Zahlungen merken sich, welche Raten sie tragen); zweimal „Bezahlt“ auf zwei Geräten zahlte doppelt;
+  „Es reicht“ stand da, obwohl ein Saalpreis je Tisch noch auf die Gästezahl wartete; nach dem Fest drängte „Saal buchen“.
+- **Ratenrechnung:** Ein Test über 3.000 erzeugte Abläufe prüft nach jedem Schritt, dass alles Offene zusammen den Rest
+  ergibt und Beglichenes zu bleibt. Dazu liefen einmalig 40.000 Abläufe mit beiden Währungen, neuen Kursen und
+  Vereinbarungen sowie 1.900 Abläufe zum Koppeln zweier Bestände, ohne offenen Fund.
+- **Rechnungen von Hand:** Endpreis je Tisch mit Mindestzahl, Zuschlag, Service und Steuer sowie der Monatsblick stehen mit
+  Rechenweg in `e2e/money.spec.ts`.
+
+### Offene Punkte aus Phase 8
+
+- Hochzeitsdatum, Namen, Budgetrahmen und Planbeginn stehen in einem Datensatz. Ändern beide iPhones vor dem nächsten
+  Abgleich Verschiedenes davon, gewinnt die spätere Änderung ganz (mit Netz ein Fenster von Sekunden).
+- Wer auf den Anteil einer Kategorie mehr zahlt, als davon übrig ist, sieht in „Reicht das Geld?“ den Überschuss
+  zusätzlich zu den übrigen Posten: Die Vorschau rechnet dann auf der sicheren Seite.
+- Ein Gast, der erst beim Zählen der Umschläge angelegt wird, gilt als Absage und senkt eine offene Schätzung um eins.
+- Koppelt ihr nach „Kopplung lösen“ über einen ganz neuen Code neu, gelten die Bestände wieder als zwei fremde: Was in der
+  Zwischenzeit aus dem Budget-Start gelöscht wurde, kommt vom anderen iPhone zurück (Bestehendes schlägt Gelöschtes).
+- Eine Schätzung lässt sich ändern und mit „Liste vollständig“ beenden, aber nicht entfernen.
+- Ändert sich ein Angebot nach dem Buchen, bleibt der Budgetposten, wie er ist; Preis und Preisform dort von Hand ändern.
 
 ## Bericht Phase 7
 
@@ -476,6 +523,10 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
 
 ## Ideen außerhalb des Umfangs
 
+- Aus der Kritikerrunde (22.12.2026), nicht in Phase 8 gebaut: Paket 3 (Reisen des Paars, mehrere Feiern, Gästerunde,
+  Papiere) und Paket 4 (Endspurt). Einzeln: Nachhaken bei Anfragen ohne Antwort, Reservetische, Wochenblick in den
+  Aufgaben, Sammelstelle „Zu klären“, Kindergerichte, Zahlung in „Schnell hinzufügen“, weitere Vorlagen-Aufgaben, Hinweis
+  auf die Rückmeldefrist, Umschläge als Einnahme im Topf, Posten nach einer Angebotsänderung nachziehen.
 - Erinnerung, wenn die letzte Sicherung älter als 30 Tage ist.
 - Zweite Playwright-Breite (375 px), sobald die Gerätemodelle bekannt sind.
 - Kursmodus „immer manuell“ als Schalter.

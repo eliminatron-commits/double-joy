@@ -6,6 +6,7 @@ import {
   itemRest,
   obligations,
   openPayments,
+  partsInCurrency,
   partsPaidBy,
   spreadPayments,
   type When,
@@ -570,7 +571,8 @@ describe('Welche Raten eine Zahlung begleicht', () => {
     // 6.000 €: a wäre jetzt 1.800 €. Wer die alten 1.500 € auf 1.600 € berichtigt, hat a weiter bezahlt.
     const dearer = { ...costs, plan: 6_000_00 };
     const edited = pay('p', 1_600_00, { parts: [A] });
-    expect(partsPaidBy(dearer, edited, [], nobody, undefined)).toEqual([{ id: 'a', amount: 1_600_00, of: 1_500_00 }]);
+    // Die 100 € darüber gehen wie jedes übrige Geld an die nächste.
+    expect(partsPaidBy(dearer, edited, [], nobody, undefined)).toEqual([A, { id: 'b', amount: 100_00 }]);
     // Auf 1.000 € berichtigt, ist sie es nicht mehr.
     expect(partsPaidBy(dearer, { ...edited, amount: 1_000_00 }, [], nobody, undefined)).toEqual([{ id: 'a', amount: 1_000_00 }]);
   });
@@ -584,6 +586,68 @@ describe('Welche Raten eine Zahlung begleicht', () => {
     ]);
     // Ohne Raten gibt es nichts zu vermerken.
     expect(spreadPayments(item('p', 5_000_00), [early], nobody, undefined)).toEqual([early]);
+  });
+
+  describe('bleibt beim neuen Verteilen beglichen', () => {
+    // 10.000 €: a = 3.000 €, b = 3.000 €, c (Rest) = 4.000 €.
+    const agreed = { instalments: [{ id: 'a', percent: 30 }, { id: 'b', percent: 30 }, { id: 'c' }] };
+    const hall = (plan = 10_000_00) => item('p', plan, agreed);
+    const open = (own: BudgetItemRecord, payments: readonly PaymentRecord[], rate?: number) =>
+      obligations([own], payments, nobody, rate, NOW).map(({ key, rest }) => [key, rest]);
+    const spread = (own: BudgetItemRecord, payments: readonly PaymentRecord[]) => spreadPayments(own, payments, nobody, undefined);
+
+    it('auch wenn ihre Zahlung eine frühere mit angezahlt hat', () => {
+      const [, b] = obligations([hall()], [], nobody, undefined, NOW);
+      const bare = pay('p', 4_000_00);
+      const paid = { ...bare, parts: partsPaidBy(hall(), bare, [], nobody, undefined, b) };
+      const before = [['p:a', 2_000_00], ['p:c', 4_000_00]];
+      expect(open(hall(), [paid])).toEqual(before);
+      expect(open(hall(), spread(hall(), [paid]))).toEqual(before);
+      // Auf 4.100 € berichtigt: 100 € mehr für a.
+      const more = { ...paid, amount: 4_100_00 };
+      const parts = partsPaidBy(hall(), more, [], nobody, undefined);
+      expect(open(hall(), [{ ...more, parts }])).toEqual([['p:a', 1_900_00], ['p:c', 4_000_00]]);
+    });
+
+    it('auch nach mehrmaligem Speichern bei gesunkenem Preis', () => {
+      const paid = pay('p', 3_000_00, { parts: [{ id: 'b', amount: 3_000_00, of: 3_000_00 }] });
+      let payments: PaymentRecord[] = [paid];
+      for (let time = 0; time < 3; time += 1) payments = spread(hall(9_000_00), payments);
+      expect(payments).toEqual([paid]);
+    });
+
+    it.each(['2027-04-01', '2027-03-01'])('auch wenn die abschließende Zahlung vor der Teilzahlung vom %s an die Reihe kommt', (date) => {
+      const closing = pay('p', 2_000_00, { date: '2027-03-01', parts: [{ id: 'a', amount: 2_000_00, of: 3_000_00 }] });
+      const partly = pay('p', 1_000_00, { date, parts: [{ id: 'a', amount: 1_000_00 }] });
+      const dearer = hall(12_000_00);
+      const after = spread(dearer, [closing, partly]);
+      expect(open(dearer, after)).toEqual(open(dearer, [closing, partly]));
+      expect(after.every(({ parts }) => parts!.length === 1)).toBe(true);
+    });
+
+    it('auch nach einem Währungswechsel, wenn der fixierte Kurs unter dem heutigen liegt', () => {
+      const paid = pay('p', 78_000_000, { currency: 'VND', fixedRate: 26_000, parts: [{ id: 'a', amount: 3_000_00, of: 3_000_00 }] });
+      const inDong = item('p', 270_000_000, { ...agreed, currency: 'VND' });
+      const after = spreadPayments(inDong, partsInCurrency([paid], 'EUR', 'VND', 27_000), nobody, 27_000);
+      expect(after[0]!.parts).toEqual([{ id: 'a', amount: 78_000_000, of: 78_000_000 }]);
+      expect(open(inDong, after, 27_000)).toEqual([['p:b', 81_000_000], ['p:c', 111_000_000]]);
+      // Zurück in Euro steht derselbe Stand da.
+      const back = spreadPayments(hall(), partsInCurrency(after, 'VND', 'EUR', 27_000), nobody, 27_000);
+      expect(back[0]!.parts).toEqual(paid.parts);
+    });
+
+    it('auch wenn eine Zahlung ohne fixierten Kurs heute weniger wert ist als am Tag der Zahlung', () => {
+      const inDong = item('p', 270_000_000, { ...agreed, currency: 'VND' });
+      const paid = pay('p', 3_000_00, { parts: [{ id: 'a', amount: 81_000_000, of: 81_000_000 }] });
+      expect(spreadPayments(inDong, [paid], nobody, 26_000)).toEqual([paid]);
+      expect(open(inDong, [paid], 26_000).map(([key]) => key)).toEqual(['p:b', 'p:c']);
+    });
+
+    it('und das Geld einer Rate, deren Höhe neu vereinbart ist, bleibt zuerst bei ihr', () => {
+      const paid = pay('p', 3_000_00, { parts: [{ id: 'b', amount: 0 }] });
+      const now = item('p', 10_000_00, { instalments: [{ id: 'a', percent: 30 }, { id: 'b', percent: 40 }, { id: 'c' }] });
+      expect(open(now, spread(now, [paid]))).toEqual([['p:a', 3_000_00], ['p:b', 1_000_00], ['p:c', 3_000_00]]);
+    });
   });
 
   it('hält über viele erzeugte Abläufe jede vermerkte Rate zu und die Summe des Offenen richtig', () => {
@@ -613,11 +677,18 @@ describe('Welche Raten eine Zahlung begleicht', () => {
       expect(entries.every(({ rest }) => rest! > 0), label).toBe(true);
       expect(new Set(entries.map(({ key }) => key)).size, label).toBe(entries.length);
 
+      // Noch einmal gespeichert, ohne etwas zu ändern: Alles steht da wie zuvor. Nur was über den damaligen Betrag
+      // hinaus gezahlt war, hatte noch keine Rate und findet jetzt eine.
+      const again = obligations([changed], spreadPayments(changed, payments, nobody, undefined), nobody, undefined, NOW);
+      const shown = (list: typeof entries) => list.map(({ key, rest }) => [key, rest]);
+      if (paid <= plan) expect(shown(again), label).toEqual(shown(entries));
+      expect(sum(again.map(({ rest }) => rest)), label).toBe(Math.max(0, changed.plan - paid));
+
       const last = own.instalments!.at(-1)!.id;
       const closed = payments.flatMap(({ parts = [] }) => parts.filter(({ of }) => of !== undefined).map(({ id }) => id));
       closedChecked += closed.length;
       const full = instalmentAmounts(changed.plan, own.instalments!);
-      for (const { key, rest } of entries) {
+      for (const { key, rest } of [...entries, ...again]) {
         const id = key.split(':')[1] ?? own.instalments![0]!.id;
         expect(closed, label).not.toContain(id);
         const index = own.instalments!.findIndex((entry) => entry.id === id);

@@ -1230,6 +1230,100 @@ describe('Schätzung, Rücklage und „Bezahlt“ auf zwei iPhones', () => {
     });
   });
 
+  it('Absagen senken das Essen auch dann, wenn die Schätzung vom anderen Gerät kommt', async () => {
+    const [a, b] = await couple();
+    at(a);
+    await a.store.create('budgetItem', food, FOOD);
+    tick();
+    at(b);
+    await b.store.create('estimate', { total: 100 }, ESTIMATE_ID);
+    await settle([a, b]);
+    tick();
+    await onApp(a, async () => {
+      await appStore.create('guest', { ...guest('Gast Eins'), companions: 19, status: 'no' });
+      expect(plannedItems().map(({ plan }) => plan)).toEqual([4_800_00]);
+      expect(planFor(100).native.EUR).toBe(6_000_00);
+      // 120 geschätzt, 20 davon abgesagt: Es kommen wieder 100.
+      await setEstimate({ total: 120 });
+      expect(plannedItems().map(({ plan }) => plan)).toEqual([6_000_00]);
+      expect(appStore.get('budgetItem', FOOD)).toMatchObject({ plan: 6_000_00, forGuests: 100 });
+    });
+  });
+
+  // Beide haben vor dem Koppeln denselben Posten übernommen, mit verschiedenen Beträgen bezahlt und danach geändert.
+  it.each([
+    ['a, b, a, b', 4_000_00],
+    ['a, b, b, a', 4_000_00],
+    ['b, a, a, b', 6_000_00],
+    ['b, a, b, a', 6_000_00],
+  ])('haben beide gezahlt, gehören Posten und Zahlung zum selben Gerät (%s)', async (order, expected) => {
+    const id = settledPaymentId(FOOD, undefined, 0);
+    const devices = { a: await current('a'), b: await current('b') };
+    const amounts = { a: 6_000_00, b: 4_000_00 };
+    for (const [step, name] of (order.split(', ') as ('a' | 'b')[]).entries()) {
+      const { store } = devices[name];
+      const amount = amounts[name];
+      tick();
+      at(devices[name]);
+      if (step < 2) await store.create('budgetItem', { ...food, plan: amount }, FOOD);
+      else await store.create('payment', { budgetItemId: FOOD, amount, currency: 'EUR', date: '2027-01-01', kind: 'rest' }, id);
+    }
+    const { a, b } = devices;
+    at(a);
+    await pass(a);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(dev.store.get('budgetItem', FOOD)).toMatchObject({ plan: expected });
+      expect(dev.store.list('payment')).toMatchObject([{ id, amount: expected }]);
+    }
+  });
+
+  it('beim Koppeln lebt keine Zahlung wieder auf, die beide zurückgenommen haben', async () => {
+    const id = settledPaymentId(FOOD, undefined, 0);
+    const a = await current('a');
+    const b = await current('b');
+    for (const [dev, amount] of [[a, 6_000_00], [b, 3_000_00]] as const) {
+      tick();
+      at(dev);
+      await dev.store.create('budgetItem', { ...food, plan: amount }, FOOD);
+      await dev.store.create('payment', { budgetItemId: FOOD, amount, currency: 'EUR', date: '2027-01-01', kind: 'rest' }, id);
+      // Das eine nimmt die Zahlung zurück, das andere löscht gleich den Posten.
+      await dev.store.remove(dev === a ? id : FOOD);
+    }
+    await pass(a);
+    at(b);
+    await join(b);
+    await settle([a, b]);
+    for (const dev of [a, b]) {
+      expect(dev.store.get('budgetItem', FOOD)).toMatchObject({ plan: 6_000_00 });
+      expect(dev.store.list('payment')).toEqual([]);
+    }
+  });
+
+  it.each([settledPaymentId(FOOD, undefined, 0), 'probe-zahlung'])(
+    'beim Koppeln zählt die Zahlung %s am gelöschten Posten des Raums nicht am eigenen',
+    async (id) => {
+      const a = await current('a');
+      const b = await current('b');
+      at(a);
+      await a.store.create('budgetItem', { ...food, plan: 3_000_00 }, FOOD);
+      await a.store.create('payment', { budgetItemId: FOOD, amount: 3_000_00, currency: 'EUR', date: '2027-01-01', kind: 'rest' }, id);
+      await a.store.remove(FOOD);
+      await pass(a);
+      tick();
+      at(b);
+      await b.store.create('budgetItem', food, FOOD);
+      await join(b);
+      await settle([a, b]);
+      for (const dev of [a, b]) {
+        expect(dev.store.get('budgetItem', FOOD)).toMatchObject({ plan: 6_000_00 });
+        expect(dev.store.list('payment')).toEqual([]);
+      }
+      expect(snapshot(a)).toEqual(snapshot(b));
+    },
+  );
+
   it('hat der Raum keine Schätzung, bleibt die des neuen Geräts', async () => {
     const a = await current('a');
     const b = await current('b');

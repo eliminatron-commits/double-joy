@@ -6,9 +6,8 @@
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
   import { effectivePlan } from '../../lib/model/headcount';
-  import { inPercent } from '../../lib/model/instalments';
+  import { inPercent, partsInCurrency } from '../../lib/model/instalments';
   import { endPrice, isPlainPrice, pricingOf } from '../../lib/model/pricing';
-  import { inBoth } from '../../lib/model/selectors';
   import { finalDay, isShare, plannedFrom, shareFor, shareOf } from '../../lib/model/shares';
   import { MAX_LENGTH, type BudgetItemRecord, type Currency, type Day, type Pricing } from '../../lib/model/types';
   import { currentRate } from '../../lib/rates/rates.svelte';
@@ -128,11 +127,7 @@
         : await store.create('budgetItem', data);
       if (item?.instalments?.length && currency !== item.currency) {
         // Auch was an den Zahlungen vermerkt ist, steht in der Währung des Postens.
-        const inNew = (amount: number): number | undefined => inBoth(amount, item.currency, currentRate())?.[currency];
-        await respread(item.id, ({ id, amount, of }) => {
-          const value = inNew(amount);
-          return value === undefined ? undefined : { id, amount: value, ...(of !== undefined && { of: inNew(of) }) };
-        });
+        await respread(item.id, (payments) => partsInCurrency(payments, item.currency, currency, currentRate()));
       }
       // Verglichen mit dem Feld, nicht mit dem Datensatz: Der neue ganze Anteil kann zufällig der alte sein.
       if (share && (plan !== shown || currency !== item.currency || repriced)) {

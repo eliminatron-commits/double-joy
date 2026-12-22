@@ -209,8 +209,9 @@ function valueIn(currency: Currency, payment: PaymentRecord, rate: number | unde
 }
 
 /**
- * Wie sich `payment` auf die Raten verteilt: zuerst auf die, für die sie eingetragen wird (`due`) oder die sie schon
- * trug (`payment.parts`), dann der Reihe nach. `others`: die übrigen Zahlungen.
+ * Wie sich `payment` auf die Raten verteilt. Was an ihr vermerkt ist, gilt weiter, solange ihr Geld dafür reicht; der
+ * Rest geht zuerst an die Rate, für die sie eingetragen wird (`due`), dann der Reihe nach an das, was noch offen ist.
+ * `others`: die übrigen Zahlungen.
  */
 export function partsPaidBy(
   item: BudgetItemRecord,
@@ -220,35 +221,40 @@ export function partsPaidBy(
   rate: number | undefined,
   due?: Obligation,
 ): PaidPart[] {
-  const states = partStates(item, others, head, rate);
+  const ids = (item.instalments ?? []).map(({ id }) => id);
   let left = valueIn(item.currency, payment, rate);
-  if (states.length < 2 || left === undefined) return [];
-  const before = new Map(payment.parts?.map((part) => [part.id, part]));
-  const meant = ({ id }: PartState): boolean => before.has(id) || due?.part?.id === id;
+  if (ids.length < 2 || left === undefined) return [];
   // Was umgerechnet unter einem Cent liegt, hält keine Rate offen.
   const slack = item.currency === 'VND' ? Math.ceil((payment.fixedRate ?? rate ?? 0) / 100) : payment.currency === 'EUR' ? 0 : 1;
-  const parts: PaidPart[] = [];
-  for (const state of [...states.filter(meant), ...states.filter((entry) => !meant(entry))]) {
-    const { id, height, carried, open } = state;
-    if (!open || left <= 0) continue;
-    if (state === states.at(-1)) {
-      parts.push({ id, amount: Math.min(left, open) });
-      left -= open;
-      continue;
-    }
-    // Wer eine alte Zahlung ändert, muss nicht nachzahlen, was die Rate seitdem teurer geworden ist.
-    const of = Math.min(height, before.get(id)?.of ?? height);
-    const closes = left + slack >= of - carried;
-    const amount = closes ? Math.max(of - carried, Math.min(left, open)) : left;
-    parts.push({ id, amount, ...(closes && { of }) });
-    left -= amount;
+  const given = new Map<string, PaidPart>();
+  for (const part of payment.parts ?? []) {
+    if (!ids.includes(part.id)) continue;
+    given.set(part.id, left + slack >= part.amount ? part : { id: part.id, amount: left });
+    left = Math.max(0, left - part.amount);
   }
-  return parts;
+  const states = partStates(item, [...others, placed(item, { ...payment, parts: [...given.values()] })], head, rate);
+  const first = [...given.keys(), due?.part?.id].flatMap((id) => states.find((state) => state.id === id) ?? []);
+  for (const { id, height, carried, open = 0 } of new Set([...first, ...states])) {
+    const before = given.get(id);
+    const last = id === ids.at(-1);
+    const more = Math.min(open, !last && left + slack >= open ? open : left);
+    if (!before && more === 0) continue;
+    // Die letzte trägt jeden Unterschied: Sie gilt nie als beglichen bei einer bestimmten Höhe.
+    const of = before?.of ?? (!last && carried + more >= height ? height : undefined);
+    given.set(id, { id, amount: (before?.amount ?? 0) + more, ...(of !== undefined && { of }) });
+    left = Math.max(0, left - more);
+  }
+  return [...given.values()].filter(({ amount }) => amount > 0);
+}
+
+/** Von einer Zahlung nur, was schon auf Raten verteilt ist. */
+function placed(item: BudgetItemRecord, { parts = [], ...payment }: PaymentRecord): PaymentRecord {
+  return { ...payment, parts, amount: parts.reduce((sum, { amount }) => sum + amount, 0), currency: item.currency };
 }
 
 /**
- * Verteilt alle Zahlungen eines Postens neu auf seine Raten, nach Tag: wenn sich die Vereinbarung oder die Währung
- * ändert. Was an ihnen vermerkt ist, gilt dabei weiter.
+ * Verteilt die Zahlungen eines Postens neu, wenn sich die Vereinbarung oder die Währung ändert. Zuerst gilt überall, was
+ * noch vermerkt ist; erst dann verteilt sich das übrige Geld, nach Tag.
  */
 export function spreadPayments(
   item: BudgetItemRecord,
@@ -256,13 +262,49 @@ export function spreadPayments(
   head: Headcount,
   rate: number | undefined,
 ): PaymentRecord[] {
-  const done: PaymentRecord[] = [];
-  for (const payment of paymentsOf(item.id, payments)) {
+  const own = paymentsOf(item.id, payments);
+  const done = own.map((payment) => placed(item, payment));
+  for (const [index, payment] of own.entries()) {
+    // Ohne fixierten Kurs ist die Zahlung heute vielleicht weniger wert als damals; was sie beglichen hat, bleibt es.
+    if ((valueIn(item.currency, payment, rate) ?? 0) <= done[index]!.amount && payment.parts?.length) {
+      done[index] = { ...payment, parts: payment.parts.filter(({ amount }) => amount > 0) };
+      continue;
+    }
     const { parts: _, ...bare } = payment;
-    const parts = partsPaidBy(item, payment, done, head, rate);
-    done.push(parts.length > 0 ? { ...bare, parts } : bare);
+    const parts = partsPaidBy(item, payment, done.filter((_other, at) => at !== index), head, rate);
+    done[index] = parts.length > 0 ? { ...bare, parts } : bare;
   }
   return done;
+}
+
+/**
+ * Die Vermerke an den Zahlungen eines Postens, der von `from` nach `to` wechselt. Jede Zahlung rechnet mit ihrem eigenen
+ * Kurs, und die vermerkte Höhe einer Rate folgt dem dafür Gezahlten: Zum heutigen Kurs umgerechnet ginge eine Rate
+ * wieder auf, die mit einem niedrigeren fixierten Kurs beglichen ist.
+ */
+export function partsInCurrency(
+  payments: readonly PaymentRecord[],
+  from: Currency,
+  to: Currency,
+  rate: number | undefined,
+): PaymentRecord[] {
+  const converted = payments.map((payment) => ({
+    ...payment,
+    parts: (payment.parts ?? []).flatMap((part) => {
+      const amount = inBoth(part.amount, from, payment.fixedRate ?? rate)?.[to];
+      return amount === undefined ? [] : [{ ...part, amount }];
+    }),
+  }));
+  const paidFor = (part: string, list: readonly PaymentRecord[]): number =>
+    list.flatMap(({ parts = [] }) => parts.filter(({ id }) => id === part)).reduce((sum, { amount }) => sum + amount, 0);
+  return converted.map((payment) => ({
+    ...payment,
+    parts: payment.parts.map(({ id, amount, of }) => ({
+      id,
+      amount,
+      ...(of !== undefined && { of: Math.floor(of * (paidFor(id, converted) / paidFor(id, payments))) }),
+    })),
+  }));
 }
 
 /** Alles, was noch zu zahlen ist, auch ohne Frist. */

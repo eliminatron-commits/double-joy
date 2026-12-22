@@ -463,9 +463,10 @@ export class Store {
     await this.#local(records);
   }
 
-  /** Ein Posten des Budget-Starts, an dem außer dem Betrag nichts geändert ist, seine Löschmarke, Schätzung oder Rücklage. */
+  /** Eine Schätzung, eine gelöschte Rücklage oder ein Posten des Budget-Starts, der gelöscht oder nur übernommen ist. */
   #isTrial(item: AnyRecord): boolean {
-    if (item.type === 'estimate' || item.type === 'savings') return true;
+    if (item.type === 'estimate') return true;
+    if (item.type === 'savings') return item.deleted;
     if (item.type !== 'budgetItem' || item.deleted) return item.type === 'budgetItem';
     if (item.title || item.note || item.dueDate || item.instalments || !isPlainPrice(item) || item.vendorId) return false;
     // Nur eigene Zahlungen: Die des anderen Geräts können mit einer früheren Seite schon da sein, warten aber nicht.
@@ -476,11 +477,22 @@ export class Store {
    * Haben beide iPhones vor dem Koppeln den Budget-Start ausprobiert, tragen ihre Posten dieselben Kennungen. Nach
    * der Regel „die letzte Änderung gewinnt“ löschte das „Rückgängig“ des einen den ausgearbeiteten Plan des anderen.
    * Treffen zwei fremde Bestände aufeinander, verliert deshalb jede Löschmarke gegen den bestehenden Posten, und
-   * ein bloß ausprobierter eigener weicht dem aus dem Raum. Ebenso Gästeschätzung und Rücklage, und eine Zahlung
-   * an einem solchen Posten weicht der des Raums. Sonst undefined: Es gilt die letzte Änderung.
+   * ein bloß ausprobierter eigener weicht dem aus dem Raum. Ebenso die Gästeschätzung, an der die Beträge hängen,
+   * und eine gelöschte Rücklage. Sonst undefined: Es gilt die letzte Änderung.
    */
-  #startWinner(local: AnyRecord, incoming: AnyRecord): 'own' | 'room' | undefined {
-    if (isStartPayment(local.id)) return incoming.deleted && !local.deleted ? 'own' : 'room';
+  #startWinner(local: AnyRecord, incoming: AnyRecord, remote: readonly AnyRecord[]): 'own' | 'room' | undefined {
+    if (isStartPayment(local.id)) {
+      const itemId = settledItemId(local.id)!;
+      const ours = this.peek(itemId);
+      const theirs = remote.find(({ id }) => id === itemId);
+      // An einem gelöschten Posten zählt eine Zahlung nirgends: Sie ist so gut wie gelöscht.
+      const own = !local.deleted && !ours?.deleted;
+      const room = !incoming.deleted && !theirs?.deleted;
+      if (own !== room) return own ? 'own' : 'room';
+      if (!own) return incoming.deleted ? 'room' : 'own';
+      // Haben beide gezahlt, gehört die Zahlung zu dem Posten, der gilt: Sonst stünde am Plan des einen das Geld des anderen.
+      return ours && theirs ? (theirs.updatedAt > ours.updatedAt ? 'room' : 'own') : undefined;
+    }
     if (!isBudgetStart(local.id)) return undefined;
     if (incoming.deleted) return local.deleted ? undefined : 'own';
     return this.#isTrial(local) ? 'room' : undefined;
@@ -501,15 +513,23 @@ export class Store {
     const result: ApplyResult = { applied: 0, restamped: 0, requeued: 0, kept: 0 };
     const batch: Batch = { puts: [], enqueue: [], dequeue: [], cursor, meta };
     const known = this.meta.merging && new Set(this.meta.merging);
+    // Vom Raum gelöschte Posten, die hier bestehen: Seine Zahlungen daran zählten dort nirgends, am eigenen täten sie es.
+    const revived = remote.filter(
+      ({ id, deleted }) => deleted && known?.has(id) === false && startCategoryId(id) && this.peek(id)?.deleted === false,
+    );
     for (const incoming of remote) {
       const local = this.peek(incoming.id);
       const pending = this.#outbox.has(incoming.id);
       const joined = known && pending && local ? joinWedding(local, incoming) : undefined;
-      const winner = local && known?.has(incoming.id) === false ? this.#startWinner(local, incoming) : undefined;
+      const winner = local && known?.has(incoming.id) === false ? this.#startWinner(local, incoming, remote) : undefined;
       if (isBudgetStart(incoming.id) || isStartPayment(incoming.id)) known?.add(incoming.id);
       if (joined) {
         batch.puts.push(joined);
         batch.enqueue.push(joined.id);
+        result.applied += 1;
+      } else if (!local && incoming.type === 'payment' && revived.some(({ id }) => id === incoming.budgetItemId)) {
+        batch.puts.push(tombstone(incoming, incoming.updatedAt + 1));
+        batch.enqueue.push(incoming.id);
         result.applied += 1;
       } else if (local && winner === 'own' && incoming.updatedAt >= local.updatedAt) {
         batch.puts.push({ ...local, updatedAt: incoming.updatedAt + 1 });
