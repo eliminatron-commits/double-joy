@@ -1,6 +1,6 @@
 <script lang="ts">
   // Eine Kategorie als aufklappbare Zeile; aufgeklappt stehen darunter ihre Posten.
-  import { categoryName, head } from '../../lib/data.svelte';
+  import { categoryName, head, itemTitle } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -85,7 +85,7 @@
           {@const own = budgetProgress(line.plan, line.actual)}
           {@const plan = planAndPaid(line.plan, line.actual, lead).plan}
           <ListRow
-            title={line.item.title}
+            title={itemTitle(line.item)}
             subtitle={subtitle(line, own)}
             onclick={() => push('budgetItem', { id: line.item.id })}
           >

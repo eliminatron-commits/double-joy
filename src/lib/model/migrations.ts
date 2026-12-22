@@ -33,6 +33,8 @@ export const MIGRATIONS: MigrationSteps = {
     return record;
   },
   // Version 3 bringt nur Neues (Programmpunkte, Listen, Planbeträge je Person oder Tisch); Vorhandenes bleibt, wie es ist.
+  // Version 4 gibt einem leeren Titel am Budgetposten eine Bedeutung (heißt wie seine Kategorie, sinkt beim Buchen);
+  // eine ältere App zeigte ihn namenlos. Vorhandene Posten haben alle einen Titel und bleiben gleich.
 };
 
 export class NewerSchemaError extends Error {

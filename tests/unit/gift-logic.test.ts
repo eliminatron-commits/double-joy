@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { formatWholeMoney } from '../../src/lib/i18n/format';
 import { applyLocale } from '../../src/lib/i18n/index.svelte';
 import type { GiftRecord, GuestRecord } from '../../src/lib/model/types';
-import { giftCandidates, guestsWithoutGift, roundAmountLabel, USUAL_AMOUNTS } from '../../src/screens/guests/gift-logic';
+import { giftCandidates, guestsWithoutGift, USUAL_AMOUNTS } from '../../src/screens/guests/gift-logic';
 
 const base = { updatedAt: 1, deleted: false } as const;
 
@@ -53,7 +54,7 @@ describe('Übliche Beträge', () => {
     const expected = ['500.000 ₫', '1.000.000 ₫', '2.000.000 ₫', '50 €', '100 €', '200 €'];
     for (const locale of ['de', 'vi'] as const) {
       applyLocale(locale);
-      expect(USUAL_AMOUNTS.map((entry) => roundAmountLabel(entry).replace(/\s/g, ' '))).toEqual(expected);
+      expect(USUAL_AMOUNTS.map((entry) => formatWholeMoney(entry.amount, entry.currency).replace(/\s/g, ' '))).toEqual(expected);
     }
   });
 });

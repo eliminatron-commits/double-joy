@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatMoney } from '../../lib/i18n/format';
+  import { formatMoney, formatWholeMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
   import { changedFields } from '../../lib/model/changes';
   import type { Currency, GiftRecord } from '../../lib/model/types';
@@ -10,7 +10,7 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import { removeWithUndo } from '../../lib/ui/toast.svelte';
-  import { roundAmountLabel, USUAL_AMOUNTS, type Amount } from './gift-logic';
+  import { USUAL_AMOUNTS, type Amount } from './gift-logic';
   import GiftGuestPicker from './GiftGuestPicker.svelte';
 
   interface Props {
@@ -139,7 +139,7 @@
         aria-pressed={amount === usual.amount && currency === usual.currency}
         onclick={() => choose(usual)}
       >
-        {roundAmountLabel(usual)}
+        {formatWholeMoney(usual.amount, usual.currency)}
       </button>
     {/each}
   </div>

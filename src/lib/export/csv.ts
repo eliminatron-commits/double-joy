@@ -102,6 +102,10 @@ export interface CsvEnv {
 
 const live = <T extends { deleted: boolean }>(records: readonly T[]): T[] => records.filter((record) => !record.deleted);
 
+/** Ein Posten ohne eigenen Titel heißt wie seine Kategorie. */
+const itemTitle = (env: CsvEnv, item: BudgetItemRecord, category: CategoryRecord | undefined): string =>
+  item.title.trim() !== '' ? item.title : env.categoryName(category);
+
 const yesNo = (env: CsvEnv, value: boolean): string => env.t(value ? 'common.yes' : 'common.no');
 
 const header = (env: CsvEnv, keys: readonly (keyof typeof de.csv.columns)[]): Row =>
@@ -134,7 +138,7 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
     const vendor = vendors.find((entry) => entry.id === item.vendorId);
     rows.push([
       env.categoryName(group.category),
-      item.title,
+      itemTitle(env, item, group.category),
       item.currency,
       { amount: item.plan, currency: item.currency },
       sameCurrency ? { amount: native[item.currency], currency: item.currency } : '',
@@ -148,10 +152,10 @@ export function budgetCsv(data: BudgetCsvData, env: CsvEnv): Row[] {
 
   rows.push([]);
   rows.push(header(env, ['item', 'date', 'kind', 'amount', 'currency', 'fixedRate']));
-  for (const { line } of lines) {
+  for (const { group, line } of lines) {
     for (const payment of line.payments) {
       rows.push([
-        line.item.title,
+        itemTitle(env, line.item, group.category),
         { day: payment.date },
         env.t(`budget.kind.${payment.kind}` as const),
         { amount: payment.amount, currency: payment.currency },
@@ -224,6 +228,7 @@ export function vendorsCsv(data: VendorsCsvData, env: CsvEnv): Row[] {
     ]),
   ];
   for (const vendor of vendors) {
+    const item = linkedBudgetItem(vendor.id, items);
     rows.push([
       env.categoryName(categoryOf(vendor.categoryId, categories)),
       vendor.name,
@@ -237,7 +242,7 @@ export function vendorsCsv(data: VendorsCsvData, env: CsvEnv): Row[] {
       vendor.mapUrl?.trim() ?? '',
       vendor.notes,
       { number: offersOf(vendor.id, offers, env.locale).length },
-      linkedBudgetItem(vendor.id, items)?.title ?? '',
+      item ? itemTitle(env, item, categoryOf(item.categoryId, categories)) : '',
     ]);
   }
 

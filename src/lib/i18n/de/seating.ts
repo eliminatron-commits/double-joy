@@ -24,6 +24,10 @@ export const seating = {
   unassigned: 'Ohne Platz',
   persons: { one: '{n} Person', other: '{n} Personen' },
   allSeated: 'Alle Gäste sind an einem Tisch.',
+  emptyWaiting: {
+    one: '{n} Person wartet auf einen Platz. Legt Tische an, oder lasst euch einen Vorschlag machen.',
+    other: '{n} Personen warten auf einen Platz. Legt Tische an, oder lasst euch einen Vorschlag machen.',
+  },
   noGuests: 'Sobald ihr Gäste eintragt, stehen sie hier.',
   seated: 'An den Tischen',
   hint: 'Gast antippen, dann Tisch antippen – oder am Griff ziehen.',

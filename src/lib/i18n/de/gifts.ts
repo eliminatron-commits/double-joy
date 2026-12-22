@@ -7,7 +7,7 @@ export const gifts = {
   newTitle: 'Neues Geschenk',
   editTitle: 'Geschenk bearbeiten',
   emptyTitle: 'Noch keine Geldgeschenke',
-  emptyText: 'Hier erscheinen die Geldgeschenke eurer Gäste.',
+  emptyText: 'Tragt beim Zählen der Umschläge jeden Betrag mit dem Namen ein. So wisst ihr später, wem ihr wofür dankt.',
   bySide: 'Nach Seite',
   summary: 'Summen je Währung, nicht umgerechnet',
   sideColumn: 'Seite',

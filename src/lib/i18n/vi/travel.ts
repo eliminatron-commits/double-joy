@@ -2,6 +2,8 @@ import type { travel as de } from '../de/travel';
 
 export const travel: typeof de = {
   title: 'Đi lại và ăn uống',
+  routeFrom: 'Đức',
+  routeTo: 'Việt Nam',
   emptyTitle: 'Chưa có ai đi từ Đức',
   emptyText: 'Bật “Đi từ Đức sang” ở từng khách mời, ở đây sẽ hiện ai có mặt vào ngày nào.',
   toGuests: 'Đến danh sách khách',

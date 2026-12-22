@@ -1,6 +1,6 @@
 // Darstellung der Suche: zuletzt geänderte Einträge, Hervorhebung und Ausschnitt um die Fundstelle.
 
-import { matchRange, SEARCH_KINDS, type SearchData, type SearchHit, type SearchLabels } from '../../lib/model/search';
+import { budgetItemTitle, matchRange, SEARCH_KINDS, type SearchData, type SearchHit, type SearchLabels } from '../../lib/model/search';
 
 /** Was eine Zeile braucht, um dazustehen und ihr Ziel zu öffnen. */
 export type SearchTarget = Pick<SearchHit, 'kind' | 'id' | 'title' | 'parentId' | 'parentTitle' | 'detail'>;
@@ -24,7 +24,7 @@ export function recentEntries(data: SearchData, labels: SearchLabels, count: num
     const vendor = data.vendors.find((entry) => entry.id === offer.vendorId);
     if (vendor) add(offer, { kind: 'offer', title: offer.title, parentId: vendor.id, parentTitle: vendor.name });
   }
-  for (const item of data.items) add(item, { kind: 'budgetItem', title: item.title });
+  for (const item of data.items) add(item, { kind: 'budgetItem', title: budgetItemTitle(item, data, labels) });
   for (const event of data.events) add(event, { kind: 'event', title: labels.eventTitle(event) });
   for (const list of data.lists) add(list, { kind: 'list', title: labels.listName(list) });
   for (const item of data.listItems) {

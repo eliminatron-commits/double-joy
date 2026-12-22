@@ -164,16 +164,16 @@ describe('Budget-Übersicht', () => {
 
   it('legt einen Posten über das Blatt an', async () => {
     render(BudgetScreen);
-    expect(screen.getByText('Noch keine Budgetposten')).toBeTruthy();
-    // Der Knopf im Leerzustand öffnet dasselbe Blatt wie das „+“ in der Kopfzeile.
-    await fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    // Der zweite Knopf im Einstieg öffnet dasselbe Blatt wie das „+“ in der Kopfzeile.
+    await fireEvent.click(screen.getByRole('button', { name: 'Posten einzeln anlegen' }));
 
     const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
 
     await fireEvent.input(screen.getByLabelText('Titel'), { target: { value: 'Fotograf Mẫu Ắng' } });
     expect(save.disabled).toBe(true);
-    await fireEvent.click(screen.getByRole('radio', { name: 'VND' }));
+    // Auch der Einstieg dahinter hat eine Währungswahl.
+    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('radio', { name: 'VND' }));
     await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '0' } });
     expect(save.disabled).toBe(false);
     await fireEvent.input(screen.getByLabelText('Planbetrag'), { target: { value: '30.000.000' } });

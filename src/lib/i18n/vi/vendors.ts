@@ -61,6 +61,237 @@ export const vendors: typeof de = {
   offers: 'Báo giá',
   noOffers: 'Chưa có báo giá nào',
   addOffer: 'Thêm báo giá',
+  inquiry: {
+    write: 'Soạn tin hỏi giá',
+    language: 'Ngôn ngữ của tin nhắn',
+    ask: 'Hai bạn muốn hỏi gì?',
+    inGermany: 'Chúng mình đang ở Đức',
+    share: 'Chia sẻ',
+    openZalo: 'Mở Zalo',
+    zaloHint: 'Sao chép tin nhắn trước, rồi dán vào Zalo.',
+    asEmail: 'Gửi qua email',
+    markRequested: 'Đánh dấu đã hỏi giá',
+    marked: 'Đã chuyển sang “Đã hỏi giá”.',
+    preview: 'Xem trước',
+    message: {
+      subject: 'Hỏi thông tin và báo giá cho đám cưới',
+      greeting: 'Chào anh/chị,',
+      names: 'Chúng tôi là {names}, đang chuẩn bị đám cưới.',
+      noNames: 'Chúng tôi đang chuẩn bị đám cưới.',
+      day: 'Ngày cưới là {date}.',
+      dayWithLunar: '{date} (nhằm {lunar})',
+      noDay: 'Chúng tôi chưa chốt ngày cưới.',
+      availableNoDay: 'Anh/chị còn nhận lịch những ngày nào ạ?',
+      place: 'Đám cưới tổ chức tại {place}.',
+      guests: { one: 'Dự kiến khoảng {n} khách, {tables}.', other: 'Dự kiến khoảng {n} khách, {tables}.' },
+      tables: { one: 'tức là {n} bàn', other: 'tức là {n} bàn' },
+      questions: 'Chúng tôi muốn hỏi:',
+      inGermany: 'Hiện chúng tôi ở Đức nên trao đổi qua tin nhắn là tiện nhất ạ.',
+      closing: 'Mong anh/chị phản hồi giúp. Chúng tôi xin cảm ơn!',
+    },
+    questions: {
+      available: {
+        label: 'Ngày đó còn trống?',
+        ask: 'Ngày đó anh/chị còn nhận lịch không ạ?',
+      },
+      price: {
+        label: 'Giá và dịch vụ',
+        ask: 'Giá bao nhiêu và đã gồm những gì ạ?',
+      },
+      deposit: {
+        label: 'Đặt cọc và thanh toán',
+        ask: 'Cần đặt cọc bao nhiêu và khi nào thanh toán phần còn lại ạ?',
+      },
+      cancel: {
+        label: 'Hủy hoặc dời ngày',
+        ask: 'Nếu phải hủy hoặc dời ngày thì quy định thế nào ạ?',
+      },
+      transfer: {
+        label: 'Chuyển khoản từ nước ngoài',
+        ask: 'Chúng tôi chuyển khoản tiền cọc từ nước ngoài được không ạ?',
+      },
+      tables: {
+        label: 'Bao nhiêu bàn?',
+        ask: 'Cần đặt tối thiểu bao nhiêu bàn và sảnh chứa được tối đa bao nhiêu bàn ạ?',
+      },
+      perTable: {
+        label: 'Giá mỗi bàn',
+        ask: 'Một bàn 10 khách giá bao nhiêu, đã gồm đồ uống, phí phục vụ và thuế VAT chưa ạ?',
+      },
+      hallIncluded: {
+        label: 'Sảnh, sân khấu, ánh sáng, âm thanh',
+        ask: 'Giá đã gồm sảnh, sân khấu, ánh sáng và âm thanh chưa ạ?',
+      },
+      ownVendors: {
+        label: 'Tự mang trang trí, ban nhạc, đồ uống',
+        ask: 'Chúng tôi tự mang trang trí, ban nhạc hoặc đồ uống vào được không, và có tính thêm phí không ạ?',
+      },
+      hallHours: {
+        label: 'Được dùng sảnh bao lâu?',
+        ask: 'Chúng tôi được dùng sảnh trong bao lâu ạ?',
+      },
+      visit: {
+        label: 'Đến xem sảnh',
+        ask: 'Khi nào chúng tôi có thể đến xem sảnh ạ?',
+      },
+      menus: {
+        label: 'Thực đơn và giá mỗi bàn',
+        ask: 'Có những thực đơn nào và giá mỗi bàn là bao nhiêu ạ?',
+      },
+      vegetarian: {
+        label: 'Món chay và dị ứng',
+        ask: 'Có món chay không, và có lưu ý được cho khách bị dị ứng không ạ?',
+      },
+      mild: {
+        label: 'Nấu ít cay',
+        ask: 'Một số bàn có thể nấu ít cay được không ạ?',
+      },
+      drinks: {
+        label: 'Đồ uống',
+        ask: 'Giá đã gồm đồ uống chưa, hay chúng tôi được tự mang ạ?',
+      },
+      tasting: {
+        label: 'Ăn thử',
+        ask: 'Chúng tôi có thể ăn thử trước không ạ?',
+      },
+      finalCount: {
+        label: 'Chốt số bàn',
+        ask: 'Khi nào cần chốt số bàn ạ?',
+      },
+      rentOrBuy: {
+        label: 'Thuê hay may',
+        ask: 'Có cho thuê không hay chỉ may và bán, giá thế nào ạ?',
+      },
+      tailoring: {
+        label: 'Thời gian may đo',
+        ask: 'May đo mất bao lâu ạ?',
+      },
+      fittings: {
+        label: 'Thử đồ',
+        ask: 'Cần thử đồ mấy lần ạ? Có thể chúng tôi chỉ ở đó ít ngày.',
+      },
+      sizes: {
+        label: 'Cỡ lớn',
+        ask: 'Có cỡ lớn không ạ?',
+      },
+      families: {
+        label: 'Áo dài cho hai gia đình',
+        ask: 'Có áo dài cho bố mẹ hai bên và phù dâu, phù rể không ạ?',
+      },
+      coverage: {
+        label: 'Từ lễ gia tiên đến tiệc',
+        ask: 'Gói gồm bao nhiêu tiếng, có đủ từ lễ gia tiên buổi sáng đến tiệc tối không ạ?',
+      },
+      crew: {
+        label: 'Số người trong ekip',
+        ask: 'Ekip có mấy người chụp ảnh và quay phim ạ?',
+      },
+      pictures: {
+        label: 'Thời gian trả ảnh',
+        ask: 'Bao lâu thì có ảnh và được chỉnh sửa bao nhiêu tấm ạ?',
+      },
+      originals: {
+        label: 'File gốc',
+        ask: 'Chúng tôi có được nhận toàn bộ file gốc không ạ?',
+      },
+      preWedding: {
+        label: 'Chụp ảnh cưới trước',
+        ask: 'Có chụp ảnh cưới trước ngày cưới, kèm trang phục và trang điểm không ạ?',
+      },
+      samples: {
+        label: 'Xem trọn bộ ảnh mẫu',
+        ask: 'Cho chúng tôi xem trọn bộ ảnh của một đám cưới được không ạ?',
+      },
+      lineup: {
+        label: 'Ban nhạc, DJ hay cả hai',
+        ask: 'Có những lựa chọn nào: ban nhạc, DJ hay cả hai ạ?',
+      },
+      host: {
+        label: 'MC nói tiếng nước ngoài',
+        ask: 'MC có dẫn được bằng tiếng Đức hoặc tiếng Anh không ạ?',
+      },
+      gear: {
+        label: 'Âm thanh, ánh sáng',
+        ask: 'Có mang theo âm thanh và ánh sáng không ạ?',
+      },
+      wishes: {
+        label: 'Bài hát theo yêu cầu',
+        ask: 'Có nhận bài hát theo yêu cầu không ạ?',
+      },
+      playtime: {
+        label: 'Thời gian biểu diễn',
+        ask: 'Biểu diễn trong bao lâu, thêm giờ thì tính phí thế nào ạ?',
+      },
+      scope: {
+        label: 'Sân khấu, bàn tiệc, cổng hoa, phông ảnh',
+        ask: 'Gói trang trí gồm những gì: sân khấu, bàn tiệc, cổng hoa, phông chụp ảnh ạ?',
+      },
+      freshFlowers: {
+        label: 'Hoa tươi hay hoa lụa',
+        ask: 'Dùng hoa tươi hay hoa lụa, và vào ngày cưới thì đang mùa hoa gì ạ?',
+      },
+      setUp: {
+        label: 'Lắp đặt và tháo dỡ',
+        ask: 'Khi nào lắp đặt và tháo dỡ ạ?',
+      },
+      portfolio: {
+        label: 'Ảnh đám cưới đã làm',
+        ask: 'Cho chúng tôi xem ảnh những đám cưới đã trang trí được không ạ?',
+      },
+      brideHome: {
+        label: 'Trang trí cả nhà gái',
+        ask: 'Có trang trí cả nhà gái cho lễ gia tiên không ạ?',
+      },
+      giftTrays: {
+        label: 'Số mâm quả (tráp)',
+        ask: 'Nên chuẩn bị bao nhiêu mâm quả (tráp) và gồm những gì ạ?',
+      },
+      carriers: {
+        label: 'Đội bưng quả (bê tráp)',
+        ask: 'Có cho thuê đội bưng quả (bê tráp) kèm trang phục không ạ?',
+      },
+      morningDelivery: {
+        label: 'Giao tận nhà buổi sáng',
+        ask: 'Có giao tận nhà vào buổi sáng không ạ?',
+      },
+      altar: {
+        label: 'Bàn thờ gia tiên và trà',
+        ask: 'Có hỗ trợ trang trí bàn thờ gia tiên và chuẩn bị bàn trà không ạ?',
+      },
+      groupRate: {
+        label: 'Giá cho đoàn',
+        ask: 'Nếu đặt nhiều phòng hoặc nhiều chỗ thì có giá cho đoàn không ạ?',
+      },
+      shuttle: {
+        label: 'Xe đưa đón',
+        ask: 'Có xe đưa đón từ sân bay và đến nơi đãi tiệc không ạ?',
+      },
+      hold: {
+        label: 'Giữ chỗ trước',
+        ask: 'Có thể giữ chỗ trước đến khi nào mà chưa cần đặt cọc ạ?',
+      },
+      bilingual: {
+        label: 'In song ngữ',
+        ask: 'Có in song ngữ Việt và Đức được không ạ?',
+      },
+      printTime: {
+        label: 'Thời gian thiết kế và in',
+        ask: 'Thiết kế và in mất bao lâu ạ?',
+      },
+      minimum: {
+        label: 'Số lượng tối thiểu',
+        ask: 'Số lượng tối thiểu là bao nhiêu ạ?',
+      },
+      shipping: {
+        label: 'Gửi sang Đức',
+        ask: 'Có gửi sang Đức được không ạ?',
+      },
+      digital: {
+        label: 'File thiết kế',
+        ask: 'Chúng tôi có được nhận file thiết kế không ạ?',
+      },
+    },
+  },
   offer: {
     newTitle: 'Báo giá mới',
     editTitle: 'Sửa báo giá',
@@ -81,6 +312,7 @@ export const vendors: typeof de = {
     create: 'Tạo khoản ngân sách',
     createHint: 'Khi có khoản ngân sách, hai bạn sẽ thấy ở đây đã trả bao nhiêu và còn lại bao nhiêu.',
     created: 'Đã tạo khoản ngân sách',
+    createdAdjusted: 'Đã tạo khoản ngân sách và điều chỉnh mức dự kiến cho {category}',
     open: 'Xem khoản này',
     pickText: 'Chọn mức giá nào làm số tiền dự kiến?',
     noAmount: 'Không ghi số tiền',

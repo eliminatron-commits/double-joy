@@ -1,7 +1,7 @@
 <script lang="ts">
   // Der Budgetposten eines gebuchten Dienstleisters mit seinen Zahlungen – oder der Knopf, ihn anzulegen.
   import { clock } from '../../lib/clock.svelte';
-  import { categories, head, plannedItems } from '../../lib/data.svelte';
+  import { categories, head, itemTitle, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatMoney } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
@@ -55,7 +55,7 @@
   {#if line && texts}
     <List>
       <ListRow
-        title={line.item.title}
+        title={itemTitle(line.item)}
         subtitle={planned
           ? t('vendors.budget.paidOf', { paid: texts.paid.main, plan: texts.plan.main })
           : t('vendors.budget.noPlan')}

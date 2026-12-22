@@ -453,17 +453,12 @@ describe('Vorlage anbieten', () => {
     await declineTemplate();
     render(TasksScreen);
     expect(screen.queryByRole('button', { name: 'Vorlage laden' })).toBeNull();
-    cleanup();
-    render(BudgetScreen);
-    expect(screen.queryByRole('button', { name: 'Vorlage laden' })).toBeNull();
   });
 
-  it('wird im Leerzustand des Budgets angeboten, legt die Kategorien an und verschwindet danach', async () => {
+  it('steht nicht im leeren Budget: Dort legt der Einstieg die Kategorien mit an', async () => {
     render(BudgetScreen);
-    expect(screen.queryByRole('button', { name: 'Ohne Vorlage beginnen' })).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Vorlage laden' }));
-    await waitFor(() => expect(store.list('category')).toHaveLength(TEMPLATE_CATEGORIES.length));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Vorlage laden' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Vorlage laden' })).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(TEMPLATE_CATEGORIES.length);
   });
 
   it('wird auf der Übersicht nicht angeboten, wenn schon Aufgaben oder Budgetposten da sind (zweites Gerät)', async () => {

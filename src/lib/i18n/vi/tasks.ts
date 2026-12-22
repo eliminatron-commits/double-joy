@@ -2,7 +2,7 @@ import type { tasks as de } from '../de/tasks';
 
 export const tasks: typeof de = {
   emptyTitle: 'Chưa có công việc nào',
-  emptyText: 'Hãy thêm công việc đầu tiên.',
+  emptyText: 'Hãy thêm công việc đầu tiên. Mỗi việc xong sẽ thắp sáng một chiếc đèn lồng.',
   add: 'Thêm công việc',
   newTitle: 'Công việc mới',
   editTitle: 'Sửa công việc',

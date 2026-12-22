@@ -59,6 +59,238 @@ export const vendors = {
   offers: 'Angebote',
   noOffers: 'Noch keine Angebote',
   addOffer: 'Angebot hinzufügen',
+  inquiry: {
+    write: 'Anfrage schreiben',
+    language: 'Sprache der Nachricht',
+    ask: 'Was wollt ihr fragen?',
+    inGermany: 'Wir sind in Deutschland',
+    share: 'Teilen',
+    openZalo: 'Zalo öffnen',
+    zaloHint: 'Nachricht erst kopieren, dann in Zalo einfügen.',
+    asEmail: 'Als E-Mail',
+    markRequested: 'Als angefragt markieren',
+    marked: 'Steht jetzt auf „Angefragt“.',
+    preview: 'Vorschau',
+    message: {
+      subject: 'Anfrage für unsere Hochzeit',
+      greeting: 'Guten Tag,',
+      names: 'wir sind {names} und planen unsere Hochzeit.',
+      noNames: 'wir planen unsere Hochzeit.',
+      day: 'Der Hochzeitstag ist {date}.',
+      // Nur vietnamesische Nachrichten nennen den Mondtag; der eigene Schlüssel hält die Platzhalter beider Sprachen gleich.
+      dayWithLunar: '{date} (nach dem Mondkalender {lunar})',
+      noDay: 'Der genaue Tag steht noch nicht fest.',
+      availableNoDay: 'Welche Termine haben Sie noch frei?',
+      place: 'Gefeiert wird in {place}.',
+      guests: { one: 'Wir rechnen mit etwa {n} Gast, {tables}.', other: 'Wir rechnen mit etwa {n} Gästen, {tables}.' },
+      tables: { one: 'das ist {n} Tisch', other: 'das sind {n} Tische' },
+      questions: 'Wir würden gern wissen:',
+      inGermany: 'Wir sind gerade in Deutschland und erreichen Sie am besten über Nachrichten.',
+      closing: 'Vielen Dank und freundliche Grüße',
+    },
+    questions: {
+      available: {
+        label: 'Termin noch frei?',
+        ask: 'Sind Sie an diesem Tag noch frei?',
+      },
+      price: {
+        label: 'Preis und Leistungen',
+        ask: 'Was kostet das, und was ist im Preis enthalten?',
+      },
+      deposit: {
+        label: 'Anzahlung und Rest',
+        ask: 'Wie hoch ist die Anzahlung, und wann ist der Rest fällig?',
+      },
+      cancel: {
+        label: 'Absage oder neuer Termin',
+        ask: 'Was gilt, wenn wir absagen oder verschieben müssen?',
+      },
+      transfer: {
+        label: 'Zahlung aus dem Ausland',
+        ask: 'Können wir die Anzahlung aus dem Ausland überweisen?',
+      },
+      tables: {
+        label: 'Wie viele Tische?',
+        ask: 'Wie viele Tische müssen wir mindestens buchen, und wie viele passen höchstens in den Saal?',
+      },
+      perTable: {
+        label: 'Preis je Tisch',
+        ask: 'Was kostet ein Tisch mit 10 Personen, und sind Getränke, Service und Mehrwertsteuer enthalten?',
+      },
+      hallIncluded: {
+        label: 'Saal, Bühne, Licht, Ton',
+        ask: 'Sind Saal, Bühne, Licht und Ton im Preis enthalten?',
+      },
+      ownVendors: {
+        label: 'Eigene Dekoration, Musik, Getränke',
+        ask: 'Dürfen wir eigene Dekoration, Musik oder Getränke mitbringen, und kostet das extra?',
+      },
+      hallHours: {
+        label: 'Wie lange im Saal?',
+        ask: 'Wie lange können wir den Saal nutzen?',
+      },
+      visit: {
+        label: 'Besichtigung',
+        ask: 'Wann können wir den Saal besichtigen?',
+      },
+      menus: {
+        label: 'Menüs und Preis je Tisch',
+        ask: 'Welche Menüs gibt es, und was kostet jeweils ein Tisch?',
+      },
+      vegetarian: {
+        label: 'Vegetarisch und Allergien',
+        ask: 'Gibt es vegetarische Gerichte, und können Sie auf Allergien achten?',
+      },
+      mild: {
+        label: 'Weniger scharf',
+        ask: 'Können Sie für einige Tische weniger scharf kochen?',
+      },
+      drinks: {
+        label: 'Getränke',
+        ask: 'Sind Getränke enthalten, oder dürfen wir sie mitbringen?',
+      },
+      tasting: {
+        label: 'Probeessen',
+        ask: 'Können wir das Menü vorher probieren?',
+      },
+      finalCount: {
+        label: 'Endgültige Tischzahl',
+        ask: 'Bis wann brauchen Sie die endgültige Zahl der Tische?',
+      },
+      rentOrBuy: {
+        label: 'Leihen oder kaufen',
+        ask: 'Kann man leihen oder nur kaufen, und was kostet es?',
+      },
+      tailoring: {
+        label: 'Dauer der Maßanfertigung',
+        ask: 'Wie lange dauert eine Maßanfertigung?',
+      },
+      fittings: {
+        label: 'Anproben',
+        ask: 'Wie viele Anproben sind nötig? Wir sind vielleicht nur wenige Tage vor Ort.',
+      },
+      sizes: {
+        label: 'Große Größen',
+        ask: 'Haben Sie auch große Größen?',
+      },
+      families: {
+        label: 'Áo dài für die Familien',
+        ask: 'Gibt es auch Áo dài für die Eltern und die Trauzeugen?',
+      },
+      coverage: {
+        label: 'Dauer, Zeremonie bis Bankett',
+        ask: 'Wie viele Stunden sind enthalten, und reicht das von der Zeremonie am Morgen bis zum Bankett am Abend?',
+      },
+      crew: {
+        label: 'Personen im Team',
+        ask: 'Wie viele Personen kommen für Foto und Video?',
+      },
+      pictures: {
+        label: 'Lieferzeit und bearbeitete Bilder',
+        ask: 'Wann bekommen wir die Bilder, und wie viele davon sind bearbeitet?',
+      },
+      originals: {
+        label: 'Originaldateien',
+        ask: 'Bekommen wir alle Originaldateien?',
+      },
+      preWedding: {
+        label: 'Fotos vor der Hochzeit',
+        ask: 'Bieten Sie auch Fotos vor der Hochzeit an, mit Kleidung und Styling?',
+      },
+      samples: {
+        label: 'Beispiel einer ganzen Hochzeit',
+        ask: 'Können wir die Bilder einer ganzen Hochzeit als Beispiel sehen?',
+      },
+      lineup: {
+        label: 'Band, DJ oder beides',
+        ask: 'Was bieten Sie an: Band, DJ oder beides?',
+      },
+      host: {
+        label: 'Moderation mehrsprachig',
+        ask: 'Kann der Moderator auch auf Deutsch oder Englisch moderieren?',
+      },
+      gear: {
+        label: 'Ton und Licht',
+        ask: 'Bringen Sie Ton und Licht mit?',
+      },
+      wishes: {
+        label: 'Musikwünsche',
+        ask: 'Spielen Sie auch Lieder, die wir uns wünschen?',
+      },
+      playtime: {
+        label: 'Spielzeit und Verlängerung',
+        ask: 'Wie lange spielen Sie, und was kostet eine Verlängerung?',
+      },
+      scope: {
+        label: 'Bühne, Tische, Eingang, Fotowand',
+        ask: 'Was gehört dazu: Bühne, Tische, Eingang, Fotowand?',
+      },
+      freshFlowers: {
+        label: 'Frische Blumen',
+        ask: 'Arbeiten Sie mit frischen oder künstlichen Blumen, und welche Blumen haben am Hochzeitstag Saison?',
+      },
+      setUp: {
+        label: 'Auf- und Abbau',
+        ask: 'Wann bauen Sie auf und ab?',
+      },
+      portfolio: {
+        label: 'Fotos früherer Feiern',
+        ask: 'Können wir Fotos von Hochzeiten sehen, die Sie geschmückt haben?',
+      },
+      brideHome: {
+        label: 'Auch das Elternhaus der Braut',
+        ask: 'Schmücken Sie auch das Elternhaus der Braut für die Zeremonie?',
+      },
+      giftTrays: {
+        label: 'Zahl der Brautgaben-Tabletts',
+        ask: 'Wie viele Tabletts mit Brautgaben empfehlen Sie, und was liegt darauf?',
+      },
+      carriers: {
+        label: 'Träger mit Kleidung',
+        ask: 'Können wir bei Ihnen auch die Träger der Brautgaben samt Kleidung buchen?',
+      },
+      morningDelivery: {
+        label: 'Lieferung am Morgen',
+        ask: 'Liefern Sie am Morgen direkt zum Elternhaus?',
+      },
+      altar: {
+        label: 'Ahnenaltar und Tee',
+        ask: 'Helfen Sie auch beim Schmücken des Ahnenaltars und bei der Teezeremonie?',
+      },
+      groupRate: {
+        label: 'Gruppenpreis',
+        ask: 'Gibt es einen Gruppenpreis, wenn wir mehrere Zimmer oder Plätze buchen?',
+      },
+      shuttle: {
+        label: 'Transfer',
+        ask: 'Gibt es einen Transfer vom Flughafen und zum Festsaal?',
+      },
+      hold: {
+        label: 'Unverbindlich reservieren',
+        ask: 'Bis wann können wir unverbindlich reservieren?',
+      },
+      bilingual: {
+        label: 'Zweisprachiger Druck',
+        ask: 'Können Sie zweisprachig drucken, Vietnamesisch und Deutsch?',
+      },
+      printTime: {
+        label: 'Dauer von Entwurf und Druck',
+        ask: 'Wie lange dauern Entwurf und Druck?',
+      },
+      minimum: {
+        label: 'Mindestmenge',
+        ask: 'Welche Mindestmenge gilt?',
+      },
+      shipping: {
+        label: 'Versand nach Deutschland',
+        ask: 'Verschicken Sie auch nach Deutschland?',
+      },
+      digital: {
+        label: 'Entwurf als Datei',
+        ask: 'Bekommen wir den Entwurf auch als Datei?',
+      },
+    },
+  },
   offer: {
     newTitle: 'Neues Angebot',
     editTitle: 'Angebot bearbeiten',
@@ -79,6 +311,7 @@ export const vendors = {
     create: 'Budgetposten anlegen',
     createHint: 'Mit einem Budgetposten seht ihr hier, was bezahlt und was noch offen ist.',
     created: 'Budgetposten angelegt',
+    createdAdjusted: 'Budgetposten angelegt, der Planwert für {category} ist angepasst',
     open: 'Zum Posten',
     pickText: 'Welcher Preis soll als geplanter Betrag gelten?',
     noAmount: 'Ohne Betrag',

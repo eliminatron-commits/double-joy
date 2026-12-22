@@ -19,6 +19,11 @@ export function budgetIdForVendor(vendorId: string): string {
   return `budget:${vendorId}`;
 }
 
+/** Höchstens ein Posten je Kategorie aus dem Budget-Start: Übernehmen beide Geräte einen Plan, steht er nicht doppelt da. */
+export function budgetIdForStart(categoryId: string): string {
+  return `budget:start:${categoryId}`;
+}
+
 /** Jeder Vorlagen-Eintrag genau einmal, auch nach wiederholtem Anwenden oder nach dem Koppeln. */
 export function templateTaskId(key: string): string {
   return `tpl:task:${key}`;

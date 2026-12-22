@@ -11,11 +11,13 @@
     selected?: string;
     /** Macht die Fächer antippbar; `undefined` hebt die Auswahl auf (gewähltes Fach oder Mitte). */
     onselect?: (key: string | undefined) => void;
+    /** Zeichen der Kategorien in den Fächern; das kleine Tablett der Startseite bleibt reines Bild. */
+    signs?: boolean;
     /** Text in der Mitte. */
     children?: Snippet;
   }
 
-  let { slices, selected, onselect, children }: Props = $props();
+  let { slices, selected, onselect, signs = !!onselect, children }: Props = $props();
   const uid = $props.id();
 
   const segments = $derived(traySegments(slices));
@@ -38,8 +40,7 @@
     <circle class="rim" r="99.2" />
     <circle class="bed" r="97.5" />
     {#each segments as segment, index (segment.key)}
-      <!-- Zeichen nur im antippbaren Tablett: Das kleine der Startseite bleibt reines Bild. -->
-      {@const at = onselect && segment.icon ? signPoint(segment) : undefined}
+      {@const at = signs && segment.icon ? signPoint(segment) : undefined}
       <g
         class="slice"
         class:selected={segment.key === selected}

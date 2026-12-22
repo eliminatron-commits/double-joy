@@ -7,7 +7,7 @@
   import type { VendorRecord } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryMark from '../../lib/ui/CategoryMark.svelte';
-  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import EmptyStage from '../../lib/ui/EmptyStage.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
@@ -15,6 +15,7 @@
   import Screen from '../../lib/ui/Screen.svelte';
   import AreaButtons from './AreaButtons.svelte';
   import BookingPath from './BookingPath.svelte';
+  import FirstAreas from './FirstAreas.svelte';
   import Seal from './Seal.svelte';
   import { bookingAreas, comparable, PATH, pathCounts, standing, type Standing, type Station } from './vendor-logic';
   import VendorRow from './VendorRow.svelte';
@@ -78,7 +79,28 @@
   />
 {/snippet}
 
-<Screen title={t('common.tabs.vendors')} hero={all.length > 0 ? hero : undefined}>
+{#snippet emptyHero()}
+  <EmptyStage
+    title={t('vendors.emptyTitle')}
+    text={t(open.length > 0 ? 'vendors.emptyAreas' : 'vendors.emptyText')}
+    hills={open.length === 0}
+  >
+    {#snippet art()}
+      <div class="seals">
+        {#each PATH as station (station)}
+          <span><Seal {station} size={72} />{t(`vendors.status.${station}`)}</span>
+        {/each}
+      </div>
+    {/snippet}
+    <Button variant="primary" onclick={() => (adding = {})}>{t('common.add')}</Button>
+  </EmptyStage>
+{/snippet}
+
+<Screen
+  title={t('common.tabs.vendors')}
+  hero={all.length > 0 ? hero : emptyHero}
+  full={all.length === 0 && open.length === 0}
+>
   {#snippet actions()}
     <button class="icon-button" type="button" aria-label={t('vendors.add')} onclick={() => (adding = {})}>
       <Icon name="plus" />
@@ -86,24 +108,7 @@
   {/snippet}
 
   {#if all.length === 0}
-    <EmptyState
-      icon="vendors"
-      title={t('vendors.emptyTitle')}
-      text={t(open.length > 0 ? 'vendors.emptyAreas' : 'vendors.emptyText')}
-    >
-      <div class="start">
-        {#if open.length > 0}
-          <AreaButtons
-            label={t('vendors.open')}
-            categories={open}
-            onselect={(category) => (adding = { categoryId: category.id })}
-          />
-        {/if}
-        <Button variant={open.length > 0 ? 'secondary' : 'primary'} onclick={() => (adding = {})}>
-          {t('common.add')}
-        </Button>
-      </div>
-    </EmptyState>
+    <FirstAreas categories={open} onselect={(category) => (adding = { categoryId: category.id })} />
   {:else}
     {#each groups as group (group.category?.id ?? '')}
       {@const state = standing(group.vendors, offers)}
@@ -191,15 +196,21 @@
     color: var(--c-gilt);
   }
 
-  .start {
+  /* Von der Idee zum Siegel: der Weg jedes Dienstleisters. */
+  .seals {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin: 14px 0 4px;
+    color: var(--c-gilt);
+  }
+
+  .seals span {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 20px;
-  }
-
-  .start :global(.areas) {
-    justify-content: center;
+    gap: 6px;
+    font-size: var(--fs-small);
   }
 
   .area,

@@ -40,7 +40,8 @@ function parts({ kind, id, parentTitle }: SearchTarget): (string | undefined)[] 
     }
     case 'budgetItem': {
       const item = plannedItems().find((entry) => entry.id === id);
-      return [item && formatMoney(item.plan, item.currency), category(item?.categoryId)];
+      // Ohne eigenen Titel steht die Kategorie schon als Titel da.
+      return [item && formatMoney(item.plan, item.currency), item?.title.trim() ? category(item.categoryId) : undefined];
     }
     case 'event': {
       const event = store.get('event', id);

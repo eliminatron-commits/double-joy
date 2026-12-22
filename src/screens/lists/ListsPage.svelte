@@ -8,7 +8,7 @@
   import { LIST_TEMPLATES, type ListTemplateKey } from '../../lib/template/list-templates';
   import { applyListTemplate } from '../../lib/template/lists';
   import Button from '../../lib/ui/Button.svelte';
-  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import EmptyStage from '../../lib/ui/EmptyStage.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
@@ -60,7 +60,19 @@
   <p class="progress">{t('lists.progressAll', { done: formatNumber(all.done), total: formatNumber(all.total) })}</p>
 {/snippet}
 
-<Screen title={t('lists.title')} onback={pop} hero={all.total > 0 ? hero : undefined}>
+{#snippet emptyHero()}
+  <EmptyStage title={t('lists.emptyTitle')} text={t('lists.emptyText')}>
+    {#snippet art()}
+      <div class="trays">
+        <Basket done={0} total={0} tpl="suitcase" size={92} onLack />
+        <Basket done={0} total={0} tpl="betrothalGifts" size={132} onLack />
+        <Basket done={0} total={0} tpl="music" size={92} onLack />
+      </div>
+    {/snippet}
+  </EmptyStage>
+{/snippet}
+
+<Screen title={t('lists.title')} onback={pop} hero={all.total > 0 ? hero : rows.length === 0 ? emptyHero : undefined}>
   {#snippet actions()}
     <button class="icon-button" type="button" onclick={() => (creating = true)} aria-label={t('lists.add')}>
       <Icon name="plus" />
@@ -79,8 +91,6 @@
         {/each}
       </List>
     </div>
-  {:else}
-    <EmptyState icon="lists" title={t('lists.emptyTitle')} text={t('lists.emptyText')} />
   {/if}
 
   {#if templates.length > 0}
@@ -149,6 +159,14 @@
   /* Die Haarlinie beginnt erst neben dem Korb. */
   .lists :global(.row:has(> .leading) + .row:has(> .leading))::before {
     left: calc(var(--bleed-left) + 84px);
+  }
+
+  .trays {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 6px;
   }
 
   .templates {

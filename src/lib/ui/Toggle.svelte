@@ -22,14 +22,17 @@
     align-items: center;
     gap: var(--gap);
     position: relative;
+    isolation: isolate;
   }
 
   .text {
     flex: 1;
   }
 
+  /* Liegt über dem Knopf, der durch sein „transform“ sonst vorn läge. */
   input {
     position: absolute;
+    z-index: 1;
     inset: 0;
     width: 100%;
     height: 100%;

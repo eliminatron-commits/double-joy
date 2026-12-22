@@ -2,7 +2,7 @@
 // Beträge sind ganze Zahlen in der kleinsten Einheit der eingegebenen Währung (Cent bzw. Đồng).
 
 /** Version des Datensatz-Schemas. Bei jeder Änderung erhöhen und in migrations.ts einen Schritt ergänzen. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type Currency = 'EUR' | 'VND';
 export const CURRENCIES: readonly Currency[] = ['EUR', 'VND'];

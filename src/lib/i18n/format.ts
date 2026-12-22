@@ -39,6 +39,13 @@ export function formatMoney(minor: number, currency: Currency): string {
   }).format(minor / MINOR_UNITS[currency]);
 }
 
+/** Runder Betrag ohne „,00“: „20.000 €“; angebrochene Euro behalten ihre Cent. */
+export function formatWholeMoney(amount: number, currency: Currency): string {
+  const text = formatMoney(amount, currency);
+  // Nur die Stellen am Ende: „1.000,00 €“ enthält „.00“ auch als Tausender.
+  return currency === 'EUR' ? text.replace(/,00(?=\D*$)/, '') : text;
+}
+
 /** Betrag ohne Währungszeichen für Eingabefelder, z. B. „1.234,56“. */
 export function formatAmountInput(minor: number, currency: Currency): string {
   const digits = currency === 'VND' ? 0 : 2;

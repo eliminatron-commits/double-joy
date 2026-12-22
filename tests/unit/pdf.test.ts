@@ -187,6 +187,13 @@ describe.each(['de', 'vi'] as const)('PDF: Inhalt (%s)', (locale) => {
     expect(text).not.toContain(flat(formatMoney(98_765_432, 'VND')));
   });
 
+  it('nennt einen Posten ohne Titel wie seine Kategorie', async () => {
+    const data = sampleData({ items: [item('i1', { title: '', plan: 120_000, categoryId: 'c1' })], payments: [] });
+    const text = (await readPdf(await buildPdf(data, env(locale), fonts))).join(' ');
+    // Einmal als Überschrift der Gruppe, einmal als Zeile mit Betrag.
+    expect(text).toContain(`Kategorie Ếch Kategorie Ếch ${flat(formatMoney(120_000, 'EUR'))}`);
+  });
+
   it('zeigt ohne Kurs die Summen je Währung, wie eingegeben', async () => {
     const data = sampleData({ rate: undefined });
     const text = (await readPdf(await buildPdf(data, env(locale), fonts))).join(' ');

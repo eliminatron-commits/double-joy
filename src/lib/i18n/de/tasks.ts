@@ -1,6 +1,6 @@
 export const tasks = {
   emptyTitle: 'Noch keine Aufgaben',
-  emptyText: 'Legt die erste Aufgabe an.',
+  emptyText: 'Legt die erste Aufgabe an. Für jede erledigte geht eine Laterne an.',
   add: 'Aufgabe hinzufügen',
   newTitle: 'Neue Aufgabe',
   editTitle: 'Aufgabe bearbeiten',

@@ -65,7 +65,8 @@ export interface SearchLabels {
   eventTitle: (event: EventRecord) => string;
   listName: (list: ListRecord) => string;
   listItemTitle: (item: ListItemRecord) => string;
-  categoryName: (category: CategoryRecord) => string;
+  /** Ohne Kategorie der Text dafür. */
+  categoryName: (category: CategoryRecord | undefined) => string;
   /** Ernährung in der Sprache der App: Der Wortlaut stammt von dem Gerät, das ihn eingetragen hat. */
   dietText?: (diet: string) => string;
   /** Für die Sortierung wie in den Listen. */
@@ -101,6 +102,11 @@ export interface SearchResults {
   /** Nur Arten mit Treffern. */
   groups: SearchGroup[];
   total: number;
+}
+
+/** Ein Budgetposten ohne eigenen Titel heißt wie seine Kategorie. */
+export function budgetItemTitle(item: BudgetItemRecord, data: SearchData, labels: SearchLabels): string {
+  return item.title.trim() !== '' ? item.title : labels.categoryName(categoryOf(item.categoryId, data.categories));
 }
 
 const collapse = (text: string): string => text.replace(/\s+/g, ' ');
@@ -264,7 +270,7 @@ export function searchAll(data: SearchData, query: string, labels: SearchLabels)
     });
   }
   for (const item of data.items) {
-    add({ kind: 'budgetItem', id: item.id, title: item.title, extra: [categoryLabel(item.categoryId), item.note] });
+    add({ kind: 'budgetItem', id: item.id, title: budgetItemTitle(item, data, labels), extra: [categoryLabel(item.categoryId), item.note] });
   }
   for (const event of data.events) {
     add({ kind: 'event', id: event.id, title: labels.eventTitle(event), extra: [event.place, event.dress, event.note] });

@@ -65,6 +65,10 @@ export const program: typeof de = {
     hours: '{n} tiếng',
     hoursMinutes: '{h} tiếng {m} phút',
   },
+  preview: {
+    title: 'Trong bản mẫu có gì',
+    more: { one: '{names} và {n} mục khác', other: '{names} và {n} mục khác' },
+  },
   events: {
     familyDinner: {
       title: 'Bữa cơm thân mật hai gia đình',

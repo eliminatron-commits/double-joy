@@ -1,7 +1,7 @@
 <script lang="ts">
   // Einträge mit Datum als Liste: links das Kalenderblatt, rechts Haken, Betrag oder Personenzahl.
   import { clock } from '../../lib/clock.svelte';
-  import { eventTitle, taskTitle, weddingDate } from '../../lib/data.svelte';
+  import { eventTitle, itemTitle, taskTitle, weddingDate } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { dayParts, formatDistance, formatMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -51,7 +51,7 @@
       case 'task':
         return taskTitle(entry.task);
       case 'payment':
-        return entry.item.title;
+        return itemTitle(entry.item);
       default:
         return t(`calendar.kinds.${entry.kind}`);
     }

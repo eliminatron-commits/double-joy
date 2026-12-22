@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
-  import { categories, categoryName, head, plannedItems } from '../../lib/data.svelte';
+  import { categories, categoryName, head, itemTitle, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatDay, formatDistance, formatMoney, formatNumber, formatRate } from '../../lib/i18n/format';
   import { t } from '../../lib/i18n/index.svelte';
@@ -65,7 +65,7 @@
 </script>
 
 {#if item && line}
-  <Screen title={item.title} onback={pop}>
+  <Screen title={itemTitle(item)} onback={pop}>
     {#snippet actions()}
       <button type="button" class="icon-button" onclick={() => (editing = true)} aria-label={t('common.edit')}>
         <Icon name="edit" />

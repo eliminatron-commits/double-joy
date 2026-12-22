@@ -9,7 +9,7 @@ export const gifts: typeof de = {
   newTitle: 'Quà mừng mới',
   editTitle: 'Sửa quà mừng',
   emptyTitle: 'Chưa có quà mừng nào',
-  emptyText: 'Quà mừng bằng tiền của khách sẽ hiện ở đây.',
+  emptyText: 'Khi mở phong bì, hãy ghi lại số tiền kèm tên khách. Sau này hai bạn sẽ biết cần cảm ơn ai và đáp lễ thế nào.',
   bySide: 'Theo từng bên',
   summary: 'Tổng theo từng loại tiền, không quy đổi',
   sideColumn: 'Bên',

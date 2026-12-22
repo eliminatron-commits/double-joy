@@ -1,4 +1,5 @@
 <script lang="ts">
+  import lantern from '../../assets/lack/laterne.webp';
   import { SvelteSet } from 'svelte/reactivity';
   import { clock } from '../../lib/clock.svelte';
   import { categories, categoryName, weddingDate } from '../../lib/data.svelte';
@@ -10,7 +11,7 @@
   import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import CategoryMark from '../../lib/ui/CategoryMark.svelte';
-  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import EmptyStage from '../../lib/ui/EmptyStage.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
@@ -34,6 +35,8 @@
   const held = new SvelteSet<string>();
 
   const all = $derived(store.list('task'));
+  /** Leer, und auch die Vorlage steht nicht mehr zur Wahl: Das Bild füllt die Seite. */
+  const bare = $derived(all.length === 0 && Boolean(store.meta.onboarded));
   const counts = $derived(countTasks(all, weddingDate(), clock.today));
 
   // Die gewählte Kategorie bleibt stehen, auch wenn ihre letzte offene Aufgabe gerade abgehakt wurde.
@@ -130,7 +133,15 @@
   {#if counts.overdue > 0}<p>{tn('tasks.overdueCount', counts.overdue)}</p>{/if}
 {/snippet}
 
-<Screen title={t('common.tabs.tasks')} hero={all.length > 0 ? hero : undefined}>
+{#snippet emptyHero()}
+  <LanternChain done={0} total={0} />
+  <EmptyStage title={t('tasks.emptyTitle')} text={t('tasks.emptyText')} hills={bare}>
+    {#snippet art()}<img class="lantern" src={lantern} alt="" width="120" height="150" />{/snippet}
+    <Button variant="primary" onclick={() => (sheet = { id: undefined })}>{t('common.add')}</Button>
+  </EmptyStage>
+{/snippet}
+
+<Screen title={t('common.tabs.tasks')} hero={all.length > 0 ? hero : emptyHero} full={bare}>
   {#snippet actions()}
     <button class="icon-button" type="button" aria-label={t('tasks.add')} onclick={() => (sheet = { id: undefined })}>
       <Icon name="plus" />
@@ -138,9 +149,6 @@
   {/snippet}
 
   {#if all.length === 0}
-    <EmptyState icon="tasks" title={t('tasks.emptyTitle')} text={t('tasks.emptyText')}>
-      <Button variant="primary" onclick={() => (sheet = { id: undefined })}>{t('common.add')}</Button>
-    </EmptyState>
     <TemplateOffer />
   {:else}
     {#if chips.length > 0}

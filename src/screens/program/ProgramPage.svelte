@@ -9,16 +9,18 @@
   import type { Due } from '../../lib/model/types';
   import { applyProgramTemplate, programTemplateUsed } from '../../lib/template/program';
   import Button from '../../lib/ui/Button.svelte';
-  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import EmptyStage from '../../lib/ui/EmptyStage.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import { currentPage, pop } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import WeddingSheet from '../settings/WeddingSheet.svelte';
+  import DayArc from './DayArc.svelte';
   import DayStrip from './DayStrip.svelte';
   import EventSheet from './EventSheet.svelte';
   import { dayTitle, offsetLabel } from './labels';
   import LiveBlock from './LiveBlock.svelte';
   import ShareSheet from './ShareSheet.svelte';
+  import TemplatePreview from './TemplatePreview.svelte';
   import { dayKey, dayRows, liveDayKey, programDays } from './timeline';
   import Timeline from './Timeline.svelte';
 
@@ -90,7 +92,16 @@
   {/if}
 {/snippet}
 
-<Screen title={t('program.title')} onback={pop} hero={selected && hero}>
+{#snippet emptyHero()}
+  <EmptyStage title={t('program.emptyTitle')} text={t('program.emptyText')}>
+    {#snippet art()}<DayArc />{/snippet}
+    <Button variant="primary" onclick={() => void loadTemplate()}>{t('program.loadTemplate')}</Button>
+    <Button onclick={() => (sheet = 'new')}>{t('program.createOwn')}</Button>
+    <p class="nothing" role="status">{nothingNew ? t('program.templateNothing') : ''}</p>
+  </EmptyStage>
+{/snippet}
+
+<Screen title={t('program.title')} onback={pop} hero={selected ? hero : emptyHero}>
   {#snippet actions()}
     {#if selected}
       <button class="icon-button" type="button" onclick={() => (sheet = 'share')} aria-label={t('program.share.title')}>
@@ -121,13 +132,7 @@
       </div>
     {/if}
   {:else}
-    <EmptyState icon="program" title={t('program.emptyTitle')} text={t('program.emptyText')}>
-      <div class="start">
-        <Button variant="primary" block onclick={() => void loadTemplate()}>{t('program.loadTemplate')}</Button>
-        <Button block onclick={() => (sheet = 'new')}>{t('program.createOwn')}</Button>
-        <p class="hint" role="status">{nothingNew ? t('program.templateNothing') : ''}</p>
-      </div>
-    </EmptyState>
+    <TemplatePreview />
   {/if}
 </Screen>
 
@@ -182,10 +187,8 @@
     text-wrap: pretty;
   }
 
-  .start {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: min(300px, 100%);
+  .nothing {
+    flex-basis: 100%;
+    font-size: var(--fs-small);
   }
 </style>

@@ -222,7 +222,7 @@ test('Posten und Zahlungen anlegen: Plan und Bezahltes in EUR und VND entspreche
   const x = texts('de');
   await openFixed(page, CATEGORIES, cachedRate(RATE, TODAY));
   await tab(page, 'budget');
-  await expect(page.getByRole('heading', { name: x.t('budget.emptyTitle') })).toBeVisible();
+  await expect(page.getByRole('heading', { name: x.t('budget.starter.title') })).toBeVisible();
 
   for (const item of ITEMS) await addItem(page, x, item);
 

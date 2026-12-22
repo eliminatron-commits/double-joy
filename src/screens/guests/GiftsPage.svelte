@@ -7,7 +7,7 @@
   import { currentRate } from '../../lib/rates/rates.svelte';
   import Avatar from '../../lib/ui/Avatar.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import EmptyStage from '../../lib/ui/EmptyStage.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
@@ -73,19 +73,28 @@
   </div>
 {/snippet}
 
-<Screen title={t('gifts.title')} onback={pop} hero={rows.length > 0 ? sum : undefined}>
+<!-- Auch ohne Gästeliste: Das Formular legt den Gast beim Zählen an. -->
+{#snippet emptyHero()}
+  <EmptyStage title={t('gifts.emptyTitle')} text={t('gifts.emptyText')} hills>
+    {#snippet art()}
+      <div class="fan large">
+        {#each { length: FAN }, index (index)}
+          <span style:--turn="{(index - (FAN - 1) / 2) * 14}deg"><GiftEnvelope /></span>
+        {/each}
+      </div>
+    {/snippet}
+    <Button variant="primary" onclick={() => (sheet = {})}>{t('common.add')}</Button>
+  </EmptyStage>
+{/snippet}
+
+<Screen title={t('gifts.title')} onback={pop} hero={rows.length > 0 ? sum : emptyHero} full={rows.length === 0}>
   {#snippet actions()}
     <button class="icon-button" type="button" aria-label={t('gifts.add')} onclick={() => (sheet = {})}>
       <Icon name="plus" />
     </button>
   {/snippet}
 
-  <!-- Auch ohne Gästeliste: Das Formular legt den Gast beim Zählen an. -->
-  {#if rows.length === 0}
-    <EmptyState icon="envelope" title={t('gifts.emptyTitle')} text={t('gifts.emptyText')}>
-      <Button variant="primary" onclick={() => (sheet = {})}>{t('common.add')}</Button>
-    </EmptyState>
-  {:else}
+  {#if rows.length > 0}
     <section class="sides">
       <h2 class="type-display">{t('gifts.bySide')}</h2>
       <div class="scroller">
@@ -228,6 +237,17 @@
     width: 56px;
     transform: rotate(var(--turn));
     transform-origin: 50% 118%;
+  }
+
+  .fan.large {
+    width: 250px;
+    height: 196px;
+    margin-bottom: 14px;
+  }
+
+  .fan.large span {
+    left: calc(50% - 53px);
+    width: 106px;
   }
 
   .sides,

@@ -9,7 +9,7 @@
   import type { Day, GuestRecord } from '../../lib/model/types';
   import Avatar from '../../lib/ui/Avatar.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import EmptyStage from '../../lib/ui/EmptyStage.svelte';
   import Icon, { type IconName } from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
@@ -19,6 +19,7 @@
   import GuestSheet from './GuestSheet.svelte';
   import { dietText } from './guest-logic';
   import { sideTone } from './labels';
+  import Route from './Route.svelte';
   import Timeline from './Timeline.svelte';
   import { missingTravel, timelineDays } from './travel-logic';
 
@@ -141,12 +142,15 @@
   {/if}
 {/snippet}
 
-<Screen title={t('travel.title')} onback={pop} hero={travellers > 0 ? timelineHero : undefined}>
-  {#if travellers === 0}
-    <EmptyState icon="arrival" title={t('travel.emptyTitle')} text={t('travel.emptyText')}>
-      <Button variant="primary" onclick={() => openTab('guests')}>{t('travel.toGuests')}</Button>
-    </EmptyState>
-  {:else}
+{#snippet emptyHero()}
+  <EmptyStage title={t('travel.emptyTitle')} text={t('travel.emptyText')}>
+    {#snippet art()}<Route />{/snippet}
+    <Button variant="primary" onclick={() => openTab('guests')}>{t('travel.toGuests')}</Button>
+  </EmptyStage>
+{/snippet}
+
+<Screen title={t('travel.title')} onback={pop} hero={travellers > 0 ? timelineHero : emptyHero}>
+  {#if travellers > 0}
     <!-- Nur dieser Abschnitt verlangt etwas, deshalb steht er vorn; viele Lücken bleiben eingeklappt. -->
     {#if gaps.length > OPEN_GAPS}
       <div class="gaps">

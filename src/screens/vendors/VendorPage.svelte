@@ -22,6 +22,7 @@
   import EventSheet from '../program/EventSheet.svelte';
   import { announceBooked, booking, createBudgetItem } from './booking.svelte';
   import BookingPath from './BookingPath.svelte';
+  import InquirySheet from './InquirySheet.svelte';
   import OfferSheet from './OfferSheet.svelte';
   import Price from './Price.svelte';
   import Stars from './Stars.svelte';
@@ -43,6 +44,9 @@
   const station = $derived(vendor && statusOf(vendor, offers));
   /** Eingetragen wird erst, wo es etwas zu buchen gibt – bei „Idee“ ohne Angebot käme der Knopf zu früh. */
   const bookable = $derived(station === 'offer');
+  const inquirable = $derived(vendor?.status !== 'booked' && vendor?.status !== 'cancelled');
+  /** Bis zum ersten Angebot ist die Anfrage der nächste Schritt; danach tritt sie zurück. */
+  const inquireFirst = $derived(offers.length === 0 && !bookable);
   /** Schon Gebuchte im selben Bereich. Nur ein Hinweis: Mehrere Buchungen je Kategorie sind erlaubt. */
   const rivals = $derived(
     category && vendor?.status !== 'booked'
@@ -75,6 +79,7 @@
   });
 
   let editing = $state(false);
+  let inquiring = $state(false);
   /** undefined = Formular zu; { id: undefined } = neuer Termin. */
   let appointmentSheet = $state<{ id: string | undefined }>();
   /** undefined = Formular zu; { id: undefined } = neues Angebot. */
@@ -193,7 +198,13 @@
       {#if bookable}
         <Button variant="primary" block onclick={() => void setStatus('booked')}>{t('vendors.book')}</Button>
       {/if}
+      {#if inquirable && inquireFirst}
+        <Button variant="primary" block onclick={() => (inquiring = true)}>{t('vendors.inquiry.write')}</Button>
+      {/if}
       <Button block onclick={() => (offerSheet = { id: undefined })}>{t('vendors.addOffer')}</Button>
+      {#if inquirable && !inquireFirst}
+        <Button block onclick={() => (inquiring = true)}>{t('vendors.inquiry.write')}</Button>
+      {/if}
     </section>
 
     {#if vendor.status === 'booked'}<VendorBudget vendorId={vendor.id} />{/if}
@@ -238,6 +249,9 @@
 
   {#if editing}
     <VendorSheet vendorId={vendor.id} onclose={() => (editing = false)} />
+  {/if}
+  {#if inquiring}
+    <InquirySheet vendorId={vendor.id} onclose={() => (inquiring = false)} />
   {/if}
   {#if offerSheet}
     {#key offerSheet.id}

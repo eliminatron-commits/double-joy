@@ -2,12 +2,13 @@
   import { store } from '../../lib/db/store.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import EmptyStage from '../../lib/ui/EmptyStage.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
   import GuestHero from './GuestHero.svelte';
   import GuestListView from './GuestListView.svelte';
   import GuestSheet from './GuestSheet.svelte';
+  import Junks from './Junks.svelte';
   import PasteSheet from './PasteSheet.svelte';
 
   /** undefined = Formular zu; { id: undefined } = neu. */
@@ -17,7 +18,7 @@
   const empty = $derived(store.list('guest').length === 0);
 </script>
 
-<Screen title={t('common.tabs.guests')}>
+<Screen title={t('common.tabs.guests')} full={empty}>
   {#snippet actions()}
     <!-- Ohne Gäste steht „Mehrere einfügen“ groß im leeren Zustand. -->
     {#if !empty}
@@ -43,19 +44,19 @@
   {/snippet}
 
   {#snippet hero()}
-    <GuestHero />
-  {/snippet}
-
-  {#if empty}
-    <EmptyState icon="guests" title={t('guests.emptyTitle')} text={t('guests.emptyText')}>
-      <div class="start">
+    {#if empty}
+      <EmptyStage title={t('guests.emptyTitle')} text={t('guests.emptyText')}>
+        {#snippet art()}<Junks />{/snippet}
         <Button variant="primary" onclick={() => (pasting = true)}>{t('guests.paste.action')}</Button>
         <Button onclick={() => (guestSheet = { id: undefined })}>{t('common.add')}</Button>
-      </div>
-    </EmptyState>
-  {:else}
-    <GuestListView onedit={(id) => (guestSheet = { id })} />
-  {/if}
+        {#snippet foot()}<GuestHero />{/snippet}
+      </EmptyStage>
+    {:else}
+      <GuestHero />
+    {/if}
+  {/snippet}
+
+  <GuestListView onedit={(id) => (guestSheet = { id })} />
 </Screen>
 
 {#if guestSheet}
@@ -67,12 +68,3 @@
 {#if pasting}
   <PasteSheet onclose={() => (pasting = false)} />
 {/if}
-
-<style>
-  .start {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px;
-  }
-</style>

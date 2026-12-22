@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SearchData, SearchLabels } from '../../src/lib/model/search';
-import type { GuestRecord, ListItemRecord, ListRecord, OfferRecord, TaskRecord, VendorRecord } from '../../src/lib/model/types';
+import type { BudgetItemRecord, CategoryRecord, GuestRecord, ListItemRecord, ListRecord, OfferRecord, TaskRecord, VendorRecord } from '../../src/lib/model/types';
 import { excerpt, recentEntries, splitMatch } from '../../src/screens/search/view';
 
 const EMPTY: SearchData = {
@@ -24,7 +24,7 @@ const labels: SearchLabels = {
   eventTitle: (event) => event.title,
   listName: (list) => list.name || `Vorlage ${list.tpl}`,
   listItemTitle: (item) => item.title,
-  categoryName: (category) => category.name,
+  categoryName: (category) => category?.name ?? 'Ohne Kategorie',
 };
 
 const task = (id: string, updatedAt: number, data: Partial<TaskRecord> = {}): TaskRecord => ({
@@ -98,6 +98,16 @@ describe('Zuletzt geändert', () => {
   it('lässt unberührte Vorlagen-Einträge weg, geänderte erscheinen mit ihrem Text', () => {
     const data = { ...EMPTY, tasks: [task('t1', 1, { title: '', tpl: 'rings' }), task('t2', 9, { title: '', tpl: 'cake' })] };
     expect(recentEntries(data, labels, 6).map((entry) => entry.title)).toEqual(['Vorlage cake']);
+  });
+
+  it('nennt einen Budgetposten ohne Titel mit dem Namen seiner Kategorie', () => {
+    const category: CategoryRecord = { id: 'c1', type: 'category', updatedAt: 1, deleted: false, name: 'Saal', order: 1 };
+    const item = (id: string, updatedAt: number, data: Partial<BudgetItemRecord>): BudgetItemRecord => ({
+      id, type: 'budgetItem', updatedAt, deleted: false, title: '', plan: 1, currency: 'EUR', note: '', ...data,
+    });
+    const items = [item('b1', 9, { categoryId: 'c1' }), item('b2', 8, { categoryId: 'weg' }), item('b3', 7, { categoryId: 'c1', title: 'Miete' })];
+    const found = recentEntries({ ...EMPTY, categories: [category], items }, labels, 6);
+    expect(found.map((entry) => entry.title)).toEqual(['Saal', 'Ohne Kategorie', 'Miete']);
   });
 
   it('nennt Angebote und Listeneinträge mit ihrem Elterndatensatz und nur, solange er besteht', () => {

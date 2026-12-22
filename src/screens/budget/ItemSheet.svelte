@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { head } from '../../lib/data.svelte';
+  import { categoryName, head, itemTitle } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
   import { formatMoney } from '../../lib/i18n/format';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -21,7 +21,8 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
-  import { removeWithUndo } from '../../lib/ui/toast.svelte';
+  import { removeWithUndo, showToast } from '../../lib/ui/toast.svelte';
+  import { takeFromOpenPart } from '../vendors/booking.svelte';
   import { basisCount } from './amounts';
 
   interface Props {
@@ -39,7 +40,8 @@
   // des anderen Geräts, und der alte Formularwert überschriebe sie.
   const item = untrack(() => liveItem);
 
-  let title = $state(item?.title ?? '');
+  const shownTitle = item ? itemTitle(item) : '';
+  let title = $state(shownTitle);
   let plan = $state<number | null>(item?.plan ?? null);
   let currency = $state<Currency>(item?.currency ?? 'EUR');
   let basis = $state<PlanBasis | 'total'>(item?.per ?? 'total');
@@ -67,12 +69,20 @@
     });
   });
 
+  function titleToSave(): string {
+    const entered = title.trim();
+    // Der Name der Kategorie bleibt ungespeichert, damit jedes Gerät ihn in seiner Sprache zeigt.
+    // Zieht der Posten um, wird der Name im Feld sein eigener: Sonst hieße er danach wie die neue Kategorie.
+    if (item?.title.trim() === '' && entered === shownTitle.trim() && categoryId === item.categoryId) return '';
+    return entered;
+  }
+
   async function save(): Promise<void> {
     if (saving || !valid || plan === null) return;
     saving = true;
     try {
       const data = {
-        title: title.trim(),
+        title: titleToSave(),
         plan,
         per: basis === 'total' ? undefined : basis,
         currency,
@@ -80,7 +90,14 @@
         dueDate,
         note,
       };
-      if (item) await store.update('budgetItem', item.id, changedFields(item, data));
+      if (item) {
+        await store.update('budgetItem', item.id, changedFields(item, data));
+        // Ohne Angebot gebucht, der Preis kommt erst jetzt: Er geht wie beim Buchen vom offenen Teil der Kategorie ab.
+        const price = basis === 'total' ? plan : plan * basisCount(basis, head());
+        if (item.vendorId && item.plan === 0 && categoryId && (await takeFromOpenPart(categoryId, price, currency))) {
+          showToast(t('budget.item.adjusted', { category: categoryName(store.get('category', categoryId)) }));
+        }
+      }
       else oncreated?.(await store.create('budgetItem', data));
       onclose();
     } finally {

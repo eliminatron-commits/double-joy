@@ -1,6 +1,6 @@
 <script lang="ts">
   // Termine als Kalenderdatei weitergeben: iOS bietet im Teilen-Menü an, sie in den Kalender zu übernehmen.
-  import { agendaInput, eventTitle, taskTitle } from '../../lib/data.svelte';
+  import { agendaInput, eventTitle, itemTitle, taskTitle } from '../../lib/data.svelte';
   import { icsFile } from '../../lib/export/ics';
   import ShareButton from '../../lib/export/ShareButton.svelte';
   import { t, tn } from '../../lib/i18n/index.svelte';
@@ -34,7 +34,7 @@
       texts: {
         eventTitle,
         taskTitle,
-        paymentTitle: (item) => t('calendar.ics.payment', { title: item.title }),
+        paymentTitle: (item) => t('calendar.ics.payment', { title: itemTitle(item) }),
         weddingTitle: t('calendar.kinds.wedding'),
       },
       now: new Date(),

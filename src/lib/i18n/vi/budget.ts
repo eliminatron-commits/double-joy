@@ -1,8 +1,19 @@
 import type { budget as de } from '../de/budget';
 
 export const budget: typeof de = {
-  emptyTitle: 'Chưa có khoản ngân sách nào',
-  emptyText: 'Hãy thêm khoản đầu tiên.',
+  starter: {
+    title: 'Hai bạn dự định chi bao nhiêu cho đám cưới?',
+    frame: 'Khung ngân sách',
+    amount: 'Tổng ngân sách',
+    quick: 'Chọn nhanh',
+    split: 'Có thể chia như thế này',
+    off: 'không tính',
+    hint: 'Đây chỉ là cách chia sơ bộ để bắt đầu, không phải báo giá. Sau đó hai bạn có thể sửa từng khoản.',
+    hintVenue: 'Ở Việt Nam, tiền thuê sảnh thường đã nằm trong giá bàn tiệc. Khi đó hãy tắt “{category}”.',
+    adopt: 'Dùng làm dự kiến',
+    single: 'Thêm từng khoản',
+    created: { one: 'Đã thêm {n} khoản', other: 'Đã thêm {n} khoản' },
+  },
   addItem: 'Thêm khoản',
   addItemIn: 'Thêm khoản vào {category}',
   switchCurrency: 'Đang ưu tiên {lead}, chuyển sang {other}',
@@ -53,6 +64,7 @@ export const budget: typeof de = {
     perTable: 'mỗi bàn',
     plan: 'Số tiền dự kiến',
     sum: '{count} × {amount} = {total}',
+    adjusted: 'Đã điều chỉnh mức dự kiến cho {category}',
     sumHint: 'Tính cả khách sẽ đến và khách chưa trả lời. Danh sách khách thay đổi thì số tiền cũng thay đổi.',
     tableHint: 'Tính cả khách sẽ đến và khách chưa trả lời, mỗi bàn {seats} người. Danh sách khách thay đổi thì số tiền cũng thay đổi.',
     noGuests: 'Danh sách khách còn trống. Khi có khách, số tiền sẽ được tính.',

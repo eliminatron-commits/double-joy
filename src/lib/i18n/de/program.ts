@@ -64,6 +64,10 @@ export const program = {
     hours: '{n} Std.',
     hoursMinutes: '{h} Std. {m} Min.',
   },
+  preview: {
+    title: 'Das bringt die Vorlage mit',
+    more: { one: '{names} und {n} weiterer', other: '{names} und {n} weitere' },
+  },
   events: {
     familyDinner: {
       title: 'Abendessen beider Familien',

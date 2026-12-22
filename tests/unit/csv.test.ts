@@ -247,6 +247,17 @@ describe('CSV: Budget', () => {
     ]);
   });
 
+  it('nennt einen Posten ohne Titel in beiden Blöcken wie seine Kategorie', () => {
+    const untitled = [
+      item('i1', { title: '', categoryId: 'cat-saal', plan: 1000 }),
+      item('i2', { title: '', plan: 2000 }),
+    ];
+    const paid = [payment('p1', 'i1', 500, 'EUR'), payment('p2', 'i2', 500, 'EUR')];
+    const lines = cells(budgetCsv({ items: untitled, payments: paid, vendors: [], categories }, env));
+    expect(lines.slice(1, 3).map((row) => row[1])).toEqual(['Saal Sued', t('common.noCategory')]);
+    expect(lines.slice(5).map((row) => row[0])).toEqual(['Saal Sued', t('common.noCategory')]);
+  });
+
   it('nimmt Beträge nie als Tausenderpunkt-Zahl und keine Zahlung eines gelöschten Postens auf', () => {
     const text = decode(encodeCsv(rows));
     expect(text).not.toMatch(/\d\.\d{3}/);
@@ -323,6 +334,13 @@ describe('CSV: Dienstleister', () => {
       'Saal Sued', 'Saal Sued', 'Gebucht', '4', "'+49 000 0000", "'0900000000", 'saal@example.invalid', 'Beispielweg 1',
       'https://maps.example.invalid/saal', 'Ruhig; hell', '2', 'Saalmiete',
     ]);
+  });
+
+  it('nennt einen gebuchten Posten ohne Titel wie seine Kategorie', () => {
+    const untitled = [item('i', { id: budgetIdForVendor('Saal Sued'), title: '', categoryId: 'cat-saal' })];
+    const lines = cells(vendorsCsv({ vendors, offers, items: untitled, categories }, env));
+    expect(lines[2]!.at(-1)).toBe('Saal Sued');
+    expect(lines[1]!.at(-1)).toBe('');
   });
 
   it('nennt den angezeigten Status: Mit einem Angebot steht bei „Idee“ und „Angefragt“ „Angebot“', () => {

@@ -116,6 +116,14 @@ export function taskTitle(task: TaskRecord): string {
   return task.tpl ? t(`template.tasks.${task.tpl}` as TextKey) : '';
 }
 
+/**
+ * Titel eines Budgetpostens. Ohne eigenen Titel ist er der noch nicht verplante Teil seiner Kategorie und
+ * heißt wie sie, auf jedem Gerät in dessen Sprache.
+ */
+export function itemTitle(item: BudgetItemRecord): string {
+  return item.title.trim() !== '' ? item.title : categoryName(store.get('category', item.categoryId));
+}
+
 /** Titel eines Programmpunkts; Vorlagen-Einträge ohne eigenen Titel zeigen den Text der Sprachdatei. */
 export function eventTitle(event: EventRecord): string {
   if (event.title.trim() !== '') return event.title;

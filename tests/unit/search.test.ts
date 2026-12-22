@@ -134,7 +134,7 @@ const labels: SearchLabels = {
   eventTitle: (entry) => entry.title,
   listName: (entry) => entry.name,
   listItemTitle: (entry) => entry.title,
-  categoryName: (entry) => entry.name,
+  categoryName: (entry) => entry?.name ?? 'Ohne Kategorie',
   locale: 'de-DE',
 };
 
@@ -310,6 +310,19 @@ describe('Suche: Nebenfelder', () => {
     expect(hitsOf(parts, 'beispielweg', 'vendor')).toHaveLength(1);
     expect(hitsOf(parts, 'beispielsaal', 'event')).toHaveLength(1);
     expect(hitsOf(parts, 'kerzen', 'event')).toHaveLength(1);
+  });
+});
+
+describe('Suche: Budgetposten ohne Titel', () => {
+  const items = [item('i', '', { categoryId: 'c1', note: 'Abschlag im Mai' }), item('j', '', { categoryId: 'weg', note: 'Abschlag im Juni' })];
+  const parts = { categories: [category], items };
+
+  it('heißen wie ihre Kategorie und werden darüber wie über einen Titel gefunden', () => {
+    expect(hitsOf(parts, category.name, 'budgetItem')).toMatchObject([{ id: 'i', title: category.name, rank: 0 }]);
+  });
+
+  it('stehen auch ohne bestehende Kategorie nie namenlos da', () => {
+    expect(hitsOf(parts, 'juni', 'budgetItem')).toMatchObject([{ id: 'j', title: 'Ohne Kategorie', detail: 'Abschlag im Juni' }]);
   });
 });
 

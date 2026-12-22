@@ -3,14 +3,15 @@
   import { store } from '../../../lib/db/store.svelte';
   import { formatNumber } from '../../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../../lib/i18n/index.svelte';
-  import { overBy, seatingPlan, type SeatingPlan } from '../../../lib/model/selectors';
-  import type { Side } from '../../../lib/model/types';
+  import { overBy, seatingPlan, type SeatingPlan, type TableSeating } from '../../../lib/model/selectors';
+  import { DEFAULT_TABLE_SEATS, type Side } from '../../../lib/model/types';
   import { createDrag } from '../../../lib/seating/drag';
   import Button from '../../../lib/ui/Button.svelte';
-  import EmptyState from '../../../lib/ui/EmptyState.svelte';
+  import EmptyStage from '../../../lib/ui/EmptyStage.svelte';
   import Icon from '../../../lib/ui/Icon.svelte';
   import { currentPage, pop } from '../../../lib/ui/nav.svelte';
   import Screen from '../../../lib/ui/Screen.svelte';
+  import ProgramSymbol from '../../program/ProgramSymbol.svelte';
   import { sideLabel } from '../labels';
   import { freeSeats } from './chairs';
   import GuestChip from './GuestChip.svelte';
@@ -20,6 +21,7 @@
   import SuggestSheet from './SuggestSheet.svelte';
   import TableCircle from './TableCircle.svelte';
   import TableDetailSheet from './TableDetailSheet.svelte';
+  import TableDisc from './TableDisc.svelte';
   import TableSheet from './TableSheet.svelte';
 
   interface Props {
@@ -28,6 +30,14 @@
   }
 
   let { params = {} }: Props = $props();
+
+  /** Der gedeckte Tisch im leeren Saal; nur Bild. */
+  const EMPTY_TABLE: TableSeating = {
+    table: { id: '', type: 'table', updatedAt: 0, deleted: false, name: '', seats: DEFAULT_TABLE_SEATS, order: 0 },
+    guests: [],
+    occupied: 0,
+    over: false,
+  };
 
   const SIDES: readonly Side[] = ['bride', 'groom', 'both'];
 
@@ -99,7 +109,41 @@
   }
 </script>
 
-<Screen title={t('seating.title')} onback={pop}>
+{#snippet seatedHero()}
+  {#if persons === 0}
+    <p>{t('seating.heroNoGuests')}</p>
+  {:else}
+    <p class="seated-count">
+      <span class="figure type-display">{formatNumber(plan.occupied)}</span>
+      <span class="of">{tn('seating.hero', persons)}</span>
+    </p>
+    {#if plan.tables.length > 0}
+      {@const state = free > 0 ? tn('seating.free', free) : t('seating.full')}
+      <p class="free" class:short={short > 0}>{short > 0 ? tn('seating.short', short, { state }) : state}</p>
+    {/if}
+  {/if}
+{/snippet}
+
+{#snippet emptyHero()}
+  <EmptyStage
+    title={t('seating.emptyTitle')}
+    text={persons === 0 ? t('seating.emptyText') : tn('seating.emptyWaiting', persons)}
+    hills
+  >
+    {#snippet art()}
+      <div class="table">
+        <TableDisc seating={EMPTY_TABLE} />
+        <span class="pot"><ProgramSymbol name="teapot" size={64} /></span>
+      </div>
+    {/snippet}
+    <Button variant="primary" onclick={addTable}>{t('seating.addTable')}</Button>
+    {#if plan.unassigned.length > 0}
+      <Button onclick={() => (suggesting = true)}><Icon name="wand" size={20} />{t('seating.suggest.open')}</Button>
+    {/if}
+  </EmptyStage>
+{/snippet}
+
+<Screen title={t('seating.title')} onback={pop} hero={plan.tables.length > 0 ? seatedHero : emptyHero} full={plan.tables.length === 0}>
   {#snippet actions()}
     {#if plan.tables.length > 0}
       {#if plan.unassigned.length > 0}
@@ -113,96 +157,70 @@
     {/if}
   {/snippet}
 
-  {#snippet hero()}
-    {#if persons === 0}
-      <p>{t('seating.heroNoGuests')}</p>
-    {:else}
-      <p class="seated-count">
-        <span class="figure type-display">{formatNumber(plan.occupied)}</span>
-        <span class="of">{tn('seating.hero', persons)}</span>
-      </p>
-      {#if plan.tables.length > 0}
-        {@const state = free > 0 ? tn('seating.free', free) : t('seating.full')}
-        <p class="free" class:short={short > 0}>{short > 0 ? tn('seating.short', short, { state }) : state}</p>
-      {/if}
-    {/if}
-  {/snippet}
-
   <div class="seating" data-drag-state={dragging ? 'dragging' : 'idle'} {@attach drag.attach}>
-    {#if plan.tables.length === 0}
-      <EmptyState icon="seating" title={t('seating.emptyTitle')} text={t('seating.emptyText')}>
-        <div class="start">
-          <Button variant="primary" onclick={addTable}>{t('seating.addTable')}</Button>
-          {#if plan.unassigned.length > 0}
-            <Button onclick={() => (suggesting = true)}><Icon name="wand" size={20} />{t('seating.suggest.open')}</Button>
-          {/if}
+    <!-- Liegt über dem Saal, statt ihn zu verschieben: Beim Wählen eines Gasts springt nichts. Bleibt
+         oben im Scrollbereich stehen, während man zu den Tischen scrollt. -->
+    <div class="instruction" role="status">
+      {#if selected}
+        <div class="bar">
+          <span class="text">{t('seating.tapTableTo', { name: selected.name })}</span>
+          <Button variant="plain" onclick={() => (selectedId = null)}>{t('common.cancel')}</Button>
         </div>
-      </EmptyState>
-    {:else}
-      <!-- Liegt über dem Saal, statt ihn zu verschieben: Beim Wählen eines Gasts springt nichts. Bleibt
-           oben im Scrollbereich stehen, während man zu den Tischen scrollt. -->
-      <div class="instruction" role="status">
-        {#if selected}
-          <div class="bar">
-            <span class="text">{t('seating.tapTableTo', { name: selected.name })}</span>
-            <Button variant="plain" onclick={() => (selectedId = null)}>{t('common.cancel')}</Button>
-          </div>
-        {/if}
-      </div>
+      {/if}
+    </div>
 
-      <div class="hall">
-        <p class="stage">{t('seating.stage')}</p>
-        <div class="floor">
-          <div class="grid" role="group" aria-label={t('seating.tables')}>
-            {#each plan.tables as entry (entry.table.id)}
-              <TableCircle seating={entry} selecting={!!selected} onclick={() => tapTable(entry.table.id)} />
-            {/each}
-          </div>
+    <div class="hall">
+      <p class="stage">{t('seating.stage')}</p>
+      <div class="floor">
+        <div class="grid" role="group" aria-label={t('seating.tables')}>
+          {#each plan.tables as entry (entry.table.id)}
+            <TableCircle seating={entry} selecting={!!selected} onclick={() => tapTable(entry.table.id)} />
+          {/each}
         </div>
-        <ul class="legend" aria-label={t('seating.legend')}>
-          {#each SIDES as side (side)}
-            <li><SideMarker {side} />{sideLabel(side)}</li>
+      </div>
+      <ul class="legend" aria-label={t('seating.legend')}>
+        {#each SIDES as side (side)}
+          <li><SideMarker {side} />{sideLabel(side)}</li>
+        {/each}
+      </ul>
+      <Button small onclick={addTable}><Icon name="plus" size={18} />{t('seating.addTable')}</Button>
+    </div>
+
+    <section class="drop unseated" data-drop-id={NO_TABLE}>
+      <div class="heading">
+        <h2 class="type-display">{t('seating.unassigned')}</h2>
+        {#if plan.unassigned.length > 0}<span class="count">{tn('seating.persons', plan.unassignedPersons)}</span>{/if}
+      </div>
+      {#if plan.unassigned.length > 0}
+        <p class="hint">{t('seating.hint')}</p>
+        <ul class="chips">
+          {#each plan.unassigned as guest (guest.id)}
+            <GuestChip {guest} selected={selectedId === guest.id} onselect={() => toggle(guest.id)} />
           {/each}
         </ul>
-        <Button small onclick={addTable}><Icon name="plus" size={18} />{t('seating.addTable')}</Button>
-      </div>
+      {:else}
+        <p class="hint">{persons === 0 ? t('seating.noGuests') : t('seating.allSeated')}</p>
+      {/if}
+    </section>
 
-      <section class="drop unseated" data-drop-id={NO_TABLE}>
-        <div class="heading">
-          <h2 class="type-display">{t('seating.unassigned')}</h2>
-          {#if plan.unassigned.length > 0}<span class="count">{tn('seating.persons', plan.unassignedPersons)}</span>{/if}
-        </div>
-        {#if plan.unassigned.length > 0}
-          <p class="hint">{t('seating.hint')}</p>
+    {#if seatedGroups.length > 0}
+      <h2 class="type-display seated">{t('seating.seated')}</h2>
+      {#each seatedGroups as entry (entry.table.id)}
+        <section class="drop" data-drop-id={entry.table.id}>
+          <div class="heading">
+            <h3>{entry.table.name}</h3>
+            <span class="count" class:over={entry.over}>
+              {entry.occupied}/{entry.table.seats}{#if entry.over}
+                · {t('seating.overBy', { n: overBy(entry) })}{/if}
+            </span>
+          </div>
           <ul class="chips">
-            {#each plan.unassigned as guest (guest.id)}
+            {#each entry.guests as guest (guest.id)}
               <GuestChip {guest} selected={selectedId === guest.id} onselect={() => toggle(guest.id)} />
             {/each}
           </ul>
-        {:else}
-          <p class="hint">{persons === 0 ? t('seating.noGuests') : t('seating.allSeated')}</p>
-        {/if}
-      </section>
-
-      {#if seatedGroups.length > 0}
-        <h2 class="type-display seated">{t('seating.seated')}</h2>
-        {#each seatedGroups as entry (entry.table.id)}
-          <section class="drop" data-drop-id={entry.table.id}>
-            <div class="heading">
-              <h3>{entry.table.name}</h3>
-              <span class="count" class:over={entry.over}>
-                {entry.occupied}/{entry.table.seats}{#if entry.over}
-                  · {t('seating.overBy', { n: overBy(entry) })}{/if}
-              </span>
-            </div>
-            <ul class="chips">
-              {#each entry.guests as guest (guest.id)}
-                <GuestChip {guest} selected={selectedId === guest.id} onselect={() => toggle(guest.id)} />
-              {/each}
-            </ul>
-          </section>
-        {/each}
-      {/if}
+        </section>
+      {/each}
     {/if}
   </div>
 </Screen>
@@ -265,10 +283,21 @@
     -webkit-user-select: none;
   }
 
-  .start {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+  .table {
+    position: relative;
+    width: 232px;
+  }
+
+  .table :global(.free) {
+    fill: var(--c-lack-knob);
+  }
+
+  .pot {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--c-gilt);
   }
 
   .instruction {

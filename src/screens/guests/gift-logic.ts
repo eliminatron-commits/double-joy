@@ -1,6 +1,5 @@
 // Geschenke: übliche Beträge und die Auswahl des Gasts beim Zählen der Umschläge.
 
-import { formatMoney } from '../../lib/i18n/format';
 import { spellingKey } from '../../lib/model/paste-names';
 import { foldText, matchesSearch, sortGuests } from '../../lib/model/selectors';
 import type { Currency, GiftRecord, GuestRecord } from '../../lib/model/types';
@@ -19,12 +18,6 @@ export const USUAL_AMOUNTS: readonly Amount[] = [
   { amount: 100_00, currency: 'EUR' },
   { amount: 200_00, currency: 'EUR' },
 ];
-
-/** Runde Beträge ohne Nachkommastellen: „50 €“. */
-export function roundAmountLabel({ amount, currency }: Amount): string {
-  const text = formatMoney(amount, currency);
-  return currency === 'EUR' ? text.replace(/[,.]00/, '') : text;
-}
 
 export function guestsWithoutGift(guests: readonly GuestRecord[], gifts: readonly GiftRecord[], locale: string): GuestRecord[] {
   const giving = new Set(gifts.map((gift) => gift.guestId));

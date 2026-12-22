@@ -12,12 +12,14 @@
     actions?: Snippet;
     /** Kopfbereich auf Lack unter dem Titel, z. B. die wichtigste Zahl des Moduls; scrollt mit. */
     hero?: Snippet;
+    /** Der Kopfbereich füllt die ganze Seite (leerer Bereich mit eigenem Bild); weiteren Inhalt gibt es nicht. */
+    full?: boolean;
     /** Bild oberhalb der Kopfzeile statt des Titels (Startseite): Das Band ist dann nur so hoch wie die Uhr. */
     picture?: Snippet;
     children: Snippet;
   }
 
-  let { title, onback, actions, hero, picture, children }: Props = $props();
+  let { title, onback, actions, hero, full = false, picture, children }: Props = $props();
 
   let scrolled = $state(false);
   let bandHeight = $state(0);
@@ -49,11 +51,13 @@
     {#if picture}
       {@render picture()}
     {:else if hero}
-      <div class="hero" style:--band="{bandHeight}px">{@render hero()}</div>
+      <div class="hero" class:full style:--band="{bandHeight}px">{@render hero()}</div>
     {/if}
-    <div class="content">
-      {@render children()}
-    </div>
+    {#if !full}
+      <div class="content">
+        {@render children()}
+      </div>
+    {/if}
   </main>
 </section>
 
@@ -171,6 +175,16 @@
     color: var(--c-on-lack);
   }
 
+  .hero.full {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
+  .hero.full::after {
+    display: none;
+  }
+
   .hero::before {
     content: '';
     position: absolute;
@@ -195,6 +209,15 @@
     display: flex;
     flex-direction: column;
     gap: var(--gap);
+  }
+
+  /* Im Hochformat ist die Textur 440 px hoch. Reicht der Kopf tiefer, läuft sie weich in den glatten Lack aus. */
+  @media (max-width: 440px) {
+    .hero {
+      background:
+        linear-gradient(transparent 50%, var(--c-lack) 98%) 0 calc(-1 * var(--band)) / 100% 440px no-repeat,
+        var(--c-lack) url('../../assets/lack/lack.webp') right calc(-1 * var(--band)) / 440px auto no-repeat;
+    }
   }
 
   @media (max-height: 480px) {

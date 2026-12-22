@@ -1,5 +1,7 @@
 export const travel = {
   title: 'Anreise und Essen',
+  routeFrom: 'Deutschland',
+  routeTo: 'Vietnam',
   emptyTitle: 'Noch keine Anreise',
   emptyText: 'Schaltet bei einem Gast „Anreise aus Deutschland“ ein, dann steht hier, wer wann da ist.',
   toGuests: 'Zur Gästeliste',

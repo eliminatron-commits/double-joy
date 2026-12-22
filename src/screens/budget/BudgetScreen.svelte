@@ -1,18 +1,17 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { clock } from '../../lib/clock.svelte';
-  import { categories, categoryName, head, plannedItems } from '../../lib/data.svelte';
+  import { categories, categoryName, head, itemTitle, plannedItems } from '../../lib/data.svelte';
   import { store } from '../../lib/db/store.svelte';
-  import { formatDay, formatDistance, formatMoney, formatNumber, formatRate } from '../../lib/i18n/format';
+  import { formatDay, formatDistance, formatMoney, formatNumber, formatRate, formatWholeMoney } from '../../lib/i18n/format';
   import { i18n, INTL_LOCALE, t, tn } from '../../lib/i18n/index.svelte';
   import { openPayments } from '../../lib/model/headcount';
   import { budgetProgress, categoryOf, inBoth, summarizeBudget } from '../../lib/model/selectors';
   import { CURRENCIES, type BudgetItemRecord } from '../../lib/model/types';
   import { currentRate, effectiveRate } from '../../lib/rates/rates.svelte';
   import { ATTRIBUTION } from '../../lib/rates/sources';
-  import TemplateOffer from '../../lib/template/TemplateOffer.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import { categoryColor, categoryIcon } from '../../lib/ui/category-style';
   import Icon from '../../lib/ui/Icon.svelte';
   import List from '../../lib/ui/List.svelte';
   import ListRow from '../../lib/ui/ListRow.svelte';
@@ -25,12 +24,16 @@
   import ItemSheet from './ItemSheet.svelte';
   import PaymentSheet from './PaymentSheet.svelte';
   import { traySlices } from './slices';
+  import { starterCategories, starterPercents } from './starter';
+  import Starter from './Starter.svelte';
   import Tray from './Tray.svelte';
   import { budgetView } from './view.svelte';
 
   const summary = $derived(
     summarizeBudget(plannedItems(), store.list('payment'), categories(), currentRate(), INTL_LOCALE[i18n.locale]),
   );
+  /** Ohne Posten beginnt das Budget mit einer Summe und ihrer Aufteilung. */
+  const starting = $derived(summary.groups.length === 0);
   const progress = $derived(budgetProgress(summary.plan, summary.actual));
   // Ohne Beträge bliebe das Tablett leer.
   const slices = $derived(traySlices(summary).filter((slice) => slice.plan > 0 || slice.paid > 0));
@@ -42,7 +45,7 @@
 
   const lead = $derived(budgetView.currency);
   const other = $derived(CURRENCIES.find((currency) => currency !== lead)!);
-  const convertible = $derived(summary.groups.length > 0 && !!summary.plan.total && !!summary.actual.total);
+  const convertible = $derived(!starting && !!summary.plan.total && !!summary.actual.total);
 
   const effective = $derived(effectiveRate());
   const attribution = $derived(effective?.source ? ATTRIBUTION[effective.source] : undefined);
@@ -52,6 +55,19 @@
     if (effective.kind === 'manual' || !effective.sourceDate) return t('budget.rate.manual', { rate });
     const date = formatDay(effective.sourceDate);
     return t(effective.kind === 'daily' ? 'budget.rate.daily' : 'budget.rate.stale', { rate, date });
+  });
+
+  const offered = $derived(starterCategories(categories(), (id) => store.peek(id)?.deleted === true));
+  const chosen = $derived(offered.filter((category) => !budgetView.starter.off.includes(category.id)));
+  const starterSlices = $derived.by(() => {
+    const percents = starterPercents(chosen);
+    return chosen.map((category) => ({
+      key: category.id,
+      color: categoryColor(category),
+      icon: categoryIcon(category),
+      plan: percents.get(category.id)!,
+      paid: 0,
+    }));
   });
 
   /** Formular für einen neuen Posten, wahlweise mit vorgewählter Kategorie. */
@@ -114,7 +130,23 @@
   </div>
 {/snippet}
 
-<Screen title={t('common.tabs.budget')} hero={summary.groups.length > 0 ? hero : undefined}>
+{#snippet starterHero()}
+  <h2 class="question type-display">{t('budget.starter.title')}</h2>
+  {#if offered.length > 0}
+    <div class="stage">
+      <Tray slices={starterSlices} signs>
+        {#if budgetView.starter.amount}
+          {@const total = formatWholeMoney(budgetView.starter.amount, budgetView.starter.currency)}
+          <span class="total" style:--chars={total.length}>{total}</span>
+        {:else}
+          <span class="question type-display">{t('budget.starter.frame')}</span>
+        {/if}
+      </Tray>
+    </div>
+  {/if}
+{/snippet}
+
+<Screen title={t('common.tabs.budget')} hero={starting ? starterHero : hero}>
   {#snippet actions()}
     {#if convertible}
       <button
@@ -133,11 +165,8 @@
     </button>
   {/snippet}
 
-  {#if summary.groups.length === 0}
-    <EmptyState icon="budget" title={t('budget.emptyTitle')} text={t('budget.emptyText')}>
-      <Button variant="primary" onclick={() => (creating = {})}>{t('common.add')}</Button>
-    </EmptyState>
-    <TemplateOffer />
+  {#if starting}
+    <Starter {offered} {chosen} onsingle={() => (creating = {})} />
   {:else}
     {#if due.length > 0}
       <List heading={t('budget.due.heading')} large>
@@ -145,7 +174,7 @@
           {@const late = dueDate < clock.today}
           {@const approx = rest === undefined || currency === lead ? undefined : (counter ?? inBoth(rest, currency, currentRate())?.[lead])}
           <ListRow
-            title={item.title}
+            title={itemTitle(item)}
             flag={late ? t('budget.due.overdue') : undefined}
             subtitle={formatDistance(clock.today, dueDate)}
             chevron={false}
@@ -163,7 +192,7 @@
                   variant="plain"
                   small
                   onclick={() => (settling = item)}
-                  aria-label={t('budget.due.settleItem', { title: item.title })}
+                  aria-label={t('budget.due.settleItem', { title: itemTitle(item) })}
                 >
                   {t('budget.due.settle')}
                 </Button>
@@ -269,6 +298,25 @@
     margin: 0 auto;
     border-radius: 50%;
     box-shadow: 0 16px 36px -12px var(--c-lack-deep);
+  }
+
+  .question {
+    color: var(--c-gilt);
+    text-align: center;
+  }
+
+  .question + .stage {
+    margin-top: 18px;
+    margin-bottom: 8px;
+  }
+
+  /* Der Kreis fasst gut 130 Punkte: Je länger der Betrag, desto kleiner steht er, immer in einer Zeile. */
+  .total {
+    font-size: min(var(--fs-title), calc(230px / var(--chars)));
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   .percent {
