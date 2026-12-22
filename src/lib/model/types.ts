@@ -102,6 +102,8 @@ export interface BudgetItemRecord extends Base<'budgetItem'> {
   vendorId?: string;
   /** Beim Budget-Start ausgelassene Kategorie, deren Posten in diesem Anteil stecken (Saal im Tischpreis). */
   includes?: string;
+  /** Ein ganz bezahlter Anteil: Sein Betrag ist ausgegeben und steht fest, andere Posten gehen nicht mehr davon ab. */
+  standalone?: boolean;
 }
 
 export interface PaymentRecord extends Base<'payment'> {

@@ -87,6 +87,7 @@ const FIELDS: Record<RecordType, Record<string, Check>> = {
     note: text,
     vendorId: optional(text),
     includes: optional(text),
+    standalone: optional(flag),
   },
   payment: {
     budgetItemId: text,

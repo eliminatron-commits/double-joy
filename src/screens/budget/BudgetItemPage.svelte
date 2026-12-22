@@ -43,7 +43,10 @@
       currentRate(),
     ).groups[0]?.lines[0],
   );
-  const progress = $derived(line && budgetProgress(line.plan, line.actual));
+  const progress = $derived.by(() => {
+    const compared = line && budgetProgress(line.plan, line.actual);
+    return line && isShare(line.item) && compared?.over ? null : compared;
+  });
   const rest = $derived(line && openRest(line.item, store.list('payment'), head(), currentRate(), clock.today));
   /** Ein offener Rest mit Fälligkeit steht als nächster Schritt am Ende der Zeitleiste. */
   const dueDate = $derived(rest === 0 ? undefined : item?.dueDate);
@@ -103,7 +106,7 @@
         </div>
       {/if}
       <div role="group" aria-label={t('budget.summary')}>
-        <Figures plan={line.plan} actual={line.actual} lead={leadCurrency()} />
+        <Figures plan={line.plan} actual={line.actual} lead={leadCurrency()} share={isShare(line.item)} />
       </div>
     {/snippet}
 

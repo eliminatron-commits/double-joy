@@ -122,8 +122,8 @@
     flex-wrap: wrap;
     align-content: start;
     justify-content: center;
-    gap: 3px;
-    max-width: 53px;
+    gap: 3px 2.5px;
+    max-width: 50px;
     /* Drei Reihen: Der Monat steht bis 24 Punkte auf einer Linie mit den Nachbarn. */
     min-height: 18px;
   }

@@ -123,6 +123,12 @@ class SyncEngine {
 
     const code = store.meta.pairing?.code;
     if (code) this.#pairing = await derivePairing(code);
+    // Gekoppelt mit einem App-Stand, der das Zusammenführen noch nicht vermerkt hat: Steht der erste Abruf noch aus,
+    // treffen dabei zwei fremde Bestände aufeinander; sonst haben beide schon denselben Ursprung.
+    if (this.#pairing && store.meta.merged === undefined && !store.meta.merging) {
+      if (store.meta.pullFirst) await store.setMeta('merging', []);
+      else await store.setMeta('merged', this.#pairing.roomId);
+    }
 
     const offChange = store.onChange((source) => {
       if (source === 'local') this.#request(AFTER_CHANGE_MS);

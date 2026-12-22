@@ -434,6 +434,36 @@ describe('Kopplung', () => {
     expect(store.get('budgetItem', id)?.title).toBe('Bankett');
   });
 
+  describe('Gerätewerte aus einem App-Stand, der das Zusammenführen noch nicht vermerkt', () => {
+    const FULL = { date: '2028-03-04', nameA: 'Mẫu Ắng', nameB: 'Gast Eins', place: 'Hội An' };
+
+    it('beigetreten, aber vor dem ersten Abruf aktualisiert: Die Bestände werden trotzdem zusammengeführt', async () => {
+      const partner = await partnerRoom('Kategorie Dort');
+      await partner.store.create('wedding', FULL, WEDDING_ID);
+      await partner.pass();
+      await store.create('wedding', { date: '2028-03-05' }, WEDDING_ID);
+      await store.enqueueAll({ pairing: { code: partner.code }, pullFirst: true });
+      await sync.start(server);
+      await sync.now();
+      expect(store.get('wedding', WEDDING_ID)).toMatchObject({ ...FULL, date: '2028-03-05' });
+      await partner.pass();
+      expect(partner.store.get('wedding', WEDDING_ID)).toMatchObject({ ...FULL, date: '2028-03-05' });
+    });
+
+    it('schon gekoppelt: Nach Lösen und Wiederkoppeln gilt weiter die letzte Änderung', async () => {
+      const partner = await partnerRoom('Kategorie Dort');
+      await store.enqueueAll({ pairing: { code: partner.code } });
+      await sync.start(server);
+      const budget = { amount: 20_000_00, currency: 'EUR' } as const;
+      await store.create('wedding', { budget }, WEDDING_ID);
+      await sync.now();
+      await sync.unpair();
+      await store.update('wedding', WEDDING_ID, { budget: { ...budget, amount: 25_000_00 } });
+      expect(await sync.join(partner.code)).toBe('ok');
+      expect(store.get('wedding', WEDDING_ID)?.budget?.amount).toBe(25_000_00);
+    });
+  });
+
   it('behandelt den Partner nach dem Lösen der Kopplung nicht wieder wie einen fremden', async () => {
     const id = budgetIdForStart(templateCategoryId('catering'));
     const part = { title: '', categoryId: templateCategoryId('catering'), plan: 7000_00, currency: 'EUR', note: '' } as const;

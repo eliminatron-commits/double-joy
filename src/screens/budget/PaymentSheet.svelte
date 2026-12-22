@@ -25,6 +25,7 @@
   import TextField from '../../lib/ui/TextField.svelte';
   import { removeWithUndo } from '../../lib/ui/toast.svelte';
   import { openRest, quickAmounts, type QuickAmount } from './amounts';
+  import { settleShare } from './open-part';
 
   interface Props {
     /** Mit ausgerechnetem Planbetrag. */
@@ -104,6 +105,7 @@
         await store.create('payment', data);
         if (due) await store.update('budgetItem', item.id, { dueDate: due });
       }
+      await settleShare(item);
       onclose();
     } finally {
       saving = false;
@@ -114,6 +116,7 @@
     if (!payment) return;
     // Der aktuelle Stand, nicht die Kopie vom Öffnen: „Rückgängig“ holt auch Änderungen des anderen Geräts zurück.
     await removeWithUndo<'payment'>(store.get('payment', payment.id) ?? payment);
+    await settleShare(item);
     onclose();
   }
 </script>

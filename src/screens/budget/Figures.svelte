@@ -10,12 +10,15 @@
     plan: Totals;
     actual: Totals;
     lead: Currency;
+    /** Ein Anteil: Mehr bezahlt als noch offen heißt nur, dass das Geld zu anderen Posten der Kategorie gehört. */
+    share?: boolean;
   }
 
-  let { plan, actual, lead }: Props = $props();
+  let { plan, actual, lead, share = false }: Props = $props();
 
   const texts = $derived(planAndPaid(plan, actual, lead));
-  const progress = $derived(budgetProgress(plan, actual));
+  const compared = $derived(budgetProgress(plan, actual));
+  const progress = $derived(share && compared?.over ? null : compared);
 </script>
 
 {#snippet figure(label: string, text: AmountText, testid?: string)}

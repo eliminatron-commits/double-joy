@@ -9,7 +9,7 @@ import { inBoth } from './selectors';
 import type { BudgetItemRecord, Currency, PaymentRecord } from './types';
 
 export function isShare(item: BudgetItemRecord): boolean {
-  return item.title.trim() === '' && !item.vendorId && item.categoryId !== undefined;
+  return item.title.trim() === '' && !item.vendorId && !item.standalone && item.categoryId !== undefined;
 }
 
 /** Der Anteil, in dem ein Posten schon enthalten ist; undefined, wenn er obendrauf kommt. */

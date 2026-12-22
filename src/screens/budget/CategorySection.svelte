@@ -91,7 +91,9 @@
     <div class="panel" class:unfolding>
       <ul>
         {#each group.lines as line (line.item.id)}
-          {@const own = budgetProgress(line.plan, line.actual)}
+          {@const compared = budgetProgress(line.plan, line.actual)}
+          <!-- Mehr bezahlt als noch offen heißt beim Anteil nur, dass das Geld zu anderen Posten der Kategorie gehört. -->
+          {@const own = isShare(line.item) && compared?.over ? null : compared}
           {@const plan = planAndPaid(line.plan, line.actual, lead).plan}
           <ListRow
             title={itemTitle(line.item)}

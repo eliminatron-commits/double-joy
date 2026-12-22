@@ -5,10 +5,10 @@ import { store } from '../../lib/db/store.svelte';
 import { t } from '../../lib/i18n/index.svelte';
 import { budgetIdForVendor } from '../../lib/model/ids';
 import { categoryOf, linkedBudgetItem, offersOf } from '../../lib/model/selectors';
-import type { OfferRecord } from '../../lib/model/types';
+import type { Currency, OfferRecord } from '../../lib/model/types';
 import { currentPage, push } from '../../lib/ui/nav.svelte';
 import { dismissToast, showToast } from '../../lib/ui/toast.svelte';
-import { reducedCategory } from '../budget/open-part';
+import { inheritDue, movePayments, paidShare, reducedCategory } from '../budget/open-part';
 
 /** Dienstleister, für den gerade der Preis des Budgetpostens gewählt wird (Auswahl auf seiner Seite). */
 export const booking = $state<{ picking: string | undefined }>({ picking: undefined });
@@ -18,8 +18,15 @@ function openItem(id: string): void {
   push('budgetItem', { id });
 }
 
-/** Feste Kennung: Auch bei doppeltem Tippen oder auf zwei Telefonen entsteht genau ein Posten. */
-export async function createBudgetItem(vendorId: string, offer: OfferRecord | undefined): Promise<void> {
+/**
+ * Feste Kennung: Auch bei doppeltem Tippen oder auf zwei Telefonen entsteht genau ein Posten. `takeover`: Was auf
+ * den Anteil der Kategorie schon gezahlt ist, gehört zu diesem Dienstleister.
+ */
+export async function createBudgetItem(
+  vendorId: string,
+  offer: { price: number; currency: Currency } | undefined,
+  takeover = false,
+): Promise<void> {
   booking.picking = undefined;
   const vendor = store.get('vendor', vendorId);
   if (!vendor || linkedBudgetItem(vendor.id, store.list('budgetItem'))) return;
@@ -37,14 +44,24 @@ export async function createBudgetItem(vendorId: string, offer: OfferRecord | un
     },
     budgetIdForVendor(vendor.id),
   );
+  const paid = takeover ? paidShare(category?.id) : undefined;
+  if (paid) await movePayments(paid, item);
+  else await inheritDue(item);
   const reduced = reducedCategory(item);
-  const text = reduced ? t('vendors.budget.createdAdjusted', { category: reduced }) : t('vendors.budget.created');
+  let text = t('vendors.budget.created');
+  if (paid) text = t('vendors.budget.createdPaid');
+  else if (reduced) text = t('vendors.budget.createdAdjusted', { category: reduced });
   showToast(text, t('vendors.budget.open'), () => openItem(item.id));
+}
+
+/** Ist auf den Anteil der Kategorie schon gezahlt, muss das Paar sagen, ob das dieser Dienstleister war. */
+function mayBePaid(vendorId: string): boolean {
+  return paidShare(store.get('vendor', vendorId)?.categoryId) !== undefined;
 }
 
 /** Mit Angeboten fragt die Seite des Dienstleisters nach dem Preis, ohne entsteht der Posten sofort. */
 export function requestBudgetItem(vendorId: string): void {
-  if (offersOf(vendorId, store.list('offer')).length > 0) booking.picking = vendorId;
+  if (offersOf(vendorId, store.list('offer')).length > 0 || mayBePaid(vendorId)) booking.picking = vendorId;
   else void createBudgetItem(vendorId, undefined);
 }
 
@@ -57,7 +74,7 @@ export function announceBooked(vendorId: string, offer?: OfferRecord): void {
   }
   showToast(t('vendors.status.booked'), t('vendors.budget.create'), () => {
     dismissToast();
-    if (offer) {
+    if (offer && !mayBePaid(vendorId)) {
       void createBudgetItem(vendorId, offer);
       return;
     }

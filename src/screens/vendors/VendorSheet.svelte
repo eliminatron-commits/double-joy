@@ -3,7 +3,7 @@
   import { store } from '../../lib/db/store.svelte';
   import { changedFields } from '../../lib/model/changes';
   import { samePlace } from '../../lib/model/places';
-  import { mapUrlFromInput, statusOf } from '../../lib/model/selectors';
+  import { linkedBudgetItem, mapUrlFromInput, statusOf } from '../../lib/model/selectors';
   import { t } from '../../lib/i18n/index.svelte';
   import { MAX_LENGTH, type VendorRecord, type VendorStatus } from '../../lib/model/types';
   import Button from '../../lib/ui/Button.svelte';
@@ -13,7 +13,8 @@
   import Sheet from '../../lib/ui/Sheet.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
-  import { removeWithUndo } from '../../lib/ui/toast.svelte';
+  import { removeWithUndo, showToast } from '../../lib/ui/toast.svelte';
+  import { reducedCategory } from '../budget/open-part';
   import { announceBooked, announceUnbooked } from './booking.svelte';
 
   interface Props {
@@ -76,6 +77,7 @@
     if (saved && changes?.name !== undefined && previousName !== undefined) {
       await movePlaces(saved.id, previousName, changes.name);
     }
+    if (saved && changes && 'categoryId' in changes) await moveBudgetItem(saved.id, vendor?.categoryId, categoryId);
     onclose();
     if (saved && status === 'booked' && vendor?.status !== 'booked') announceBooked(saved.id);
     if (saved && status !== 'booked' && vendor?.status === 'booked') announceUnbooked(saved.id);
@@ -92,6 +94,15 @@
     for (const event of store.list('event').filter((entry) => samePlace(entry.place, from))) {
       await store.update('event', event.id, { place: to });
     }
+  }
+
+  /** Der Budgetposten zieht mit in die neue Kategorie, es sei denn, das Paar hat ihn selbst anders eingeordnet. */
+  async function moveBudgetItem(id: string, from: string | undefined, to: string | undefined): Promise<void> {
+    const item = linkedBudgetItem(id, store.list('budgetItem'));
+    if (!item || (item.categoryId !== undefined && item.categoryId !== from)) return;
+    const moved = await store.update('budgetItem', item.id, { categoryId: to });
+    const reduced = moved && reducedCategory(moved);
+    if (reduced) showToast(t('budget.item.adjusted', { category: reduced }));
   }
 
   async function remove(): Promise<void> {

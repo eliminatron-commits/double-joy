@@ -18,10 +18,10 @@
   import ListRow from '../../lib/ui/ListRow.svelte';
   import { pop } from '../../lib/ui/nav.svelte';
   import Screen from '../../lib/ui/Screen.svelte';
-  import Sheet from '../../lib/ui/Sheet.svelte';
   import EventSheet from '../program/EventSheet.svelte';
-  import { announceBooked, announceUnbooked, booking, createBudgetItem } from './booking.svelte';
+  import { announceBooked, announceUnbooked, booking } from './booking.svelte';
   import BookingPath from './BookingPath.svelte';
+  import BudgetPicker from './BudgetPicker.svelte';
   import InquirySheet from './InquirySheet.svelte';
   import OfferSheet from './OfferSheet.svelte';
   import Price from './Price.svelte';
@@ -269,19 +269,7 @@
     />
   {/if}
   {#if booking.picking === vendor.id}
-    <Sheet open title={t('vendors.budget.create')} onclose={() => (booking.picking = undefined)}>
-      <p class="empty">{t('vendors.budget.pickText')}</p>
-      <List>
-        {#each offers as offer (offer.id)}
-          <ListRow
-            title={offer.title}
-            subtitle={formatMoney(offer.price, offer.currency)}
-            onclick={() => void createBudgetItem(params.id, offer)}
-          />
-        {/each}
-        <ListRow title={t('vendors.budget.noAmount')} onclick={() => void createBudgetItem(params.id, undefined)} />
-      </List>
-    </Sheet>
+    <BudgetPicker {vendor} {offers} />
   {/if}
 {/if}
 

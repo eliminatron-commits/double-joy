@@ -1,0 +1,67 @@
+<script lang="ts">
+  // Der Preis, der als Plan gilt – und ob schon Gezahltes zu diesem Dienstleister gehört.
+  import { itemTitle, plannedItems } from '../../lib/data.svelte';
+  import { store } from '../../lib/db/store.svelte';
+  import { formatMoney } from '../../lib/i18n/format';
+  import { t } from '../../lib/i18n/index.svelte';
+  import { paymentsOf, sumPayments } from '../../lib/model/selectors';
+  import type { OfferRecord, VendorRecord } from '../../lib/model/types';
+  import { currentRate } from '../../lib/rates/rates.svelte';
+  import List from '../../lib/ui/List.svelte';
+  import ListRow from '../../lib/ui/ListRow.svelte';
+  import Sheet from '../../lib/ui/Sheet.svelte';
+  import Toggle from '../../lib/ui/Toggle.svelte';
+  import { planAndPaid } from '../budget/amounts';
+  import { paidShare } from '../budget/open-part';
+  import { booking, createBudgetItem } from './booking.svelte';
+
+  interface Props {
+    vendor: VendorRecord;
+    offers: readonly OfferRecord[];
+  }
+
+  let { vendor, offers }: Props = $props();
+
+  /** Der Anteil der Kategorie, auf den schon gezahlt ist, mit seinem Rest als Planbetrag. */
+  const share = $derived.by(() => {
+    const paid = paidShare(vendor.categoryId);
+    return paid && plannedItems().find(({ id }) => id === paid.id);
+  });
+  const paidText = $derived.by(() => {
+    if (!share) return '';
+    const paid = sumPayments(paymentsOf(share.id, store.list('payment')), currentRate());
+    return planAndPaid(paid, paid, share.currency).paid.main;
+  });
+  let takeover = $state(true);
+</script>
+
+<Sheet open title={t('vendors.budget.create')} onclose={() => (booking.picking = undefined)}>
+  {#if share}
+    <Toggle label={t('vendors.budget.takeover', { title: itemTitle(share), paid: paidText })} bind:checked={takeover} />
+  {/if}
+  <p>{t('vendors.budget.pickText')}</p>
+  <List>
+    {#each offers as offer (offer.id)}
+      <ListRow
+        title={offer.title}
+        subtitle={formatMoney(offer.price, offer.currency)}
+        onclick={() => void createBudgetItem(vendor.id, offer, takeover)}
+      />
+    {/each}
+    {#if share && takeover && share.plan > 0}
+      {@const { plan: price, currency } = share}
+      <ListRow
+        title={t('vendors.budget.asPlanned')}
+        subtitle={formatMoney(price, currency)}
+        onclick={() => void createBudgetItem(vendor.id, { price, currency }, true)}
+      />
+    {/if}
+    <ListRow title={t('vendors.budget.noAmount')} onclick={() => void createBudgetItem(vendor.id, undefined, takeover)} />
+  </List>
+</Sheet>
+
+<style>
+  p {
+    color: var(--c-text-muted);
+  }
+</style>

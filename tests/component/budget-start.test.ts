@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clock } from '../../src/lib/clock.svelte';
 import { itemTitle, plannedItems, updateWedding, wedding } from '../../src/lib/data.svelte';
 import { store } from '../../src/lib/db/store.svelte';
 import { formatMoney } from '../../src/lib/i18n/format';
 import { applyLocale } from '../../src/lib/i18n/index.svelte';
+import { headcount, openPayments } from '../../src/lib/model/headcount';
 import { budgetIdForStart, templateCategoryId } from '../../src/lib/model/ids';
 import type { BudgetItemRecord, DataOf, OfferRecord } from '../../src/lib/model/types';
 import { TEMPLATE_CATEGORIES } from '../../src/lib/template/template';
@@ -559,6 +560,82 @@ describe('Buchen nach dem Budget-Start', () => {
     expect(items()).toHaveLength(1);
   });
 
+  it('übernimmt die Frist des Anteils, wenn der Posten ihn ganz aufbraucht', async () => {
+    await store.update('budgetItem', share.id, { dueDate: '2027-03-01' });
+    await book(1200_00);
+    expect(items()).toMatchObject([{ vendorId, dueDate: '2027-03-01' }]);
+  });
+
+  it('lässt die Frist beim Anteil, solange davon etwas übrig ist', async () => {
+    await store.update('budgetItem', share.id, { dueDate: '2027-03-01' });
+    await book(700_00);
+    expect(booked().dueDate).toBeUndefined();
+    expect(items()).toContainEqual(expect.objectContaining({ id: share.id, dueDate: '2027-03-01' }));
+  });
+
+  it('zieht den Budgetposten mit, wenn der Dienstleister erst danach seine Kategorie bekommt', async () => {
+    await store.update('vendor', vendorId, { categoryId: undefined });
+    await book(700_00);
+    expect(total()).toBe(1900_00);
+    render(VendorPage, { params: { id: vendorId } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    await fireEvent.change(screen.getByLabelText('Kategorie'), { target: { value: VENUE } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(total()).toBe(1200_00));
+    expect(toast.current?.text).toBe('Der Planwert für Saal und Location ist angepasst');
+  });
+
+  describe('mit einer Anzahlung auf den Anteil', () => {
+    const paidBy = (id: string) => store.list('payment').filter((payment) => payment.budgetItemId === id).map(({ amount }) => amount);
+
+    beforeEach(async () => {
+      await store.create('payment', { budgetItemId: share.id, amount: 300_00, currency: 'EUR', date: '2027-01-01', kind: 'deposit' });
+      await store.update('budgetItem', share.id, { dueDate: '2027-03-01' });
+      await offer(1000_00);
+    });
+
+    const openPicker = async () => {
+      render(VendorPage, { params: { id: vendorId } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Budgetposten anlegen' }));
+      return within(await screen.findByRole('dialog', { name: 'Budgetposten anlegen' }));
+    };
+
+    it('fragt beim Buchen, ob sie dazugehört, und nimmt sie samt Frist mit', async () => {
+      const picker = await openPicker();
+      expect(picker.getByRole('switch', { name: (name) => flat(name) === 'Zahlungen von „Saal und Location“ übernehmen (300,00 €)' })).toBeTruthy();
+      await fireEvent.click(picker.getByRole('button', { name: /Paket Eins/ }));
+      await waitFor(() => expect(toast.current?.text).toBe('Budgetposten angelegt, die Zahlungen gehören jetzt dazu'));
+      expect(booked()).toMatchObject({ plan: 1000_00, dueDate: '2027-03-01' });
+      expect([paidBy(booked().id), paidBy(share.id)]).toEqual([[300_00], []]);
+      expect([rest(share), total()]).toEqual([200_00, 1200_00]);
+      expect(flat(document.body.textContent)).toContain('300,00 € von 1.000,00 € bezahlt');
+    });
+
+    it('lässt sie auf Wunsch, wo sie ist, und meldet dort keine Überschreitung', async () => {
+      const picker = await openPicker();
+      await fireEvent.click(picker.getByRole('switch'));
+      await fireEvent.click(picker.getByRole('button', { name: /Paket Eins/ }));
+      await waitFor(() => expect(booked()).toBeDefined());
+      expect(paidBy(share.id)).toEqual([300_00]);
+      expect([rest(share), total()]).toEqual([200_00, 1200_00]);
+      cleanup();
+      budgetView.open = [VENUE];
+      render(BudgetScreen);
+      expect(document.body.textContent).not.toContain('über dem Plan');
+      cleanup();
+      render(BudgetItemPage, { params: { id: share.id } });
+      expect(document.body.textContent).not.toContain('Über dem Plan');
+    });
+
+    it('bietet auch ohne Angebot den bisherigen Plan an', async () => {
+      await store.removeMany(store.list('offer').map(({ id }) => id));
+      const picker = await openPicker();
+      await fireEvent.click(picker.getByRole('button', { name: /Wie bisher geplant/ }));
+      await waitFor(() => expect(booked()).toMatchObject({ plan: 1200_00, dueDate: '2027-03-01' }));
+      expect(items()).toHaveLength(1);
+    });
+  });
+
   it('rechnet die Schnellwahl beim Dienstleister mit dem ganzen Preis, nicht mit dem je Person', async () => {
     await createBudgetItem(vendorId, undefined);
     await store.update('budgetItem', booked().id, { plan: 50_00, per: 'person' });
@@ -646,6 +723,52 @@ describe('Eigene Posten nach dem Budget-Start', () => {
     await edit(dress.id, move(ATTIRE));
     expect([rest(start), rest(other), total()]).toEqual([900_00, 600_00, 3000_00]);
     expect(toast.current?.text).toBe('Der Planwert für Kleidung und Ringe ist angepasst');
+  });
+
+  describe('Ist der Rest des Anteils ganz bezahlt', () => {
+    let scarves: BudgetItemRecord;
+
+    beforeEach(async () => {
+      await guest(49);
+      await store.update('budgetItem', start.id, { dueDate: clock.today });
+      scarves = await store.create('budgetItem', { title: 'Schals', plan: 20_00, per: 'person', currency: 'EUR', note: '', categoryId: ATTIRE });
+      const { unmount } = render(BudgetItemPage, { params: { id: start.id } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Zahlung hinzufügen' }));
+      await fireEvent.click(screen.getByRole('button', { name: (name) => flat(name) === 'Rest: 1.400,00 €' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      unmount();
+    });
+    const due = () => openPayments(items(), store.list('payment'), headcount(store.list('guest')), undefined);
+
+    it('macht eine Absage daraus keinen neuen fälligen Betrag', async () => {
+      expect([rest(start), total(), due()]).toEqual([1400_00, 2400_00, []]);
+      await store.update('guest', store.list('guest')[0]!.id, { companions: 48 });
+      expect([rest(start), total(), due()]).toEqual([1400_00, 2380_00, []]);
+    });
+
+    it('kommen weitere Posten obendrauf: Das Geld ist ausgegeben', async () => {
+      await store.create('budgetItem', { title: 'Schleier', plan: 100_00, currency: 'EUR', note: '', categoryId: ATTIRE });
+      expect(total()).toBe(2500_00);
+    });
+
+    it('ist er wieder offen, sobald die Zahlung gelöscht wird', async () => {
+      render(BudgetItemPage, { params: { id: start.id } });
+      await fireEvent.click(screen.getByRole('button', { name: (name) => flat(name).includes('1.400,00 €') }));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
+      await waitFor(() => expect(store.get('budgetItem', start.id)).toMatchObject({ plan: 2400_00 }));
+      await store.create('budgetItem', { title: 'Schleier', plan: 100_00, currency: 'EUR', note: '', categoryId: ATTIRE });
+      expect([rest(start), total()]).toEqual([1300_00, 2400_00]);
+    });
+
+    it('wird er beim Übernehmen der Zahlungen wieder der ganze Anteil', async () => {
+      const vendor = await store.create('vendor', {
+        name: 'Schneiderei Eins', phone: '', zalo: '', email: '', address: '', status: 'booked', notes: '', categoryId: ATTIRE,
+      });
+      await createBudgetItem(vendor.id, { price: 1100_00, currency: 'EUR' }, true);
+      expect(store.get('budgetItem', start.id)?.plan).toBe(2400_00);
+      expect([rest(start), rest(scarves), total()]).toEqual([300_00, 1000_00, 2400_00]);
+    });
   });
 
   describe('Im Formular des Anteils', () => {

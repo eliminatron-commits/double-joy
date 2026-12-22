@@ -11,6 +11,7 @@ import {
   norm,
   offer,
   openFixed,
+  payment,
   RATE,
   rec,
   recordById,
@@ -182,4 +183,47 @@ test('Buchen zieht den Preis vom Planwert der Kategorie ab, derselbe Saal zählt
   await expect(rowOf(page, 'Saal Eins')).toContainText(norm(x.money(1000_00, 'EUR')));
   const rest = page.getByRole('listitem').filter({ hasText: x.t('budget.unallocated') });
   await expect(rest).toContainText(norm(x.money(200_00, 'EUR')));
+});
+
+test('Eine Anzahlung auf den Anteil zieht beim Buchen auf Wunsch zum Dienstleister um', async ({ page }) => {
+  const de = texts('de');
+  await openFixed(page);
+  await seed(
+    page,
+    [
+      rec('category', VENUE, { name: '', tpl: 'venue', order: 1 }),
+      budgetItem('i1', '', 1_200_00, 'EUR', { categoryId: VENUE }),
+      payment('p1', 'i1', 300_00, 'EUR'),
+      vendor('v1', 'Saal Eins', { status: 'booked', categoryId: VENUE }),
+      offer('o1', 'v1', 'Paket Eins', 27_000_000, 'VND'),
+    ],
+    cachedRate(RATE, TODAY),
+  );
+
+  const open = async (x: Texts): Promise<Locator> => {
+    await tab(page, 'vendors');
+    await rowOf(page, 'Saal Eins').getByRole('button').first().tap();
+    await page.getByRole('button', { name: x.t('vendors.budget.create'), exact: true }).tap();
+    const picker = sheet(page, x.t('vendors.budget.create'));
+    await expect(picker.getByText(x.t('vendors.budget.asPlanned'))).toBeVisible();
+    return picker;
+  };
+  for (const locale of ['de', 'vi'] as const) {
+    const x = texts(locale);
+    await setLanguage(page, locale);
+    const picker = await open(x);
+    await checkScreen(page, locale, 'budgetposten-uebernehmen');
+    await picker.getByRole('button', { name: x.t('common.cancel'), exact: true }).tap();
+  }
+
+  await setLanguage(page, 'de');
+  await (await open(de)).getByText('Paket Eins').tap();
+  await expect(page.getByRole('status')).toContainText(norm(de.t('vendors.budget.createdPaid')));
+  await expectRecord(page, 'p1', { budgetItemId: 'budget:v1' });
+  await tab(page, 'budget');
+  await page.getByRole('button', { name: de.t('template.categories.venue'), exact: true }).tap();
+  await expect(rowOf(page, 'Saal Eins')).toContainText(norm(de.money(300_00, 'EUR')));
+  await expect(page.getByRole('listitem').filter({ hasText: de.t('budget.unallocated') })).toContainText(
+    norm(de.money(200_00, 'EUR')),
+  );
 });
