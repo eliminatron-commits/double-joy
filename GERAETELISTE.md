@@ -140,4 +140,5 @@ das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
 - [ ] „Euer Standesamt“: Name, Anschrift und Aktenzeichen eintragen. Sie stehen danach auch auf dem anderen iPhone.
 - [ ] Beide iPhones gleichzeitig: jedes hakt eine andere Unterlage ab. Nach dem Abgleich stehen auf beiden beide Haken.
 - [ ] Eine Urkunde aus Vietnam öffnen: „Auf Vietnamesisch teilen“ öffnet das Teilen-Menü, die Nachricht kommt vollständig an.
+- [ ] In „Legalisieren lassen“ den Link zur Seite der deutschen Vertretung öffnen, einmal auf Deutsch, einmal auf Vietnamesisch.
 - [ ] Vietnamesische Texte der Seite und die Nachricht an die Familie gegenlesen.

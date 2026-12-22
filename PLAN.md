@@ -796,9 +796,9 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 
 **Teilschritte**
 
-- [ ] **9.1 Modell** – Schema 6 mit Typ `paper`, `template/papers.ts`, `model/papers.ts`, Stand der Aufgaben, Startseite, Suche. Check: `tests/unit`.
-- [ ] **9.2 Oberfläche** – Seite, Formular je Unterlage, Karte, Texte in beiden Sprachen. Check: `tests/component/papers.test.ts`, `e2e/papers.spec.ts`.
-- [ ] **9.3 Prüfung** – voller Lauf, Layout-Prüfung in beiden Sprachen, unabhängige Prüfung von Verhalten und Texten. Check: alle Befehle aus CLAUDE.md grün.
+- [x] **9.1 Modell** – Schema 6 mit Typ `paper`, `template/papers.ts`, `model/papers.ts`, Stand der Aufgaben, Startseite, Suche. Check: `tests/unit`.
+- [x] **9.2 Oberfläche** – Seite, Formular je Unterlage, Karte, Texte in beiden Sprachen. Check: `tests/component/papers.test.ts`, `e2e/papers.spec.ts`.
+- [x] **9.3 Prüfung** – voller Lauf, Layout-Prüfung in beiden Sprachen, unabhängige Prüfung von Verhalten und Texten. Check: alle Befehle aus CLAUDE.md grün.
 - [ ] **9.4 Auslieferung** – Doku, nach Freigabe Push auf `main`, Live-Prüfung.
 
 **Akzeptanzkriterien**
@@ -883,3 +883,10 @@ Geänderte Nicht-Ziele (Abschnitt 1): Sammeleingabe von Gästen und Einladungska
 | 2026-12-22 | Versionsnummer 1.1.0 | In den Einstellungen beider iPhones ist so zu sehen, ob Phase 8 läuft |
 | 2026-12-22 | Phase 9 „Papierkram fürs Standesamt“: Papiere werden vom Nicht-Ziel zum Umfang; Erinnerungen aufs iPhone bleiben draußen, auch für Zahlungen | Entscheidung des Auftraggebers mit dem Merkblatt eines Standesamts; „keine Erinnerungen für fällige Zahlungen“ |
 | 2026-12-22 | Neuer Typ `paper` und Schema 6 statt einer weiteren Vorlage unter „Listen“ | Eine Unterlage hat mehrere Schritte, eine Notiz und ein Datum mit Frist; eine Liste kennt nur einen Haken je Zeile |
+| 2026-12-22 | Papierkram folgt über das Merkblatt hinaus auch den Vorgaben der Vertretungen: Übersetzung schon zur Legalisation, keine Apostille, Zweck, sechs Monate und Vollmacht bei der Ledigkeitsbescheinigung | Prüfrunde: Wer nur nach der ersten Fassung ging, hätte Urkunden doppelt besorgen müssen |
+| 2026-12-22 | Der Kopf nennt die nächste Unterlage; die Zahl der bereiten Unterlagen steht nur bis zum Abgeben | Prüfrunde: Überschrift und Zahl sagten dasselbe, und nach dem Abgeben widersprach die Zahl der Aufgabe |
+| 2026-12-22 | „Fangt mit Vietnam an“ steht nur, solange die vietnamesische Geburtsurkunde gebraucht wird; ohne nötige Unterlage zählt die App nicht „0 von 0“ | Nachprüfung: Der Satz riet zu einer weggelassenen Unterlage |
+| 2026-12-22 | „Das Standesamt geht jetzt vor“ ist ein eigener Stand der Startseite; „Klemmt gerade“ steht dann vor der Woche | „Ihr liegt gut im Plan“ stand über einer verpassten Frist |
+| 2026-12-22 | „Aufgaben“ ohne Aufgaben zeigt unter dem Bild die Karte zum Papierkram, das Bild füllt nicht mehr die ganze Seite | Nach dem Koppeln fehlte sonst der Zugang |
+| 2026-12-22 | Einladungskarte: eine Zeile, damit ein Termin im Standesamt mit seinem Namen darauf steht | Die neuen Termine haben keinen gespeicherten Titel; sonst bleibt die Karte, wie sie ist |
+| 2026-12-22 | Versionsnummer 1.2.0 | In den Einstellungen beider iPhones ist so zu sehen, ob Phase 9 läuft |

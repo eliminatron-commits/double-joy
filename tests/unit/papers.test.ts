@@ -116,6 +116,9 @@ describe('Wo das Paar steht (P9-A3)', () => {
   it('rät nur zu Vietnam, wenn von dort etwas gebraucht wird', () => {
     const skipped = DOCUMENTS.filter(({ abroad }) => abroad).map(({ key }) => record(key, [], { skipped: true }));
     expect(stage(...skipped)).toBe('collect');
+    // Der Satz dazu nennt die Geburtsurkunde: Ist nur sie weggelassen, passt er auch nicht.
+    expect(stage(record('birthVietnam', [], { skipped: true }))).toBe('collect');
+    expect(stage(record('single', [], { skipped: true }))).toBe('start');
     expect(stage(...DOCUMENTS.map(({ key }) => record(key, [], { skipped: true })))).toBe('handIn');
   });
 
@@ -233,6 +236,7 @@ describe('Nachricht an die Familie', () => {
       expect(lines.find((line) => line.startsWith('3. '))).toContain('bản dịch tiếng Đức');
     }
     expect(familyText(one('single'))).toContain('số hộ chiếu');
+    expect(familyText(one('single'))).toContain('giấy ủy quyền');
   });
 });
 

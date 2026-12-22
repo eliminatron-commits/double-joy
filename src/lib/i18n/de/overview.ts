@@ -46,7 +46,7 @@ export const overview = {
     askFrameHint: 'Eine Summe genügt. Dann seht ihr, ob euer Plan im Rahmen bleibt.',
     stuck: 'Klemmt gerade',
     deadline: {
-      late: 'Euer Termin im Standesamt liegt nach der Frist ({date})',
+      late: 'Eure Trauung im Standesamt liegt nach der Frist ({date})',
       past: 'Die Frist fürs Standesamt ist seit dem {date} vorbei',
       pressing: 'Im Standesamt heiraten könnt ihr nur bis zum {date}',
     },

@@ -10,6 +10,8 @@ export function standingText({ kind, n = 0, of = 0, name = '', day }: TaskStandi
       return t('papers.deadline.ceremony', { date: day ? formatDay(day) : '' });
     case 'married':
       return t('papers.stage.married.title');
+    case 'papers':
+      return of === 0 ? t('papers.stage.handIn.title') : t('tasks.standing.papers', { n: formatNumber(n), of: formatNumber(of) });
     case 'offers':
     case 'unseated':
     case 'unpaid':

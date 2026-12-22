@@ -25,11 +25,12 @@ export function stageTitle({ stage, ready, total }: PapersStanding, deadline?: D
 
 /** „3 von 9 Unterlagen bereit“; ist abgegeben, sagt die Zahl nichts mehr. */
 export function paperCount({ stage, ready, total }: PapersStanding): string | undefined {
-  if (stage !== 'start' && stage !== 'collect' && stage !== 'handIn') return undefined;
+  if (total === 0 || (stage !== 'start' && stage !== 'collect' && stage !== 'handIn')) return undefined;
   return t('tasks.standing.papers', { n: formatNumber(ready), of: formatNumber(total) });
 }
 
-export function stageText({ stage, upNext }: PapersStanding, deadline?: Deadline): string | undefined {
-  if (deadline?.problem === 'past') return undefined;
+export function stageText({ stage, upNext, total }: PapersStanding, deadline?: Deadline): string | undefined {
+  // Ohne nötige Unterlage gibt es auch nichts abzugeben.
+  if (deadline?.problem === 'past' || (stage === 'handIn' && total === 0)) return undefined;
   return t(`papers.stage.${stage}.text`, { title: upNext ? paperTitle(upNext) : '' });
 }

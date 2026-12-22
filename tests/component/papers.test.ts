@@ -328,6 +328,20 @@ describe('Papierkram: die Frist (P9-A4)', () => {
   });
 });
 
+describe('Papierkram: nichts mehr nötig', () => {
+  it('zählt nicht „0 von 0“ und fordert nichts ein', async () => {
+    await setWeddingDate('2028-03-04');
+    await applyTemplate();
+    for (const { key } of DOCUMENTS) await put(key, [], { skipped: true });
+    for (const show of [() => render(PapersPage), () => render(TasksScreen)]) {
+      const { container, unmount } = show();
+      expect(container.textContent).toContain('Alles beisammen');
+      expect(container.textContent).not.toMatch(/0 von 0 Unterlagen|Gebt alles zusammen ab/);
+      unmount();
+    }
+  });
+});
+
 describe('Papierkram: nach abgelaufener Frist', () => {
   it('sagt weder Seite noch Karte weiter, dass ihr heiraten könnt', async () => {
     await put('exemption', ['granted'], { day: '2026-11-01' });

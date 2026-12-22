@@ -13,7 +13,7 @@ export const papers = {
     },
     handIn: {
       title: 'Alles beisammen',
-      text: 'Gebt die Unterlagen im Original ab, per Post oder im Hausbriefkasten des Standesamts.',
+      text: 'Gebt alles zusammen ab, per Post oder im Hausbriefkasten des Standesamts: Vordrucke und Urkunden im Original, Ausweise als Kopie.',
     },
     waiting: { title: 'Abgegeben', text: 'Das Standesamt sieht alles durch und meldet sich dann bei euch.' },
     court: {
@@ -62,7 +62,7 @@ export const papers = {
     legalised: 'Legalisieren lassen',
     translated: 'Übersetzen lassen',
     handedIn: 'Abgeben',
-    registered: 'Ehe anmelden',
+    registered: 'Anmelden',
     granted: 'Befreiung erhalten',
     cleared: 'Mitteilung erhalten',
     married: 'Heiraten',
@@ -97,7 +97,7 @@ export const papers = {
       title: 'Ausdruck aus dem Geburtenregister',
       brief: 'Aktuell, beglaubigt, mit allen Hinweisen',
       about: 'Ein aktueller, beglaubigter Ausdruck mit allen Hinweisen. Es gibt ihn beim Standesamt des Geburtsorts, oft auch online.',
-      tip: 'Das ist etwas anderes als die Geburtsurkunde. Nennt bei der Bestellung genau dieses Wort.',
+      tip: 'Nicht mit der Geburtsurkunde verwechseln: Bestellt ausdrücklich einen „beglaubigten Ausdruck aus dem Geburtenregister“.',
     },
     passport: {
       title: 'Reisepass',
@@ -120,8 +120,8 @@ export const papers = {
     single: {
       title: 'Ledigkeitsbescheinigung',
       brief: 'Original mit Legalisation und Übersetzung',
-      about: 'Sie kommt vom zuständigen Volkskomitee und belegt die Zeit vom 18. Geburtstag bis zur Ausstellung oder Ausreise. Als Zweck muss die Heirat in Deutschland darin stehen, und mit wem: Name, Geburtsjahr, Staatsangehörigkeit, Passnummer.',
-      tip: 'Sie gilt nur sechs Monate ab Ausstellung: Beantragt sie erst, wenn die Geburtsurkunde so weit ist. Wer in mehreren Provinzen gemeldet war, braucht von jeder eine für die Zeit dort. Lasst auch eine beglaubigte Kopie machen, denn das vietnamesische Konsulat in Deutschland behält das Original meist ein.',
+      about: 'Sie kommt vom zuständigen Volkskomitee und deckt die Zeit vom 18. Geburtstag bis zur Ausstellung oder Ausreise ab. Als Zweck muss die Heirat in Deutschland darin stehen, und mit wem: Name, Geburtsjahr, Staatsangehörigkeit, Passnummer. Wer sie für euch beantragt, braucht eine schriftliche Vollmacht. Beglaubigt muss sie sein, wenn es nicht Eltern, Großeltern oder Geschwister sind.',
+      tip: 'Sie gilt nur sechs Monate ab Ausstellung: Beantragt sie erst, wenn die Geburtsurkunde so weit ist. Wer in mehreren Provinzen gemeldet war, braucht von jeder eine für die Zeit dort. Lasst nach der Legalisation auch eine beglaubigte Kopie machen, denn das vietnamesische Konsulat in Deutschland behält das Original meist ein.',
     },
     consular: {
       title: 'Ehefähigkeitsbescheinigung vom Konsulat',
@@ -131,8 +131,8 @@ export const papers = {
     },
     handIn: {
       title: 'Unterlagen abgeben',
-      brief: 'Im Original, per Post oder Hausbriefkasten',
-      about: 'Vollständig und im Original, per Post oder in den Hausbriefkasten des Standesamts. Nicht vorab per E-Mail.',
+      brief: 'Vollständig, per Post oder Hausbriefkasten',
+      about: 'Vollständig, per Post oder in den Hausbriefkasten des Standesamts: Vordrucke und Urkunden im Original, Ausweise als Kopie. Nicht vorab per E-Mail.',
       tip: 'Kopiert jede Seite, bevor ihr abgebt, und legt eure E-Mail-Adresse bei.',
     },
     registration: {
@@ -150,7 +150,7 @@ export const papers = {
     clearance: {
       title: 'Mitteilung, dass ihr heiraten könnt',
       brief: 'Vom Standesamt, gilt sechs Monate',
-      about: 'Damit bestätigt das Standesamt, dass nichts im Weg steht. Die Mitteilung gilt sechs Monate (§ 13 PStG), aber die Befreiung ist älter und läuft meist zuerst ab. Heiratet, bevor eine der beiden endet, sonst müsst ihr neu beantragen.',
+      about: 'Damit bestätigt das Standesamt, dass nichts im Weg steht. Die Mitteilung gilt sechs Monate (§ 13 PStG), aber die Befreiung ist älter und läuft meist zuerst ab. Heiratet, bevor eine der beiden endet, sonst müsst ihr sie neu beantragen.',
       tip: 'Ihr könnt in jedem Standesamt in Deutschland heiraten. Sagt eurem Amt früh, wo.',
     },
     ceremony: {
@@ -183,7 +183,7 @@ export const papers = {
   },
   share: {
     title: 'Für die Familie in Vietnam',
-    text: 'Oft besorgt jemand vor Ort die Urkunde. Schickt eine Nachricht auf Vietnamesisch, in der steht, was genau gebraucht wird.',
+    text: 'Oft besorgt jemand vor Ort die Urkunde. Schickt eine Nachricht auf Vietnamesisch, in der steht, was gebraucht wird. Persönliche Angaben wie Namen und Passnummern ergänzt ihr selbst.',
     action: 'Auf Vietnamesisch teilen',
     copy: 'Auf Vietnamesisch kopieren',
     /** Kopf der Nachricht; sie wird immer auf Vietnamesisch erzeugt. */

@@ -130,7 +130,8 @@ export function papersStanding(papers: readonly Paper[]): PapersStanding {
   const last = papers.filter(({ group, next }) => group === 'office' && next === undefined).at(-1)?.key;
   if (last) return { ...counts, stage: STAGE_AFTER[last]! };
   if (ready === documents.length) return { ...counts, stage: 'handIn' };
-  return { ...counts, stage: stepsDone === 0 && documents.some(({ abroad }) => abroad) ? 'start' : 'collect' };
+  // „Fangt mit Vietnam an“ rät zur Geburtsurkunde: nur, wenn sie wirklich gebraucht wird.
+  return { ...counts, stage: stepsDone === 0 && counts.upNext?.key === 'birthVietnam' ? 'start' : 'collect' };
 }
 
 /** Die Frist für die Trauung und was mit ihr nicht stimmt. */

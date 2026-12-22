@@ -1,6 +1,7 @@
 # PROGRESS
 
-Stand: 22.12.2026 · Phase 8 „Die App führt“ ist gebaut, geprüft und ausgeliefert (Version 1.1.0). Gearbeitet wird auf dem Sitzungs-Branch
+Stand: 22.12.2026 · Phase 8 „Die App führt“ ist ausgeliefert (Version 1.1.0). Phase 9 „Papierkram fürs Standesamt“ (Version 1.2.0)
+ist gebaut und geprüft und wartet auf die Freigabe für `main`. Gearbeitet wird auf dem Sitzungs-Branch
 `claude/pensive-tesla-o5685p`, von dort geht jeder geprüfte Stand auf `main`; jeder Push auf `main` liefert aus.
 
 ## Kurzfassung
@@ -12,23 +13,63 @@ Budgetvorschlag aus einer Summe mit dauerhaft sichtbarem Rahmen und fertige Anfr
 Seit Phase 8 führt die App: Die Startseite sagt, ob das Paar im Plan liegt und was diese Woche dran ist, Aufgaben haken
 sich selbst ab, eine geschätzte Gästezahl trägt Budget und Tische, Angebote zeigen den Endpreis, Posten haben Raten,
 und „Reicht das Geld?“ bekommt Monat für Monat eine Antwort.
+Mit Phase 9 kommt der Papierkram für die Trauung in Deutschland dazu: jede Unterlage mit ihren Schritten, die Frist nach der
+Befreiung und eine Nachricht an die Familie in Vietnam.
 Unverändert: Daten auf dem Gerät, Abgleich Ende-zu-Ende-verschlüsselt, alles offline, Deutsch und Vietnamesisch.
 Was nur ein iPhone oder ein Mensch prüfen kann, steht im nächsten Abschnitt.
 
 ## Wartet auf den Auftraggeber (in dieser Reihenfolge)
 
 1. **Beide iPhones aktualisieren** (Hinweis „Neue Version“ antippen; danach steht in den
-   Einstellungen „Version 1.1.0“), erst dann koppeln. Das Datenformat hat jetzt Version 5: Solange nur
+   Einstellungen „Version 1.2.0“, bis zur Freigabe von Phase 9 „1.1.0“), erst dann koppeln. Das Datenformat hat mit Phase 9 Version 6: Solange nur
    ein Gerät aktualisiert ist, zeigt das andere „Update nötig“ und wartet; Daten gehen dabei nicht verloren.
-2. **Gerätelisten Phase 7 und 8** in `GERAETELISTE.md` durchgehen, dazu die Listen der Phasen 2 bis 5, soweit noch offen
+2. **Gerätelisten Phase 7, 8 und 9** in `GERAETELISTE.md` durchgehen, dazu die Listen der Phasen 2 bis 5, soweit noch offen
    (Koppeln der beiden iPhones: Phase 3).
 3. **Vietnamesische Texte und die Vorlage gegenlesen** (Tabelle unten; Bräuche, Sätze, Programm und Kalender in der App).
 4. **Kalender vergleichen:** drei bekannte Tage mit einem gedruckten vietnamesischen Kalender (Tagesstern, gute Stunden).
 5. Modell, iOS-Version und Anzeigezoom des zweiten iPhones nennen (bestimmt die Startbild-Klassen).
 6. Nutzungsbedingungen von open.er-api.com lesen (zweite Kursquelle, Quellenhinweis steht in der App).
 7. Optional: Setup-Skript für die Cloud-Umgebung „double-joy“ (Teilschritt 1.13).
-8. **Vor Paket 3 entscheiden:** Zeitplan für die Papiere der Trauung? Erinnerungen aufs iPhone? Beides sind bisher Nicht-Ziele.
-9. **Definition of Done bestätigen.**
+8. **Definition of Done bestätigen.**
+
+## Bericht Phase 9
+
+Anlass war der Wunsch des Auftraggebers mit dem Merkblatt eines Standesamts. Erinnerungen aufs iPhone hat er abgelehnt; sie
+bleiben Nicht-Ziel.
+
+### Checks des letzten Laufs
+
+Lokal auf dem Stand zur Freigabe (22.12.2026):
+
+| Check | Ergebnis |
+|---|---|
+| `npm run check` | 0 Fehler, 0 Warnungen |
+| `npm test` | 2.168 bestanden (Modell, Oberfläche, Worker) |
+| `npm run build` und `scripts/check-build.mjs` | in Ordnung, 29 Dateien im Precache, 2.247 KiB |
+| `npm run e2e` | 228 bestanden (WebKit im iPhone-Maß, Chromium mit echter Touch-Eingabe), keiner übersprungen |
+| `scripts/check-secrets.mjs` | keine Zugangsdaten oder personenbezogenen Angaben, auch nicht in der Historie |
+| `scripts/check-tests-json.mjs` | 100 Kriterien: 92 erfüllt, 3 offen, 5 beim Auftraggeber |
+
+### Was geprüft wurde und wie
+
+- **Vier unabhängige Prüfer** (Verhalten, Fachinhalt, vietnamesische Texte, Gestaltung), jeder Fund von einem zweiten
+  gegengeprüft: 42 Funde, 37 bestätigt, einer unklar, vier widerlegt. Die bestätigten sind behoben;
+  14 neue Tests dazu scheitern am alten Stand. Eine Nachprüfung der Korrekturen brachte zwölf weitere Funde (drei wichtige, alle in
+  Texten), auch sie sind behoben; diese letzte Runde ist nur durch die Tests geprüft, nicht noch einmal unabhängig.
+- **Die wichtigsten Funde:** Die deutsche Vertretung verlangt schon für die Legalisation eine Übersetzung; eine Apostille aus Vietnam
+  gilt in Deutschland nicht (Einspruch von 2026); die Ledigkeitsbescheinigung muss die Heirat und die andere Person nennen und verfällt
+  nach sechs Monaten; wer sie für das Paar beantragt, braucht eine Vollmacht; die Befreiung läuft vor der Mitteilung ab. Ein nur geöffnetes und geschlossenes Formular überschrieb die
+  neue Notiz des anderen iPhones.
+- **Quellen:** Merkblatt des Standesamts, Seiten der deutschen und vietnamesischen Vertretungen, Merkblätter zweier
+  Oberlandesgerichte, § 1309 BGB, § 13 PStG. Die Amtsseiten ließen sich aus der Cloud-Umgebung nicht öffnen und wurden nur
+  über Suchergebnisse gelesen.
+
+### Offene Punkte aus Phase 9
+
+- Haken beide iPhones vor dem nächsten Abgleich dieselbe Unterlage ab, gewinnt die spätere Änderung ganz (Regel wie überall).
+- Die sechs Monate der Ledigkeits- und der Konsulatsbescheinigung stehen im Text; die App rechnet nur mit Befreiung und Mitteilung.
+- Der Link zum Merkblatt der deutschen Vertretung ist je Sprache einmal am iPhone zu öffnen. Dabei nachsehen, wo vorbeglaubigt wird:
+  Seit Mai 2026 dürfen das wohl auch Ämter in weiteren Städten; die App nennt nur Hanoi und Ho-Chi-Minh-Stadt.
 
 ## Bericht Phase 8
 
@@ -524,8 +565,8 @@ Die Hinweise zu Visum und Eheschließung sind bewusst allgemein gehalten und kei
 
 ## Ideen außerhalb des Umfangs
 
-- Aus der Kritikerrunde (22.12.2026), nicht in Phase 8 gebaut: Paket 3 (Reisen des Paars, mehrere Feiern, Gästerunde,
-  Papiere) und Paket 4 (Endspurt). Einzeln: Nachhaken bei Anfragen ohne Antwort, Reservetische, Wochenblick in den
+- Aus der Kritikerrunde (22.12.2026), nicht in Phase 8 gebaut: Paket 3 (Reisen des Paars, mehrere Feiern, Gästerunde;
+  die Papiere deckt Phase 9 ab) und Paket 4 (Endspurt). Einzeln: Nachhaken bei Anfragen ohne Antwort, Reservetische, Wochenblick in den
   Aufgaben, Sammelstelle „Zu klären“, Kindergerichte, Zahlung in „Schnell hinzufügen“, weitere Vorlagen-Aufgaben, Hinweis
   auf die Rückmeldefrist, Umschläge als Einnahme im Topf, Posten nach einer Angebotsänderung nachziehen.
 - Erinnerung, wenn die letzte Sicherung älter als 30 Tage ist.

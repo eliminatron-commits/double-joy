@@ -10,11 +10,11 @@ export const papers: typeof de = {
     },
     collect: {
       title: { one: 'Còn {n} giấy tờ', other: 'Còn {n} giấy tờ' },
-      text: 'Tiếp theo: {title}. Khi đủ giấy tờ mới nộp hồ sơ.',
+      text: 'Tiếp theo: {title}. Có đủ giấy tờ rồi hãy nộp hồ sơ.',
     },
     handIn: {
       title: 'Hồ sơ đã đủ',
-      text: 'Hãy nộp bản gốc, qua bưu điện hoặc bỏ vào hòm thư của phòng hộ tịch.',
+      text: 'Hãy nộp tất cả cùng lúc, qua bưu điện hoặc bỏ vào hòm thư của phòng hộ tịch: đơn và giấy tờ hộ tịch là bản gốc, hộ chiếu và các loại thẻ là bản sao.',
     },
     waiting: { title: 'Đã nộp hồ sơ', text: 'Phòng hộ tịch sẽ xem hồ sơ rồi liên hệ với hai bạn.' },
     court: {
@@ -63,7 +63,7 @@ export const papers: typeof de = {
     legalised: 'Xin hợp pháp hóa',
     translated: 'Dịch sang tiếng Đức',
     handedIn: 'Nộp hồ sơ',
-    registered: 'Làm thủ tục xin kết hôn',
+    registered: 'Làm thủ tục',
     granted: 'Nhận quyết định miễn',
     cleared: 'Nhận thông báo',
     married: 'Làm lễ kết hôn',
@@ -97,7 +97,7 @@ export const papers: typeof de = {
       title: 'Bản trích sổ khai sinh của Đức',
       brief: 'Bản mới, có chứng thực, đủ ghi chú',
       about: 'Bản in mới, có chứng thực và đủ mọi ghi chú (“beglaubigter Ausdruck aus dem Geburtenregister”). Xin tại phòng hộ tịch nơi sinh, nhiều nơi cho đặt qua mạng.',
-      tip: 'Giấy này khác với giấy khai sinh (“Geburtsurkunde”). Khi đặt, hãy ghi đúng tên tiếng Đức.',
+      tip: 'Đừng nhầm với giấy khai sinh (“Geburtsurkunde”). Khi đặt, hãy ghi đúng tên “beglaubigter Ausdruck aus dem Geburtenregister”.',
     },
     passport: {
       title: 'Hộ chiếu',
@@ -120,8 +120,8 @@ export const papers: typeof de = {
     single: {
       title: 'Giấy xác nhận tình trạng hôn nhân',
       brief: 'Bản gốc, cần hợp pháp hóa và dịch',
-      about: 'Giấy do Ủy ban nhân dân có thẩm quyền cấp, xác nhận thời gian từ ngày đủ 18 tuổi đến ngày cấp giấy hoặc ngày xuất cảnh. Phải ghi rõ mục đích: kết hôn tại Đức, với ai (họ tên, năm sinh, quốc tịch, số hộ chiếu).',
-      tip: 'Giấy chỉ có giá trị sáu tháng kể từ ngày cấp, nên xin sau khi giấy khai sinh đã gần xong. Ai từng đăng ký thường trú ở nhiều tỉnh thì cần giấy của từng tỉnh cho thời gian ở đó. Nên xin thêm một bản sao chứng thực, vì Đại sứ quán hoặc Tổng Lãnh sự quán Việt Nam tại Đức thường giữ lại bản gốc.',
+      about: 'Giấy do Ủy ban nhân dân có thẩm quyền cấp, xác nhận tình trạng hôn nhân trong thời gian từ ngày đủ 18 tuổi đến ngày cấp giấy hoặc ngày xuất cảnh. Phải ghi rõ mục đích: kết hôn tại Đức, với ai (họ tên, năm sinh, quốc tịch, số hộ chiếu). Người đi xin thay cần giấy ủy quyền; nếu không phải ông bà, cha mẹ hoặc anh chị em ruột thì giấy ủy quyền phải được chứng thực.',
+      tip: 'Giấy chỉ có giá trị sáu tháng kể từ ngày cấp, nên xin sau khi giấy khai sinh đã gần xong. Ai từng đăng ký thường trú ở nhiều tỉnh thì cần giấy của từng tỉnh cho thời gian ở đó. Sau khi hợp pháp hóa xong, nên xin thêm một bản sao chứng thực, vì Đại sứ quán hoặc Tổng Lãnh sự quán Việt Nam tại Đức thường giữ lại bản gốc.',
     },
     consular: {
       title: 'Giấy chứng nhận đủ điều kiện kết hôn',
@@ -130,9 +130,9 @@ export const papers: typeof de = {
       tip: 'Cơ quan lãnh sự thường giữ lại bản gốc giấy xác nhận tình trạng hôn nhân. Hãy hợp pháp hóa giấy đó trước và hỏi phòng hộ tịch xem sau đó nộp bản sao chứng thực có được không.',
     },
     handIn: {
-      title: 'Nộp hồ sơ',
-      brief: 'Bản gốc, gửi bưu điện hoặc bỏ hòm thư',
-      about: 'Nộp đủ và là bản gốc, qua bưu điện hoặc bỏ vào hòm thư của phòng hộ tịch. Không gửi trước qua email.',
+      title: 'Nộp hồ sơ cho phòng hộ tịch',
+      brief: 'Nộp đủ, gửi bưu điện hoặc bỏ hòm thư',
+      about: 'Nộp đủ, qua bưu điện hoặc bỏ vào hòm thư của phòng hộ tịch: đơn và giấy tờ hộ tịch là bản gốc, hộ chiếu và các loại thẻ là bản sao. Không gửi trước qua email.',
       tip: 'Sao chụp từng trang trước khi nộp và kèm địa chỉ email của hai bạn.',
     },
     registration: {
@@ -182,7 +182,7 @@ export const papers: typeof de = {
   },
   share: {
     title: 'Gửi cho gia đình ở Việt Nam',
-    text: 'Thường có người ở nhà đi xin giấy giúp. Hãy gửi tin nhắn ghi rõ cần những gì.',
+    text: 'Thường có người ở nhà đi xin giấy giúp. Hãy gửi tin nhắn ghi rõ cần những gì. Thông tin cá nhân như họ tên, số hộ chiếu thì hai bạn tự ghi thêm.',
     action: 'Chia sẻ',
     copy: 'Sao chép',
     steps: 'Giấy này dùng để kết hôn tại Đức. Nhờ gia đình làm giúp theo thứ tự:',
